@@ -1,0 +1,5857 @@
+// TRAITS MUST BE EXCLUSIVE TO THEIR LIST, IF SECOND LISTING WILL REPLACE FIRST LISTING
+const Combat = [
+    "Fanatical,+5% Army Damage & -20% Army Health,+10% Army Damage & -10% Army Health,+10% Army Damage & -5% Army Health,+20% Army Damage & -5% Army Health,+30% Army Damage",
+    "Inspiring,+5% Army Damage,+5% Army Damage & +5% Army Health,+10% Army Damage & +5% Army Health &+5% Army Healing Speed,+10% Army Damage & +10% Army Health &+10% Army Healing Speed & +10% Army Speed,+11% Army Damage & +10% Army Health &+11% Army Healing Speed & +10% Army Speed",
+    "Staunch,+5% Army Damage,+10% Army Damage,+10% Army Damage &+5% Army Healing Speed,+20% Army Damage &+10% Army Healing Speed,+22% Army Damage &+11% Army Healing Speed",
+    "Cunning,+5% Army Deploy Cost Efficiency,+5% Army Deploy Cost Eff. & +5% Army Health,+10% Army Deploy Cost Eff. & +10% Army Health &+5% Army Damage,+10% Army Deploy Cost Eff. & +10% Army Health &+10% Army Damage & +5% Army Healing Speed,+10% Army Deploy Cost Eff. & +11% Army Health &+11% Army Damage & +5% Army Healing Speed",
+    "Wise,+5% Army Deploy Cost Efficiency,+10% Army Deploy Cost Eff. & +5% Army Health,+10% Army Deploy Cost Eff. & +10% Army Health &+5% Army Damage,+20% Army Deploy Cost Eff. & +10% Army Health &+10% Army Damage & +5% Army Speed,+20% Army Deploy Cost Eff. & +20% Army Health &+10% Army Damage & +10% Army Speed",
+    "Martial,+5% Troop Damage,+5% Troop Damage & +5% Machine Unit Damage,+10% Troop Damage & +10% Machine Unit Damage & +5% Army Healing Speed,+15% Troop Damage & +15% Machine Unit Damage & +10% Army Healing Speed,+16% Troop Damage & +16% Machine Unit Damage & +11% Army Healing Speed",
+    "Tough,+5% Assault Defense & +5% Army Health,+10% Assault Defense & +5% Army Health,+10% Assault Defense & +10% Army Health,+20% Assault Defense & +20% Army Health,+21% Assault Defense & +22% Army Health",
+    "Chivalrous,+5% Charm Success & +5% Kiss Success,+5% Charm Success & +5% Kiss Success &+5% Boink Success,+10% Charm Success & +10% Kiss Success &+10% Boink Success & +5% Army Healing Speed,+10% Charm Success & +10% Kiss Success &+10% Boink Success & +10% Army Healing Speed",
+    "Devoted,+5% Propose Success,+5% Propose Success & +5% Charm Success,+10% Propose Success & +5% Charm Success & +5% Army Deploy Cost Efficiency,+20% Propose Success & +10% Charm Success &+5% Army Deploy Cost Eff. & +5% Army Health",
+    "Formidable,,,+5% Troop Damage & +5% DPS (Arrow) Damage & +10% Tank (Medium) Health,+10% Troop Damage & +10% DPS (Arrow) Damage & +10% Troop Health & +10% Tank (Medium) Health, +11% Troop Damage & +11% DPS (Arrow) Damage & +11% Troop Health & +11% Tank (Medium) Health",
+    "Bellicose,,,+5% DPS (Bolt) Damage & +5% Army Speed & +6% Tank (Heavy) Health,+10% Bonus Damage to Structures & +12% DPS (Bolt) Damage & +5% Army Speed & +12% Tank (Heavy) Health,+11% Bonus Damage to Structures & +14% DPS (Bolt) Damage & +5% Army Speed & +14% Tank (Heavy) Health"
+];
+const Interaction = [
+    "Affectionate,+5% Kiss Success,+10% Kiss Success,+10% Kiss Success & +5% Boink Success,+20% Kiss Success & +10% Boink Success",
+    "Aggressive,+5% Threaten Success,+10% Threaten Success,+10% Threaten Success & -5% Charm Success,+20% Threaten Success & -10% Charm Success",
+    "Bashful,+5% Charm Success & -20% Threaten Success,+5% Charm Success & -10% Threaten Success,+10% Charm Success & -10% Threaten Success,+20% Charm Success & -5% Threaten Success",
+    "Boorish,+5% Threaten Success & -20% Charm Success,+5% Threaten Success & -10% Charm Success,+10% Threaten Success & -10% Charm Success,+20% Threaten Success & -5% Charm Success",
+    "Corrupt,-20% Charm Success & +5% Sabotage Success,-10% Charm Success & +10% Sabotage Success,-5% Charm Success & +10% Sabotage Success &+5% Bribe Success,-5% Charm Success & +20% Sabotage Success &+10% Bribe Success & +5% Load Protection (Gem)",
+    "Disingenious,-20% Charm Success & +5% Bribe Success,-10% Charm Success & +5% Bribe Success,-10% Charm Success & +10% Bribe Success,-5% Charm Success & +20% Bribe Success",
+    "Foul Mouthed,+5% Threaten Success & -20% Charm Success,+5% Threaten Success & -10% Charm Success,+10% Threaten Success & -10% Charm Success,+20% Threaten Success & -5% Charm Success",
+    "Intimidating,+5% Threaten Success & +5% Threaten Defense,+10% Threaten Success & +5% Threaten Defense,+10% Threaten Success & +10% Threaten Defense &+5% Blackmail Success & +5% Blackmail Defense,+10% Threaten Success & +10% Threaten Defense &+10% Blackmail Success & +10% Blackmail Defense",
+    "Lawful,+5% Bribe Defense & +5% Blackmail Defense,+10% Bribe Defense & +5% Blackmail Defense,+10% Bribe Defense & +10% Blackmail Defense &+5% Guard-Capture Success,+20% Bribe Defense & +20% Blackmail Defense &+10% Guard-Capture Success & 5% Capture Defense",
+    "Protective,+5% Room Guarding Effectiveness,+10% Room Guarding Effectiveness & +5% Guard-Capture Success,+10% Room Guarding Effectiveness & +10% Guard-Capture Success &+10% Guard-Evict Success,+20% Room Guarding Effectiveness & +20% Guard-Capture Success &+20% Guard-Evict Success & 10% Defeat Recovery",
+    "Pugilistic,+5% Threaten Success & -20% Charm Success,+10% Threaten Success & -10% Charm Success,+10% Threaten Success & -5% Charm Success,+20% Threaten Success & -5% Charm Success",
+    "Shady,-20% Charm Success & +5% Heist Success,-20% Charm Success & +10% Heist Success &+5% Bribe Success,-10% Charm Success & +10% Heist Success &+10% Bribe Success & +5% Blackmail Success,-5% Charm Success & +20% Heist Success &+20% Bribe Success & +10% Blackmail Success",
+    "Sincere,+5% Charm Success & +5% Kiss Success,+10% Charm Success & +5% Kiss Success,+10% Charm Success & +10% Kiss Success,+20% Charm Success & +10% Kiss Success &+5% Bribe Success",
+    "Suave,+5% Charm Success & +5% Kiss Success,+10% Charm Success & +10% Kiss Success &+5% Propose Success,+10% Charm Success & +10% Kiss Success &+10% Propose Success & +5% Propose Defense,+10% Charm Success & +10% Kiss Success &+10% Propose Success & +10% Propose Defense",
+    "Traitorous,+10% Heist Success,+20% Heist Success & +5% Open Gates Success,+20% Heist Success & +10% Open Gates Success &+5% Blackmail Success,+20% Heist Success & +20% Open Gates Success &+10% Blackmail Success & +10% Bribe Success",
+    "Underhanded,+5% Sabotage Success,+10% Sabotage Success,+20% Sabotage Success & +5% Steal Identity Success,+20% Sabotage Success & +10% Steal Identity Success",
+    "Unfriendly,-20% Charm Success & +5% Charm Defense,-10% Charm Success & +5% Charm Defense,-5% Charm Success & +5% Charm Defense &+5% Threaten Success & 5% Threaten Defense,-5% Charm Success & +5% Charm Defense &+10% Threaten Success & +10% Threaten Defense",
+    "Devious,+5% Sabotage Success & +5% Open Gates Success &-20% Charm Success,+10% Sabotage Success & +5% Open Gates Success &-10% Charm Success,+20% Sabotage Success & +10% Open Gates Success &-5% Charm Success,+20% Sabotage Success & +20% Open Gates Success",
+    "Alluring,+5% Charm Success,+10% Charm Success,+10% Charm Success & +5% Kiss Success,+10% Charm Success & +10% Kiss Success",
+    "Beguiling,+5% Charm Success & +5% Kiss Success,+10% Charm Success & +5% Kiss Success,+10% Charm Success & +10% Kiss Success & +5% Boink Success,+10% Charm Success & +10% Kiss Success & +10% Boink Success",
+    "Enticing,+5% Charm Success & +5% Kiss Success &+5% Boink Success,+10% Charm Success & +10% Kiss Success &+5% Boink Success,+20% Charm Success & +10% Kiss Success &+10% Boink Success & 5% Propose Success,+20% Charm Success & +20% Kiss Success &+10% Boink Success & 10% Propose Success",
+    "Fertile,+5% Boink Success &Non-stacking Conception Chance bonus,+10% Boink Success &Non-stacking Conception Chance bonus,+10% Boink Success & +5% Charm Success &Non-stacking Conception Chance bonus,+20% Boink Success & +10% Charm Success &Non-stacking Conception Chance bonus",
+    "Hardy,+5% Assault Defense & +5% Defeat Recovery,+10% Assault Defense & +5% Defeat Recovery,+10% Assault Defense & +10% Defeat Recovery,+20% Assault Defense & +20% Defeat Recovery",
+    "Vigorous,+5% Explore Recovery & +5% Defeat Recovery &+5% Boink Success,+10% Explore Recovery & +10% Defeat Recovery &+5% Boink Success,+20% Explore Recovery & +10% Defeat Recovery &+5% Boink Success,+20% Explore Recovery & +20% Defeat Recovery &+10% Boink Success",
+    "Well Endowed,+5% Charm Success & +5% Kiss Success &+20% Boink Success,+10% Charm Success & +10% Kiss Success &+20% Boink Success,+10% Charm Success & +20% Kiss Success &+20% Boink Success,+20% Charm Success & +20% Kiss Success &+20% Boink Success",
+    "Bright,+5% Heist Success & +5% Jailbreak Success &Non-stacking bonus to Room Boosting Effectiveness,+10% Heist Success & +5% Jailbreak Success &Non-stacking bonus to Room Boosting Effectiveness,+10% Heist Success & +10% Jailbreak Success &Non-stacking bonus to Room Boosting Effectiveness,+20% Heist Success & +20% Jailbreak Success &Non-stacking bonus to Room Boosting Effectiveness,+21% Heist Success & +21% Jailbreak Success &Non-stacking bonus to Room Boosting Effectiveness",
+    "Chivalrous,+5% Charm Success & +5% Kiss Success,+5% Charm Success & +5% Kiss Success &+5% Boink Success,+10% Charm Success & +10% Kiss Success &+10% Boink Success & +5% Army Healing Speed,+10% Charm Success & +10% Kiss Success &+10% Boink Success & +10% Army Healing Speed",
+    "Tough,+5% Assault Defense & +5% Army Health,+10% Assault Defense & +5% Army Health,+10% Assault Defense & +10% Army Health,+20% Assault Defense & +20% Army Health",
+    "Devoted,+5% Propose Success,+5% Propose Success & +5% Charm Success,+10% Propose Success & +5% Charm Success & +5% Army Deploy Cost Efficiency,+20% Propose Success & +10% Charm Success &+5% Army Deploy Cost Eff. & +5% Army Health",
+];
+const Trading = [
+    "Astute,+5% Trade Payout & +5% Dungeon Payout,+10% Trade Payout & +5% Dungeon Payout,+10% Trade Payout & +10% Dungeon Payout &+5% Trading Speed & +5% Dungeon Speed,+10% Trade Payout & +10% Dungeon Payout &+10% Trading Speed & +10% Dungeon Speed,+12% Trade Payout & +12% Dungeon Payout &+12% Trading Speed & +12% Dungeon Speed",
+    "Charismatic,+5% Charm Success,+5% Charm Success & +5% Trading Costs,+10% Charm Success & +5% Trading Costs,+10% Charm Success & +10% Trading Costs",
+    "Engaging,+5% Charm Success,+10% Charm Success,+10% Charm Success & +5% Trading Costs,+10% Charm Success & +10% Trading Costs",
+    "Engrossing,+5% Charm Success & +5% Trading Costs,+10% Charm Success & +5% Trading Costs,+20% Charm Success & +10% Trading Costs &+5% Steal Identity Success,+20% Charm Success & +10% Trading Costs &+10% Steal Identity Success",
+    "Likeable,+5% Charm Success,+5% Charm Success & +5% Trading Costs,+10% Charm Success & +5% Trading Costs &+5% Trade Payout,+20% Charm Success & +10% Trading Costs &+10% Trade Payout & +20% Boink Success",
+    "Persuasive,+10% Charm Success,+10% Charm Success & +5% Trading Costs,+20% Charm Success & +10% Trading Costs &+5% Trade Payout,+20% Charm Success & +20% Trading Costs &+10% Trade Payout & +10% Bribe Success,+21% Charm Success & +21% Trading Costs &+11% Trade Payout & +11% Bribe Success",
+    "Shrewd,+5% Trading Costs & +5% Trade Payout,+10% Trading Costs & +5% Trade Payout,+10% Trading Costs & +10% Trade Payout,+20% Trading Costs & +20% Trade Payout,+21% Trading Costs & +21% Trade Payout",
+    "Silver-tongued,+10% Charm Success & +5% Trading Speed,+10% Charm Success & +10% Trading Speed,+20% Charm Success & +10% Trading Speed,+20% Charm Success & +20% Trading Speed",
+    "Brilliant,+5% Heist Success & +5% Jailbreak &+5% Trading Costs & Non-stacking Room Boost Effectiveness bonus,+10% Heist Success & +10% Jailbreak &+5% Trading Costs & +5% Trade Payout & Non-stacking Room Boost Effectiveness bonus,+20% Heist Success & +10% Jailbreak &+10% Trading Costs & +10% Trade Payout & Non-stacking Room Boost Effectiveness bonus,+20% Heist Success & +20% Jailbreak &+20% Trading Costs & +20% Trade Payout & Non-stacking Room Boost Effectiveness bonus,+21% Heist Success & +21% Jailbreak &+21% Trading Costs & +21% Trade Payout & Non-stacking Room Boost Effectiveness bonus",
+];
+const Exploration = [
+    "Astute,+5% Trade Payout & +5% Dungeon Payout,+10% Trade Payout & +5% Dungeon Payout,+10% Trade Payout & +10% Dungeon Payout &+5% Trading Speed & +5% Dungeon Speed,+10% Trade Payout & +10% Dungeon Payout &+10% Trading Speed & +10% Dungeon Speed,+12% Trade Payout & +12% Dungeon Payout &+12% Trading Speed & +12% Dungeon Speed",
+    "Intrepid,+5% Explore Recovery (Small Dungeon) & +5% Explore Recovery (Med Dungeon),+10% Explore Recovery (Small Dungeon) & +5% Explore Recovery (Med Dungeon) &+5% Explore Recovery (Large Dungeon),+10% Explore Recovery (Small Dungeon) & +10% Explore Recovery (Med Dungeon) &+10% Explore Recovery (Large Dungeon),+20% Explore Recovery (Small Dungeon) & +20% Explore Recovery (Med Dungeon) &+20% Explore Recovery (Large Dungeon) & +20% Travel Speed (Dungeon),+21% Explore Recovery (Small Dungeon) & +21% Explore Recovery (Med Dungeon) &+21% Explore Recovery (Large Dungeon) & +21% Travel Speed (Dungeon)",
+    "Observant,+5% Dungeon Payout,+10% Dungeon Payout,+15% Dungeon Payout,+20% Dungeon Payout,+22% Dungeon Payout",
+    "Worldly,+5% Bribe Defense & +5% Dungeon Speed (Grass),+5% Bribe Defense & +5% Dungeon Speed (Grass) &+5% Dungeon Speed (Sand),+10% Bribe Defense & +10% Dungeon Speed (Grass) &+10% Dungeon Speed (Sand) & +5% Dungeon Speed (Snow),+20% Bribe Defense & +20% Dungeon Speed",
+    "Perceptive,+5% Dungeon Payout & -20% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,+5% Dungeon Payout & -10% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,+10% Dungeon Payout & -5% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,+20% Dungeon Payout &Non-stacking bonus to finding extra rooms via any Delve Talent,+22% Dungeon Payout & 5% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent",
+    "Thrillseeking,+5% Travel Speed (Dungeon) & +5% Explore Recovery &-20% Dungeon Payout,+10% Travel Speed (Dungeon) & +5% Explore Recovery &-10% Dungeon Payout,+10% Travel Speed (Dungeon) & +10% Explore Recovery &-5% Dungeon Payout,+20% Travel Speed (Dungeon) & +20% Explore Recovery,+21% Travel Speed (Dungeon) & +21% Explore Recovery, & 2% Dungeon Payout",
+    "Discerning (Grass),+5% Dungeon Payout (Grass) & +5% Dungeon Speed (Grass) &-20% Dungeon Payout (Sand) & -20% Dungeon Speed (Sand),+10% Dungeon Payout (Grass) & +5% Dungeon Speed (Grass) &-10% Dungeon Payout (Sand) & -10% Dungeon Speed (Sand),+10% Dungeon Payout (Grass) & +10% Dungeon Speed (Grass) &-5% Dungeon Payout (Sand) & -5% Dungeon Speed (Sand),+20% Dungeon Payout (Grass) & +20% Dungeon Speed (Grass)",
+    "Discerning (Sand),+5% Dungeon Payout (Sand) & +5% Dungeon Speed (Sand) &-20% Dungeon Payout (Snow) & -20% Dungeon Speed (Snow),+10% Dungeon Payout (Sand) & +5% Dungeon Speed (Sand) &-10% Dungeon Payout (Snow) & -10% Dungeon Speed (Snow),+10% Dungeon Payout (Sand) & +10% Dungeon Speed (Sand) &-5% Dungeon Payout (Snow) & -5% Dungeon Speed (Snow),+20% Dungeon Payout (Sand) & +20% Dungeon Speed (Sand)",
+    "Discerning (Snow),+5% Dungeon Payout (Snow) & +5% Dungeon Speed (Snow) &-20% Dungeon Payout (Lava) & -20% Dungeon Speed (Lava),+10% Dungeon Payout (Snow) & +5% Dungeon Speed (Snow) &-10% Dungeon Payout (Lava) & -10% Dungeon Speed (Lava),+10% Dungeon Payout (Snow) & +10% Dungeon Speed (Snow) &-5% Dungeon Payout (Lava) & -5% Dungeon Speed (Lava),+20% Dungeon Payout (Snow) & +20% Dungeon Speed (Snow)",
+    "Discerning (Lava),+5% Dungeon Payout (Lava) & +5% Dungeon Speed (Lava) &-20% Dungeon Payout (Grass) & -20% Dungeon Speed (Grass),+10% Dungeon Payout (Lava) & +5% Dungeon Speed (Lava) &-10% Dungeon Payout (Grass) & -10% Dungeon Speed (Grass),+10% Dungeon Payout (Lava) & +10% Dungeon Speed (Lava) &-5% Dungeon Payout (Grass) & -5% Dungeon Speed (Grass),+20% Dungeon Payout (Lava) & +20% Dungeon Speed (Lava)",
+    "Vigorous,+5% Explore Recovery & +5% Defeat Recovery &+5% Boink Success,+10% Explore Recovery & +10% Defeat Recovery &+5% Boink Success,+20% Explore Recovery & +10% Defeat Recovery &+5% Boink Success,+20% Explore Recovery & +20% Defeat Recovery &+10% Boink Success",
+    "Lightfooted,+5% Travel Speed (Dungeon),+5% Travel Speed (Dungeon) &  +5% Dungeon Speed,+10% Travel Speed (Dungeon) & +10% Dungeon Speed,+20% Travel Speed (Dungeon) & +20% Dungeon Speed, +21% Travel Speed (Dungeon) & +21% Dungeon Speed & +5% Explore Recovery & +5% Dungeon Payout",
+];
+const Mining = [
+    "Greedy,+5% Heist Success,+5% Heist Success & +5% Mining Rate (Orc Hoard),+10% Heist Success & +10% Mining Rate (Orc Hoard) & +10% Mining Rate (Undead Hoard),+20% Heist Success & +20% Mining Rate (Orc Hoard) & +20% Mining Rate (Undead Hoard) & +20% Mining Rate (Dragon Hoard)",
+    "Exacting,+5% Mining Rate,+5% Mining Rate & +5% Load Protection,+10% Mining Rate & +5% Load Protection,+10% Mining Rate & +10% Load Protection & +10% Mining Rate (Hoards) & +10% Mining Rate (Rich),+11% Mining Rate & +11% Load Protection & +11% Mining Rate (Hoards) & +11% Mining Rate (Rich)",
+    "Meticulous (Gem),+5% Mining Rate (Gem),+10% Mining Rate (Gem),+10% Mining Rate (Gem) & +5% Load Protection (Gem),+10% Mining Rate (Gem) & +10% Load Protection (Gem) &+10% Mine Defense (Gem) & +10% Mining Rate (Rich Gem),+11% Mining Rate (Gem) & +11% Load Protection (Gem) &+11% Mine Defense (Gem) & +10% Mining Rate (Special)",
+    "Meticulous (Metal),+5% Mining Rate (Metal),+10% Mining Rate (Metal),+10% Mining Rate (Metal) & +5% Load Protection (Metal),+10% Mining Rate (Metal) & +10% Load Protection (Metal) &+10% Mine Defense (Metal) & +10% Mining Rate (Rich Metal),+11% Mining Rate (Metal) & +11% Load Protection (Metal) &+11% Mine Defense (Metal)& +10% Mining Rate (Special)",
+    "Meticulous (Mineral),+5% Mining Rate (Mineral),+10% Mining Rate (Mineral),+10% Mining Rate (Mineral) & +5% Load Protection (Mineral),+10% Mining Rate (Mineral) & +10% Load Protection (Mineral) &+10% Mine Defense (Mineral) & +10% Mining Rate (Rich Mineral),+11% Mining Rate (Metal) & +11% Load Protection (Metal) &+11% Mine Defense (Metal)& +10% Mining Rate (Special)",
+    "Fixated (Bronze),+5% Mining Rate (Bronze),+10% Mining Rate (Bronze) & +5% Load Protection (Bronze),+15% Mining Rate (Bronze) & +10% Load Protection (Bronze),+20% Mining Rate (Bronze) & +20% Load Protection (Bronze) & +10% Mining Rate (Orc Hoard) & +10% Mining Rate (Rich Metal)",
+    "Fixated (Iron),+5% Mining Rate (Iron),+10% Mining Rate (Iron) & +5% Load Protection (Iron),+15% Mining Rate (Iron) & +10% Load Protection (Iron),+20% Mining Rate (Iron) & +20% Load Protection (Iron) & +10% Mining Rate (Undead Hoard) & +10% Mining Rate (Rich Metal)",
+    "Fixated (Steel),+5% Mining Rate (Steel),+10% Mining Rate (Steel) & +5% Load Protection (Steel),+15% Mining Rate (Steel) & +10% Load Protection (Steel),+20% Mining Rate (Steel) & +20% Load Protection (Steel) & +10% Mining Rate (Dragon Hoard) & +10% Mining Rate (Rich Metal)",
+    "Fixated (Ruby),+5% Mining Rate (Ruby),+10% Mining Rate (Ruby) & +5% Load Protection (Ruby),+15% Mining Rate (Ruby) & +10% Load Protection (Ruby),+20% Mining Rate (Ruby) & +20% Load Protection (Ruby) & +10% Mining Rate (Orc Hoard) & +10% Mining Rate (Rich Gem)",
+    "Fixated (Emerald),+5% Mining Rate (Emerald),+10% Mining Rate (Emerald) & +5% Load Protection (Emerald),+15% Mining Rate (Emerald) & +10% Load Protection (Emerald),+20% Mining Rate (Emerald) & +20% Load Protection (Emerald) & +10% Mining Rate (Undead Hoard) & +10% Mining Rate (Rich Gem)",
+    "Fixated (Sapphire),+5% Mining Rate (Sapphire),+10% Mining Rate (Sapphire) & +5% Load Protection (Sapphire),+15% Mining Rate (Sapphire) & +10% Load Protection (Sapphire),+20% Mining Rate (Sapphire) & +20% Load Protection (Sapphire) & +10% Mining Rate (Dragon Hoard) & +10% Mining Rate (Rich Gem)",
+    "Fixated (Salt),+5% Mining Rate (Salt),+10% Mining Rate (Salt) & +5% Load Protection (Salt),+15% Mining Rate (Salt) & +10% Load Protection (Salt),+20% Mining Rate (Salt) & +20% Load Protection (Salt) & +10% Mining Rate (Orc Hoard) & +10% Mining Rate (Rich Mineral)",
+    "Fixated (Sulfur),+5% Mining Rate (Sulfur),+10% Mining Rate (Sulfur) & +5% Load Protection (Sulfur),+15% Mining Rate (Sulfur) & +10% Load Protection (Sulfur),+20% Mining Rate (Sulfur) & +20% Load Protection (Sulfur) & +10% Mining Rate (Undead Hoard) & +10% Mining Rate (Rich Mineral)",
+    "Fixated (Mercury),+5% Mining Rate (Mercury),+10% Mining Rate (Mercury) & +5% Load Protection (Mercury),+15% Mining Rate (Mercury) & +10% Load Protection (Mercury),+20% Mining Rate (Mercury) & +20% Load Protection (Mercury) & +10% Mining Rate (Dragon Hoard) & +10% Mining Rate (Rich Mineral)",
+    "Excavator (Gem), +5% Mining Rate (Gem), +5% Mining Load Capacity & +10% Mining Rate (Gem), +5% Mining Load Capacity & +10% Mining Rate (Gem) & +5% Mining Rate (Rich Gem), +10% Mining Load Capacity & +10% Mining Rate (Gem) & +10% Mining Rate (Hoards) & +10% Mining Rate (Rich Gem), +11% Mining Load Capacity & +11% Mining Rate (Gem) & +13% Mining Rate (Hoards) & +11% Mining Rate (Rich Gem) & +5% Mine Reset Chance",
+    "Excavator (Metal), +5% Mining Rate (Metal), +5% Mining Load Capacity & +10% Mining Rate (Metal), +5% Mining Load Capacity & +10% Mining Rate (Metal) & +5% Mining Rate (Rich Metal), +10% Mining Load Capacity & +10% Mining Rate (Metal) & +10% Mining Rate (Hoards) & +10% Mining Rate (Rich Metal), +11% Mining Load Capacity & +11% Mining Rate (Metal) & +13% Mining Rate (Hoards) & +11% Mining Rate (Rich Metal) & +5% Mine Reset Chance",
+    "Excavator (Mineral), +5% Mining Rate (Mineral), +5% Mining Load Capacity & +10% Mining Rate (Mineral), +5% Mining Load Capacity & +10% Mining Rate (Mineral) & +5% Mining Rate (Rich Mineral), +10% Mining Load Capacity & +10% Mining Rate (Mineral) & +10% Mining Rate (Hoards) & +10% Mining Rate (Rich Mineral), +11% Mining Load Capacity & +11% Mining Rate (Mineral) & +13% Mining Rate (Hoards) & +11% Mining Rate (Rich Mineral) & +5% Mine Reset Chance",
+];
+const Other = [
+    "Inbred,-10% Charm Success & -10% Defeat Recovery &+10% Army Deploy Cost Efficiency & +10% Army Damage",
+    "Bastard,-20% Army Speed & -20% Army Damage &+20% Trade Payout & +20% Dungeon Payout",
+    "Careless,-5% Dungeon Speed & -5% Mining Rate &-5% Load Protection & -5% Travel Speed",
+    "Cowardly,-5% Threaten Success & -5% Dungeon Speed &-5% Assault Success",
+    "Foolish,-10% Bribe Defense & -5% Blackmail Defense &-10% Army Deploy Cost Efficiency",
+    "Melancholic,+5% Charm Defense & -5% Charm Success &-5% Boink Success",
+    "Nervous,-5% Threaten Success & -5% Travel Speed &-5% Dungeon Speed & -10% Army Deploy Cost Efficiency",
+    "Pacifistic,-5% Threaten Success & -10% Assault Success &-10% Army Damage & -10% Army Health",
+    "Impressionable,-5% Steal Identity Defense & -5% Bribe Defense",
+    "Irrational,-5% Charm Success & -5% Threaten Defense &-5% Army Deploy Cost Efficiency",
+    "Naive,-5% Charm Defense & -5% Bribe Defense &-5% Kiss Defense & -5% Boink Defense",
+    "Scattered,-5% Bribe Defense & -5% Army Damage &-5% Army Health",
+    "Squeamish,-5% Defeat Recovery & -5% Army Healing Speed &-5% Assault Defense",
+    "Dense,-5% Trade Payout & -5% Blackmail Success &-5% Bribe Success",
+    "Feeble,-10% Threaten Success & -5% Assault Success &-5% Army Speed",
+    "Glass Jawed,-5% Assault Defense & -5% Army Health &-5% Defeat Recovery",
+    "Hemophilic,-5% Assault Defense & -5% Defeat Recovery",
+    "Repulsive,-10% Charm Success & -5% Kiss Success",
+    "Sickly,-5% Defeat Recovery & -5% Army Healing Speed",
+    "Unsightly,-5% Charm Success & -5% Kiss Success &-5% Boink Success",
+    "Acrophobic,-90% Dungeon Speed & -90% Mining Rate &-90% Mine Defense & -90% City Defense",
+    "Agoraphobic,-90% Trading Speed & -90% Trading Payout &-90% Trading Costs & -90% Charm Success",
+    "Algophobic,-90% Assault Success & -90% Defeat Recovery &-90% Army Deploy Cost Efficiency & -90% Army Speed",
+    "Gamophobic,-90% Propose Success & -90% Charm Success &-90% Kiss Success & -90% Boink Success",
+    "Genophobic,-90% Kiss Success & -90% Kiss Success &-90% Charm Success",
+    "Koinoniphobic,-90% Room Guarding Effectiveness & -90% Travel Speed (Dungeon) &Non-stacking penalty to Room Boosting/Room Helping",
+    "Nyctophobic,-90% Travel Speed (Dungeon) & -90% Explore Recovery &-90% Dungeon Speed",
+    "Sociophobic,-90% Charm Success & -90% Evict Success &-90% Blackmail Success & -90% Army Deploy Cost Efficiency",
+    "Claustrophobic,-90% Charm Success & -90% Evict Success &-90% Blackmail Success & -90% Army Deploy Cost Efficiency",
+    "Unreliable,Non-stacking penalty to Room Boosting and Room Helping Effectiveness"
+];
+const Special = [
+    "Small Dungeon Cooldown,Small Dungeon Cooldown. Unable to explore dungeons for a moderate duration.",
+    "Med. Dungeon Cooldown,Medium Dungeon Cooldown. Unable to explore dungeons for a long duration.",
+    "Large Dungeon Cooldown,Large Dungeon Cooldown. Unable to explore dungeons for a very long duration.",
+    "Married,This Noble is married to another Noble. Boinking with this Noble's spouse will create normal newborn Nobles with no Inbred or Bastard traits.",
+    "Heartbreak,The spouse of this noble died and cannot perform romantic actions for several days.",
+    "Frail,This noble is old and frail and has diminished capacities. Sacrificing them has no cost and will grant a small morale boost.",
+    "Prisoner,This noble has become a prisoner and must be freed in order to return to the owner's family Keep.",
+    "Ransomed,Ransom has been set for this noble. When the ransom is paid they will be set free.",
+    "Condemned,This noble has been condemned to death & and will be scheduled for Execution in a matter of days where they will be executed and taken out of the game.",
+    "Drink Me Drink,Consume this potion to make a noble tiny. Decreases the chance of capture and increases the odds of a successful Heist and Sabotage.",
+    "Eat Me Cookie,Consume this cookie to make your noble big and tall. Increases their success rate when performing aggressive actions.",
+    "Head Shrinking Powder,Use this powder against another noble. It's hard to take someone with such a small head seriously. They fail at all romantic actions until the effect wears off."
+];
+const Ultras = [
+    `Fanatical,
+    +22% Army Damage,
+    +23% Army Damage,
+    +25% Army Damage,
+    +27% Army Damage,
+    +28% Army Damage,
+    +30% Army Damage,
+    +32% Army Damage,
+    +34% Army Damage,
+    +35% Army Damage`,
+    `Inspiring,
+    +11% Army Damage & +11% Army Health &+10% Army Healing Speed & +10% Army Speed,
+    +12% Army Damage & +12% Army Health &+10% Army Healing Speed & +10% Army Speed,
+    +13% Army Damage & +13% Army Health &+10% Army Healing Speed & +10% Army Speed,
+    +14% Army Damage & +14% Army Health &+10% Army Healing Speed & +10% Army Speed,
+    +15% Army Damage & +15% Army Health &+10% Army Healing Speed & +10% Army Speed,
+    +16% Army Damage & +16% Army Health &+10% Army Healing Speed & +10% Army Speed,
+    +17% Army Damage & +17% Army Health &+10% Army Healing Speed & +10% Army Speed,
+    +18% Army Damage & +18% Army Health &+10% Army Healing Speed & +10% Army Speed,
+    +20% Army Damage & +20% Army Health &+10% Army Healing Speed & +10% Army Speed`,
+    `Wise,
+    +20% Army Deploy Cost Eff. & +12% Army Health &+10% Army Damage & +6% Army Speed,
+    +20% Army Deploy Cost Eff. & +14% Army Health &+10% Army Damage & +7% Army Speed,
+    +20% Army Deploy Cost Eff. & +16% Army Health &+10% Army Damage & +8% Army Speed,
+    +20% Army Deploy Cost Eff. & +18% Army Health &+10% Army Damage & +9% Army Speed,
+    +20% Army Deploy Cost Eff. & +19% Army Health &+10% Army Damage & +10% Army Speed,
+    +20% Army Deploy Cost Eff. & +20% Army Health &+10% Army Damage & +10% Army Speed,
+    +20% Army Deploy Cost Eff. & +22% Army Health &+10% Army Damage & +10% Army Speed,
+    +20% Army Deploy Cost Eff. & +24% Army Health &+10% Army Damage & +10% Army Speed,
+    +20% Army Deploy Cost Eff. & +25% Army Health &+10% Army Damage & +10% Army Speed`,
+    `Staunch,
+    +21% Army Damage &+11% Army Healing Speed,
+    +22% Army Damage &+12% Army Healing Speed,
+    +23% Army Damage &+13% Army Healing Speed,
+    +24% Army Damage &+14% Army Healing Speed,
+    +25% Army Damage &+15% Army Healing Speed,
+    +26% Army Damage &+16% Army Healing Speed,
+    +28% Army Damage &+18% Army Healing Speed,
+    +28% Army Damage &+19% Army Healing Speed,
+    +30% Army Damage &+20% Army Healing Speed`,
+    `Cunning,
+    +10% Army Deploy Cost Eff. & +11% Army Health &+11% Army Damage & +6% Army Healing Speed,
+    +10% Army Deploy Cost Eff. & +12% Army Health &+12% Army Damage & +7% Army Healing Speed,
+    +10% Army Deploy Cost Eff. & +13% Army Health &+13% Army Damage & +8% Army Healing Speed,
+    +10% Army Deploy Cost Eff. & +14% Army Health &+14% Army Damage & +9% Army Healing Speed,
+    +10% Army Deploy Cost Eff. & +15% Army Health &+15% Army Damage & +10% Army Healing Speed,
+    +10% Army Deploy Cost Eff. & +16% Army Health &+16% Army Damage & +11% Army Healing Speed,
+    +10% Army Deploy Cost Eff. & +18% Army Health &+18% Army Damage & +12% Army Healing Speed,
+    +10% Army Deploy Cost Eff. & +19% Army Health &+19% Army Damage & +13% Army Healing Speed,
+    +10% Army Deploy Cost Eff. & +20% Army Health &+20% Army Damage & +15% Army Healing Speed`,
+    `Tough,
+    +21% Assault Defense & +22% Army Health,
+    +22% Assault Defense & +24% Army Health,
+    +22% Assault Defense & +26% Army Health,
+    +23% Assault Defense & +28% Army Health,
+    +25% Assault Defense & +30% Army Health,
+    +26% Assault Defense & +32% Army Health,
+    +28% Assault Defense & +34% Army Health,
+    +29% Assault Defense & +37% Army Health,
+    +30% Assault Defense & +40% Army Health`,
+    `Martial,
+    +16% Troop Damage & +16% Machine Unit Damage & +11% Army Healing Speed,
+    +17% Troop Damage & +17% Machine Unit Damage & +12% Army Healing Speed,
+    +18% Troop Damage & +18% Machine Unit Damage & +13% Army Healing Speed,
+    +19% Troop Damage & +19% Machine Unit Damage & +14% Army Healing Speed,
+    +20% Troop Damage & +20% Machine Unit Damage & +15% Army Healing Speed,
+    +21% Troop Damage & +21% Machine Unit Damage & +16% Army Healing Speed,
+    +22% Troop Damage & +22% Machine Unit Damage & +17% Army Healing Speed,
+    +23% Troop Damage & +23% Machine Unit Damage & +18% Army Healing Speed,
+    +25% Troop Damage & +25% Machine Unit Damage & +20% Army Healing Speed`,
+    `Formidable,
+    +11% Troop Damage & +11% DPS (Arrow) Damage & +11% Troop Health & +11% Tank (Medium) Health,
+    +12% Troop Damage & +12% DPS (Arrow) Damage & +12% Troop Health & +12% Tank (Medium) Health,
+    +13% Troop Damage & +13% DPS (Arrow) Damage & +13% Troop Health & +13% Tank (Medium) Health,
+    +14% Troop Damage & +14% DPS (Arrow) Damage & +14% Troop Health & +14% Tank (Medium) Health,
+    +15% Troop Damage & +15% DPS (Arrow) Damage & +15% Troop Health & +15% Tank (Medium) Health,
+    +16% Troop Damage & +16% DPS (Arrow) Damage & +16% Troop Health & +16% Tank (Medium) Health,
+    +17% Troop Damage & +17% DPS (Arrow) Damage & +17% Troop Health & +17% Tank (Medium) Health,
+    +18% Troop Damage & +18% DPS (Arrow) Damage & +18% Troop Health & +18% Tank (Medium) Health,
+    +20% Troop Damage & +20% DPS (Arrow) Damage & +20% Troop Health & +20% Tank (Medium) Health`,
+    `Bellicose,
+    +11% Bonus Damage to Structures & +14% DPS (Bolt) Damage & +5% Army Speed & +14% Tank (Heavy) Health,
+    +12% Bonus Damage to Structures & +15% DPS (Bolt) Damage & +5% Army Speed & +15% Tank (Heavy) Health,
+    +13% Bonus Damage to Structures & +16% DPS (Bolt) Damage & +5% Army Speed & +16% Tank (Heavy) Health,
+    +14% Bonus Damage to Structures & +18% DPS (Bolt) Damage & +7% Army Speed & +18% Tank (Heavy) Health,
+    +15% Bonus Damage to Structures & +19% DPS (Bolt) Damage & +7% Army Speed & +19% Tank (Heavy) Health,
+    +16% Bonus Damage to Structures & +20% DPS (Bolt) Damage & +7% Army Speed & +20% Tank (Heavy) Health,
+    +17% Bonus Damage to Structures & +22% DPS (Bolt) Damage & +10% Army Speed & +2% Tank (Heavy) Health,
+    +18% Bonus Damage to Structures & +23% DPS (Bolt) Damage & +10% Army Speed & +23% Tank (Heavy) Health,
+    +20% Bonus Damage to Structures & +25% DPS (Bolt) Damage & +12% Army Speed & +25% Tank (Heavy) Health,`,
+    `Brilliant,
+    +21% Heist Success & +21% Jailbreak &+21% Trading Costs & +21% Trade Payout & Non-stacking Room Boost Effectiveness bonus,
+    +22% Heist Success & +22% Jailbreak &+22% Trading Costs & +22% Trade Payout & Non-stacking Room Boost Effectiveness bonus,
+    +23% Heist Success & +23% Jailbreak &+23% Trading Costs & +23% Trade Payout & Non-stacking Room Boost Effectiveness bonus,
+    +24% Heist Success & +24% Jailbreak &+24% Trading Costs & +24% Trade Payout & Non-stacking Room Boost Effectiveness bonus,
+    +25% Heist Success & +25% Jailbreak &+25% Trading Costs & +25% Trade Payout & Non-stacking Room Boost Effectiveness bonus,
+    +26% Heist Success & +26% Jailbreak &+26% Trading Costs & +26% Trade Payout & Non-stacking Room Boost Effectiveness bonus,
+    +28% Heist Success & +28% Jailbreak &+28% Trading Costs & +28% Trade Payout & Non-stacking Room Boost Effectiveness bonus,
+    +29% Heist Success & +29% Jailbreak &+29% Trading Costs & +29% Trade Payout & Non-stacking Room Boost Effectiveness bonus,
+    +30% Heist Success & +30% Jailbreak &+30% Trading Costs & +30% Trade Payout & Non-stacking Room Boost Effectiveness bonus`,
+    `Shrewd,
+    +21% Trading Costs & +21% Trade Payout,
+    +22% Trading Costs & +22% Trade Payout,
+    +23% Trading Costs & +23% Trade Payout,
+    +24% Trading Costs & +24% Trade Payout,
+    +25% Trading Costs & +25% Trade Payout,
+    +26% Trading Costs & +26% Trade Payout,
+    +27% Trading Costs & +27% Trade Payout,
+    +28% Trading Costs & +28% Trade Payout,
+    +30% Trading Costs & +30% Trade Payout`,
+    `Persuasive,
+    +21% Charm Success & +21% Trading Costs &+11% Trade Payout & +11% Bribe Success,
+    +22% Charm Success & +22% Trading Costs &+12% Trade Payout & +12% Bribe Success,
+    +23% Charm Success & +23% Trading Costs &+13% Trade Payout & +13% Bribe Success,
+    +24% Charm Success & +24% Trading Costs &+14% Trade Payout & +14% Bribe Success,
+    +25% Charm Success & +25% Trading Costs &+15% Trade Payout & +15% Bribe Success,
+    +26% Charm Success & +26% Trading Costs &+16% Trade Payout & +16% Bribe Success,
+    +27% Charm Success & +27% Trading Costs &+17% Trade Payout & +17% Bribe Success,
+    +28% Charm Success & +28% Trading Costs &+18% Trade Payout & +18% Bribe Success,
+    +30% Charm Success & +30% Trading Costs &+20% Trade Payout & +20% Bribe Success`,
+    `Bright,
+    +21% Heist Success & +21% Jailbreak & Non-stacking Room Boost Effectiveness bonus,
+    +22% Heist Success & +22% Jailbreak & Non-stacking Room Boost Effectiveness bonus,
+    +23% Heist Success & +23% Jailbreak & Non-stacking Room Boost Effectiveness bonus,
+    +24% Heist Success & +24% Jailbreak & Non-stacking Room Boost Effectiveness bonus,
+    +25% Heist Success & +25% Jailbreak & Non-stacking Room Boost Effectiveness bonus,
+    +26% Heist Success & +26% Jailbreak & Non-stacking Room Boost Effectiveness bonus,
+    +28% Heist Success & +28% Jailbreak & Non-stacking Room Boost Effectiveness bonus,
+    +29% Heist Success & +29% Jailbreak & Non-stacking Room Boost Effectiveness bonus,
+    +30% Heist Success & +30% Jailbreak & Non-stacking Room Boost Effectiveness bonus`,
+    `Observant,
+    +22% Dungeon Payout,
+    +24% Dungeon Payout,
+    +26% Dungeon Payout,
+    +29% Dungeon Payout,
+    +31% Dungeon Payout,
+    +33% Dungeon Payout,
+    +36% Dungeon Payout,
+    +38% Dungeon Payout,
+    +40% Dungeon Payout`,
+    `Perceptive,
+    +22% Dungeon Payout & 5% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,
+    +23% Dungeon Payout & 7% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,
+    +24% Dungeon Payout & 9% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,
+    +25% Dungeon Payout & 11% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,
+    +26% Dungeon Payout & 13% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,
+    +27% Dungeon Payout & 15% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,
+    +28% Dungeon Payout & 17% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,
+    +29% Dungeon Payout & 19% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,
+    +30% Dungeon Payout & 20% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent`,
+    `Intrepid,
+    +21% Explore Recovery (Small Dungeon) & +21% Explore Recovery (Med Dungeon) &+21% Explore Recovery (Large Dungeon) & +21% Travel Speed (Dungeon),
+    +22% Explore Recovery (Small Dungeon) & +22% Explore Recovery (Med Dungeon) &+22% Explore Recovery (Large Dungeon) & +22% Travel Speed (Dungeon),
+    +23% Explore Recovery (Small Dungeon) & +23% Explore Recovery (Med Dungeon) &+23% Explore Recovery (Large Dungeon) & +23% Travel Speed (Dungeon),
+    +24% Explore Recovery (Small Dungeon) & +24% Explore Recovery (Med Dungeon) &+24% Explore Recovery (Large Dungeon) & +24% Travel Speed (Dungeon),
+    +25% Explore Recovery (Small Dungeon) & +25% Explore Recovery (Med Dungeon) &+25% Explore Recovery (Large Dungeon) & +25% Travel Speed (Dungeon),
+    +26% Explore Recovery (Small Dungeon) & +26% Explore Recovery (Med Dungeon) &+26% Explore Recovery (Large Dungeon) & +26% Travel Speed (Dungeon),
+    +27% Explore Recovery (Small Dungeon) & +27% Explore Recovery (Med Dungeon) &+27% Explore Recovery (Large Dungeon) & +27% Travel Speed (Dungeon),
+    +28% Explore Recovery (Small Dungeon) & +28% Explore Recovery (Med Dungeon) &+28% Explore Recovery (Large Dungeon) & +28% Travel Speed (Dungeon),
+    +30% Explore Recovery (Small Dungeon) & +30% Explore Recovery (Med Dungeon) &+30% Explore Recovery (Large Dungeon) & +30% Travel Speed (Dungeon)`,
+    `Thrillseeking,
+    +21% Travel Speed (Dungeon) & +21% Explore Recovery & 2% Dungeon Payout,
+    +22% Travel Speed (Dungeon) & +22% Explore Recovery & 4% Dungeon Payout,
+    +23% Travel Speed (Dungeon) & +23% Explore Recovery & 6% Dungeon Payout,
+    +24% Travel Speed (Dungeon) & +24% Explore Recovery & 8% Dungeon Payout,
+    +25% Travel Speed (Dungeon) & +25% Explore Recovery & 10% Dungeon Payout,
+    +26% Travel Speed (Dungeon) & +26% Explore Recovery & 12% Dungeon Payout,
+    +27% Travel Speed (Dungeon) & +27% Explore Recovery & 14% Dungeon Payout,
+    +28% Travel Speed (Dungeon) & +28% Explore Recovery & 16% Dungeon Payout,
+    +30% Travel Speed (Dungeon) & +30% Explore Recovery & 20% Dungeon Payout`,
+    `Lightfooted,
+    +21% Travel Speed (Dungeon) & +21% Dungeon Speed & +5% Explore Recovery & +5% Dungeon Payout,
+    +22% Travel Speed (Dungeon) & +22% Dungeon Speed & +6% Explore Recovery & +6% Dungeon Payout,
+    +23% Travel Speed (Dungeon) & +23% Dungeon Speed & +7% Explore Recovery & +7% Dungeon Payout,
+    +24% Travel Speed (Dungeon) & +24% Dungeon Speed & +8% Explore Recovery & +8% Dungeon Payout,
+    +25% Travel Speed (Dungeon) & +25% Dungeon Speed & +9% Explore Recovery & +9% Dungeon Payout,
+    +26% Travel Speed (Dungeon) & +26% Dungeon Speed & +10% Explore Recovery & +10% Dungeon Payout,
+    +27% Travel Speed (Dungeon) & +27% Dungeon Speed & +11% Explore Recovery & +11% Dungeon Payout,
+    +28% Travel Speed (Dungeon) & +28% Dungeon Speed & +13% Explore Recovery & +13% Dungeon Payout,
+    +30% Travel Speed (Dungeon) & +30% Dungeon Speed & +15% Explore Recovery & +15% Dungeon Payout`,
+    `Meticulous (Metal),
+    +11% Mining Rate (Metal) & +11% Load Protection (Metal) &+11% Mine Defense (Metal)& +10% Mining Rate (Special),
+    +12% Mining Rate (Metal) & +12% Load Protection (Metal) &+12% Mine Defense (Metal)& +10% Mining Rate (Special),
+    +13% Mining Rate (Metal) & +13% Load Protection (Metal) &+13% Mine Defense (Metal)& +10% Mining Rate (Special),
+    +14% Mining Rate (Metal) & +14% Load Protection (Metal) &+14% Mine Defense (Metal)& +10% Mining Rate (Special),
+    +15% Mining Rate (Metal) & +15% Load Protection (Metal) &+15% Mine Defense (Metal)& +10% Mining Rate (Special),
+    +16% Mining Rate (Metal) & +16% Load Protection (Metal) &+16% Mine Defense (Metal)& +10% Mining Rate (Special),
+    +18% Mining Rate (Metal) & +18% Load Protection (Metal) &+18% Mine Defense (Metal)& +10% Mining Rate (Special),
+    +19% Mining Rate (Metal) & +19% Load Protection (Metal) &+19% Mine Defense (Metal)& +10% Mining Rate (Special),
+    +20% Mining Rate (Metal) & +20% Load Protection (Metal) &+20% Mine Defense (Metal)& +10% Mining Rate (Special)`,
+    `Meticulous (Mineral),
+    +11% Mining Rate (Mineral) & +11% Load Protection (Mineral) &+11% Mine Defense (Mineral)& +10% Mining Rate (Special),
+    +12% Mining Rate (Mineral) & +12% Load Protection (Mineral) &+12% Mine Defense (Mineral)& +10% Mining Rate (Special),
+    +13% Mining Rate (Mineral) & +13% Load Protection (Mineral) &+13% Mine Defense (Mineral)& +10% Mining Rate (Special),
+    +14% Mining Rate (Mineral) & +14% Load Protection (Mineral) &+14% Mine Defense (Mineral)& +10% Mining Rate (Special),
+    +15% Mining Rate (Mineral) & +15% Load Protection (Mineral) &+15% Mine Defense (Mineral)& +10% Mining Rate (Special),
+    +16% Mining Rate (Mineral) & +16% Load Protection (Mineral) &+16% Mine Defense (Mineral)& +10% Mining Rate (Special),
+    +18% Mining Rate (Mineral) & +18% Load Protection (Mineral) &+18% Mine Defense (Mineral)& +10% Mining Rate (Special),
+    +19% Mining Rate (Mineral) & +19% Load Protection (Mineral) &+19% Mine Defense (Mineral)& +10% Mining Rate (Special),
+    +20% Mining Rate (Mineral) & +20% Load Protection (Mineral) &+20% Mine Defense (Mineral)& +10% Mining Rate (Special)`,
+    `Meticulous (Gem),
+    +11% Mining Rate (Gem) & +11% Load Protection (Gem) &+11% Mine Defense (Gem)& +10% Mining Rate (Special),
+    +12% Mining Rate (Gem) & +12% Load Protection (Gem) &+12% Mine Defense (Gem)& +10% Mining Rate (Special),
+    +13% Mining Rate (Gem) & +13% Load Protection (Gem) &+13% Mine Defense (Gem)& +10% Mining Rate (Special),
+    +14% Mining Rate (Gem) & +14% Load Protection (Gem) &+14% Mine Defense (Gem)& +10% Mining Rate (Special),
+    +15% Mining Rate (Gem) & +15% Load Protection (Gem) &+15% Mine Defense (Gem)& +10% Mining Rate (Special),
+    +16% Mining Rate (Gem) & +16% Load Protection (Gem) &+16% Mine Defense (Gem)& +10% Mining Rate (Special),
+    +18% Mining Rate (Gem) & +18% Load Protection (Gem) &+18% Mine Defense (Gem)& +10% Mining Rate (Special),
+    +19% Mining Rate (Gem) & +19% Load Protection (Gem) &+19% Mine Defense (Gem)& +10% Mining Rate (Special),
+    +20% Mining Rate (Gem) & +20% Load Protection (Gem) &+20% Mine Defense (Gem)& +10% Mining Rate (Special)`,
+    `Exacting,
+    +11% Mining Rate & +11% Load Protection & +11% Mining Rate (Hoards) & +11% Mining Rate (Rich),
+    +12% Mining Rate & +12% Load Protection & +12% Mining Rate (Hoards) & +12% Mining Rate (Rich),
+    +13% Mining Rate & +13% Load Protection & +13% Mining Rate (Hoards) & +13% Mining Rate (Rich),
+    +14% Mining Rate & +14% Load Protection & +14% Mining Rate (Hoards) & +14% Mining Rate (Rich),
+    +15% Mining Rate & +15% Load Protection & +15% Mining Rate (Hoards) & +15% Mining Rate (Rich),
+    +16% Mining Rate & +16% Load Protection & +16% Mining Rate (Hoards) & +16% Mining Rate (Rich),
+    +17% Mining Rate & +17% Load Protection & +17% Mining Rate (Hoards) & +17% Mining Rate (Rich),
+    +18% Mining Rate & +18% Load Protection & +18% Mining Rate (Hoards) & +18% Mining Rate (Rich),
+    +20% Mining Rate & +20% Load Protection & +20% Mining Rate (Hoards) & +20% Mining Rate (Rich)`,
+    `Excavator (Gem),
+    +11% Mining Load Capacity & +11% Mining Rate (Gem) & +13% Mining Rate (Hoards) & +11% Mining Rate (Rich Gem) & +5% Mine Reset Chance,
+    +12% Mining Load Capacity & +12% Mining Rate (Gem) & +16% Mining Rate (Hoards) & +12% Mining Rate (Rich Gem) & +5% Mine Reset Chance,
+    +13% Mining Load Capacity & +13% Mining Rate (Gem) & +19% Mining Rate (Hoards) & +13% Mining Rate (Rich Gem) & +5% Mine Reset Chance,
+    +14% Mining Load Capacity & +14% Mining Rate (Gem) & +22% Mining Rate (Hoards) & +14% Mining Rate (Rich Gem) & +5% Mine Reset Chance,
+    +15% Mining Load Capacity & +15% Mining Rate (Gem) & +25% Mining Rate (Hoards) & +15% Mining Rate (Rich Gem) & +5% Mine Reset Chance,
+    +16% Mining Load Capacity & +16% Mining Rate (Gem) & +28% Mining Rate (Hoards) & +16% Mining Rate (Rich Gem) & +5% Mine Reset Chance,
+    +18% Mining Load Capacity & +18% Mining Rate (Gem) & +32% Mining Rate (Hoards) & +18% Mining Rate (Rich Gem) & +5% Mine Reset Chance,
+    +19% Mining Load Capacity & +19% Mining Rate (Gem) & +36% Mining Rate (Hoards) & +19% Mining Rate (Rich Gem) & +5% Mine Reset Chance,
+    +20% Mining Load Capacity & +20% Mining Rate (Gem) & +40% Mining Rate (Hoards) & +20% Mining Rate (Rich Gem) & +5% Mine Reset Chance`,
+    `Excavator (Metal),
+    +11% Mining Load Capacity & +11% Mining Rate (Metal) & +13% Mining Rate (Hoards) & +11% Mining Rate (Rich Metal) & +5% Mine Reset Chance,
+    +12% Mining Load Capacity & +12% Mining Rate (Metal) & +16% Mining Rate (Hoards) & +12% Mining Rate (Rich Metal) & +5% Mine Reset Chance,
+    +13% Mining Load Capacity & +13% Mining Rate (Metal) & +19% Mining Rate (Hoards) & +13% Mining Rate (Rich Metal) & +5% Mine Reset Chance,
+    +14% Mining Load Capacity & +14% Mining Rate (Metal) & +22% Mining Rate (Hoards) & +14% Mining Rate (Rich Metal) & +5% Mine Reset Chance,
+    +15% Mining Load Capacity & +15% Mining Rate (Metal) & +25% Mining Rate (Hoards) & +15% Mining Rate (Rich Metal) & +5% Mine Reset Chance,
+    +16% Mining Load Capacity & +16% Mining Rate (Metal) & +28% Mining Rate (Hoards) & +16% Mining Rate (Rich Metal) & +5% Mine Reset Chance,
+    +18% Mining Load Capacity & +18% Mining Rate (Metal) & +32% Mining Rate (Hoards) & +18% Mining Rate (Rich Metal) & +5% Mine Reset Chance,
+    +19% Mining Load Capacity & +19% Mining Rate (Metal) & +36% Mining Rate (Hoards) & +19% Mining Rate (Rich Metal) & +5% Mine Reset Chance,
+    +20% Mining Load Capacity & +20% Mining Rate (Metal) & +40% Mining Rate (Hoards) & +20% Mining Rate (Rich Metal) & +5% Mine Reset Chance`,
+    `Excavator (Mineral),
+    +11% Mining Load Capacity & +11% Mining Rate (Mineral) & +13% Mining Rate (Hoards) & +11% Mining Rate (Rich Mineral) & +5% Mine Reset Chance,
+    +12% Mining Load Capacity & +12% Mining Rate (Mineral) & +16% Mining Rate (Hoards) & +12% Mining Rate (Rich Mineral) & +5% Mine Reset Chance,
+    +13% Mining Load Capacity & +13% Mining Rate (Mineral) & +19% Mining Rate (Hoards) & +13% Mining Rate (Rich Mineral) & +5% Mine Reset Chance,
+    +14% Mining Load Capacity & +14% Mining Rate (Mineral) & +22% Mining Rate (Hoards) & +14% Mining Rate (Rich Mineral) & +5% Mine Reset Chance,
+    +15% Mining Load Capacity & +15% Mining Rate (Mineral) & +25% Mining Rate (Hoards) & +15% Mining Rate (Rich Mineral) & +5% Mine Reset Chance,
+    +16% Mining Load Capacity & +16% Mining Rate (Mineral) & +28% Mining Rate (Hoards) & +16% Mining Rate (Rich Mineral) & +5% Mine Reset Chance,
+    +18% Mining Load Capacity & +18% Mining Rate (Mineral) & +32% Mining Rate (Hoards) & +18% Mining Rate (Rich Mineral) & +5% Mine Reset Chance,
+    +19% Mining Load Capacity & +19% Mining Rate (Mineral) & +36% Mining Rate (Hoards) & +19% Mining Rate (Rich Mineral) & +5% Mine Reset Chance,
+    +20% Mining Load Capacity & +20% Mining Rate (Mineral) & +40% Mining Rate (Hoards) & +20% Mining Rate (Rich Mineral) & +5% Mine Reset Chance`,
+    `Astute,
+    +12% Trade Payout & +12% Dungeon Payout &+12% Trading Speed & +12% Dungeon Speed,
+    +14% Trade Payout & +14% Dungeon Payout &+14% Trading Speed & +14% Dungeon Speed,
+    +16% Trade Payout & +16% Dungeon Payout &+16% Trading Speed & +16% Dungeon Speed,
+    +18% Trade Payout & +18% Dungeon Payout &+18% Trading Speed & +18% Dungeon Speed,
+    +20% Trade Payout & +20% Dungeon Payout &+20% Trading Speed & +20% Dungeon Speed,
+    +22% Trade Payout & +22% Dungeon Payout &+22% Trading Speed & +22% Dungeon Speed,
+    +24% Trade Payout & +24% Dungeon Payout &+24% Trading Speed & +24% Dungeon Speed,
+    +27% Trade Payout & +27% Dungeon Payout &+27% Trading Speed & +27% Dungeon Speed,
+    +30% Trade Payout & +30% Dungeon Payout &+30% Trading Speed & +30% Dungeon Speed`
+]
+
+// Run on the Wiki Traits Page Console
+function scrapeWiki() {
+    var csv_data = [];
+    // Get each row data
+    var rows = document.getElementsByTagName('tr');
+    for (var i = 0; i < rows.length; i++) {
+
+        // Get each column data
+        var cols = rows[i].querySelectorAll('td,th');
+
+        // Stores each csv row data
+        var csvrow = [];
+        for (var j = 0; j < cols.length; j++) {
+
+            // Get the text data of each cell of
+            // a row and push it to csvrow
+            csvrow.push(cols[j].innerText.trim().replaceAll(',', ' &').replaceAll('\n', ''));
+        }
+
+        // Combine each column value with comma
+        csv_data.push(csvrow.join(","));
+    }
+}
+
+function printStatesList() {
+    var csv = "";
+    $('.stateRegion').each((key, element) => {
+        var row = "";
+        console.log(element);
+        row += element.dataset.id + ", ";
+        row += element.classList.toString().split(' ').join(", ");
+        csv += row + "\n";
+    });
+    console.log(csv);
+}
+
+var wanderingMerchant = [
+    [
+        "Trade Name,Type,Base Payout*,Base Cost**,Trade Merits**,CollapseBase Trade Time***",
+        "Small Protected Wood Trade,Wood,2 &574 Protected Wood,2 &463,18,30 Minutes",
+        "Med. Protected Wood Trade,Wood,5 &966 Protected Wood,5 &708,39,1 Hour",
+        "Large Protected Wood Trade,Wood,13 &826 Protected Wood,13 &229,83,2 Hours",
+        "Small Protected Stone Trade,Stone,95 &522 Protected Stone,91 &354,18,30 Minutes",
+        "Med. Protected Stone Trade,Stone,223 &549 Protected Stone,213 &796,39,1 Hour",
+        "Large Protected Stone Trade,Stone,523 &173 Protected Stone,500 &346,83,2 Hours",
+        "Small Protected Food Trade,Food,12 &865 Protected Food,12 &310,18,30 Minutes",
+        "Med. Protected Food Trade,Food,29 &815 Protected Food,28 &529,39,1 Hour",
+        "Large Protected Food Trade,Food,69 &100 Protected Food,66 &119,83,2 Hours",
+        "Small Protected Silver Trade,Silver,2 &574 Protected Silver,2 &463,18,30 Minutes",
+        "Med. Protected Silver Trade,Silver,5 &966 Protected Silver,5 &708,39,1 Hour",
+        "Large Protected Silver Trade,Silver,13 &826 Protected Silver,13 &229,83,2 Hours",
+    ],
+    [
+        "Trade Name,Type,Base Payout*,Base Cost**,Trade Merits**,CollapseBase Trade Time***",
+        "Small Uncommon Bronze Trade,Metal,10,434,166,15 Minutes",
+        "Med. Uncommon Bronze Trade,Metal,19,764,278,30 Minutes",
+        "Large Uncommon Bronze Trade,Metal,44,1 &756,596,1 Hour",
+        "Small Uncommon Iron Trade,Metal,10,1 &548,196,15 Minutes",
+        "Med. Uncommon Iron Trade,Metal,32,4 &788,419,30 Minutes",
+        "Large Uncommon Iron Trade,Metal,100,14 &814,897,1 Hour",
+        "Small Uncommon Steel Trade,Metal,10,188,203,15 Minutes",
+        "Med. Uncommon Steel Trade,Metal,24,436,435,30 Minutes",
+        "Large Uncommon Steel Trade,Metal,56,1 &010,931,1 Hour",
+        "Small Uncommon Salt Trade,Mineral,11,434,166,15 Minutes",
+        "Med. Uncommon Salt Trade,Mineral,20,764,278,30 Minutes",
+        "Large Uncommon Salt Trade,Mineral,45,1 &756,596,1 Hour",
+        "Small Uncommon Sulfur Trade,Mineral,11,1 &548,196,15 Minutes",
+        "Med. Uncommon Sulfur Trade,Mineral,33,4 &788,419,30 Minutes",
+        "Large Uncommon Sulfur Trade,Mineral,101,14 &814,897,1 Hour",
+        "Small Uncommon Mercury Trade,Mineral,11,188,203,15 Minutes",
+        "Med. Uncommon Mercury Trade,Mineral,25,436,435,30 Minutes",
+        "Large Uncommon Mercury Trade,Mineral,57,1 &010,931,1 Hour",
+        "Small Uncommon Ruby Trade,Gem,11,434,166,15 Minutes",
+        "Med. Uncommon Ruby Trade,Gem,20,764,278,30 Minutes",
+        "Large Uncommon Ruby Trade,Gem,45,1 &756,596,1 Hour",
+        "Small Uncommon Emerald Trade,Gem,11,1 &548,196,15 Minutes",
+        "Med. Uncommon Emerald Trade,Gem,33,4 &788,419,30 Minutes",
+        "Large Uncommon Emerald Trade,Gem,101,14 &814,897,1 Hour",
+        "Small Uncommon Sapphire Trade,Gem,11,188,203,15 Minutes",
+        "Med. Uncommon Sapphire Trade,Gem,25,436,435,30 Minutes",
+        "Large Uncommon Sapphire Trade,Gem,57,1 &010,931,1 Hour",
+    ],
+    [
+        "Trade Name,Type,Base Payout*,Base Cost**,Trade Merits**,CollapseBase Trade Time***",
+        "Small Rare Bronze Trade,Metal,10,650,6 &473,15 Minutes",
+        "Med. Rare Bronze Trade,Metal,17,1 &059,10 &111,30 Minutes",
+        "Large Rare Bronze Trade,Metal,28,1 &723,15 &793,1 Hour",
+        "Small Rare Iron Trade,Metal,10,2 &614,7 &497,15 Minutes",
+        "Med. Rare Iron Trade,Metal,19,5 &060,11 &710,30 Minutes",
+        "Large Rare Iron Trade,Metal,38,9 &797,18 &291,1 Hour",
+        "Small Rare Steel Trade,Metal,10,287,3 &739,15 Minutes",
+        "Med. Rare Steel Trade,Metal,17,469,5 &840,30 Minutes",
+        "Large Rare Steel Trade,Metal,28,767,9 &122,1 Hour",
+        "Small Rare Salt Trade,Mineral,11,650,6 &473,15 Minutes",
+        "Med. Rare Salt Trade,Mineral,18,1 &059,10 &111,30 Minutes",
+        "Large Rare Salt Trade,Mineral,29,1 &723,15 &793,1 Hour",
+        "Small Rare Sulfur Trade,Mineral,11,2 &614,7 &497,15 Minutes",
+        "Med. Rare Sulfur Trade,Mineral,20,5 &060,11 &710,30 Minutes",
+        "Large Rare Sulfur Trade,Mineral,39,9 &797,18 &291,1 Hour",
+        "Small Rare Mercury Trade,Mineral,11,287,3 &739,15 Minutes",
+        "Med. Rare Mercury Trade,Mineral,18,469,5 &840,30 Minutes",
+        "Large Rare Mercury Trade,Mineral,29,767,9 &122,1 Hour",
+        "Small Rare Ruby Trade,Gem,11,650,6 &473,15 Minutes",
+        "Med. Rare Ruby Trade,Gem,18,1 &059,10 &111,30 Minutes",
+        "Large Rare Ruby Trade,Gem,29,1 &723,15 &793,1 Hour",
+        "Small Rare Emerald Trade,Gem,11,2 &614,7 &497,15 Minutes",
+        "Med. Rare Emerald Trade,Gem,20,5 &060,11 &710,30 Minutes",
+        "Large Rare Emerald Trade,Gem,39,9 &797,18 &291,1 Hour",
+        "Small Rare Sapphire Trade,Gem,11,287,3 &739,15 Minutes",
+        "Med. Rare Sapphire Trade,Gem,18,469,5 &840,30 Minutes",
+        "Large Rare Sapphire Trade,Gem,29,767,9 &122,1 Hour"
+    ]
+]
+
+var names = ["Aaran", "Aaren", "Aarez", "Aarman", "Aaron", "Aaron-James", "Aarron", "Aaryan", "Aaryn", "Aayan", "Aazaan", "Abaan", "Abbas", "Abdallah", "Abdalroof", "Abdihakim", "Abdirahman", "Abdisalam", "Abdul", "Abdul-Aziz", "Abdulbasir", "Abdulkadir", "Abdulkarem", "Abdulkhader", "Abdullah", "Abdul-Majeed", "Abdulmalik", "Abdul-Rehman", "Abdur", "Abdurraheem", "Abdur-Rahman", "Abdur-Rehmaan", "Abel", "Abhinav", "Abhisumant", "Abid", "Abir", "Abraham", "Abu", "Abubakar", "Ace", "Adain", "Adam", "Adam-James", "Addison", "Addisson", "Adegbola", "Adegbolahan", "Aden", "Adenn", "Adie", "Adil", "Aditya", "Adnan", "Adrian", "Adrien", "Aedan", "Aedin", "Aedyn", "Aeron", "Afonso", "Ahmad", "Ahmed", "Ahmed-Aziz", "Ahoua", "Ahtasham", "Aiadan", "Aidan", "Aiden", "Aiden-Jack", "Aiden-Vee", "Aidian", "Aidy", "Ailin", "Aiman", "Ainsley", "Ainslie", "Airen", "Airidas", "Airlie", "AJ", "Ajay", "A-Jay", "Ajayraj", "Akan", "Akram", "Al", "Ala", "Alan", "Alanas", "Alasdair", "Alastair", "Alber", "Albert", "Albie", "Aldred", "Alec", "Aled", "Aleem", "Aleksandar", "Aleksander", "Aleksandr", "Aleksandrs", "Alekzander", "Alessandro", "Alessio", "Alex", "Alexander", "Alexei", "Alexx", "Alexzander", "Alf", "Alfee", "Alfie", "Alfred", "Alfy", "Alhaji", "Al-Hassan", "Ali", "Aliekber", "Alieu", "Alihaider", "Alisdair", "Alishan", "Alistair", "Alistar", "Alister", "Aliyaan", "Allan", "Allan-Laiton", "Allen", "Allesandro", "Allister", "Ally", "Alphonse", "Altyiab", "Alum", "Alvern", "Alvin", "Alyas", "Amaan", "Aman", "Amani", "Ambanimoh", "Ameer", "Amgad", "Ami", "Amin", "Amir", "Ammaar", "Ammar", "Ammer", "Amolpreet", "Amos", "Amrinder", "Amrit", "Amro", "Anay", "Andrea", "Andreas", "Andrei", "Andrejs", "Andrew", "Andy", "Anees", "Anesu", "Angel", "Angelo", "Angus", "Anir", "Anis", "Anish", "Anmolpreet", "Annan", "Anndra", "Anselm", "Anthony", "Anthony-John", "Antoine", "Anton", "Antoni", "Antonio", "Antony", "Antonyo", "Anubhav", "Aodhan", "Aon", "Aonghus", "Apisai", "Arafat", "Aran", "Arandeep", "Arann", "Aray", "Arayan", "Archibald", "Archie", "Arda", "Ardal", "Ardeshir", "Areeb", "Areez", "Aref", "Arfin", "Argyle", "Argyll", "Ari", "Aria", "Arian", "Arihant", "Aristomenis", "Aristotelis", "Arjuna", "Arlo", "Armaan", "Arman", "Armen", "Arnab", "Arnav", "Arnold", "Aron", "Aronas", "Arran", "Arrham", "Arron", "Arryn", "Arsalan", "Artem", "Arthur", "Artur", "Arturo", "Arun", "Arunas", "Arved", "Arya", "Aryan", "Aryankhan", "Aryian", "Aryn", "Asa", "Asfhan", "Ash", "Ashlee-jay", "Ashley", "Ashton", "Ashton-Lloyd", "Ashtyn", "Ashwin", "Asif", "Asim", "Aslam", "Asrar", "Ata", "Atal", "Atapattu", "Ateeq", "Athol", "Athon", "Athos-Carlos", "Atli", "Atom", "Attila", "Aulay", "Aun", "Austen", "Austin", "Avani", "Averon", "Avi", "Avinash", "Avraham", "Awais", "Awwal", "Axel", "Ayaan", "Ayan", "Aydan", "Ayden", "Aydin", "Aydon", "Ayman", "Ayomide", "Ayren", "Ayrton", "Aytug", "Ayub", "Ayyub", "Azaan", "Azedine", "Azeem", "Azim", "Aziz", "Azlan", "Azzam", "Azzedine", "Babatunmise", "Babur", "Bader", "Badr", "Badsha", "Bailee", "Bailey", "Bailie", "Bailley", "Baillie", "Baley", "Balian", "Banan", "Barath", "Barkley", "Barney", "Baron", "Barrie", "Barry", "Bartlomiej", "Bartosz", "Basher", "Basile", "Baxter", "Baye", "Bayley", "Beau", "Beinn", "Bekim", "Believe", "Ben", "Bendeguz", "Benedict", "Benjamin", "Benjamyn", "Benji", "Benn", "Bennett", "Benny", "Benoit", "Bentley", "Berkay", "Bernard", "Bertie", "Bevin", "Bezalel", "Bhaaldeen", "Bharath", "Bilal", "Bill", "Billy", "Binod", "Bjorn", "Blaike", "Blaine", "Blair", "Blaire", "Blake", "Blazej", "Blazey", "Blessing", "Blue", "Blyth", "Bo", "Boab", "Bob", "Bobby", "Bobby-Lee", "Bodhan", "Boedyn", "Bogdan", "Bohbi", "Bony", "Bowen", "Bowie", "Boyd", "Bracken", "Brad", "Bradan", "Braden", "Bradley", "Bradlie", "Bradly", "Brady", "Bradyn", "Braeden", "Braiden", "Brajan", "Brandan", "Branden", "Brandon", "Brandonlee", "Brandon-Lee", "Brandyn", "Brannan", "Brayden", "Braydon", "Braydyn", "Breandan", "Brehme", "Brendan", "Brendon", "Brendyn", "Breogan", "Bret", "Brett", "Briaddon", "Brian", "Brodi", "Brodie", "Brody", "Brogan", "Broghan", "Brooke", "Brooklin", "Brooklyn", "Bruce", "Bruin", "Bruno", "Brunon", "Bryan", "Bryce", "Bryden", "Brydon", "Brydon-Craig", "Bryn", "Brynmor", "Bryson", "Buddy", "Bully", "Burak", "Burhan", "Butali", "Butchi", "Byron", "Cabhan", "Cadan", "Cade", "Caden", "Cadon", "Cadyn", "Caedan", "Caedyn", "Cael", "Caelan", "Caelen", "Caethan", "Cahl", "Cahlum", "Cai", "Caidan", "Caiden", "Caiden-Paul", "Caidyn", "Caie", "Cailaen", "Cailean", "Caileb-John", "Cailin", "Cain", "Caine", "Cairn", "Cal", "Calan", "Calder", "Cale", "Calean", "Caleb", "Calen", "Caley", "Calib", "Calin", "Callahan", "Callan", "Callan-Adam", "Calley", "Callie", "Callin", "Callum", "Callun", "Callyn", "Calum", "Calum-James", "Calvin", "Cambell", "Camerin", "Cameron", "Campbel", "Campbell", "Camron", "Caolain", "Caolan", "Carl", "Carlo", "Carlos", "Carrich", "Carrick", "Carson", "Carter", "Carwyn", "Casey", "Casper", "Cassy", "Cathal", "Cator", "Cavan", "Cayden", "Cayden-Robert", "Cayden-Tiamo", "Ceejay", "Ceilan", "Ceiran", "Ceirin", "Ceiron", "Cejay", "Celik", "Cephas", "Cesar", "Cesare", "Chad", "Chaitanya", "Chang-Ha", "Charles", "Charley", "Charlie", "Charly", "Chase", "Che", "Chester", "Chevy", "Chi", "Chibudom", "Chidera", "Chimsom", "Chin", "Chintu", "Chiqal", "Chiron", "Chris", "Chris-Daniel", "Chrismedi", "Christian", "Christie", "Christoph", "Christopher", "Christopher-Lee", "Christy", "Chu", "Chukwuemeka", "Cian", "Ciann", "Ciar", "Ciaran", "Ciarian", "Cieran", "Cillian", "Cillin", "Cinar", "CJ", "C-Jay", "Clark", "Clarke", "Clayton", "Clement", "Clifford", "Clyde", "Cobain", "Coban", "Coben", "Cobi", "Cobie", "Coby", "Codey", "Codi", "Codie", "Cody", "Cody-Lee", "Coel", "Cohan", "Cohen", "Colby", "Cole", "Colin", "Coll", "Colm", "Colt", "Colton", "Colum", "Colvin", "Comghan", "Conal", "Conall", "Conan", "Conar", "Conghaile", "Conlan", "Conley", "Conli", "Conlin", "Conlly", "Conlon", "Conlyn", "Connal", "Connall", "Connan", "Connar", "Connel", "Connell", "Conner", "Connolly", "Connor", "Connor-David", "Conor", "Conrad", "Cooper", "Copeland", "Coray", "Corben", "Corbin", "Corey", "Corey-James", "Corey-Jay", "Cori", "Corie", "Corin", "Cormac", "Cormack", "Cormak", "Corran", "Corrie", "Cory", "Cosmo", "Coupar", "Craig", "Craig-James", "Crawford", "Creag", "Crispin", "Cristian", "Crombie", "Cruiz", "Cruz", "Cuillin", "Cullen", "Cullin", "Curtis", "Cyrus", "Daanyaal", "Daegan", "Daegyu", "Dafydd", "Dagon", "Dailey", "Daimhin", "Daithi", "Dakota", "Daksh", "Dale", "Dalong", "Dalton", "Damian", "Damien", "Damon", "Dan", "Danar", "Dane", "Danial", "Daniel", "Daniele", "Daniel-James", "Daniels", "Daniil", "Danish", "Daniyal", "Danniel", "Danny", "Dante", "Danyal", "Danyil", "Danys", "Daood", "Dara", "Darach", "Daragh", "Darcy", "D'arcy", "Dareh", "Daren", "Darien", "Darius", "Darl", "Darn", "Darrach", "Darragh", "Darrel", "Darrell", "Darren", "Darrie", "Darrius", "Darroch", "Darryl", "Darryn", "Darwyn", "Daryl", "Daryn", "Daud", "Daumantas", "Davi", "David", "David-Jay", "David-Lee", "Davie", "Davis", "Davy", "Dawid", "Dawson", "Dawud", "Dayem", "Daymian", "Deacon", "Deagan", "Dean", "Deano", "Decklan", "Declain", "Declan", "Declyan", "Declyn", "Dedeniseoluwa", "Deecan", "Deegan", "Deelan", "Deklain-Jaimes", "Del", "Demetrius", "Denis", "Deniss", "Dennan", "Dennin", "Dennis", "Denny", "Dennys", "Denon", "Denton", "Denver", "Denzel", "Deon", "Derek", "Derick", "Derin", "Dermot", "Derren", "Derrie", "Derrin", "Derron", "Derry", "Derryn", "Deryn", "Deshawn", "Desmond", "Dev", "Devan", "Devin", "Devlin", "Devlyn", "Devon", "Devrin", "Devyn", "Dex", "Dexter", "Dhani", "Dharam", "Dhavid", "Dhyia", "Diarmaid", "Diarmid", "Diarmuid", "Didier", "Diego", "Diesel", "Diesil", "Digby", "Dilan", "Dilano", "Dillan", "Dillon", "Dilraj", "Dimitri", "Dinaras", "Dion", "Dissanayake", "Dmitri", "Doire", "Dolan", "Domanic", "Domenico", "Domhnall", "Dominic", "Dominick", "Dominik", "Donald", "Donnacha", "Donnie", "Dorian", "Dougal", "Douglas", "Dougray", "Drakeo", "Dre", "Dregan", "Drew", "Dugald", "Duncan", "Duriel", "Dustin", "Dylan", "Dylan-Jack", "Dylan-James", "Dylan-John", "Dylan-Patrick", "Dylin", "Dyllan", "Dyllan-James", "Dyllon", "Eadie", "Eagann", "Eamon", "Eamonn", "Eason", "Eassan", "Easton", "Ebow", "Ed", "Eddie", "Eden", "Ediomi", "Edison", "Eduardo", "Eduards", "Edward", "Edwin", "Edwyn", "Eesa", "Efan", "Efe", "Ege", "Ehsan", "Ehsen", "Eiddon", "Eidhan", "Eihli", "Eimantas", "Eisa", "Eli", "Elias", "Elijah", "Eliot", "Elisau", "Eljay", "Eljon", "Elliot", "Elliott", "Ellis", "Ellisandro", "Elshan", "Elvin", "Elyan", "Emanuel", "Emerson", "Emil", "Emile", "Emir", "Emlyn", "Emmanuel", "Emmet", "Eng", "Eniola", "Enis", "Ennis", "Enrico", "Enrique", "Enzo", "Eoghain", "Eoghan", "Eoin", "Eonan", "Erdehan", "Eren", "Erencem", "Eric", "Ericlee", "Erik", "Eriz", "Ernie-Jacks", "Eroni", "Eryk", "Eshan", "Essa", "Esteban", "Ethan", "Etienne", "Etinosa", "Euan", "Eugene", "Evan", "Evann", "Ewan", "Ewen", "Ewing", "Exodi", "Ezekiel", "Ezra", "Fabian", "Fahad", "Faheem", "Faisal", "Faizaan", "Famara", "Fares", "Farhaan", "Farhan", "Farren", "Farzad", "Fauzaan", "Favour", "Fawaz", "Fawkes", "Faysal", "Fearghus", "Feden", "Felix", "Fergal", "Fergie", "Fergus", "Ferre", "Fezaan", "Fiachra", "Fikret", "Filip", "Filippo", "Finan", "Findlay", "Findlay-James", "Findlie", "Finlay", "Finley", "Finn", "Finnan", "Finnean", "Finnen", "Finnlay", "Finnley", "Fintan", "Fionn", "Firaaz", "Fletcher", "Flint", "Florin", "Flyn", "Flynn", "Fodeba", "Folarinwa", "Forbes", "Forgan", "Forrest", "Fox", "Francesco", "Francis", "Francisco", "Franciszek", "Franco", "Frank", "Frankie", "Franklin", "Franko", "Fraser", "Frazer", "Fred", "Freddie", "Frederick", "Fruin", "Fyfe", "Fyn", "Fynlay", "Fynn", "Gabriel", "Gallagher", "Gareth", "Garren", "Garrett", "Garry", "Gary", "Gavin", "Gavin-Lee", "Gene", "Geoff", "Geoffrey", "Geomer", "Geordan", "Geordie", "George", "Georgia", "Georgy", "Gerard", "Ghyll", "Giacomo", "Gian", "Giancarlo", "Gianluca", "Gianmarco", "Gideon", "Gil", "Gio", "Girijan", "Girius", "Gjan", "Glascott", "Glen", "Glenn", "Gordon", "Grady", "Graeme", "Graham", "Grahame", "Grant", "Grayson", "Greg", "Gregor", "Gregory", "Greig", "Griffin", "Griffyn", "Grzegorz", "Guang", "Guerin", "Guillaume", "Gurardass", "Gurdeep", "Gursees", "Gurthar", "Gurveer", "Gurwinder", "Gus", "Gustav", "Guthrie", "Guy", "Gytis", "Habeeb", "Hadji", "Hadyn", "Hagun", "Haiden", "Haider", "Hamad", "Hamid", "Hamish", "Hamza", "Hamzah", "Han", "Hansen", "Hao", "Hareem", "Hari", "Harikrishna", "Haris", "Harish", "Harjeevan", "Harjyot", "Harlee", "Harleigh", "Harley", "Harman", "Harnek", "Harold", "Haroon", "Harper", "Harri", "Harrington", "Harris", "Harrison", "Harry", "Harvey", "Harvie", "Harvinder", "Hasan", "Haseeb", "Hashem", "Hashim", "Hassan", "Hassanali", "Hately", "Havila", "Hayden", "Haydn", "Haydon", "Haydyn", "Hcen", "Hector", "Heddle", "Heidar", "Heini", "Hendri", "Henri", "Henry", "Herbert", "Heyden", "Hiro", "Hirvaansh", "Hishaam", "Hogan", "Honey", "Hong", "Hope", "Hopkin", "Hosea", "Howard", "Howie", "Hristomir", "Hubert", "Hugh", "Hugo", "Humza", "Hunter", "Husnain", "Hussain", "Hussan", "Hussnain", "Hussnan", "Hyden", "I", "Iagan", "Iain", "Ian", "Ibraheem", "Ibrahim", "Idahosa", "Idrees", "Idris", "Iestyn", "Ieuan", "Igor", "Ihtisham", "Ijay", "Ikechukwu", "Ikemsinachukwu", "Ilyaas", "Ilyas", "Iman", "Immanuel", "Inan", "Indy", "Ines", "Innes", "Ioannis", "Ireayomide", "Ireoluwa", "Irvin", "Irvine", "Isa", "Isaa", "Isaac", "Isaiah", "Isak", "Isher", "Ishwar", "Isimeli", "Isira", "Ismaeel", "Ismail", "Israel", "Issiaka", "Ivan", "Ivar", "Izaak", "J", "Jaay", "Jac", "Jace", "Jack", "Jacki", "Jackie", "Jack-James", "Jackson", "Jacky", "Jacob", "Jacques", "Jad", "Jaden", "Jadon", "Jadyn", "Jae", "Jagat", "Jago", "Jaheim", "Jahid", "Jahy", "Jai", "Jaida", "Jaiden", "Jaidyn", "Jaii", "Jaime", "Jai-Rajaram", "Jaise", "Jak", "Jake", "Jakey", "Jakob", "Jaksyn", "Jakub", "Jamaal", "Jamal", "Jameel", "Jameil", "James", "James-Paul", "Jamey", "Jamie", "Jan", "Jaosha", "Jardine", "Jared", "Jarell", "Jarl", "Jarno", "Jarred", "Jarvi", "Jasey-Jay", "Jasim", "Jaskaran", "Jason", "Jasper", "Jaxon", "Jaxson", "Jay", "Jaydan", "Jayden", "Jayden-James", "Jayden-Lee", "Jayden-Paul", "Jayden-Thomas", "Jaydn", "Jaydon", "Jaydyn", "Jayhan", "Jay-Jay", "Jayke", "Jaymie", "Jayse", "Jayson", "Jaz", "Jazeb", "Jazib", "Jazz", "Jean", "Jean-Lewis", "Jean-Pierre", "Jebadiah", "Jed", "Jedd", "Jedidiah", "Jeemie", "Jeevan", "Jeffrey", "Jensen", "Jenson", "Jensyn", "Jeremy", "Jerome", "Jeronimo", "Jerrick", "Jerry", "Jesse", "Jesuseun", "Jeswin", "Jevan", "Jeyun", "Jez", "Jia", "Jian", "Jiao", "Jimmy", "Jincheng", "JJ", "Joaquin", "Joash", "Jock", "Jody", "Joe", "Joeddy", "Joel", "Joey", "Joey-Jack", "Johann", "Johannes", "Johansson", "John", "Johnathan", "Johndean", "Johnjay", "John-Michael", "Johnnie", "Johnny", "Johnpaul", "John-Paul", "John-Scott", "Johnson", "Jole", "Jomuel", "Jon", "Jonah", "Jonatan", "Jonathan", "Jonathon", "Jonny", "Jonothan", "Jon-Paul", "Jonson", "Joojo", "Jordan", "Jordi", "Jordon", "Jordy", "Jordyn", "Jorge", "Joris", "Jorryn", "Josan", "Josef", "Joseph", "Josese", "Josh", "Joshiah", "Joshua", "Josiah", "Joss", "Jostelle", "Joynul", "Juan", "Jubin", "Judah", "Jude", "Jules", "Julian", "Julien", "Jun", "Junior", "Jura", "Justan", "Justin", "Justinas", "Kaan", "Kabeer", "Kabir", "Kacey", "Kacper", "Kade", "Kaden", "Kadin", "Kadyn", "Kaeden", "Kael", "Kaelan", "Kaelin", "Kaelum", "Kai", "Kaid", "Kaidan", "Kaiden", "Kaidinn", "Kaidyn", "Kaileb", "Kailin", "Kain", "Kaine", "Kainin", "Kainui", "Kairn", "Kaison", "Kaiwen", "Kajally", "Kajetan", "Kalani", "Kale", "Kaleb", "Kaleem", "Kal-el", "Kalen", "Kalin", "Kallan", "Kallin", "Kalum", "Kalvin", "Kalvyn", "Kameron", "Kames", "Kamil", "Kamran", "Kamron", "Kane", "Karam", "Karamvir", "Karandeep", "Kareem", "Karim", "Karimas", "Karl", "Karol", "Karson", "Karsyn", "Karthikeya", "Kasey", "Kash", "Kashif", "Kasim", "Kasper", "Kasra", "Kavin", "Kayam", "Kaydan", "Kayden", "Kaydin", "Kaydn", "Kaydyn", "Kaydyne", "Kayleb", "Kaylem", "Kaylum", "Kayne", "Kaywan", "Kealan", "Kealon", "Kean", "Keane", "Kearney", "Keatin", "Keaton", "Keavan", "Keayn", "Kedrick", "Keegan", "Keelan", "Keelin", "Keeman", "Keenan", "Keenan-Lee", "Keeton", "Kehinde", "Keigan", "Keilan", "Keir", "Keiran", "Keiren", "Keiron", "Keiryn", "Keison", "Keith", "Keivlin", "Kelam", "Kelan", "Kellan", "Kellen", "Kelso", "Kelum", "Kelvan", "Kelvin", "Ken", "Kenan", "Kendall", "Kendyn", "Kenlin", "Kenneth", "Kensey", "Kenton", "Kenyon", "Kenzeigh", "Kenzi", "Kenzie", "Kenzo", "Kenzy", "Keo", "Ker", "Kern", "Kerr", "Kevan", "Kevin", "Kevyn", "Kez", "Khai", "Khalan", "Khaleel", "Khaya", "Khevien", "Khizar", "Khizer", "Kia", "Kian", "Kian-James", "Kiaran", "Kiarash", "Kie", "Kiefer", "Kiegan", "Kienan", "Kier", "Kieran", "Kieran-Scott", "Kieren", "Kierin", "Kiern", "Kieron", "Kieryn", "Kile", "Killian", "Kimi", "Kingston", "Kinneil", "Kinnon", "Kinsey", "Kiran", "Kirk", "Kirwin", "Kit", "Kiya", "Kiyonari", "Kjae", "Klein", "Klevis", "Kobe", "Kobi", "Koby", "Koddi", "Koden", "Kodi", "Kodie", "Kody", "Kofi", "Kogan", "Kohen", "Kole", "Konan", "Konar", "Konnor", "Konrad", "Koray", "Korben", "Korbyn", "Korey", "Kori", "Korrin", "Kory", "Koushik", "Kris", "Krish", "Krishan", "Kriss", "Kristian", "Kristin", "Kristofer", "Kristoffer", "Kristopher", "Kruz", "Krzysiek", "Krzysztof", "Ksawery", "Ksawier", "Kuba", "Kurt", "Kurtis", "Kurtis-Jae", "Kyaan", "Kyan", "Kyde", "Kyden", "Kye", "Kyel", "Kyhran", "Kyie", "Kylan", "Kylar", "Kyle", "Kyle-Derek", "Kylian", "Kym", "Kynan", "Kyral", "Kyran", "Kyren", "Kyrillos", "Kyro", "Kyron", "Kyrran", "Lachlainn", "Lachlan", "Lachlann", "Lael", "Lagan", "Laird", "Laison", "Lakshya", "Lance", "Lancelot", "Landon", "Lang", "Lasse", "Latif", "Lauchlan", "Lauchlin", "Laughlan", "Lauren", "Laurence", "Laurie", "Lawlyn", "Lawrence", "Lawrie", "Lawson", "Layne", "Layton", "Lee", "Leigh", "Leigham", "Leighton", "Leilan", "Leiten", "Leithen", "Leland", "Lenin", "Lennan", "Lennen", "Lennex", "Lennon", "Lennox", "Lenny", "Leno", "Lenon", "Lenyn", "Leo", "Leon", "Leonard", "Leonardas", "Leonardo", "Lepeng", "Leroy", "Leven", "Levi", "Levon", "Levy", "Lewie", "Lewin", "Lewis", "Lex", "Leydon", "Leyland", "Leylann", "Leyton", "Liall", "Liam", "Liam-Stephen", "Limo", "Lincoln", "Lincoln-John", "Lincon", "Linden", "Linton", "Lionel", "Lisandro", "Litrell", "Liyonela-Elam", "LLeyton", "Lliam", "Lloyd", "Lloyde", "Loche", "Lochlan", "Lochlann", "Lochlan-Oliver", "Lock", "Lockey", "Logan", "Logann", "Logan-Rhys", "Loghan", "Lokesh", "Loki", "Lomond", "Lorcan", "Lorenz", "Lorenzo", "Lorne", "Loudon", "Loui", "Louie", "Louis", "Loukas", "Lovell", "Luc", "Luca", "Lucais", "Lucas", "Lucca", "Lucian", "Luciano", "Lucien", "Lucus", "Luic", "Luis", "Luk", "Luka", "Lukas", "Lukasz", "Luke", "Lukmaan", "Luqman", "Lyall", "Lyle", "Lyndsay", "Lysander", "Maanav", "Maaz", "Mac", "Macallum", "Macaulay", "Macauley", "Macaully", "Machlan", "Maciej", "Mack", "Mackenzie", "Mackenzy", "Mackie", "Macsen", "Macy", "Madaki", "Maddison", "Maddox", "Madison", "Madison-Jake", "Madox", "Mael", "Magnus", "Mahan", "Mahdi", "Mahmoud", "Maias", "Maison", "Maisum", "Maitlind", "Majid", "Makensie", "Makenzie", "Makin", "Maksim", "Maksymilian", "Malachai", "Malachi", "Malachy", "Malakai", "Malakhy", "Malcolm", "Malik", "Malikye", "Malo", "Ma'moon", "Manas", "Maneet", "Manmohan", "Manolo", "Manson", "Mantej", "Manuel", "Manus", "Marc", "Marc-Anthony", "Marcel", "Marcello", "Marcin", "Marco", "Marcos", "Marcous", "Marcquis", "Marcus", "Mario", "Marios", "Marius", "Mark", "Marko", "Markus", "Marley", "Marlin", "Marlon", "Maros", "Marshall", "Martin", "Marty", "Martyn", "Marvellous", "Marvin", "Marwan", "Maryk", "Marzuq", "Mashhood", "Mason", "Mason-Jay", "Masood", "Masson", "Matas", "Matej", "Mateusz", "Mathew", "Mathias", "Mathu", "Mathuyan", "Mati", "Matt", "Matteo", "Matthew", "Matthew-William", "Matthias", "Max", "Maxim", "Maximilian", "Maximillian", "Maximus", "Maxwell", "Maxx", "Mayeul", "Mayson", "Mazin", "Mcbride", "McCaulley", "McKade", "McKauley", "McKay", "McKenzie", "McLay", "Meftah", "Mehmet", "Mehraz", "Meko", "Melville", "Meshach", "Meyzhward", "Micah", "Michael", "Michael-Alexander", "Michael-James", "Michal", "Michat", "Micheal", "Michee", "Mickey", "Miguel", "Mika", "Mikael", "Mikee", "Mikey", "Mikhail", "Mikolaj", "Miles", "Millar", "Miller", "Milo", "Milos", "Milosz", "Mir", "Mirza", "Mitch", "Mitchel", "Mitchell", "Moad", "Moayd", "Mobeen", "Modoulamin", "Modu", "Mohamad", "Mohamed", "Mohammad", "Mohammad-Bilal", "Mohammed", "Mohanad", "Mohd", "Momin", "Momooreoluwa", "Montague", "Montgomery", "Monty", "Moore", "Moosa", "Moray", "Morgan", "Morgyn", "Morris", "Morton", "Moshy", "Motade", "Moyes", "Msughter", "Mueez", "Muhamadjavad", "Muhammad", "Muhammed", "Muhsin", "Muir", "Munachi", "Muneeb", "Mungo", "Munir", "Munmair", "Munro", "Murdo", "Murray", "Murrough", "Murry", "Musa", "Musse", "Mustafa", "Mustapha", "Muzammil", "Muzzammil", "Mykie", "Myles", "Mylo", "Nabeel", "Nadeem", "Nader", "Nagib", "Naif", "Nairn", "Narvic", "Nash", "Nasser", "Nassir", "Natan", "Nate", "Nathan", "Nathanael", "Nathanial", "Nathaniel", "Nathan-Rae", "Nawfal", "Nayan", "Neco", "Neil", "Nelson", "Neo", "Neshawn", "Nevan", "Nevin", "Ngonidzashe", "Nial", "Niall", "Nicholas", "Nick", "Nickhill", "Nicki", "Nickson", "Nicky", "Nico", "Nicodemus", "Nicol", "Nicolae", "Nicolas", "Nidhish", "Nihaal", "Nihal", "Nikash", "Nikhil", "Niki", "Nikita", "Nikodem", "Nikolai", "Nikos", "Nilav", "Niraj", "Niro", "Niven", "Noah", "Noel", "Nolan", "Noor", "Norman", "Norrie", "Nuada", "Nyah", "Oakley", "Oban", "Obieluem", "Obosa", "Odhran", "Odin", "Odynn", "Ogheneochuko", "Ogheneruno", "Ohran", "Oilibhear", "Oisin", "Ojima-Ojo", "Okeoghene", "Olaf", "Ola-Oluwa", "Olaoluwapolorimi", "Ole", "Olie", "Oliver", "Olivier", "Oliwier", "Ollie", "Olurotimi", "Oluwadamilare", "Oluwadamiloju", "Oluwafemi", "Oluwafikunayomi", "Oluwalayomi", "Oluwatobiloba", "Oluwatoni", "Omar", "Omri", "Oran", "Orin", "Orlando", "Orley", "Orran", "Orrick", "Orrin", "Orson", "Oryn", "Oscar", "Osesenagha", "Oskar", "Ossian", "Oswald", "Otto", "Owain", "Owais", "Owen", "Owyn", "Oz", "Ozzy", "Pablo", "Pacey", "Padraig", "Paolo", "Pardeepraj", "Parkash", "Parker", "Pascoe", "Pasquale", "Patrick", "Patrick-John", "Patrikas", "Patryk", "Paul", "Pavit", "Pawel", "Pawlo", "Pearce", "Pearse", "Pearsen", "Pedram", "Pedro", "Peirce", "Peiyan", "Pele", "Peni", "Peregrine", "Peter", "Phani", "Philip", "Philippos", "Phinehas", "Phoenix", "Phoevos", "Pierce", "Pierre-Antoine", "Pieter", "Pietro", "Piotr", "Porter", "Prabhjoit", "Prabodhan", "Praise", "Pranav", "Pravin", "Precious", "Prentice", "Presley", "Preston", "Preston-Jay", "Prinay", "Prince", "Prithvi", "Promise", "Puneetpaul", "Pushkar", "Qasim", "Qirui", "Quinlan", "Quinn", "Radmiras", "Raees", "Raegan", "Rafael", "Rafal", "Rafferty", "Rafi", "Raheem", "Rahil", "Rahim", "Rahman", "Raith", "Raithin", "Raja", "Rajab-Ali", "Rajan", "Ralfs", "Ralph", "Ramanas", "Ramit", "Ramone", "Ramsay", "Ramsey", "Rana", "Ranolph", "Raphael", "Rasmus", "Rasul", "Raul", "Raunaq", "Ravin", "Ray", "Rayaan", "Rayan", "Rayane", "Rayden", "Rayhan", "Raymond", "Rayne", "Rayyan", "Raza", "Reace", "Reagan", "Reean", "Reece", "Reed", "Reegan", "Rees", "Reese", "Reeve", "Regan", "Regean", "Reggie", "Rehaan", "Rehan", "Reice", "Reid", "Reigan", "Reilly", "Reily", "Reis", "Reiss", "Remigiusz", "Remo", "Remy", "Ren", "Renars", "Reng", "Rennie", "Reno", "Reo", "Reuben", "Rexford", "Reynold", "Rhein", "Rheo", "Rhett", "Rheyden", "Rhian", "Rhoan", "Rholmark", "Rhoridh", "Rhuairidh", "Rhuan", "Rhuaridh", "Rhudi", "Rhy", "Rhyan", "Rhyley", "Rhyon", "Rhys", "Rhys-Bernard", "Rhyse", "Riach", "Rian", "Ricards", "Riccardo", "Ricco", "Rice", "Richard", "Richey", "Richie", "Ricky", "Rico", "Ridley", "Ridwan", "Rihab", "Rihan", "Rihards", "Rihonn", "Rikki", "Riley", "Rio", "Rioden", "Rishi", "Ritchie", "Rivan", "Riyadh", "Riyaj", "Roan", "Roark", "Roary", "Rob", "Robbi", "Robbie", "Robbie-lee", "Robby", "Robert", "Robert-Gordon", "Robertjohn", "Robi", "Robin", "Rocco", "Roddy", "Roderick", "Rodrigo", "Roen", "Rogan", "Roger", "Rohaan", "Rohan", "Rohin", "Rohit", "Rokas", "Roman", "Ronald", "Ronan", "Ronan-Benedict", "Ronin", "Ronnie", "Rooke", "Roray", "Rori", "Rorie", "Rory", "Roshan", "Ross", "Ross-Andrew", "Rossi", "Rowan", "Rowen", "Roy", "Ruadhan", "Ruaidhri", "Ruairi", "Ruairidh", "Ruan", "Ruaraidh", "Ruari", "Ruaridh", "Ruben", "Rubhan", "Rubin", "Rubyn", "Rudi", "Rudy", "Rufus", "Rui", "Ruo", "Rupert", "Ruslan", "Russel", "Russell", "Ryaan", "Ryan", "Ryan-Lee", "Ryden", "Ryder", "Ryese", "Ryhs", "Rylan", "Rylay", "Rylee", "Ryleigh", "Ryley", "Rylie", "Ryo", "Ryszard", "Saad", "Sabeen", "Sachkirat", "Saffi", "Saghun", "Sahaib", "Sahbian", "Sahil", "Saif", "Saifaddine", "Saim", "Sajid", "Sajjad", "Salahudin", "Salman", "Salter", "Salvador", "Sam", "Saman", "Samar", "Samarjit", "Samatar", "Sambrid", "Sameer", "Sami", "Samir", "Sami-Ullah", "Samual", "Samuel", "Samuela", "Samy", "Sanaullah", "Sandro", "Sandy", "Sanfur", "Sanjay", "Santiago", "Santino", "Satveer", "Saul", "Saunders", "Savin", "Sayad", "Sayeed", "Sayf", "Scot", "Scott", "Scott-Alexander", "Seaan", "Seamas", "Seamus", "Sean", "Seane", "Sean-James", "Sean-Paul", "Sean-Ray", "Seb", "Sebastian", "Sebastien", "Selasi", "Seonaidh", "Sephiroth", "Sergei", "Sergio", "Seth", "Sethu", "Seumas", "Shaarvin", "Shadow", "Shae", "Shahmir", "Shai", "Shane", "Shannon", "Sharland", "Sharoz", "Shaughn", "Shaun", "Shaunpaul", "Shaun-Paul", "Shaun-Thomas", "Shaurya", "Shaw", "Shawn", "Shawnpaul", "Shay", "Shayaan", "Shayan", "Shaye", "Shayne", "Shazil", "Shea", "Sheafan", "Sheigh", "Shenuk", "Sher", "Shergo", "Sheriff", "Sherwyn", "Shiloh", "Shiraz", "Shreeram", "Shreyas", "Shyam", "Siddhant", "Siddharth", "Sidharth", "Sidney", "Siergiej", "Silas", "Simon", "Sinai", "Skye", "Sofian", "Sohaib", "Sohail", "Soham", "Sohan", "Sol", "Solomon", "Sonneey", "Sonni", "Sonny", "Sorley", "Soul", "Spencer", "Spondon", "Stanislaw", "Stanley", "Stefan", "Stefano", "Stefin", "Stephen", "Stephenjunior", "Steve", "Steven", "Steven-lee", "Stevie", "Stewart", "Stewarty", "Strachan", "Struan", "Stuart", "Su", "Subhaan", "Sudais", "Suheyb", "Suilven", "Sukhi", "Sukhpal", "Sukhvir", "Sulayman", "Sullivan", "Sultan", "Sung", "Sunny", "Suraj", "Surien", "Sweyn", "Syed", "Sylvain", "Symon", "Szymon", "Tadd", "Taddy", "Tadhg", "Taegan", "Taegen", "Tai", "Tait", "Taiwo", "Talha", "Taliesin", "Talon", "Talorcan", "Tamar", "Tamiem", "Tammam", "Tanay", "Tane", "Tanner", "Tanvir", "Tanzeel", "Taonga", "Tarik", "Tariq-Jay", "Tate", "Taylan", "Taylar", "Tayler", "Taylor", "Taylor-Jay", "Taylor-Lee", "Tayo", "Tayyab", "Tayye", "Tayyib", "Teagan", "Tee", "Teejay", "Tee-jay", "Tegan", "Teighen", "Teiyib", "Te-Jay", "Temba", "Teo", "Teodor", "Teos", "Terry", "Teydren", "Theo", "Theodore", "Thiago", "Thierry", "Thom", "Thomas", "Thomas-Jay", "Thomson", "Thorben", "Thorfinn", "Thrinei", "Thumbiko", "Tiago", "Tian", "Tiarnan", "Tibet", "Tieran", "Tiernan", "Timothy", "Timucin", "Tiree", "Tisloh", "Titi", "Titus", "Tiylar", "TJ", "Tjay", "T-Jay", "Tobey", "Tobi", "Tobias", "Tobie", "Toby", "Todd", "Tokinaga", "Toluwalase", "Tom", "Tomas", "Tomasz", "Tommi-Lee", "Tommy", "Tomson", "Tony", "Torin", "Torquil", "Torran", "Torrin", "Torsten", "Trafford", "Trai", "Travis", "Tre", "Trent", "Trey", "Tristain", "Tristan", "Troy", "Tubagus", "Turki", "Turner", "Ty", "Ty-Alexander", "Tye", "Tyelor", "Tylar", "Tyler", "Tyler-James", "Tyler-Jay", "Tyllor", "Tylor", "Tymom", "Tymon", "Tymoteusz", "Tyra", "Tyree", "Tyrnan", "Tyrone", "Tyson", "Ubaid", "Ubayd", "Uchenna", "Uilleam", "Umair", "Umar", "Umer", "Umut", "Urban", "Uri", "Usman", "Uzair", "Uzayr", "Valen", "Valentin", "Valentino", "Valery", "Valo", "Vasyl", "Vedantsinh", "Veeran", "Victor", "Victory", "Vinay", "Vince", "Vincent", "Vincenzo", "Vinh", "Vinnie", "Vithujan", "Vladimir", "Vladislav", "Vrishin", "Vuyolwethu", "Wabuya", "Wai", "Walid", "Wallace", "Walter", "Waqaas", "Warkhas", "Warren", "Warrick", "Wasif", "Wayde", "Wayne", "Wei", "Wen", "Wesley", "Wesley-Scott", "Wiktor", "Wilkie", "Will", "William", "William-John", "Willum", "Wilson", "Windsor", "Wojciech", "Woyenbrakemi", "Wyatt", "Wylie", "Wynn", "Xabier", "Xander", "Xavier", "Xiao", "Xida", "Xin", "Xue", "Yadgor", "Yago", "Yahya", "Yakup", "Yang", "Yanick", "Yann", "Yannick", "Yaseen", "Yasin", "Yasir", "Yassin", "Yoji", "Yong", "Yoolgeun", "Yorgos", "Youcef", "Yousif", "Youssef", "Yu", "Yuanyu", "Yuri", "Yusef", "Yusuf", "Yves", "Zaaine", "Zaak", "Zac", "Zach", "Zachariah", "Zacharias", "Zacharie", "Zacharius", "Zachariya", "Zachary", "Zachary-Marc", "Zachery", "Zack", "Zackary", "Zaid", "Zain", "Zaine", "Zaineddine", "Zainedin", "Zak", "Zakaria", "Zakariya", "Zakary", "Zaki", "Zakir", "Zakk", "Zamaar", "Zander", "Zane", "Zarran", "Zayd", "Zayn", "Zayne", "Ze", "Zechariah", "Zeek", "Zeeshan", "Zeid", "Zein", "Zen", "Zendel", "Zenith", "Zennon", "Zeph", "Zerah", "Zhen", "Zhi", "Zhong", "Zhuo", "Zi", "Zidane", "Zijie", "Zinedine", "Zion", "Zishan", "Ziya", "Ziyaan", "Zohaib", "Zohair", "Zoubaeir", "Zubair", "Zubayr", "Zuriel"];
+var nameSuffixes = ["ley", "ia", "io", "ari", "", "e", "a", "uck", "ick", "lyn"];
+
+var newStates = `
+1394.680054,345.07547,Wipham,cicle0
+1556.434204,319.9137268,Odstone,cicle0
+1746.944702,327.1028137,Heahdale,cicle0
+1743.350098,474.4787903,Shropade,cicle0
+1696.621094,582.3148804,Aftopton,cicle0
+1524.083374,647.0165405,Primbed,cicle0
+1358.734741,607.4766235,Warcube,cicle0
+1304.81665,474.4787903,Prydrift,cicle0
+1534.866943,485.2623901,Godwich,cicle0
+
+1991.373169,391.8044434,Unendlor,cicle0
+2088.425537,283.9683533,Orclandia,cicle0
+2260.963379,262.4011536,Wifoscor,cicle0
+2411.933838,301.94104,Undorcor,cicle0
+2455.068359,427.7498169,Fairbed,cicle0
+2433.500977,575.1257935,Primham,cicle0
+2286.125,629.0438232,Ealdwolf,cicle0
+2106.398193,632.6383667,Newica,cicle0
+1966.211304,528.3968506,Wervaros,cicle0
+2228.612549,452.9115601,Toland,cicle0
+
+2688.713135,323.5082703,Frostos,cicle0
+2846.872803,323.5082703,Oldwich,cicle0
+3005.032471,366.6427002,Afscape,cicle0
+3066.139404,496.0460205,Odinham,cicle0
+3033.788574,603.8820801,Magmabed,cicle0
+2897.196289,675.7728271,Wartoria,cicle0
+2735.442139,711.7182007,Twifolk,cicle0
+2616.82251,603.8820801,Coldhill,cicle0
+2624.011475,463.6951904,Snowvar,cicle0
+2846.872803,506.8296204,Bitteros,cicle0
+
+3274.622559,298.3465271,Tetonia,cicle0
+3425.593018,255.2120819,Ealfall,cicle0
+3569.374512,316.3191833,Wifsnow,cicle0
+3641.265381,442.1279602,Lytscape,cicle0
+3659.238037,589.5039673,Woodley,cicle0
+3526.240234,664.9891968,Bibedos,cicle0
+3386.053223,654.2056274,Yorkcube,cicle0
+3281.811768,578.7203369,Davicor,cicle0
+3249.460938,438.5334167,Forefold,cicle0
+3447.1604,478.0733337,Unwich,cicle0
+
+3842.559326,445.7225037,Samsnow,cicle0
+3900.071777,305.5355835,Leofas,cicle0
+4086.987793,291.1574402,Oldenham,cicle0
+4277.498047,309.130127,Thorhead,cicle0
+4396.117676,431.3443604,Geospell,cicle0
+4410.496094,567.9367065,Henley,cicle0
+4248.741699,621.8547974,Diapeak,cicle0
+4061.825928,654.2056274,Devonlor,cicle0
+3903.666504,593.0985107,Tovardor,cicle0
+4119.338379,463.6951904,Oferton,cicle0
+
+801.581604,859.0941772,Coldtop,cicle0
+959.7412109,823.1488037,Forehill,cicle0
+1128.684448,812.3652344,Afend,cicle0
+1222.142334,934.5794678,Odinton,cicle0
+1236.520508,1107.117188,Becorade,cicle0
+1074.766357,1225.736938,Davihead,cicle0
+877.0668335,1225.736938,Soulend,cicle0
+729.6908569,1139.468018,Warlash,cicle0
+693.7454834,988.4974976,Tolsnow,cicle0
+974.1193237,999.2810669,Beicales,cicle0
+
+1480.948975,812.3652344,Oradedor,cicle0
+1660.675781,754.8526001,Pryton,cicle0
+1840.402588,740.4744873,Primfolk,cicle0
+1962.616821,848.3105469,Godham,cicle0
+1948.238647,995.6865845,Insnow,cicle0
+1833.213501,1096.333618,Tegurry,cicle0
+1653.486694,1078.36084,Godhill,cicle0
+1502.516235,1053.199097,Tolosham,cicle0
+1448.598145,938.1739502,Angland,cicle0
+1689.432007,923.7958374,Ashford,cicle0
+
+2196.261719,905.8231201,Snowton,cicle0
+2350.82666,833.9324341,Friggvar,cicle0
+2523.364502,837.5269775,Forenath,cicle0
+2638.389648,952.552124,Eastgate,cicle0
+2688.713135,1096.333618,Purhica,cicle0
+2562.904297,1186.197021,Geotonia,cicle0
+2415.52832,1240.11499,Scottsgate,cicle0
+2260.963379,1179.007935,Feoros,cicle0
+2145.938232,1071.171875,Tobedkar,cicle0
+2422.717529,1042.415527,Tolstone,cicle0
+
+2882.818115,869.8778076,Diaend,cicle0
+3030.194092,805.1761475,Lostgate,cicle0
+3191.948242,776.4198608,Diahead,cicle0
+3350.10791,866.2832642,Odinland,cicle0
+3371.675049,1013.659241,Widcor,cicle0
+3289.000732,1143.0625,Bemaria,cicle0
+3130.841064,1189.791504,Primdor,cicle0
+2954.70874,1125.089844,Bibedvar,cicle0
+2872.034424,1002.87561,Unkar,cicle0
+3123.6521,974.1193237,Frostgate,cicle0
+
+3623.29248,930.9849243,Oferstan,cicle0
+3720.344971,844.7160034,Whiteos,cicle0
+3889.28833,833.9324341,Bicoros,cicle0
+4025.880615,909.4176636,Conles,cicle0
+4108.555176,1063.982788,Biton,cicle0
+4036.664307,1186.197021,Amonica,cicle0
+3889.28833,1243.709595,Orington,cicle0
+3713.156006,1186.197021,Warshire,cicle0
+3587.347168,1085.549927,High Wycombe,cicle0
+3860.531982,1038.821045,Tolwich,cicle0
+
+4248.741699,862.6887207,Amonton,cicle0
+4363.76709,758.4471436,Idundor,cicle0
+4500.359375,715.3127441,Wifcoros,cicle0
+4669.302734,783.6088867,Bifolkos,cicle0
+4723.220703,956.1466675,Toldor,cicle0
+4705.248047,1132.278931,Diastein,cicle0
+4572.25,1218.547852,Bigurry,cicle0
+4367.361816,1161.035278,Bikarham,cicle0
+4273.903809,1010.064697,Lahwolf,cicle0
+4482.386719,941.7684937,Newash,cicle0
+
+1247.304077,1308.411255,Afosdor,cicle0
+1520.488892,1250.898682,Oxdale,cicle0
+1606.75769,1409.058228,Lyldor,cicle0
+1498.921631,1592.379639,Samspell,cicle0
+1232.925903,1560.028809,Foresia,cicle0
+1107.117188,1441.409058,Samica,cicle0
+1362.329224,1427.030884,Fairland,cicle0
+
+1833.213501,1405.463745,Ortoples,cicle0
+1962.616821,1290.438477,Geoland,cicle0
+2131.560059,1369.518311,Oxlorcor,cicle0
+2225.018066,1531.272461,Tosia,cicle0
+2199.856201,1736.161011,Fairfall,cicle0
+2002.156738,1800.862671,Oldwall,cicle0
+1826.024414,1718.188354,Ladfold,cicle0
+1743.350098,1563.623291,Wifosend,cicle0
+1991.373169,1556.434204,Bedorica,cicle0
+
+2584.47168,1387.490967,Beicaton,cicle0
+2728.253174,1322.789307,Widnath,cicle0
+2915.168945,1387.490967,Ordorbed,cicle0
+2987.05957,1542.05603,Lytstein,cicle0
+2972.681641,1703.810181,Ortopeau,cicle0
+2814.521973,1822.429932,Orlash,cicle0
+2631.200684,1772.106445,Fyrndor,cicle0
+2487.419189,1689.432007,Samgurry,cicle0
+2465.851807,1524.083374,Leofade,cicle0
+2739.036621,1578.001465,Lytosvar,cicle0
+
+3328.540527,1344.356567,Toadetop,cicle0
+3508.267334,1286.843994,Marlston,cicle0
+3695.18335,1344.356567,Conham,cicle0
+3820.992188,1466.570801,Angdale,cicle0
+3838.964844,1664.270264,Bedoreau,cicle0
+3677.210693,1790.079102,Geobedos,cicle0
+3472.322021,1739.755615,Oxloros,cicle0
+3296.189697,1657.081177,Wildorn,cicle0
+3217.110107,1466.570801,Tolaki,cicle0
+3540.618164,1524.083374,Afcorade,cicle0
+
+4144.500488,1401.869141,Belonos,cicle0
+4309.849121,1362.329224,Hertkar,cicle0
+4503.954102,1409.058228,Tedale,cicle0
+4597.412109,1524.083374,Oferham,cicle0
+4633.357422,1675.053955,Aficatop,cicle0
+4500.359375,1772.106445,Aftonham,cicle0
+4331.416016,1793.673584,Forevar,cicle0
+4148.094727,1725.377441,Oxleston,cicle0
+4079.798584,1549.245117,Lytoskar,cicle0
+4367.361816,1581.595947,Tolesbed,cicle0
+
+821.9376220703125, 1909.519287109375, Unvarton, cicle0
+1043.75048828125, 1904.697265625, Totondor, cicle0
+1198.0550537109375, 2030.0697021484375, Prifall, cicle0
+1159.4788818359375, 2271.170654296875, Prifold, cicle0
+990.708251953125, 2439.941162109375, Warosdor, cicle0
+706.2091674804688, 2377.255126953125, Drygro, cicle0
+518.1504516601562, 2174.730224609375, Unshain, cicle0
+609.768798828125, 2010.7816162109375, Harbay, cicle0
+841.2257080078125, 2140.97607421875, Lytoseau, cicle0
+
+1497.0201416015625, 2010.7816162109375, Orcorend, cicle0
+1685.078857421875, 1943.2734375, Thrupp, cicle0
+1877.9595947265625, 1986.6715087890625, Werhill, cicle0
+2075.662353515625, 2078.289794921875, Rockridge, cicle0
+2104.594482421875, 2280.814697265625, Windfold, cicle0
+1935.8238525390625, 2430.297119140625, Hertos, cicle0
+1709.18896484375, 2473.6953125, Slough, cicle0
+1482.5540771484375, 2406.187255859375, Heahend, cicle0
+1386.11376953125, 2198.84033203125, Afoslor, cicle0
+1757.4091796875, 2194.018310546875, Oxtonsia, cicle0
+
+2475.621582,1950.27832,Minshire,cicle0
+2646.270752,1969.781128,Aridbosk,cicle0
+2768.16333,2081.922119,Wiltgro,cicle0
+2807.168945,2252.571533,Ladnath,cicle0
+2753.536133,2428.096436,Ladgurry,cicle0
+2558.508301,2476.853516,Tolcor,cicle0
+2368.356201,2418.344971,Reading,cicle0
+2339.102051,2233.068604,Shutree,cicle0
+2343.977783,2047.792236,Maidenhead,cicle0
+2558.508301,2198.938721,Galloways,cicle0
+3016.82373,2003.910889,Belopica,cicle0
+3133.840332,1877.142822,Orlestop,cicle0
+3294.738281,1911.272705,Lahdor,cicle0
+3455.636475,1999.035278,Widshain,cicle0
+3445.88501,2194.062988,Hull,cicle0
+3260.608643,2398.842285,Lastrad,cicle0
+3055.829346,2418.344971,Tetoria,cicle0
+3021.699463,2194.062988,Warostop,cicle0
+3236.22998,2150.181885,Lahkaros,cicle0
+3660.415527,2067.294922,Prifolk,cicle0
+3840.816406,2028.289429,Margate,cicle0
+3991.962891,1930.775513,Tehamica,cicle0
+1261.573242,2623.124268,Prilor,cicle0
+1100.675293,2706.01123,Cornfarm,cicle0
+944.6530762,2837.655029,Bikareau,cicle0
+915.3988647,3076.563965,Chacica,cicle0
+1042.166992,3252.089111,Tolfall,cicle0
+1251.821899,3281.343262,Chacbed,cicle0
+1432.222656,3130.196533,Unosham,cicle0
+1505.358032,2920.541748,Wilfold,cicle0
+1456.601074,2730.389648,Hewland,cicle0
+1207.940674,2940.044434,Osirkar,cicle0
+1880.786621,2715.762451,Aridhill,cicle0
+2070.938721,2710.886719,Windridge,cicle0
+2270.842285,2720.638184,Tolnath,cicle0
+2334.226318,2896.16333,Feorcor,cicle0
+2285.469482,3120.445313,Becorkar,cicle0
+2109.944336,3193.580811,Deados,cicle0
+1914.916504,3203.332031,Pryflats,cicle0
+1754.018555,3096.066895,Lytsteen,cicle0
+1754.018555,2871.784668,Tosiador,cicle0
+2046.560303,2944.920166,Twitopos,cicle0
+2656.022217,2749.892334,Agenlaki,cicle0
+2836.423096,2701.135498,Belorvar,cicle0
+3036.326416,2754.768066,Rustfall,cicle0
+3114.337646,2944.920166,Rustland,cicle0
+3109.461914,3139.947998,Osirdust,cicle0
+2948.563965,3252.089111,Lytdust,cicle0
+2763.287598,3222.834961,Widade,cicle0
+2578.01123,3139.947998,Chacker,cicle0
+2548.756836,2930.293213,Warcoros,cicle0
+2831.547363,2988.801514,Cornkar,cicle0
+3338.619629,2784.022217,Drywich,cicle0
+3445.88501,2608.497314,Drybud,cicle0
+3626.285645,2559.740234,Beadedor,cicle0
+3826.189209,2584.118652,Oldbedos,cicle0
+3962.70874,2754.768066,Testeen,cicle0
+3972.460205,2949.795898,Oricabed,cicle0
+3821.313477,3110.693848,Aftopcor,cicle0
+3597.031494,3100.942383,Dianath,cicle0
+3431.257813,2988.801514,Bistanos,cicle0
+3679.918457,2813.276367,Oldicaos,cicle0
+383.9480591,3510.500977,Henwick,cicle0
+608.2300415,3437.365479,Priflats,cicle0
+827.6363525,3461.743896,Tedune,cicle0
+988.5343018,3622.641846,Oldshire,cicle0
+964.1558228,3851.799561,Werbedos,cicle0
+783.755127,4012.69751,Aflashos,cicle0
+564.3488159,4037.076172,Minfall,cicle0
+408.3265381,3905.432373,Gadorend,cicle0
+291.309845,3759.161377,Lands End,cicle0
+632.6085205,3744.534424,Cornvar,cicle0
+1320.081665,3598.263428,Inplain,cicle0
+1490.730957,3451.992676,Gadoros,cicle0
+1710.137329,3456.868164,Heahtop,cicle0
+1836.905396,3622.641846,Wilton,cicle0
+1836.905396,3885.929443,Toeauos,cicle0
+1715.012939,4071.205811,Geohamos,cicle0
+1500.482422,4129.714355,Prywald,cicle0
+1320.081665,4017.573242,Widshire,cicle0
+1246.946167,3812.793945,Godshire,cicle0
+1544.363647,3788.415527,Oferbone,cicle0
+2231.83667,3471.495361,Becanyon,cicle0
+2495.124268,3427.614014,Mindale,cicle0
+2738.90918,3525.12793,Orloupe,cicle0
+2729.157715,3793.29126,Agenmesa,cicle0
+2558.508301,3949.313477,Wiftop,cicle0
+2256.215332,3915.183594,Unloupe,cicle0
+2100.192871,3705.528809,Davithar,cicle0
+2451.243164,3695.777344,Unstein,cicle0
+3270.359863,3369.105713,Medsiaos,cicle0
+3455.636475,3334.97583,Wipdune,cicle0
+3660.415527,3461.743896,Bifolk,cicle0
+3709.172607,3700.653076,Geosiaos,cicle0
+3655.539795,3910.307861,Shunath,cicle0
+3445.88501,4032.200439,Unend,cicle0
+3236.22998,3954.189209,Unflats,cicle0
+3104.586182,3759.161377,Warvar,cicle0
+3143.591797,3534.879395,Afnathos,cicle0
+3416.630859,3656.771729,Prilaki,cicle0
+3957.833008,3515.376709,Sambone,cicle0
+4074.849609,3330.100098,Tekaros,cicle0
+4294.255859,3286.218994,Fulspell,cicle0
+4484.408203,3442.241211,Wilplain,cicle0
+4552.667969,3676.274658,Diador,cicle0
+4538.041016,3920.059326,Lytfolk,cicle0
+4347.888672,4002.946289,Prigully,cicle0
+4128.482422,3934.686523,Basthead,cicle0
+3987.087158,3759.161377,Leofthar,cicle0
+4260.125977,3647.020508,Werfrus,cicle0
+873.9555054,4339.369141,Osirsia,cicle0
+1093.361816,4207.725586,Ladkar,cicle0
+1305.454468,4329.618164,Bibedton,cicle0
+1422.471191,4524.645996,Conshire,cicle0
+1322.519409,4792.809082,Wericaos,cicle0
+1076.296753,4856.193359,Underlor,cicle0
+793.5064087,4861.068848,Purhthar,cicle0
+769.1279297,4573.402832,Shuhole,cicle0
+1090.923828,4558.775879,Ealfold,cicle0
+1749.142822,4422.256348,Bigully,cicle0
+1910.040771,4251.606934,Werend,cicle0
+2100.192871,4178.471191,Falakade,cicle0
+2329.350586,4222.352539,Shufold,cicle0
+2387.858887,4446.634766,Wilgully,cicle0
+2363.480469,4729.425293,Westbay,cicle0
+2183.079834,4895.19873,Minfold,cicle0
+1924.667847,4875.695801,Werdust,cicle0
+1744.26709,4705.046387,Orstone,cicle0
+2085.565918,4514.894531,Newton,cicle0
+2836.423096,4295.488281,Afoswich,cicle0
+3031.450928,4212.601074,Deadlash,cicle0
+3226.47876,4305.239746,Beoshead,cicle0
+3362.998291,4490.516113,Aftonia,cicle0
+3372.749512,4753.803711,Sethtop,cicle0
+3192.348877,4895.19873,Angshain,cicle0
+2948.563965,4890.323242,Lytica,cicle0
+2743.784912,4768.430664,Unbay,cicle0
+2714.530518,4510.018555,Fulfolk,cicle0
+3055.829346,4539.272949,Amontop,cicle0
+3718.924072,4275.985352,Pridune,cicle0
+3923.703125,4197.974121,Fairdust,cicle0
+4143.109375,4271.109863,Warham,cicle0
+4318.634766,4466.137695,Bastvar,cicle0
+4343.013184,4700.170898,Aficakar,cicle0
+4177.239258,4875.695801,Bekarlor,cicle0
+3952.957275,4909.825684,Lyticaos,cicle0
+3738.426758,4797.68457,Unadedor,cicle0
+3640.912842,4510.018555,Warplain,cicle0
+3996.838623,4544.148438,Acatles,cicle0
+`;
+
+var stateClasses =
+`Wipham,State,,
+Odstone,State,,
+Heahdale,State,,
+Shropade,State,,
+Aftopton,State,,
+Primbed,State,,
+Warcube,State,,
+Prydrift,State,,
+Godwich,State,,
+Unendlor,State, T3CountyCap,  21to30, IronMine,Orc
+Orclandia,State, 21to30,  Undead,  Orc, IronMine,
+Wifoscor,State, 21to30,  Undead,  Orc, EmeraldMine,
+Undorcor,State, T3CountyCap,  21to30,  Undead, EmeraldMine,
+Fairbed,State, 21to30,  Undead,  Orc, IronMine,
+Primham,State, 21to30, T3CountyCap, SulfurMine,Orc
+Ealdwolf,State, 21to30, SulfurMine,Orc
+Newica,State, T3CountyCap,  21to30, SulfurMine,Orc
+Wervaros,State, 21to30, SulfurMine,Orc
+Toland,State, T3StateCap,  21to30, IronMine,Orc
+Frostos,State, T3CountyCap,  21to30,  Undead, EmeraldMine,
+Oldwich,State, 21to30,  Undead, EmeraldMine,
+Afscape,State, T3CountyCap,  21to30,  Undead, EmeraldMine,
+Odinham,State, 21to30,  Undead, IronMine,
+Magmabed,State, T3CountyCap,  21to30,  Undead, SulfurMine,
+Wartoria,State, 21to30,  Undead, SulfurMine,
+Twifolk,State, T3CountyCap,  21to30, SulfurMine,Orc
+Coldhill,State, 21to30,  Undead,  Orc, SulfurMine,
+Snowvar,State, 21to30,  Undead,  Orc, IronMine,
+Bitteros,State, T3StateCap,  21to30,  Undead,  Orc, IronMine,
+Tetonia,State, 21to30,  Undead, EmeraldMine,
+Ealfall,State, 21to30,  Undead, EmeraldMine,
+Wifsnow,State, 21to30,  Undead, EmeraldMine,
+Lytscape,State, 21to30,  Undead, IronMine,
+Woodley,State, 21to30,  Undead, SulfurMine,
+Bibedos,State, 21to30,  Undead, SulfurMine,
+Yorkcube,State, 21to30,  Undead, SulfurMine,
+Davicor,State, 21to30,  Undead, SulfurMine,
+Forefold,State, 21to30,  Undead, IronMine,
+Unwich,State, 21to30,  Undead, MysteriousMine,
+Samsnow,State, 31to39,  Undead, SteelMine,
+Leofas,State, 31to39,  Undead, SapphireMine,
+Oldenham,State, 31to39,  Undead, SapphireMine,
+Thorhead,State, 31to39,  Undead, SapphireMine,
+Geospell,State, 31to39,  Undead, SapphireMine,
+Henley,State, 31to39,  Undead, SapphireMine,
+Diapeak,State, 31to39,  Undead, SteelMine,
+Devonlor,State, 31to39,  Undead, SteelMine,
+Tovardor,State, 31to39,  Undead, SteelMine,
+Oferton,State, 31to39,  Undead, MysteriousMine,
+Coldtop,State,,
+Forehill,State,,
+Afend,State,,
+Odinton,State,,
+Becorade,State,,
+Davihead,State,,
+Soulend,State,,
+Warlash,State,,
+Tolsnow,State,,
+Beicales,State,,
+Oradedor,State, 10to19, SteelMine,Orc
+Pryton,State, 10to19, SteelMine,Orc
+Primfolk,State, 10to19, MercuryMine,Orc
+Godham,State, 10to19, MercuryMine,Orc
+Insnow,State, 10to19, MercuryMine,Orc
+Tegurry,State, 10to19, MercuryMine,Orc
+Godhill,State, 10to19, SteelMine,Orc
+Tolosham,State, 10to19, SteelMine,Orc
+Angland,State, 10to19, SteelMine,Orc
+Ashford,State, 10to19, MysteriousMine,Orc
+Snowton,State, 21to30,  Undead,  Orc, IronMine,
+Friggvar,State, T3CountyCap,  21to30, SulfurMine,Orc
+Forenath,State, 21to30,  Undead,  Orc, EmeraldMine,
+Eastgate,State, 21to30,  Undead,  Orc, EmeraldMine,
+Purhica,State, T3CountyCap,  21to30,  Undead, EmeraldMine,
+Geotonia,State, 21to30,  Undead,  Orc, SulfurMine,
+Scottsgate,State, T3CountyCap,  21to30,  Undead, IronMine,
+Feoros,State, 21to30,  Undead,  Orc, IronMine,
+Tobedkar,State, T3CountyCap,  21to30, IronMine,Orc
+Tolstone,State, T3StateCap,  21to30, SulfurMine,Orc
+Diaend,State, T2CountyCap,  10to19,  Undead, SteelMine,
+Lostgate,State, T2CountyCap,  10to19,  Undead, SteelMine,
+Diahead,State, T2CountyCap,  10to19,  Undead, SteelMine,
+Odinland,State, T2CountyCap,  10to19,  Undead, SteelMine,
+Widcor,State, T2CountyCap,  10to19,  Undead, MercuryMine,
+Bemaria,State, T2CountyCap,  10to19,  Undead, MercuryMine,
+Primdor,State, T2CountyCap,  10to19,  Undead, SteelMine,
+Bibedvar,State, T2CountyCap,  10to19,  Undead, SteelMine,
+Unkar,State, T2CountyCap,  10to19,  Undead, SteelMine,
+Frostgate,State, T2StateCap,  10to19,  Undead, MercuryMine,
+Oferstan,State, 10to19,  Undead, SteelMine,
+Whiteos,State, 10to19,  Undead, SteelMine,
+Bicoros,State, 10to19,  Undead, SteelMine,
+Conles,State, 10to19,  Undead, SteelMine,
+Biton,State, 10to19,  Undead, MercuryMine,
+Amonica,State, 10to19,  Undead, MercuryMine,
+Orington,State, 10to19,  Undead, MercuryMine,
+Warshire,State, 10to19,  Undead, MercuryMine,
+High Wycombe,State, 10to19,  Undead, SteelMine,
+Tolwich,State, 10to19,  Undead, MysteriousMine,
+Amonton,State, 31to39,  Undead, MercuryMine,
+Idundor,State, 31to39,  Undead, MercuryMine,
+Wifcoros,State, 31to39,  Undead, SapphireMine,
+Bifolkos,State, 31to39,  Undead, SapphireMine,
+Toldor,State, 31to39,  Undead, SapphireMine,
+Diastein,State, 31to39,  Undead, SapphireMine,
+Bigurry,State, 31to39,  Undead, SapphireMine,
+Bikarham,State, 31to39,  Undead, MercuryMine,
+Lahwolf,State, 31to39,  Undead, MercuryMine,
+Newash,State, 31to39,  Undead, MysteriousMine,
+Afosdor, 21to30, Orc, State,, SteelMine,
+Oxdale, 21to30, Orc, State,, SteelMine,
+Lyldor, 21to30, Orc,State,, SteelMine,
+Samspell, 21to30, Orc,State,, SapphireMine,
+Foresia, 21to30, Orc, State,, SapphireMine,
+Samica, 21to30, Orc,State,, SapphireMine,
+Fairland, 21to30, Orc,State,, MysteriousMine,
+Ortoples,State, 31to39, SteelMine,Orc
+Geoland,State, T4CountyCap,  31to39, MercuryMine,Orc
+Oxlorcor,State, 31to39, MercuryMine,Orc
+Tosia,State, 31to39, MercuryMine,Orc
+Fairfall,State, 31to39, MercuryMine,Orc
+Oldwall,State, T4CountyCap,  31to39, SteelMine,Orc
+Ladfold,State, 31to39, SapphireMine,Orc
+Wifosend,State, T4CountyCap,  31to39, SteelMine,Orc
+Bedorica,State, T4StateCap,  31to39, MysteriousMine,Orc
+Beicaton,State, 21to30,  Undead,  Orc, IronMine,
+Widnath,State, T3CountyCap,  21to30,  Undead, SulfurMine,
+Ordorbed,State, 21to30,  Undead,  Orc, EmeraldMine,
+Lytstein,State, T3CountyCap,  21to30,  Undead, EmeraldMine,
+Ortopeau,State, 21to30,  Undead,  Orc, SulfurMine,
+Orlash,State, T3CountyCap,  21to30, IronMine,Orc
+Fyrndor,State, 21to30,  Undead,  Orc, IronMine,
+Samgurry,State, 21to30,  Undead,  Orc, IronMine,
+Leofade,State, T3CountyCap,  21to30, IronMine,Orc
+Lytosvar,State, T3StateCap,  21to30, SulfurMine,Orc
+Toadetop,State, 31to39,  Undead, SteelMine,
+Marlston,State, T4CountyCap,  31to39,  Undead, MercuryMine,
+Conham,State, 31to39,  Undead, MercuryMine,
+Angdale,State, T4CountyCap,  31to39,  Undead, MercuryMine,
+Bedoreau,State, 31to39,  Undead, MercuryMine,
+Geobedos,State, T4CountyCap,  31to39,  Undead, MercuryMine,
+Oxloros,State, 31to39,  Undead, SteelMine,
+Wildorn,State, 31to39,  Undead, SteelMine,
+Tolaki,State, 31to39,  Undead, SteelMine,
+Afcorade,State, T4StateCap,  31to39,  Undead, MysteriousMine,
+Belonos,State, 21to30,  Undead, MercuryMine,
+Hertkar,State, 21to30,  Undead, MercuryMine,
+Tedale,State, 21to30,  Undead, SapphireMine,
+Oferham,State, 21to30,  Undead, SapphireMine,
+Aficatop,State, 21to30,  Undead, SapphireMine,
+Aftonham,State, 21to30,  Undead, SapphireMine,
+Forevar,State, 21to30,  Undead, SapphireMine,
+Oxleston,State, 21to30,  Undead, SapphireMine,
+Lytoskar,State, 21to30,  Undead, MercuryMine,
+Tolesbed,State, 21to30,  Undead, MysteriousMine,
+Unvarton,State, 31to39, SapphireMine,Orc
+Totondor,State, 31to39, SapphireMine,Orc
+Prifall,State, 31to39, SapphireMine,Orc
+Prifold,State, 31to39, SteelMine,Orc
+Warosdor,State, 31to39, SapphireMine,Orc
+Drygro,State, 31to39, SapphireMine,Orc
+Unshain,State, 31to39, SapphireMine,Orc
+Harbay,State, 31to39, SapphireMine,Orc
+Lytoseau,State, 31to39, MysteriousMine,Orc
+Orcorend,State, 10to19, SapphireMine,Orc
+Thrupp,State, 10to19, SapphireMine,Orc
+Werhill,State, 10to19, SteelMine,Orc
+Rockridge,State, 10to19, SteelMine,Orc
+Windfold,State, 10to19, SteelMine,Orc
+Hertos,State, 10to19, SteelMine,Orc
+Slough,State, 10to19, SteelMine,Orc
+Heahend,State, 10to19, SteelMine,Orc
+Afoslor,State, 10to19, SteelMine,Orc
+Oxtonsia,State, 10to19, MysteriousMine,Orc
+Minshire,State, T2CountyCap,  10to19, MercuryMine,Orc
+Aridbosk,State, T2CountyCap,  10to19, MercuryMine,Orc
+Wiltgro,State, T2CountyCap,  10to19, MercuryMine,Orc
+Ladnath,State, T2CountyCap,  10to19, MercuryMine,Orc
+Ladgurry,State, T2CountyCap,  10to19, SteelMine,Orc
+Tolcor,State, T2CountyCap,  10to19, SteelMine,Orc
+Reading,State, T2CountyCap,  10to19, SteelMine,Orc
+Shutree,State, T2CountyCap,  10to19, SteelMine,Orc
+Maidenhead,State, T2CountyCap,  10to19, SteelMine,Orc
+Galloways,State, T2StateCap,  10to19, MercuryMine,Orc
+Belopica,State, T3CountyCap,  21to30,  Undead, IronMine,
+Orlestop,State, 21to30,  Undead,  Orc, SulfurMine,
+Lahdor,State, 21to30,  Undead,  Orc, EmeraldMine,
+Widshain,State, T3CountyCap,  21to30,  Undead, EmeraldMine,
+Hull,State, T3CountyCap,  21to30,  Undead, EmeraldMine,
+Lastrad,State, 21to30,  Undead,  Orc, SulfurMine,
+Tetoria,State, T3CountyCap,  21to30,  Undead, IronMine,
+Warostop,State, 21to30,  Undead,  Orc, IronMine,
+Lahkaros,State, T3StateCap,  21to30,  Undead, SulfurMine,
+Prifolk,State, 21to30,  Undead,  Orc, EmeraldMine,
+Margate,State, 21to30,  Undead,  Orc, SapphireMine,
+Tehamica,State, 21to30,  Undead,  Orc, SapphireMine,
+Prilor,State, 21to30, SulfurMine,Orc
+Cornfarm,State, 21to30, SulfurMine,Orc
+Bikareau,State, 21to30, IronMine,Orc
+Chacica,State, 21to30, IronMine,Orc
+Tolfall,State, 21to30, EmeraldMine,Orc
+Chacbed,State, 21to30, EmeraldMine,Orc
+Unosham,State, 21to30, EmeraldMine,Orc
+Wilfold,State, 21to30, IronMine,Orc
+Hewland,State, 21to30, SulfurMine,Orc
+Osirkar,State, 21to30, MysteriousMine,Orc
+Aridhill,State, 21to30, SulfurMine,Orc
+Windridge,State, T3CountyCap,  21to30, SulfurMine,Orc
+Tolnath,State, 21to30, SulfurMine,Orc
+Feorcor,State, 21to30, IronMine,Orc
+Becorkar,State, T3CountyCap,  21to30, EmeraldMine,Orc
+Deados,State, 21to30, EmeraldMine,Orc
+Pryflats,State, T3CountyCap,  21to30, EmeraldMine,Orc
+Lytsteen,State, 21to30, EmeraldMine,Orc
+Tosiador,State, T3CountyCap,  21to30, IronMine,Orc
+Twitopos,State, T3StateCap,  21to30, IronMine,Orc
+Agenlaki,State, T3CountyCap,  21to30,  Undead, SulfurMine,
+Belorvar,State, 21to30,  Undead, SulfurMine,
+Rustfall,State, 21to30,  Undead, SulfurMine,
+Rustland,State, T3CountyCap,  21to30,  Undead, IronMine,
+Osirdust,State, 21to30,  Undead, EmeraldMine,
+Lytdust,State, T3CountyCap,  21to30,  Undead, EmeraldMine,
+Widade,State, 21to30,  Undead, EmeraldMine,
+Chacker,State, T3CountyCap,  21to30,  Undead, EmeraldMine,
+Warcoros,State, 21to30,  Undead, IronMine,
+Cornkar,State, T3StateCap,  21to30,  Undead, IronMine,
+Drywich,State, 21to30,  Undead, IronMine,
+Drybud,State, 21to30,  Undead, SulfurMine,
+Beadedor,State, 21to30,  Undead, SulfurMine,
+Oldbedos,State, 21to30,  Undead, SulfurMine,
+Testeen,State, 21to30,  Undead, IronMine,
+Oricabed,State, 21to30,  Undead, EmeraldMine,
+Aftopcor,State, 21to30,  Undead, EmeraldMine,
+Dianath,State, 21to30,  Undead, EmeraldMine,
+Bistanos,State, 21to30,  Undead, EmeraldMine,
+Oldicaos,State, 21to30,  Undead, MysteriousMine,
+Henwick,State, 1to9,Orc
+Priflats,State, 1to9,Orc
+Tedune,State, 1to9,Orc
+Oldshire,State, 1to9,Orc
+Werbedos,State, 1to9,Orc
+Aflashos,State, 1to9,Orc
+Minfall,State, 1to9,Orc
+Gadorend,State, 1to9,Orc
+Lands End,State, 1to9,Orc
+Cornvar,State, 1to9,Orc
+Inplain,State, 10to19,Orc
+Gadoros,State, 10to19,Orc
+Heahtop,State, 10to19, RubyMine,Orc
+Wilton,State, 10to19, BronzeMine,Orc
+Toeauos,State, 10to19, BronzeMine,Orc
+Geohamos,State, 10to19, RubyMine,Orc
+Prywald,State, 10to19, RubyMine,Orc
+Widshire,State, 10to19, RubyMine,Orc
+Godshire,State, 10to19, RubyMine,Orc
+Oferbone,State, 10to19, RubyMine,Orc
+Becanyon,State, 10to19,  Undead,  Orc, BronzeMine,
+Mindale,State, 10to19,  Undead,  Orc, BronzeMine,
+Orloupe,State, 10to19,  Undead,  Orc, SaltMine,
+Agenmesa,State, 10to19,  Undead,  Orc, SaltMine,
+Wiftop,State, 10to19,  Undead,  Orc, SaltMine,
+Unloupe,State, 10to19,  Undead,  Orc, BronzeMine,
+Davithar,State, 10to19,  Undead,  Orc, BronzeMine,
+Unstein,State, 10to19,  Undead,  Orc, BronzeMine,
+Medsiaos,State, 10to19,  Undead, SaltMine,
+Wipdune,State, 10to19,  Undead, BronzeMine,
+Bifolk,State, 10to19,  Undead,  Undead, BronzeMine,
+Geosiaos,State, 10to19,  Undead, BronzeMine,
+Shunath,State, 10to19,  Undead, BronzeMine,
+Unend,State,  10to19,  Undead, BronzeMine,
+Unflats,State, 10to19,  Undead, BronzeMine,
+Warvar,State, 10to19,  Undead, SaltMine,
+Afnathos,State, 10to19,  Undead, SaltMine,
+Prilaki,State, 10to19,  Undead, BronzeMine,
+Sambone,State, 1to9, RubyMine,Orc
+Tekaros,State, 1to9, RubyMine,Orc
+Fulspell,State, 1to9,Orc
+Wilplain,State, 1to9,Orc
+Diador,State, 1to9,Orc
+Lytfolk,State, 1to9,Orc
+Prigully,State, 1to9,Orc
+Basthead,State, 1to9, RubyMine,Orc
+Leofthar,State, 1to9, RubyMine,Orc
+Werfrus,State, 1to9, RubyMine,Orc
+Osirsia,State, 1to9,Orc
+Ladkar,State, 1to9,Orc
+Bibedton,State, 1to9, RubyMine,Orc
+Conshire,State, 1to9, SaltMine,Orc
+Wericaos,State, 1to9,Orc
+Underlor,State, 1to9,Orc
+Purhthar,State, 1to9,Orc
+Shuhole,State, 1to9,Orc
+Ealfold,State, 1to9,Orc
+Bigully,State, 1to9, RubyMine,Orc
+Werend,State, 1to9, RubyMine,Orc
+Falakade,State, 1to9, BronzeMine,Orc
+Shufold,State, 1to9, BronzeMine,Orc
+Wilgully,State, 1to9, SaltMine,Orc
+Westbay,State, 1to9, SaltMine,Orc
+Minfold,State, 1to9, SaltMine,Orc
+Werdust,State, 1to9, SaltMine,Orc
+Orstone,State, 1to9, SaltMine,Orc
+Newton,State, 1to9, BronzeMine,Orc
+Afoswich,State, 1to9, SaltMine,Orc
+Deadlash,State, 1to9, BronzeMine,Orc
+Beoshead,State, 1to9, BronzeMine,Orc
+Aftonia,State, 1to9,Orc
+Sethtop,State, 1to9, SaltMine,Orc
+Angshain,State, 1to9, SaltMine,Orc
+Lytica,State, 1to9,  1to9, SaltMine,Orc
+Unbay,State, 1to9, SaltMine,Orc
+Fulfolk,State, 1to9, SaltMine,Orc
+Amontop,State, 1to9, BronzeMine,Orc
+Pridune,State, 1to9, BronzeMine,Orc
+Fairdust,State, 1to9, RubyMine,Orc
+Warham,State, 1to9, RubyMine,Orc
+Bastvar,State, 1to9,Orc
+Aficakar,State, 1to9,Orc
+Bekarlor,State, 1to9,Orc
+Lyticaos,State, 1to9,Orc
+Unadedor,State, 1to9, SaltMine,Orc
+Warplain,State, 1to9, RubyMine,Orc
+Acatles,State, 1to9, RubyMine,Orc`;
+
+var mapLegendItems =
+    `SteelMine,MapLegendItem,T3Mine,,
+MercuryMine,MapLegendItem,T3Mine,,
+SapphireMine,MapLegendItem,T3Mine,,
+IronMine,MapLegendItem,T2Mine,,
+SulfurMine,MapLegendItem,T2Mine,,
+EmeraldMine,MapLegendItem,T2Mine,,
+BronzeMine,MapLegendItem,T1Mine,,
+SaltMine,MapLegendItem,T1Mine,,
+RubyMine,MapLegendItem,T1Mine,,
+MysteriousMine,MapLegendItem,T2Mine,,
+Orc,MapLegendItem,,,
+Undead,MapLegendItem,,,
+Capitols,MapLegendItem,,,`;
+//GoldMine,MapLegendItem,,,
+
+var markerToImage = {
+    'GoldMine': 'Icons/Goldmine.webp',
+    'MysteriousMine': 'Icons/Mysteriousore.webp',
+    'SteelMine': 'Icons/Steelmine.webp',
+    'MercuryMine': 'Icons/Mercurymine.webp',
+    'SapphireMine': 'Icons/Sapphiremine.webp',
+    'IronMine': 'Icons/Ironmine.webp',
+    'SulfurMine': 'Icons/Sulfurmine.webp',
+    'EmeraldMine': 'Icons/Emeraldmine.webp',
+    'RubyMine': 'Icons/Rubymine.webp',
+    'SulfurMine': 'Icons/Sulfurmine.webp',
+    'BronzeMine': 'Icons/Bronzemine.webp',
+    'SaltMine': 'Icons/Saltmine.webp',
+    'Orc': 'Icons/orc.webp',
+    'Undead': 'Icons/undead.webp',
+    'Capitols': 'Icons/t2capitol.png',
+}
+var resourceToImage = {
+    'Enforcer Merit': 'Icons/Enforcer_Merit.webp',
+    'Guardian Merit': 'Icons/Guardian_Merit.webp',
+    'Harbinger Merit': 'Icons/Harbinger_Merit.webp',
+    'Barter Merit': 'Icons/Barter_Merit.webp',
+    'Delve Merit': 'Icons/Delve_Merit.webp',
+    'Automation Merit': 'Icons/Automation_Merit.webp',
+    'Noble XP':  'Icons/Family_XP.webp',
+    'Silver': 'Icons/Silver.webp',
+    'Stone': 'Icons/Stoneicon.webp',
+
+    'Common Ruby': 'Icons/Ruby1.webp',
+    'Uncommon Ruby': 'Icons/Ruby2.webp',
+    'Rare Ruby': 'Icons/Ruby3.webp',
+    'Ruby Ore': 'Icons/Rubyore.webp',
+    'Common Bronze': 'Icons/Bronze1.webp',
+    'Uncommon Bronze': 'Icons/Bronze2.webp',
+    'Rare Bronze': 'Icons/Bronze3.webp',
+    'Bronze Ore': 'Icons/Bronzeore.webp',
+    'Common Salt': 'Icons/Salt1.webp',
+    'Uncommon Salt': 'Icons/Salt2.webp',
+    'Rare Salt': 'Icons/Salt3.webp',
+    'Salt Ore': 'Icons/Saltore.webp',
+
+    'Common Emerald': 'Icons/Emerald1.webp',
+    'Uncommon Emerald': 'Icons/Emerald2.webp',
+    'Rare Emerald': 'Icons/Emerald3.webp',
+    'Emerald Ore': 'Icons/Emeraldore.webp',
+    'Common Iron': 'Icons/Iron1.webp',
+    'Uncommon Iron': 'Icons/Iron2.webp',
+    'Rare Iron': 'Icons/Iron3.webp',
+    'Iron Ore': 'Icons/Ironore.webp',
+    'Common Sulphur': 'Icons/Sulfur1.webp',
+    'Uncommon Sulphur': 'Icons/Sulfur2.webp',
+    'Rare Sulphur': 'Icons/Sulfur3.webp',
+    'Sulphur Ore': 'Icons/Sulfurore.webp',
+
+    'Common Sapphire': 'Icons/Sapphire1.webp',
+    'Uncommon Sapphire': 'Icons/Sapphire2.webp',
+    'Rare Sapphire': 'Icons/Sapphire3.webp',
+    'Sapphire Ore': 'Icons/Sapphireore.webp',
+    'Common Steel': 'Icons/Steel1.webp',
+    'Uncommon Steel': 'Icons/Steel2.webp',
+    'Rare Steel': 'Icons/Steel3.webp',
+    'Steel Ore': 'Icons/Steelore.webp',
+    'Common Mercury': 'Icons/Mercury1.webp',
+    'Uncommon Mercury': 'Icons/Mercury2.webp',
+    'Rare Mercury': 'Icons/Mercury3.webp',
+    'Mercury Ore': 'Icons/Mercuryore.webp',    
+    'Mysterious Ore (Low-Grade, Impure)': 'Icons/Mysteriousore.webp',
+    'Mysterious Ore (Mid-Grade, Impure)': 'Icons/Mysteriousore.webp',
+    'Mysterious Ore (High-Grade, Impure)': 'Icons/Mysteriousore.webp',
+    'Mysterious Ore (Low-Grade, Pure)': 'Icons/MysteriousorePure.png',
+    'Mysterious Ore (Mid-Grade, Pure)': 'Icons/MysteriousorePure.png',
+    'Mysterious Ore (High-Grade, Pure)': 'Icons/MysteriousorePure.png',    
+}
+var mapZoneInfoToLoad =
+{
+    Wipham: '36-39',
+    Odstone: '36-39',
+    Godwich: '36-39',
+    Wifoscor: '36-39',
+    Undorcor: '36-39',
+    Frostos: '36-39',
+    Oldwich: '36-39',
+    Tetonia: '36-39',
+    Ealfall: '36-39',
+    Unwich: '36-39',
+    Oldenham: '36-39',
+    Thorhead: '36-39',
+    Oferton: '36-39'
+}
+var KnownShards = [
+    "",
+    "Chaos",
+    "e001",
+    "e002",
+    "e003",
+    "d011",
+    "b051",
+    "a131",
+    "a132",
+    "a133",
+    "a135"
+]
+var mapPinsToLoad = `3719.624268,4883.336914,Salt Mine,SaltMine,Unadedor
+3419.558105,4839.778809,Salt Mine,SaltMine,Sethtop
+3206.607666,4970.453125,Salt Mine,SaltMine,Angshain
+2945.259766,4970.453125,Salt Mine,SaltMine,Lytica
+2683.911621,4825.259766,Salt Mine,SaltMine,Unbay
+2650.033203,4496.154785,Salt Mine,SaltMine,Fulfolk
+2804.906006,4234.806641,Salt Mine,SaltMine,Afoswich
+3042.055176,3770.187744,Salt Mine,SaltMine,Warvar
+3109.812256,3533.038574,Salt Mine,SaltMine,Afnathos
+3216.287354,3344.287354,Salt Mine,SaltMine,Medsiaos
+2804.906006,3552.397705,Salt Mine,SaltMine,Orloupe
+2785.546875,3794.386719,Salt Mine,SaltMine,Agenmesa
+2620.994385,3963.779053,Salt Mine,SaltMine,Wiftop
+2412.884033,4500.994629,Salt Mine,SaltMine,Wilgully
+2403.204346,4781.70166,Salt Mine,SaltMine,Westbay
+2214.453125,4941.414063,Salt Mine,SaltMine,Minfold
+1904.707153,4941.414063,Salt Mine,SaltMine,Werdust
+1691.756958,4733.303711,Salt Mine,SaltMine,Orstone
+1483.646484,4544.552246,Salt Mine,SaltMine,Conshire
+3114.651855,4525.193359,Bronze Mine,BronzeMine,Amontop
+3230.806641,4249.325684,Bronze Mine,BronzeMine,Beoshead
+3013.016602,4142.850586,Bronze Mine,BronzeMine,Deadlash
+3192.088379,3968.618652,Bronze Mine,BronzeMine,Unflats
+3467.955811,4104.132324,Bronze Mine,BronzeMine,Unend
+3705.10498,4239.646484,Bronze Mine,BronzeMine,Pridune
+3671.226563,3929.900391,Bronze Mine,BronzeMine,Shunath
+3656.707275,3702.430908,Bronze Mine,BronzeMine,Geosiaos
+3361.480713,3610.475098,Bronze Mine,BronzeMine,Prilaki
+3690.585693,3416.884033,Bronze Mine,BronzeMine,Bifolk
+3467.955811,3353.966797,Bronze Mine,BronzeMine,Wipdune
+2524.198975,3416.884033,Bronze Mine,BronzeMine,Mindale
+2408.044189,3649.193359,Bronze Mine,BronzeMine,Unstein
+2248.331543,3963.779053,Bronze Mine,BronzeMine,Unloupe
+2379.005615,4147.69043,Bronze Mine,BronzeMine,Shufold
+2098.29834,4128.331543,Bronze Mine,BronzeMine,Falakade
+2035.381226,4496.154785,Bronze Mine,BronzeMine,Newton
+1870.828735,3881.502686,Bronze Mine,BronzeMine,Toeauos
+2088.618896,3668.55249,Bronze Mine,BronzeMine,Davithar
+2190.25415,3431.40332,Bronze Mine,BronzeMine,Becanyon
+1793.392334,3634.674072,Bronze Mine,BronzeMine,Wilton
+3651.867432,4505.833984,Ruby Mine,RubyMine,Warplain
+3966.453125,4559.071777,Ruby Mine,RubyMine,Acatles
+4116.486328,4292.883789,Ruby Mine,RubyMine,Warham
+3922.89502,4205.768066,Ruby Mine,RubyMine,Fairdust
+4126.165527,3929.900391,Ruby Mine,RubyMine,Basthead
+4005.171143,3765.3479,Ruby Mine,RubyMine,Leofthar
+4242.320313,3620.154541,Ruby Mine,RubyMine,Werfrus
+3922.89502,3513.679443,Ruby Mine,RubyMine,Sambone
+4068.088379,3286.209961,Ruby Mine,RubyMine,Tekaros
+1914.386719,4259.005371,Ruby Mine,RubyMine,Werend
+1730.475098,4380,Ruby Mine,RubyMine,Bigully
+1744.994507,4079.933594,Ruby Mine,RubyMine,Geohamos
+1512.685059,4123.491699,Ruby Mine,RubyMine,Prywald
+1309.414429,4292.883789,Ruby Mine,RubyMine,Bibedton
+1319.093994,4050.89502,Ruby Mine,RubyMine,Widshire
+1217.458618,3794.386719,Ruby Mine,RubyMine,Godshire
+1512.685059,3741.14917,Ruby Mine,RubyMine,Oferbone
+1696.59668,3450.762451,Ruby Mine,RubyMine,Heahtop
+3966.453125,2981.303711,Emerald Mine,EmeraldMine,Oricabed
+3811.580078,3087.779053,Emerald Mine,EmeraldMine,Aftopcor
+3613.14917,3097.458496,Emerald Mine,EmeraldMine,Dianath
+3438.916992,3000.662842,Emerald Mine,EmeraldMine,Bistanos
+3124.331543,3155.535889,Emerald Mine,EmeraldMine,Osirdust
+2950.099365,3247.491699,Emerald Mine,EmeraldMine,Lytdust
+2756.508301,3232.972412,Emerald Mine,EmeraldMine,Widade
+2577.436523,3136.176758,Emerald Mine,EmeraldMine,Chacker
+2306.408936,3141.016602,Emerald Mine,EmeraldMine,Becorkar
+2088.618896,3174.89502,Emerald Mine,EmeraldMine,Deados
+1928.906128,3199.09375,Emerald Mine,EmeraldMine,Pryflats
+1735.314941,3136.176758,Emerald Mine,EmeraldMine,Lytsteen
+1425.569092,3150.696045,Emerald Mine,EmeraldMine,Unosham
+1256.176758,3276.530273,Emerald Mine,EmeraldMine,Chacbed
+1052.906128,3242.651855,Emerald Mine,EmeraldMine,Tolfall
+3453.436523,2182.740234,Emerald Mine,EmeraldMine,Hull
+3671.226563,2090.784424,Emerald Mine,EmeraldMine,Prifolk
+3438.916992,2013.348022,Emerald Mine,EmeraldMine,Widshain
+3308.243164,1921.392212,Emerald Mine,EmeraldMine,Lahdor
+2993.657471,1539.049683,Emerald Mine,EmeraldMine,Lytstein
+2935.580078,1384.176758,Emerald Mine,EmeraldMine,Ordorbed
+2708.110596,1093.790039,Emerald Mine,EmeraldMine,Purhica
+2650.033203,938.9171143,Emerald Mine,EmeraldMine,Eastgate
+2524.198975,837.2817383,Emerald Mine,EmeraldMine,Forenath
+2272.530273,266.1878357,Emerald Mine,EmeraldMine,Wifoscor
+2427.40332,304.9060669,Emerald Mine,EmeraldMine,Undorcor
+2679.071777,324.2651978,Emerald Mine,EmeraldMine,Frostos
+2843.624268,333.9447327,Emerald Mine,EmeraldMine,Oldwich
+3022.696045,372.6629639,Emerald Mine,EmeraldMine,Afscape
+3293.723633,309.7458496,Emerald Mine,EmeraldMine,Tetonia
+3438.916992,251.6685028,Emerald Mine,EmeraldMine,Ealfall
+3579.270752,324.2651978,Emerald Mine,EmeraldMine,Wifsnow
+3980.972412,2753.834229,Iron Mine,IronMine,Testeen
+3337.281738,2778.033203,Iron Mine,IronMine,Drywich
+3138.85083,2937.74585,Iron Mine,IronMine,Rustland
+2843.624268,2995.823242,Iron Mine,IronMine,Cornkar
+2553.237549,2923.226563,Iron Mine,IronMine,Warcoros
+2340.287354,2918.386719,Iron Mine,IronMine,Feorcor
+2074.099365,2942.585693,Iron Mine,IronMine,Twitopos
+1769.193359,2889.3479,Iron Mine,IronMine,Tosiador
+1517.524902,2937.74585,Iron Mine,IronMine,Wilfold
+946.4309692,3044.220947,Iron Mine,IronMine,Chacica
+931.9116211,2826.430908,Iron Mine,IronMine,Bikareau
+3032.375732,2415.049561,Iron Mine,IronMine,Tetoria
+3042.055176,2197.259521,Iron Mine,IronMine,Warostop
+3017.856445,2008.508301,Iron Mine,IronMine,Belopica
+2824.265137,1829.436401,Iron Mine,IronMine,Orlash
+2640.353516,1776.198853,Iron Mine,IronMine,Fyrndor
+2490.320557,1703.602173,Iron Mine,IronMine,Samgurry
+2480.640869,1529.370117,Iron Mine,IronMine,Leofade
+2572.59668,1384.176758,Iron Mine,IronMine,Beicaton
+2417.723877,1258.342529,Iron Mine,IronMine,Scottsgate
+2277.370117,1195.425415,Iron Mine,IronMine,Feoros
+2161.215576,1069.591187,Iron Mine,IronMine,Tobedkar
+2199.933594,929.2375488,Iron Mine,IronMine,Snowton
+2083.779053,314.5856323,Iron Mine,IronMine,Orclandia
+2001.502808,396.8618774,Iron Mine,IronMine,Unendlor
+2243.491699,464.6187744,Iron Mine,IronMine,Toland
+2456.441895,440.4198914,Iron Mine,IronMine,Fairbed
+2630.674072,483.9779053,Iron Mine,IronMine,Snowvar
+2858.143555,513.0165405,Iron Mine,IronMine,Bitteros
+3061.414307,498.4972229,Iron Mine,IronMine,Odinham
+3235.646484,469.4585571,Iron Mine,IronMine,Forefold
+3637.348145,459.7789917,Iron Mine,IronMine,Lytscape
+3826.099365,2579.602051,Sulfur Mine,SulfurMine,Oldbedos
+3627.668457,2555.40332,Sulfur Mine,SulfurMine,Beadedor
+3443.756836,2598.961182,Sulfur Mine,SulfurMine,Drybud
+3269.524902,2415.049561,Sulfur Mine,SulfurMine,Lastrad
+3037.215576,2768.353516,Sulfur Mine,SulfurMine,Rustfall
+2824.265137,2700.59668,Sulfur Mine,SulfurMine,Belorvar
+2664.55249,2734.475098,Sulfur Mine,SulfurMine,Agenlaki
+2287.049805,2734.475098,Sulfur Mine,SulfurMine,Tolnath
+2069.259766,2719.955811,Sulfur Mine,SulfurMine,Windridge
+1861.14917,2710.276123,Sulfur Mine,SulfurMine,Aridhill
+1444.928223,2724.79541,Sulfur Mine,SulfurMine,Hewland
+1285.215454,2657.038574,Sulfur Mine,SulfurMine,Prilor
+1110.983398,2681.237549,Sulfur Mine,SulfurMine,Cornfarm
+3211.44751,2148.861816,Sulfur Mine,SulfurMine,Lahkaros
+3138.85083,1902.033081,Sulfur Mine,SulfurMine,Orlestop
+2969.458496,1718.12146,Sulfur Mine,SulfurMine,Ortopeau
+2756.508301,1563.248535,Sulfur Mine,SulfurMine,Lytosvar
+2732.309326,1326.099365,Sulfur Mine,SulfurMine,Widnath
+2577.436523,1180.906006,Sulfur Mine,SulfurMine,Geotonia
+2412.884033,1050.232056,Sulfur Mine,SulfurMine,Tolstone
+2349.966797,856.6408691,Sulfur Mine,SulfurMine,Friggvar
+1977.303833,546.8950195,Sulfur Mine,SulfurMine,Wervaros
+2098.29834,634.0110474,Sulfur Mine,SulfurMine,Newica
+2287.049805,643.6906128,Sulfur Mine,SulfurMine,Ealdwolf
+2437.082764,595.2927856,Sulfur Mine,SulfurMine,Primham
+2601.635254,634.0110474,Sulfur Mine,SulfurMine,Coldhill
+2741.989014,706.6077271,Sulfur Mine,SulfurMine,Twifolk
+2906.541504,696.9281616,Sulfur Mine,SulfurMine,Wartoria
+3046.89502,624.3314819,Sulfur Mine,SulfurMine,Magmabed
+3259.845215,604.9723511,Sulfur Mine,SulfurMine,Davicor
+3371.160156,667.8894653,Sulfur Mine,SulfurMine,Yorkcube
+3535.712646,677.5690308,Sulfur Mine,SulfurMine,Bibedos
+3666.386719,609.8121338,Sulfur Mine,SulfurMine,Woodley
+2761.348145,2434.408691,Steel Mine,SteelMine,Ladgurry
+2577.436523,2473.126953,Steel Mine,SteelMine,Tolcor
+2379.005615,2405.370117,Steel Mine,SteelMine,Reading
+2340.287354,2240.817627,Steel Mine,SteelMine,Shutree
+2349.966797,2047.22644,Steel Mine,SteelMine,Maidenhead
+1899.867432,1989.14917,Steel Mine,SteelMine,Werhill
+2078.939209,2090.784424,Steel Mine,SteelMine,Rockridge
+2093.458496,2255.336914,Steel Mine,SteelMine,Windfold
+1957.944702,2424.729248,Steel Mine,SteelMine,Hertos
+1696.59668,2487.646484,Steel Mine,SteelMine,Slough
+1488.486206,2390.85083,Steel Mine,SteelMine,Heahend
+1396.530396,2202.099365,Steel Mine,SteelMine,Afoslor
+1173.900635,2284.375732,Steel Mine,SteelMine,Prifold
+2025.70166,1814.917114,Steel Mine,SteelMine,Oldwall
+1764.353638,1563.248535,Steel Mine,SteelMine,Wifosend
+1827.270752,1398.696167,Steel Mine,SteelMine,Ortoples
+1653.038696,1364.817627,Steel Mine,SteelMine,Lyldor
+1536.884033,1258.342529,Steel Mine,SteelMine,Oxdale
+1251.337036,1306.740356,Steel Mine,SteelMine,Afosdor
+1648.198853,1084.110474,Steel Mine,SteelMine,Godhill
+1507.845337,1059.911621,Steel Mine,SteelMine,Tolosham
+1454.607788,938.9171143,Steel Mine,SteelMine,Angland
+1493.325928,817.9226074,Steel Mine,SteelMine,Oradedor
+1667.557983,750.1657104,Steel Mine,SteelMine,Pryton
+3472.795654,1742.320435,Steel Mine,SteelMine,Oxloros
+3322.762451,1669.723755,Steel Mine,SteelMine,Wildorn
+3235.646484,1471.292847,Steel Mine,SteelMine,Tolaki
+3342.121582,1340.618774,Steel Mine,SteelMine,Toadetop
+3129.171143,1190.585571,Steel Mine,SteelMine,Primdor
+2983.977783,1122.828735,Steel Mine,SteelMine,Bibedvar
+2887.182373,992.1546631,Steel Mine,SteelMine,Unkar
+2906.541504,851.8010864,Steel Mine,SteelMine,Diaend
+3042.055176,817.9226074,Steel Mine,SteelMine,Lostgate
+3182.408936,774.364624,Steel Mine,SteelMine,Diahead
+3371.160156,851.8010864,Steel Mine,SteelMine,Odinland
+3598.629883,1084.110474,Steel Mine,SteelMine,High Wycombe
+3632.508301,929.2375488,Steel Mine,SteelMine,Oferstan
+3729.303955,851.8010864,Steel Mine,SteelMine,Whiteos
+3889.016602,837.2817383,Steel Mine,SteelMine,Bicoros
+4024.530273,914.7182007,Steel Mine,SteelMine,Conles
+4077.767822,672.729248,Steel Mine,SteelMine,Devonlor
+4256.839844,638.8508301,Steel Mine,SteelMine,Diapeak
+3913.215332,600.1325684,Steel Mine,SteelMine,Tovardor
+3845.458496,454.939209,Steel Mine,SteelMine,Samsnow
+985.1491699,2434.408691,Sapphire Mine,SapphireMine,Warosdor
+718.9613647,2371.491699,Sapphire Mine,SapphireMine,Drygro
+520.5303955,2177.900635,Sapphire Mine,SapphireMine,Unshain
+593.1271362,2013.348022,Sapphire Mine,SapphireMine,Harbay
+825.4365234,1906.872925,Sapphire Mine,SapphireMine,Unvarton
+1028.707153,1902.033081,Sapphire Mine,SapphireMine,Totondor
+1193.259644,2032.707153,Sapphire Mine,SapphireMine,Prifall
+1503.005493,1984.309326,Sapphire Mine,SapphireMine,Orcorend
+1691.756958,1940.751343,Sapphire Mine,SapphireMine,Thrupp
+1822.430908,1727.801025,Sapphire Mine,SapphireMine,Ladfold
+1512.685059,1601.966797,Sapphire Mine,SapphireMine,Samspell
+1246.497314,1558.408813,Sapphire Mine,SapphireMine,Foresia
+1086.784546,1451.933716,Sapphire Mine,SapphireMine,Samica
+3840.618652,2018.187866,Sapphire Mine,SapphireMine,Margate
+4005.171143,1921.392212,Sapphire Mine,SapphireMine,Tehamica
+4179.40332,1737.480591,Sapphire Mine,SapphireMine,Oxleston
+4334.276367,1795.557983,Sapphire Mine,SapphireMine,Forevar
+4542.386719,1781.038696,Sapphire Mine,SapphireMine,Aftonham
+4644.021973,1684.243042,Sapphire Mine,SapphireMine,Aficatop
+4610.143555,1539.049683,Sapphire Mine,SapphireMine,Oferham
+4508.508301,1413.215454,Sapphire Mine,SapphireMine,Tedale
+4585.944824,1234.143677,Sapphire Mine,SapphireMine,Bigurry
+4726.29834,1142.187866,Sapphire Mine,SapphireMine,Diastein
+4735.978027,963.1160278,Sapphire Mine,SapphireMine,Toldor
+4687.580078,769.5248413,Sapphire Mine,SapphireMine,Bifolkos
+4508.508301,711.4475098,Sapphire Mine,SapphireMine,Wifcoros
+4435.911621,575.9337158,Sapphire Mine,SapphireMine,Henley
+4387.513672,435.5801086,Sapphire Mine,SapphireMine,Geospell
+4281.038574,304.9060669,Sapphire Mine,SapphireMine,Thorhead
+4082.607666,280.7071838,Sapphire Mine,SapphireMine,Oldenham
+3898.696045,309.7458496,Sapphire Mine,SapphireMine,Leofas
+2795.226563,2240.817627,Mercury Mine,MercuryMine,Ladnath
+2582.276123,2202.099365,Mercury Mine,MercuryMine,Galloways
+2775.867432,2081.10498,Mercury Mine,MercuryMine,Wiltgro
+2654.873047,1969.790039,Mercury Mine,MercuryMine,Aridbosk
+2475.801025,1940.751343,Mercury Mine,MercuryMine,Minshire
+2219.292725,1761.679565,Mercury Mine,MercuryMine,Fairfall
+2228.972412,1534.209961,Mercury Mine,MercuryMine,Tosia
+2137.016602,1374.497192,Mercury Mine,MercuryMine,Oxlorcor
+1967.624268,1297.060791,Mercury Mine,MercuryMine,Geoland
+1832.110474,1079.270752,Mercury Mine,MercuryMine,Tegurry
+1953.10498,977.6353149,Mercury Mine,MercuryMine,Insnow
+1972.464111,832.4419556,Mercury Mine,MercuryMine,Godham
+1865.989014,730.8066406,Mercury Mine,MercuryMine,Primfolk
+3119.491699,972.7955322,Mercury Mine,MercuryMine,Frostgate
+3380.839844,1021.193359,Mercury Mine,MercuryMine,Widcor
+3303.40332,1137.348022,Mercury Mine,MercuryMine,Bemaria
+3506.674072,1287.381226,Mercury Mine,MercuryMine,Marlston
+3705.10498,1340.618774,Mercury Mine,MercuryMine,Conham
+3830.939209,1471.292847,Mercury Mine,MercuryMine,Angdale
+3845.458496,1640.685059,Mercury Mine,MercuryMine,Bedoreau
+3700.265137,1776.198853,Mercury Mine,MercuryMine,Geobedos
+4077.767822,1558.408813,Mercury Mine,MercuryMine,Lytoskar
+4145.524902,1408.37561,Mercury Mine,MercuryMine,Belonos
+4324.59668,1369.657471,Mercury Mine,MercuryMine,Hertkar
+3729.303955,1190.585571,Mercury Mine,MercuryMine,Warshire
+3903.535889,1248.662964,Mercury Mine,MercuryMine,Orington
+4039.049805,1185.74585,Mercury Mine,MercuryMine,Amonica
+4106.806641,1069.591187,Mercury Mine,MercuryMine,Biton
+4387.513672,1161.546997,Mercury Mine,MercuryMine,Bikarham
+4281.038574,1011.513794,Mercury Mine,MercuryMine,Lahwolf
+4261.679688,871.1602173,Mercury Mine,MercuryMine,Amonton
+4363.314941,759.8452759,Mercury Mine,MercuryMine,Idundor
+1212.618774,2942.585693,Mysterious Mine,MysteriousMine,Osirkar
+3685.74585,2816.751221,Mysterious Mine,MysteriousMine,Oldicaos
+1749.834229,2192.419922,Mysterious Mine,MysteriousMine,Oxtonsia
+859.3149414,2148.861816,Mysterious Mine,MysteriousMine,Lytoseau
+2016.022095,1543.889526,Mysterious Mine,MysteriousMine,Bedorica
+1377.171265,1418.055176,Mysterious Mine,MysteriousMine,Fairland
+1701.436523,943.756897,Mysterious Mine,MysteriousMine,Ashford
+3540.55249,1524.530396,Mysterious Mine,MysteriousMine,Afcorade
+4382.673828,1568.088379,Mysterious Mine,MysteriousMine,Tolesbed
+4508.508301,943.756897,Mysterious Mine,MysteriousMine,Newash
+3855.138184,1035.712646,Mysterious Mine,MysteriousMine,Tolwich
+4121.326172,479.1381226,Mysterious Mine,MysteriousMine,Oferton
+3463.115967,474.2983398,Mysterious Mine,MysteriousMine,Unwich`
+
+function mapPinsToLoadGenerateClosestState(){
+    var markerRows = mapPinsToLoad.split(/\r?\n/);
+    for (var index in markerRows) {
+        var columns = markerRows[index].split(',').filter(x => x != "");
+        if (columns.length < 3) continue;
+
+        var heightWidth = 80;
+        var x = columns[0].trim();
+        var y = columns[1].trim();
+
+        var closestStateName = findClosestState(x, y);
+        markerRows[index] += ", " + closestStateName;
+    }
+    console.log(markerRows.join("\n"));
+}
+function findClosestState(x, y){
+    const stateRows = newStates.split(/\r?\n/);
+    var closestStateName;
+    var closestStateDistance = 10000000;
+    for (var stateIndex in stateRows) {
+        var stateColumns = stateRows[stateIndex].split(',').filter(x => x != "");
+        if (stateColumns.length < 3) continue;
+
+        var xdiff = stateColumns[0].trim() - x;
+        var ydiff = stateColumns[1].trim() - y;
+        var linearDiff = Math.sqrt(Math.pow(xdiff, 2) + Math.pow(ydiff, 2));
+        if(linearDiff < closestStateDistance){
+            closestStateName = stateColumns[2];
+            closestStateDistance = linearDiff;
+        }
+    }
+    return closestStateName;
+}
+function scrapeUnitNamesFromWiki() {
+    var all = $(".mw-headline").map(function () {
+        return this.innerText;
+    }).get();
+
+    console.log(all.join());
+}
+var unitNames =
+    `
+Militia Swordsmen,
+Swordsmen,
+Veteran Swordsmen,
+Royal Swordsmen,
+Militia Archers,
+Archers,
+Veteran Archers,
+Royal Archers,
+Militia Cavalry,
+Cavalry,
+Veteran Cavalry,
+Royal Cavalry,
+Axemen,
+Veteran Axemen,
+Royal Axemen,
+Crossbowmen,
+Veteran Crossbowmen,
+Royal Crossbowmen,
+Catapults,
+Heavy Catapults,
+Giant Catapults,
+Rockbreakers,
+Heavy Rockbreakers,
+Giant Rockbreakers,
+Trebuchets,
+Heavy Trebuchets,
+Giant Trebuchets,
+`
+function scrapeWikiMilitaryUnits() {
+    var csv_data = [];
+    // Get each row data
+    var rows = document.getElementsByTagName('tr');
+    for (var i = 0; i < rows.length; i++) {
+
+        // Get each column data
+        var cols = rows[i].querySelectorAll('td,th');
+
+        // Stores each csv row data
+        var csvrow = [];
+        for (var j = 0; j < cols.length; j++) {
+            if (cols[j].getElementsByTagName('img').length > 0) {
+                var src = cols[j].getElementsByTagName('img')[0].src;
+                csvrow.push(src);
+            }
+            else {
+                // Get the text data of each cell of
+                // a row and push it to csvrow
+                csvrow.push(cols[j].innerText.trim().replaceAll('\n', ''));
+            }
+        }
+
+        // Combine each column value with comma
+        csv_data.push(csvrow.join("&&"));
+    }
+}
+function scrapeWikiMilitaryPics() {
+    var csv_data = [];
+    // Get each row data
+    var rows = document.getElementsByTagName('tr');
+    for (var i = 0; i < rows.length; i++) {
+
+        // Get each column data
+        var cols = rows[i].querySelectorAll('th > img');
+
+        // Stores each csv row data
+        var csvrow = [];
+        for (var j = 0; j < cols.length; j++) {
+
+            // Get the text data of each cell of
+            // a row and push it to csvrow
+            csvrow.push(cols[j].src);
+        }
+
+        // Combine each column value with comma
+        csv_data.push(csvrow.join("&"));
+    }
+
+    console.log(csv_data);
+}
+var wikiMiltaryUnitsScrape = [
+    "https://static.wikia.nocookie.net/kingdommaker/images/5/52/Unknown.jpg/revision/latest/scale-to-width-down/64?cb=20221215234639&&Type&&Damage&&Health&&Range&&Fire Element",
+    "Ember Maul&&Small&&Medium&&Low&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/e/ee/Icon_orc_tanklight_lrg.jpg/revision/latest/scale-to-width-down/64?cb=20231103234622&&Type&&Damage&&Health&&Range&&Fire Element",
+    "Bonewrecker&&Large&&Medium&&Medium&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/2/2c/Icon_boss_orc_light.jpg/revision/latest/scale-to-width-down/64?cb=20231104024800&&Type&&Damage&&Health&&Range&&Fire Element",
+    "Enforcer&&Boss&&High&&High&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/5/52/Unknown.jpg/revision/latest/scale-to-width-down/64?cb=20221215234639&&Type&&Damage&&Health&&Range&&Fire Element",
+    "Magmamancer&&Small&&Medium&&Medium&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/5/52/Unknown.jpg/revision/latest/scale-to-width-down/64?cb=20221215234639&&Type&&Damage&&Health&&Range&&Fire Element",
+    "Volcanus&&Large&&High&&Medium&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/5/52/Unknown.jpg/revision/latest/scale-to-width-down/64?cb=20221215234639&&Type&&Damage&&Health&&Range&&Fire Element",
+    "Slagrider&&Small&&Medium&&Medium&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/5/52/Icon_orc_tankmed_lrg.jpg/revision/latest/scale-to-width-down/64?cb=20231103234644&&Type&&Damage&&Health&&Range&&Fire Element",
+    "Igneous Brute&&Large&&Medium&&High&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/8/84/Icon_boss_orc_med.jpg/revision/latest/scale-to-width-down/64?cb=20231104024817&&Type&&Damage&&Health&&Range&&Fire Element",
+    "Enforcer&&Boss&&High&&High&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/e/ef/Icon_orc_dpsarrow_sm.jpg/revision/latest/scale-to-width-down/64?cb=20231103234411&&Type&&Damage&&Health&&Range&&Fire Element",
+    "Flame Flinger&&Small&&Low&&Low&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/4/41/Icon_orc_dpsarrow_lrg.jpg/revision/latest/scale-to-width-down/64?cb=20231103234352&&Type&&Damage&&Health&&Range&&Fire Element",
+    "Firestorm&&Large&&Medium&&Medium&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/5/52/Unknown.jpg/revision/latest/scale-to-width-down/64?cb=20221215234639&&Type&&Damage&&Health&&Range&&Fire Element",
+    "Blazerker&&Small&&High&&Medium&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/d/d6/Icon_orc_tankheavy_lrg.jpg/revision/latest/scale-to-width-down/64?cb=20231103234457&&Type&&Damage&&Health&&Range&&Fire Element",
+    "Molten Fiend&&Large&&High&&High&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/f/fb/Icon_boss_orc_heavy.jpg/revision/latest/scale-to-width-down/64?cb=20231104024743&&Type&&Damage&&Health&&Range&&Fire Element",
+    "Enforcer&&Boss&&Very High&&Very High&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/5/52/Unknown.jpg/revision/latest/scale-to-width-down/64?cb=20221215234639&&Type&&Damage&&Health&&Range&&Fire Element",
+    "Doom Watch&&Small&&High&&Low&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/f/f8/Icon_orc_dpsbolt_lrg.jpg/revision/latest/scale-to-width-down/64?cb=20231103234431&&Type&&Damage&&Health&&Range&&Fire Element",
+    "Lava Lord&&Large&&High&&Medium&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/9/94/Icon_und_tanklight_sm.jpg/revision/latest/scale-to-width-down/64?cb=20231103234928&&Type&&Damage&&Health&&Range&&Frost Element",
+    "Frostfallen&&Small&&Medium&&Low&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/0/06/Icon_und_tanklight_lrg.jpg/revision/latest/scale-to-width-down/64?cb=20231103234908&&Type&&Damage&&Health&&Range&&Frost Element",
+    "Grave Warden&&Large&&Medium&&Medium&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/c/c4/Icon_boss_und_light.jpg/revision/latest/scale-to-width-down/64?cb=20231104024853&&Type&&Damage&&Health&&Range&&Frost Element",
+    "Councilor&&Boss&&High&&High&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/5/5b/Icon_und_dpsboulder_sm.jpg/revision/latest/scale-to-width-down/64?cb=20231103234826&&Type&&Damage&&Health&&Range&&Frost Element",
+    "Doom Slinger&&Small&&Medium&&Medium&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/7/79/Icon_und_dpsboulder_lrg.jpg/revision/latest/scale-to-width-down/64?cb=20231103234811&&Type&&Damage&&Health&&Range&&Frost Element",
+    "Abominable Fiend&&Large&&High&&Medium&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/0/08/Icon_und_tankmed_sm.jpg/revision/latest/scale-to-width-down/64?cb=20231103234956&&Type&&Damage&&Health&&Range&&Frost Element",
+    "Shatter Spine&&Small&&Medium&&Medium&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/9/9e/Icon_und_tankmed_lrg.jpg/revision/latest/scale-to-width-down/64?cb=20231103234941&&Type&&Damage&&Health&&Range&&Frost Element",
+    "Shambling Fiend&&Large&&Medium&&High&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/d/d4/Icon_boss_und_med.jpg/revision/latest/scale-to-width-down/64?cb=20231104024912&&Type&&Damage&&Health&&Range&&Frost Element",
+    "Councilor&&Boss&&High&&High&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/1/1e/Icon_und_dpsarrow_sm.jpg/revision/latest/scale-to-width-down/64?cb=20231103234715&&Type&&Damage&&Health&&Range&&Frost Element",
+    "Wraith&&Small&&Low&&Low&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/b/bc/Icon_und_dpsarrow_lrg.jpg/revision/latest/scale-to-width-down/64?cb=20231103234700&&Type&&Damage&&Health&&Range&&Frost Element",
+    "Ice Banshee&&Large&&Medium&&Medium&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/e/ec/Icon_und_tankheavy_sm.jpg/revision/latest/scale-to-width-down/64?cb=20231103234855&&Type&&Damage&&Health&&Range&&Frost Element",
+    "Death Knight&&Small&&High&&Medium&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/1/1c/Icon_und_tankheavy_lrg.jpg/revision/latest/scale-to-width-down/64?cb=20231103234840&&Type&&Damage&&Health&&Range&&Frost Element",
+    "Frozen Horror&&Large&&High&&High&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/6/60/Icon_boss_und_heavy.jpg/revision/latest/scale-to-width-down/64?cb=20231104024834&&Type&&Damage&&Health&&Range&&Frost Element",
+    "Councilor&&Boss&&Very High&&Very High&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/1/1e/Icon_und_dpsbolt_sm.jpg/revision/latest/scale-to-width-down/64?cb=20231103234751&&Type&&Damage&&Health&&Range&&Frost Element",
+    "Fright Fang&&Small&&High&&Low&&0&&Yes",
+    "https://static.wikia.nocookie.net/kingdommaker/images/d/d0/Icon_und_dpsbolt_lrg.jpg/revision/latest/scale-to-width-down/64?cb=20231103234732&&Type&&Damage&&Health&&Range&&Frost Element",
+    "Lich&&Large&&High&&Medium&&0&&Yes"
+];
+var wikiMilitaryUnits =
+    `"&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 1&480&12&1,500&0&22&1&4",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 2&1,444&23&2,600&0&22&1&6",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 3&4,320&40&4,500&0&22&1&7",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 4&12,967&67&7,800&0&22&1&9",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 1&278&28&314&150&21&1&4",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 2&835&50&545&150&21&1&6",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 3&2,503&87&942&150&21&1&7",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 4&7,509&147&1,600&150&21&1&9",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 1&1,228&28&5,000&0&23&3&13",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 2&3,669&52&8,600&0&23&3&18",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 3&11,048&91&14,900&0&23&3&22",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 4&33,124&150&25,800&0&23&3&27",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 2&1,421&25&2,300&0&22&1&6",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 3&4,277&45&4,100&0&22&1&7",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 4&12,823&74&7,000&0&22&1&9",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 2&1,303&50&607&150&21&1&6",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 3&3,925&86&1,100&150&21&1&7",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 4&11,760&144&1,800&150&21&1&9",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 2&30,189&816&4,700&180&20&25&0",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 3&100.7k&1,500&8,200&180&20&25&0",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 4&336.2k&2,500&14,200&180&20&25&0",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 2&955&132&6,100&0&20&25&203",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 3&2,475&198&10,600&0&20&25&244",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 4&7,150&331&18,300&0&20&25&285",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 2&190.2k&3,800&22,200&270&10&50&0",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 3&757.4k&6,800&38,500&324&10&50&0",
+    "&Power&Damage&Health&Range&Speed&Weight&Carry",
+    "Tier 4&2.263mil&11,700&66,600&324&10&50&0"`;
+
+var EnemyTroops =
+    `",Type,Damage,Health,Range,Fire Element",
+    "Ember Maul,Small,Medium,Low,0,Yes",
+    ",Type,Damage,Health,Range,Fire Element",
+    "Bonewrecker,Large,Medium,Medium,0,Yes",
+    ",Type,Damage,Health,Range,Fire Element",
+    "Enforcer,Boss,High,High,0,Yes",
+    ",Type,Damage,Health,Range,Fire Element",
+    "Magmamancer,Small,Medium,Medium,0,Yes",
+    ",Type,Damage,Health,Range,Fire Element",
+    "Volcanus,Large,High,Medium,0,Yes",
+    ",Type,Damage,Health,Range,Fire Element",
+    "Slagrider,Small,Medium,Medium,0,Yes",
+    ",Type,Damage,Health,Range,Fire Element",
+    "Igneous Brute,Large,Medium,High,0,Yes",
+    ",Type,Damage,Health,Range,Fire Element",
+    "Enforcer,Boss,High,High,0,Yes",
+    ",Type,Damage,Health,Range,Fire Element",
+    "Flame Flinger,Small,Low,Low,0,Yes",
+    ",Type,Damage,Health,Range,Fire Element",
+    "Firestorm,Large,Medium,Medium,0,Yes",
+    ",Type,Damage,Health,Range,Fire Element",
+    "Blazerker,Small,High,Medium,0,Yes",
+    ",Type,Damage,Health,Range,Fire Element",
+    "Molten Fiend,Large,High,High,0,Yes",
+    ",Type,Damage,Health,Range,Fire Element",
+    "Enforcer,Boss,Very High,Very High,0,Yes",
+    ",Type,Damage,Health,Range,Fire Element",
+    "Doom Watch,Small,High,Low,0,Yes",
+    ",Type,Damage,Health,Range,Fire Element",
+    "Lava Lord,Large,High,Medium,0,Yes",
+    ",Type,Damage,Health,Range,Frost Element",
+    "Frostfallen,Small,Medium,Low,0,Yes",
+    ",Type,Damage,Health,Range,Frost Element",
+    "Grave Warden,Large,Medium,Medium,0,Yes",
+    ",Type,Damage,Health,Range,Frost Element",
+    "Councilor,Boss,High,High,0,Yes",
+    ",Type,Damage,Health,Range,Frost Element",
+    "Doom Slinger,Small,Medium,Medium,0,Yes",
+    ",Type,Damage,Health,Range,Frost Element",
+    "Abominable Fiend,Large,High,Medium,0,Yes",
+    ",Type,Damage,Health,Range,Frost Element",
+    "Shatter Spine,Small,Medium,Medium,0,Yes",
+    ",Type,Damage,Health,Range,Frost Element",
+    "Shambling Fiend,Large,Medium,High,0,Yes",
+    ",Type,Damage,Health,Range,Frost Element",
+    "Councilor,Boss,High,High,0,Yes",
+    ",Type,Damage,Health,Range,Frost Element",
+    "Wraith,Small,Low,Low,0,Yes",
+    ",Type,Damage,Health,Range,Frost Element",
+    "Ice Banshee,Large,Medium,Medium,0,Yes",
+    ",Type,Damage,Health,Range,Frost Element",
+    "Death Knight,Small,High,Medium,0,Yes",
+    ",Type,Damage,Health,Range,Frost Element",
+    "Frozen Horror,Large,High,High,0,Yes",
+    ",Type,Damage,Health,Range,Frost Element",
+    "Councilor,Boss,Very High,Very High,0,Yes",
+    ",Type,Damage,Health,Range,Frost Element",
+    "Fright Fang,Small,High,Low,0,Yes",
+    ",Type,Damage,Health,Range,Frost Element",
+    "Lich,Large,High,Medium,0,Yes"`;
+
+var Champions = {
+    "Arga": {
+        "Name": "Arga",
+        "Rarity": "Uncommon",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Speed",
+        "Passive2": "",
+        "Passive3": "",
+        "Active1": "Speeddebufftonearbyenemy",
+        "ActiveTrigger": "Time/FullCharge",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/4/43/Champ_arga.png",
+        "Level": 1
+    },
+    "Erik": {
+        "Name": "Erik",
+        "Rarity": "Uncommon",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Health",
+        "Passive2": "",
+        "Passive3": "",
+        "Active1": "ChargedAttack&Targetdmgdebuff",
+        "ActiveTrigger": "Attacking/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/e/e0/Champ_erik.png",
+        "Level": 1
+    },
+    "Erinna": {
+        "Name": "Erinna",
+        "Rarity": "Uncommon",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Health",
+        "Passive2": "",
+        "Passive3": "",
+        "Active1": "DefenseBuff",
+        "ActiveTrigger": "Defending/Dmgrecieved",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/3/3e/Champ_erinna.png",
+        "Level": 1
+    },
+    "Gerard": {
+        "Name": "Gerard",
+        "Rarity": "Uncommon",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Health",
+        "Passive2": "",
+        "Passive3": "",
+        "Active1": "DefenseBuff&Taunt",
+        "ActiveTrigger": "Time/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/4/42/Champ_gerard.png",
+        "Level": 1
+    },
+    "Halina": {
+        "Name": "Halina",
+        "Rarity": "Uncommon",
+        "Class": "Miner",
+        "Troop": "all",
+        "Passive1": "MiningCapacity",
+        "Passive2": "MiningRate",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/8/8f/Champ_halina.png",
+        "Level": 1
+    },
+    "Hawthorn": {
+        "Name": "Hawthorn",
+        "Rarity": "Uncommon",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "DMG",
+        "Passive2": "",
+        "Passive3": "",
+        "Active1": "ChargedAttack&SpeedbufftohisBattalion",
+        "ActiveTrigger": "Time/FullCharge",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/8/89/Champ_hawthorn.png",
+        "Level": 1
+    },
+    "Julia": {
+        "Name": "Julia",
+        "Rarity": "Uncommon",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "DMG",
+        "Passive2": "",
+        "Passive3": "",
+        "Active1": "ChargedAttack&tauntingfriendlytoattacktarget",
+        "ActiveTrigger": "Attacking/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/e/ea/Champ_julia.png",
+        "Level": 1
+    },
+    "Lance": {
+        "Name": "Lance",
+        "Rarity": "Uncommon",
+        "Class": "Engineer",
+        "Troop": "all",
+        "Passive1": "SplashRadius",
+        "Passive2": "",
+        "Passive3": "",
+        "Active1": "ChargedAttack&Targetdefensedebuff",
+        "ActiveTrigger": "Attacking/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/0/01/Champ_lance.png",
+        "Level": 1
+    },
+    "Liona": {
+        "Name": "Liona",
+        "Rarity": "Uncommon",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Speed",
+        "Passive2": "",
+        "Passive3": "",
+        "Active1": "Speed&DefenseBuff",
+        "ActiveTrigger": "Time/Movement",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/5/58/Champ_liona.png",
+        "Level": 1
+    },
+    "Matilda": {
+        "Name": "Matilda",
+        "Rarity": "Uncommon",
+        "Class": "Engineer",
+        "Troop": "all",
+        "Passive1": "SplashRadius",
+        "Passive2": "",
+        "Passive3": "",
+        "Active1": "ChargedAttack&Target&AreaDmgdebuff",
+        "ActiveTrigger": "Time/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/a/a4/Champ_matilda.png",
+        "Level": 1
+    },
+    "Rowan": {
+        "Name": "Rowan",
+        "Rarity": "Uncommon",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "DMG",
+        "Passive2": "",
+        "Passive3": "",
+        "Active1": "Dmg-bufftonearbyfriendlyUnits",
+        "ActiveTrigger": "Time/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/4/4f/Champ_rowan.png",
+        "Level": 1
+    },
+    "Tariq": {
+        "Name": "Tariq",
+        "Rarity": "Uncommon",
+        "Class": "Engineer",
+        "Troop": "all",
+        "Passive1": "SplashRadius",
+        "Passive2": "",
+        "Passive3": "",
+        "Active1": "Dmgdebuffnearby",
+        "ActiveTrigger": "Attacking/FullCharge",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/9/96/Champ_tariq.png",
+        "Level": 1
+    },
+    "Thomas": {
+        "Name": "Thomas",
+        "Rarity": "Uncommon",
+        "Class": "Miner",
+        "Troop": "all",
+        "Passive1": "LoadProtection",
+        "Passive2": "MiningRate",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/7/74/Champ_thomas.png",
+        "Level": 1
+    },
+    "Valentina": {
+        "Name": "Valentina",
+        "Rarity": "Uncommon",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Speed",
+        "Passive2": "",
+        "Passive3": "",
+        "Active1": "ChargedAttackasDoT",
+        "ActiveTrigger": "Attacking/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/d/d0/Champ_valentina.png",
+        "Level": 1
+    },
+    "Henry": {
+        "Name": "Henry",
+        "Rarity": "Rare",
+        "Class": "Officer",
+        "Troop": "all/Cavalery",
+        "Passive1": "Defvs.physical",
+        "Passive2": "CavHealth",
+        "Passive3": "",
+        "Active1": "ChargedAttack&Targetdmgdebuff",
+        "ActiveTrigger": "Attacking/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/a/a7/Champ_henry.png",
+        "Level": 1
+    },
+    "Michael": {
+        "Name": "Michael",
+        "Rarity": "Rare",
+        "Class": "Miner",
+        "Troop": "all",
+        "Passive1": "MiningCapacity",
+        "Passive2": "GemMiningRate",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/8/8d/Champ_michael.png",
+        "Level": 1
+    },
+    "Aubrey": {
+        "Name": "Aubrey",
+        "Rarity": "Rare",
+        "Class": "Officer",
+        "Troop": "all/Cavalery",
+        "Passive1": "Defvs.Fire",
+        "Passive2": "CavHealth",
+        "Passive3": "",
+        "Active1": "ChargedAttack&Targetdefensedebuff",
+        "ActiveTrigger": "Attacking/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/f/f8/Champ_aubrey.png",
+        "Level": 1
+    },
+    "Cassian": {
+        "Name": "Cassian",
+        "Rarity": "Rare",
+        "Class": "Officer",
+        "Troop": "all/Xbow",
+        "Passive1": "XbowDmg",
+        "Passive2": "Speed",
+        "Passive3": "",
+        "Active1": "ChargedAttack",
+        "ActiveTrigger": "Time/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/8/89/Champ_cassian.png",
+        "Level": 1
+    },
+    "Dirk": {
+        "Name": "Dirk",
+        "Rarity": "Rare",
+        "Class": "Officer",
+        "Troop": "all/Cavalery",
+        "Passive1": "Def.vs.Frost",
+        "Passive2": "CavHealth",
+        "Passive3": "",
+        "Active1": "DefenseBuff",
+        "ActiveTrigger": "Defending/Dmgrecieved",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/f/f1/Champ_dirk.png",
+        "Level": 1
+    },
+    "Godfrey": {
+        "Name": "Godfrey",
+        "Rarity": "Rare",
+        "Class": "Officer",
+        "Troop": "all/Sword",
+        "Passive1": "Defvs.physical",
+        "Passive2": "SwordHealth",
+        "Passive3": "",
+        "Active1": "DefenseBuff",
+        "ActiveTrigger": "Defending/FullCharge",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/7/75/Champ_godfrey.png",
+        "Level": 1
+    },
+    "Gorza": {
+        "Name": "Gorza",
+        "Rarity": "Rare",
+        "Class": "Officer",
+        "Troop": "all/Axe",
+        "Passive1": "Def.vsFire",
+        "Passive2": "AxeHealth",
+        "Passive3": "",
+        "Active1": "ChargedAttack",
+        "ActiveTrigger": "Attacking/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "assets/Images/gorza.png",
+        "Level": 1
+    },
+    "Hilda": {
+        "Name": "Hilda",
+        "Rarity": "Rare",
+        "Class": "Officer",
+        "Troop": "all/Axe",
+        "Passive1": "DefvsFire",
+        "Passive2": "AxeHealth",
+        "Passive3": "",
+        "Active1": "DMG",
+        "ActiveTrigger": "Time/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/8/88/Champ_hilda.png",
+        "Level": 1
+    },
+    "Jehzra": {
+        "Name": "Jehzra",
+        "Rarity": "Rare",
+        "Class": "Officer",
+        "Troop": "all/Cavalery",
+        "Passive1": "CavHealth",
+        "Passive2": "Speed",
+        "Passive3": "",
+        "Active1": "ChargedAttack&SpeedbufftohisBattalion",
+        "ActiveTrigger": "Attacking/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/0/00/Champ_jehzra.png",
+        "Level": 1
+    },
+    "Krugar": {
+        "Name": "Krugar",
+        "Rarity": "Rare",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Defvs.Fire",
+        "Passive2": "Speed",
+        "Passive3": "",
+        "Active1": "Speed&Dmgtonearby?",
+        "ActiveTrigger": "Time/FullCharge",
+        "Special": "extraDMGvs.redtusk",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/5/58/Champ_krugar.png",
+        "Level": 1
+    },
+    "Marian": {
+        "Name": "Marian",
+        "Rarity": "Rare",
+        "Class": "Engineer",
+        "Troop": "all/Cata",
+        "Passive1": "CataDmg",
+        "Passive2": "Range",
+        "Passive3": "",
+        "Active1": "Dmgbufftonearby",
+        "ActiveTrigger": "Time/FullCharge",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/2/2a/Champ_marian.png",
+        "Level": 1
+    },
+    "Muriel": {
+        "Name": "Muriel",
+        "Rarity": "Rare",
+        "Class": "Officer",
+        "Troop": "all/Axe",
+        "Passive1": "Defvs.physical",
+        "Passive2": "AxeHealth",
+        "Passive3": "",
+        "Active1": "ChargedAttack&Defensebuff",
+        "ActiveTrigger": "Defending/Dmgrecieved",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/c/c8/Champ_muriel.png",
+        "Level": 1
+    },
+    "Osbert": {
+        "Name": "Osbert",
+        "Rarity": "Rare",
+        "Class": "Engineer",
+        "Troop": "all/Cata",
+        "Passive1": "CataDmg",
+        "Passive2": "SplashRadius",
+        "Passive3": "",
+        "Active1": "ChargedAttack",
+        "ActiveTrigger": "Attacking/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/f/fe/Champ_osbert.png",
+        "Level": 1
+    },
+    "Roger": {
+        "Name": "Roger",
+        "Rarity": "Rare",
+        "Class": "Miner",
+        "Troop": "all",
+        "Passive1": "MiningCapacity",
+        "Passive2": "MetalMiningRate",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/d/dc/Champ_roger.png",
+        "Level": 1
+    },
+    "Sarah": {
+        "Name": "Sarah",
+        "Rarity": "Rare",
+        "Class": "Officer",
+        "Troop": "all/Swords",
+        "Passive1": "Defvs.Fire",
+        "Passive2": "SwordHealth",
+        "Passive3": "",
+        "Active1": "ChargedAttack",
+        "ActiveTrigger": "Attacking/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/f/fe/Champ_sarah.png",
+        "Level": 1
+    },
+    "Sigurd": {
+        "Name": "Sigurd",
+        "Rarity": "Rare",
+        "Class": "Officer",
+        "Troop": "all/Archer",
+        "Passive1": "ArrowDMG",
+        "Passive2": "Range",
+        "Passive3": "",
+        "Active1": "ChargedAttack&Targetdefensedebuff",
+        "ActiveTrigger": "Time/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/e/e5/Champ_sigurd.png",
+        "Level": 1
+    },
+    "Ulric": {
+        "Name": "Ulric",
+        "Rarity": "Rare",
+        "Class": "Officer",
+        "Troop": "all/Axe",
+        "Passive1": "Defvs.Frost",
+        "Passive2": "AxeHealth",
+        "Passive3": "",
+        "Active1": "Speed",
+        "ActiveTrigger": "Time/Movement",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/1/13/Champ_ulric.png",
+        "Level": 1
+    },
+    "Unger": {
+        "Name": "Unger",
+        "Rarity": "Rare",
+        "Class": "Officer",
+        "Troop": "all/Swords",
+        "Passive1": "Def.vsFrost",
+        "Passive2": "CavHealth",
+        "Passive3": "",
+        "Active1": "ChargedAttack&Targetdefensedebuff",
+        "ActiveTrigger": "Attacking/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/1/13/Champ_unger.png",
+        "Level": 1
+    },
+    "Walter": {
+        "Name": "Walter",
+        "Rarity": "Rare",
+        "Class": "Miner",
+        "Troop": "all",
+        "Passive1": "MiningCapacity",
+        "Passive2": "MineralMiningRate",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/2/23/Champ_walter.png",
+        "Level": 1
+    },
+    "Zeke": {
+        "Name": "Zeke",
+        "Rarity": "Rare",
+        "Class": "Officer",
+        "Troop": "all/Archer",
+        "Passive1": "ArrowDMG",
+        "Passive2": "Range",
+        "Passive3": "",
+        "Active1": "Speed/defensedebufftonearbyenemys",
+        "ActiveTrigger": "Time/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "assets/Images/zeke.png",
+        "Level": 1
+    },
+    "Farrah Silverstar": {
+        "Name": "Farrah Silverstar",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Frost Defense",
+        "Passive2": "Boost Damage To Undead",
+        "Passive3": "Boost Cavalry Health",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://i.imgur.com/lPCQUIA.png",
+        "Level": 1
+    },
+    "Aurela Razorwind": {
+        "Name": "Aurela Razorwind",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Fire Defense",
+        "Passive2": "Boost Damage To Red Tusk",
+        "Passive3": "Boost Swordman Health",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://i.imgur.com/2WlIJE6.png",
+        "Level": 1
+    },
+    "Grummok the Berserker": {
+        "Name": "Grummok the Berserker",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Boost Damage to Humans",
+        "Passive2": "Boost Physical Defense",
+        "Passive3": "Boost Axeman Health",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://i.imgur.com/VZvuHoi.png",
+        "Level": 1
+    },
+    "Vul'koth": {
+        "Name": "Vul'koth",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Boost Damage to Humans",
+        "Passive2": "Boost Battalion Size",
+        "Passive3": "Boost Crossbow Damage",
+        "Active1": "Strangling Eruption",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://i.imgur.com/Yj0ozD1.png",
+        "Level": 1
+    },
+    "Edor Murkmist": {
+        "Name": "Edor Murkmist",
+        "Rarity": "Epic",
+        "Class": "Miner",
+        "Troop": "all",
+        "Passive1": "",
+        "Passive2": "",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://i.imgur.com/ZxaSTEs.png",
+        "Level": 1
+    },
+    "Xenyth the Fallen": {
+        "Name": "Xenyth the Fallen",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Frost Defense",
+        "Passive2": "Boost Damage to Undead",
+        "Passive3": "Boost Axeman Health",
+        "Active1": "Chill of the Grave",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://i.imgur.com/9RF37mV.png",
+        "Level": 1
+    },
+    "Mortimer the Tinkerer": {
+        "Name": "Mortimer the Tinkerer",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Boost Damage to Undead",
+        "Passive2": "Boost Catapult Damage",
+        "Passive3": "Boost Catapult Health",
+        "Active1": "The Big One",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://i.imgur.com/BDailfn.png",
+        "Level": 1
+    },
+    "Eldyth Nightfall": {
+        "Name": "Eldyth Nightfall",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Deployment Cost Reduction",
+        "Passive2": "Speed",
+        "Passive3": "Catapult Damage",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://i.imgur.com/KYoA8sh.png",
+        "Level": 1
+    },
+    "AlkaztheRed": {
+        "Name": "AlkaztheRed",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "Archer",
+        "Passive1": "ArrowDMG",
+        "Passive2": "BattalionSize",
+        "Passive3": "Deploymentreduction",
+        "Active1": "ChargedAttack&Targetdefensedebuff",
+        "ActiveTrigger": "Attacking/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "assets/Images/alkaz_the_red.png",
+        "Level": 1
+    },
+    "Alyssia": {
+        "Name": "Alyssia",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "Cavalery",
+        "Passive1": "Defvs.physical",
+        "Passive2": "CavHealth",
+        "Passive3": "Healingtimereduction",
+        "Active1": "Dmg&Defbuffnearby&Taunt",
+        "ActiveTrigger": "Defending/Dmgrecieved",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/5/5c/Champ_alyssia.png",
+        "Level": 1
+    },
+    "Baldric": {
+        "Name": "Baldric",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "Axe",
+        "Passive1": "Defvs.physical",
+        "Passive2": "AxeHealth",
+        "Passive3": "Healingcostreduction",
+        "Active1": "Defbuffself&Dmgbuffnearby",
+        "ActiveTrigger": "Time/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/1/1d/Champ_baldric.png",
+        "Level": 1
+    },
+    "Basilea": {
+        "Name": "Basilea",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "Sword",
+        "Passive1": "Defvs.physical",
+        "Passive2": "Deploymentreduction",
+        "Passive3": "SwordHealth",
+        "Active1": "Dmg&Defbuffself",
+        "ActiveTrigger": "Attacking/FullCharge",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/4/43/Champ_basilea.png",
+        "Level": 1
+    },
+    "Isadora": {
+        "Name": "Isadora",
+        "Rarity": "Epic",
+        "Class": "Engineer",
+        "Troop": "Cata",
+        "Passive1": "CataDmg",
+        "Passive2": "Range",
+        "Passive3": "Splashradius",
+        "Active1": "Dmgbuffself&Defensebuffnearby",
+        "ActiveTrigger": "Time/FullCharge",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/9/97/Champ_isadora.png",
+        "Level": 1
+    },
+    "Jae": {
+        "Name": "Jae",
+        "Rarity": "Epic",
+        "Class": "Engineer",
+        "Troop": "Trebuchet",
+        "Passive1": "DeploymentReduction",
+        "Passive2": "Speed",
+        "Passive3": "TrebDmg",
+        "Active1": "ChargedAttack",
+        "ActiveTrigger": "Attacking/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/e/e6/Champ_jae.png",
+        "Level": 1
+    },
+    "Kaori": {
+        "Name": "Kaori",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "Xbow",
+        "Passive1": "Range",
+        "Passive2": "XbowDmg",
+        "Passive3": "XbowHealth",
+        "Active1": "Speedbuffnearby&ChargedAttack",
+        "ActiveTrigger": "Attacking/FullCharge",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/b/b6/Champ_kaori.png",
+        "Level": 1
+    },
+    "Khamsin": {
+        "Name": "Khamsin",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "Archer",
+        "Passive1": "ArrowDMG",
+        "Passive2": "Deploymentreduction",
+        "Passive3": "",
+        "Active1": "ChargedAttack&Defbuffnearby&Speedbuffself",
+        "ActiveTrigger": "Attacking/NextAtt",
+        "Special": "extraDMGvs.redtusk",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/c/ce/Champ_khamsin.png",
+        "Level": 1
+    },
+    "Patrick": {
+        "Name": "Patrick",
+        "Rarity": "Epic",
+        "Class": "Miner",
+        "Troop": "all",
+        "Passive1": "DeploymentReduction",
+        "Passive2": "LoadProtection",
+        "Passive3": "MiningRate",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/0/01/Champ_patrick.png",
+        "Level": 1
+    },
+    "Robert": {
+        "Name": "Robert",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "Sword",
+        "Passive1": "Defvs.physical",
+        "Passive2": "Speed",
+        "Passive3": "SwordHealth",
+        "Active1": "ChargedAttack&Taunt?",
+        "ActiveTrigger": "Attacking/NextAtt",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/2/2c/Champ_robert.png",
+        "Level": 1
+    },
+    "Rory": {
+        "Name": "Rory",
+        "Rarity": "Epic",
+        "Class": "Miner",
+        "Troop": "all",
+        "Passive1": "DeploymentReduction",
+        "Passive2": "MiningCapacity",
+        "Passive3": "MiningRate",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/6/62/Champ_rory.png",
+        "Level": 1
+    },
+    "Terric": {
+        "Name": "Terric",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "Cavalery",
+        "Passive1": "Defvs.physical",
+        "Passive2": "CavHealth",
+        "Passive3": "Speed",
+        "Active1": "Dmg&Speeddebuffnearby",
+        "ActiveTrigger": "Time/Dmgrecieved",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/1/11/Champ_terric.png",
+        "Level": 1
+    },
+    "Dreadthane Ragnar": {
+        "Name": "Dreadthane Ragnar",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "Axemen",
+        "Passive1": "Frost Defence",
+        "Passive2": "Light Cavalry Hp",
+        "Passive3": "Passive Leader",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "assets/Images/dreadthane_ragnar.png",
+        "Level": 1
+    },
+    "Thorvald Uronbol": {
+        "Name": "Thorvald Uronbol",
+        "Rarity": "Epic",
+        "Class": "Officer",
+        "Troop": "Xbow",
+        "Passive1": "Passive Leader",
+        "Passive2": "Speed",
+        "Passive3": "Xbow Dmg",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "assets/Images/thorvald_uronbol.png",
+        "Level": 1
+    },
+    "Agnes": {
+        "Name": "Agnes",
+        "Rarity": "Common",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Battalionsize",
+        "Passive2": "DMG",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/5/5a/Champ_agnes.png",
+        "Level": 1
+    },
+    "Darvash": {
+        "Name": "Darvash",
+        "Rarity": "Common",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "DMG",
+        "Passive2": "Health",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/4/46/Champ_darvash.png",
+        "Level": 1
+    },
+    "MeiLin": {
+        "Name": "MeiLin",
+        "Rarity": "Common",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "DMG",
+        "Passive2": "Speed",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/a/a7/Champ_mei_lin.png",
+        "Level": 1
+    },
+    "Nigel": {
+        "Name": "Nigel",
+        "Rarity": "Common",
+        "Class": "Engineer",
+        "Troop": "all",
+        "Passive1": "Speed",
+        "Passive2": "splashradius",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/7/7b/Champ_nigel.png",
+        "Level": 1
+    },
+    "Ralph": {
+        "Name": "Ralph",
+        "Rarity": "Common",
+        "Class": "Miner",
+        "Troop": "all",
+        "Passive1": "MiningCapacity",
+        "Passive2": "",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/0/08/Champ_ralph.png",
+        "Level": 1
+    },
+    "Razeen": {
+        "Name": "Razeen",
+        "Rarity": "Common",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Health",
+        "Passive2": "Speed",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/2/20/Champ_razeen.png",
+        "Level": 1
+    },
+    "Sorelle": {
+        "Name": "Sorelle",
+        "Rarity": "Common",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "DMGvs.Orc",
+        "Passive2": "DMG",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/6/6b/Champ_sorelle.png",
+        "Level": 1
+    },
+    "Soren": {
+        "Name": "Soren",
+        "Rarity": "Common",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Defvs.Orc",
+        "Passive2": "Speed",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/a/a8/Champ_soren.png",
+        "Level": 1
+    },
+    "Varessa": {
+        "Name": "Varessa",
+        "Rarity": "Common",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Defvs.Orc",
+        "Passive2": "DMGvs.Orc",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/d/d9/Champ_varessa.png",
+        "Level": 1
+    },
+    "Wallace": {
+        "Name": "Wallace",
+        "Rarity": "Common",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Defvs.Orc",
+        "Passive2": "Health",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/0/00/Champ_wallace.png",
+        "Level": 1
+    },
+    "William": {
+        "Name": "William",
+        "Rarity": "Common",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "Battalionsize",
+        "Passive2": "Health",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/8/87/Champ_william.png",
+        "Level": 1
+    },
+    "Winowen": {
+        "Name": "Winowen",
+        "Rarity": "Common",
+        "Class": "Officer",
+        "Troop": "all",
+        "Passive1": "DMGvs.Orc",
+        "Passive2": "Speed",
+        "Passive3": "",
+        "Active1": "",
+        "ActiveTrigger": "",
+        "Special": "",
+        "Rating": "",
+        "Reason": "",
+        "Url": "https://static.wikia.nocookie.net/kingdommaker/images/b/b3/Champ_winowen.png",
+        "Level": 1
+    }
+}
+
+var wikiBanners = [
+    "Horn Banner,Common",
+    "Beak Banner,Common",
+    "Hammerhead Banner,Common",
+    "Fang Banner,Common",
+    "Skull Banner,Common",
+    "Fist Banner,Common",
+    "Mud Banner,Common",
+    "Sand Banner,Uncommon",
+    "Ice Banner,Uncommon",
+    "Obsidian Banner,Uncommon",
+    "Noble Lion,Uncommon",
+    "Regal Gryphon,Uncommon",
+    "Iron Hammer,Uncommon",
+    "Growling Wolf,Uncommon",
+    "Shrieking Hawk,Uncommon",
+    "Thundering Boar,Uncommon",
+    "Mud Fist Banner,Rare",
+    "Sand Fist Banner,Rare",
+    "Ice Fist Banner,Rare",
+    "Obsidian Fist Banner,Rare",
+    "Mud Skull Banner,Rare",
+    "Sand Skull Banner,Rare",
+    "Ice Skull Banner,Rare",
+    "Obsidian Skull Banner,Rare",
+    "Obsidian Lion Banner,Epic",
+    "Ice Lion Banner,Epic",
+    "Mud Lion Banner,Epic",
+    "Sand Lion Banner,Epic",
+    "Obsidian Gryphon Banner,Epic",
+    "Ice Gryphon Banner,Epic",
+    "Mud Gryphon Banner,Epic",
+    "Sand Gryphon Banner,Epic",
+    "Obsidian Hammer Banner,Epic",
+    "Ice Hammer Banner,Epic",
+    "Mud Hammer Banner,Epic",
+    "Sand Hammer Banner,Epic",
+    "Obsidian Wolf Banner,Epic",
+    "Ice Wolf Banner,Epic",
+    "Mud Wolf Banner,Epic",
+    "Sand Wolf Banner,Epic",
+    "Obsidian Hawk Banner,Epic",
+    "Ice Hawk Banner,Epic",
+    "Mud Hawk Banner,Epic",
+    "Sand Hawk Banner,Epic",
+    "Obsidian Boar Banner,Epic",
+    "Ice Boar Banner,Epic",
+    "Mud Boar Banner,Epic",
+    "Sand Boar Banner,Epic"
+];
+var Banners = {
+    "Horn Banner": {
+        "Type": "Horn Banner",
+        "Tier": "Common"
+    },
+    "Beak Banner": {
+        "Type": "Beak Banner",
+        "Tier": "Common"
+    },
+    "Hammerhead Banner": {
+        "Type": "Hammerhead Banner",
+        "Tier": "Common"
+    },
+    "Fang Banner": {
+        "Type": "Fang Banner",
+        "Tier": "Common"
+    },
+    "Skull Banner": {
+        "Type": "Skull Banner",
+        "Tier": "Common"
+    },
+    "Fist Banner": {
+        "Type": "Fist Banner",
+        "Tier": "Common"
+    },
+    "Mud Banner": {
+        "Type": "Mud Banner",
+        "Tier": "Common"
+    },
+    "Sand Banner": {
+        "Type": "Sand Banner",
+        "Tier": "Uncommon"
+    },
+    "Ice Banner": {
+        "Type": "Ice Banner",
+        "Tier": "Uncommon"
+    },
+    "Obsidian Banner": {
+        "Type": "Obsidian Banner",
+        "Tier": "Uncommon"
+    },
+    "Noble Lion": {
+        "Type": "Noble Lion",
+        "Tier": "Uncommon"
+    },
+    "Regal Gryphon": {
+        "Type": "Regal Gryphon",
+        "Tier": "Uncommon"
+    },
+    "Iron Hammer": {
+        "Type": "Iron Hammer",
+        "Tier": "Uncommon"
+    },
+    "Growling Wolf": {
+        "Type": "Growling Wolf",
+        "Tier": "Uncommon"
+    },
+    "Shrieking Hawk": {
+        "Type": "Shrieking Hawk",
+        "Tier": "Uncommon"
+    },
+    "Thundering Boar": {
+        "Type": "Thundering Boar",
+        "Tier": "Uncommon"
+    },
+    "Mud Fist Banner": {
+        "Type": "Mud Fist Banner",
+        "Tier": "Rare"
+    },
+    "Sand Fist Banner": {
+        "Type": "Sand Fist Banner",
+        "Tier": "Rare"
+    },
+    "Ice Fist Banner": {
+        "Type": "Ice Fist Banner",
+        "Tier": "Rare"
+    },
+    "Obsidian Fist Banner": {
+        "Type": "Obsidian Fist Banner",
+        "Tier": "Rare"
+    },
+    "Mud Skull Banner": {
+        "Type": "Mud Skull Banner",
+        "Tier": "Rare"
+    },
+    "Sand Skull Banner": {
+        "Type": "Sand Skull Banner",
+        "Tier": "Rare"
+    },
+    "Ice Skull Banner": {
+        "Type": "Ice Skull Banner",
+        "Tier": "Rare"
+    },
+    "Obsidian Skull Banner": {
+        "Type": "Obsidian Skull Banner",
+        "Tier": "Rare"
+    },
+    "Obsidian Lion Banner": {
+        "Type": "Obsidian Lion Banner",
+        "Tier": "Epic"
+    },
+    "Ice Lion Banner": {
+        "Type": "Ice Lion Banner",
+        "Tier": "Epic"
+    },
+    "Mud Lion Banner": {
+        "Type": "Mud Lion Banner",
+        "Tier": "Epic"
+    },
+    "Sand Lion Banner": {
+        "Type": "Sand Lion Banner",
+        "Tier": "Epic"
+    },
+    "Obsidian Gryphon Banner": {
+        "Type": "Obsidian Gryphon Banner",
+        "Tier": "Epic"
+    },
+    "Ice Gryphon Banner": {
+        "Type": "Ice Gryphon Banner",
+        "Tier": "Epic"
+    },
+    "Mud Gryphon Banner": {
+        "Type": "Mud Gryphon Banner",
+        "Tier": "Epic"
+    },
+    "Sand Gryphon Banner": {
+        "Type": "Sand Gryphon Banner",
+        "Tier": "Epic"
+    },
+    "Obsidian Hammer Banner": {
+        "Type": "Obsidian Hammer Banner",
+        "Tier": "Epic"
+    },
+    "Ice Hammer Banner": {
+        "Type": "Ice Hammer Banner",
+        "Tier": "Epic"
+    },
+    "Mud Hammer Banner": {
+        "Type": "Mud Hammer Banner",
+        "Tier": "Epic"
+    },
+    "Sand Hammer Banner": {
+        "Type": "Sand Hammer Banner",
+        "Tier": "Epic"
+    },
+    "Obsidian Wolf Banner": {
+        "Type": "Obsidian Wolf Banner",
+        "Tier": "Epic"
+    },
+    "Ice Wolf Banner": {
+        "Type": "Ice Wolf Banner",
+        "Tier": "Epic"
+    },
+    "Mud Wolf Banner": {
+        "Type": "Mud Wolf Banner",
+        "Tier": "Epic"
+    },
+    "Sand Wolf Banner": {
+        "Type": "Sand Wolf Banner",
+        "Tier": "Epic"
+    },
+    "Obsidian Hawk Banner": {
+        "Type": "Obsidian Hawk Banner",
+        "Tier": "Epic"
+    },
+    "Ice Hawk Banner": {
+        "Type": "Ice Hawk Banner",
+        "Tier": "Epic"
+    },
+    "Mud Hawk Banner": {
+        "Type": "Mud Hawk Banner",
+        "Tier": "Epic"
+    },
+    "Sand Hawk Banner": {
+        "Type": "Sand Hawk Banner",
+        "Tier": "Epic"
+    },
+    "Obsidian Boar Banner": {
+        "Type": "Obsidian Boar Banner",
+        "Tier": "Epic"
+    },
+    "Ice Boar Banner": {
+        "Type": "Ice Boar Banner",
+        "Tier": "Epic"
+    },
+    "Mud Boar Banner": {
+        "Type": "Mud Boar Banner",
+        "Tier": "Epic"
+    },
+    "Sand Boar Banner": {
+        "Type": "Sand Boar Banner",
+        "Tier": "Epic"
+    }
+}
+function scrapeWikiBanners() {
+    var csv_data = [];
+    var catagories = ['effects', 'Common', 'Uncommon', 'Rare', 'Epic'];
+    // Get each row data
+    var tables = document.getElementsByTagName('table');
+    for (var i = 1; i < tables.length; i++) { //skip first table
+        var rows = tables[i].querySelectorAll('tr');
+        // Get each column data
+        for (var x = 0; x < rows.length; x++) {
+            var cols = rows[x].querySelectorAll('td,th');
+
+            // Stores each csv row data
+            var csvrow = [];
+            for (var j = 0; j < 1; j++) {
+                if (cols[0].innerText == "Name") continue;
+                // Get the text data of each cell of
+                // a row and push it to csvrow
+                csvrow.push(cols[j].innerText.trim().replaceAll(',', ' &').replaceAll('\n', ''));
+                csvrow.push(catagories[i]);
+            }
+
+            // Combine each column value with comma
+            if (csvrow.length > 0) csv_data.push(csvrow.join(","));
+        }
+    }
+}
+
+//Talent Tiers
+// KNIGHT
+var KnightTalentDescriptions = {
+    "Fundamental Guardian": {
+        icon: "defend"
+    },
+    "Combat Focus (Heavy)": {
+    },
+    "Martial Focus (Threaten)": {
+        icon: "threaten",
+    },
+    "Logistics (Combat)": {
+    },
+}
+var PaladinTalentDescriptions = {
+    "Improved Guardian": {
+        icon: "defend",
+        Stats: {
+            1: "Tank (H) Defence Boost vs PvE"
+        }
+    },
+    "Combat Focus (Bolt)": {
+        Stats: {
+            1: "Health mod for Heavy Units"
+        }
+    },
+    "Martial Focus (Assault)": {
+        icon: "assault",
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+    "Battalion Support (Guardian)": {
+        icon: "defend",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Honor and Valor": {
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+}
+var SentinelTalentDescriptions = {
+    "Refined Guardian": {
+        icon: "defend",
+        Stats: {
+            1: "Tank (H) Defence Boost vs PvE"
+        }
+    },
+    "Combat Specialization (Bolt)": {
+        Stats: {
+            1: "Health mod for Heavy Units"
+        }
+    },
+    "Combat Specialization (Heavy)": {
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+    "Catch and Release": {
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Esteemed": {
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Watchful Eye": {
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+}
+// CAPTAIN
+var CaptainTalentDescriptions = {
+    "Fundamental Enforcer": {
+        icon: "tactics",
+        Stats: {
+            1: {
+                cost: {
+                    Silver: 181
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 420,
+                    "Enforcer Merit": 12
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 2800,
+                    "Enforcer Merit": 55
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 5500,
+                    "Enforcer Merit": 150,
+                    "Common Ruby": 234,
+                    "Uncommon Ruby": 5
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+    "Combat Focus (Medium)": {
+        Stats: {
+            1: {
+                cost: {
+                    Silver: 203,
+                    "Enforcer Merit": 3
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 560,
+                    "Enforcer Merit": 14
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 3100,
+                    "Enforcer Merit": 62,
+                    "Common Ruby": 116
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 6300,
+                    "Enforcer Merit": 100,
+                    "Common Ruby": 334,
+                    "Uncommon Ruby": 7
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+    "Martial Focus (Threaten)": {
+        icon: "threaten",
+        Stats: {
+            1: {
+                cost: {
+                    Silver: 226,
+                    "Enforcer Merit": 5
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 630,
+                    "Enforcer Merit": 15
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 3400,
+                    "Enforcer Merit": 68,
+                    "Common Ruby": 175
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 6800,
+                    "Enforcer Merit": 111,
+                    "Common Ruby": 368,
+                    "Uncommon Ruby": 10
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+    "Logistics (Combat)": {
+        Stats: {
+            1: {
+                cost: {
+                    Silver: 248,
+                    "Enforcer Merit": 6
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 840,
+                    "Enforcer Merit": 17
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 3700,
+                    "Enforcer Merit": 77,
+                    "Common Ruby": 204
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 7600,
+                    "Enforcer Merit": 122,
+                    "Common Ruby": 401,
+                    "Uncommon Ruby": 15
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+}
+var MarshallTalentDescriptions = {
+    "Improved Enforcer": {
+        icon: "tactics",
+        Stats: {
+            1: "Tank (H) Defence Boost vs PvE"
+        }
+    },
+    "Combat Focus (Arrow)": {
+        Stats: {
+            1: "Health mod for Heavy Units"
+        }
+    },
+    "Martial Focus (Assault)": {
+        icon: "assault",
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+    "Battalion Support (Enforcer)": {
+        icon: "tactics",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Warrant Officer": {
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+}
+var JusticarTalentDescriptions = {
+    "Refined Enforcer": {
+        icon: "tactics",
+        Stats: {
+            1: "Tank (H) Defence Boost vs PvE"
+        }
+    },
+    "Combat Specialization (Arrow)": {
+        Stats: {
+            1: "Health mod for Heavy Units"
+        }
+    },
+    "Combat Specialization (Medium)": {
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+    "Ratcatcher": {
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Stalwart": {
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+    "Watchful Eye": {
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+}
+// SUBJUGATOR
+var SubjugatorTalentDescriptions = {
+    "Fundamental Harbinger": {
+        icon: "execute",
+        Stats: {
+            1: "Tank (H) Defence Boost vs PvE"
+        }
+    },
+    "Combat Focus (Light)": {
+        Stats: {
+            1: "Health mod for Heavy Units"
+        }
+    },
+    "Martial Focus (Threaten)": {
+        icon: "threaten",
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+    "Logistics (Combat)": {
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+}
+var ConquererTalentDescriptions = {
+    "Improved Harbinger": {
+        icon: "execute",
+        Stats: {
+            1: "Tank (H) Defence Boost vs PvE"
+        }
+    },
+    "Combat Focus (Boulder)": {
+        Stats: {
+            1: "Health mod for Heavy Units"
+        }
+    },
+    "Martial Focus (Assault)": {
+        icon: "assault",
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+    "Battalion Support (Harbinger)": {
+        icon: "Battalion-Support-Punish",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Crime and Punishment": {
+        icon: "crimepunishment",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+}
+var VanquisherTalentDescriptions = {
+    "Refined Harbinger": {
+        icon: "execute",
+        Stats: {
+            1: "Tank (H) Defence Boost vs PvE"
+        }
+    },
+    "Combat Specialization (Boulder)": {
+        Stats: {
+            1: "Health mod for Heavy Units"
+        }
+    },
+    "Combat Specialization (Light)": {
+        Stats: {
+            1: "Health mod for Heavy Units"
+        }
+    },
+    "Intimidation": {
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+    "Menacing Presence": {
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Watchful Eye": {
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+}
+// EXPLORER
+var ExplorerTalentDescriptions = {
+    "Delve": {
+        Stats: {
+            1: "Tank (H) Defence Boost vs PvE"
+        }
+    },
+    "Proficient (Exploration)": {
+        icon: "explore",
+        Stats: {
+            1: "Health mod for Heavy Units"
+        }
+    },
+    "Terrestrial": {
+        icon: "track",
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+    "Jailbreak": {
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Sabotage": {
+        icon: "sabotageroom",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+}
+var RangerTalentDescriptions = {
+    "Improved Delve": {
+        icon: "delve",
+        Stats: {
+            1: "Tank (H) Defence Boost vs PvE"
+        }
+    },
+    "Adv. Proficient (Exploration)": {
+        icon: "explore",
+        Stats: {
+            1: "Health mod for Heavy Units"
+        }
+    },
+    "Adv. Terrestrial": {
+        icon: "track",
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+    "Home Econ": {
+        icon: "roomboosting",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Adv. Jailbreak": {
+        icon: "jailbreak",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Adv. Sabotage": {
+        icon: "sabotageroom",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+}
+// MERCHANT
+var MerchantTalentDescriptions = {
+    "Barter": {
+        Stats: {
+            1: "Tank (H) Defence Boost vs PvE"
+        }
+    },
+    "Proficient (Trading)": {
+        icon: "trade",
+        Stats: {
+            1: "Health mod for Heavy Units"
+        }
+    },
+    "Agrarian": {
+        icon: "market",
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+    "Bribe": {
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Charm": {
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+}
+var AgentTalentDescriptions = {
+    "Improved Barter": {
+        icon: "barter",
+        Stats: {
+            1: "Tank (H) Defence Boost vs PvE"
+        }
+    },
+    "Adv. Proficient (Trading)": {
+        icon: "trade",
+        Stats: {
+            1: "Health mod for Heavy Units"
+        }
+    },
+    "Adv. Agrarian": {
+        icon: "market",
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+    "Market Savvy": {
+        icon: "market",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Adv. Bribe": {
+        icon: "bribe",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Adv. Charm": {
+        icon: "charm",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+}
+// COLLIER
+var CollierTalentDescriptions = {
+    "Automation": {
+        Stats: {
+            1: "Tank (H) Defence Boost vs PvE"
+        }
+    },
+    "Logistics (Mining)": {
+        icon: "engage5",
+        Stats: {
+            1: "Health mod for Heavy Units"
+        }
+    },
+    "Proficient (Mining)": {
+        icon: "mine",
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+    "Geology (Basic)": {
+        icon: "prospect",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Extortion": {
+        icon: "blackmail",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+}
+var ProspectorTalentDescriptions = {
+    "Improved Automation": {
+        icon: "automation",
+        Stats: {
+            1: "Tank (H) Defence Boost vs PvE"
+        }
+    },
+    "Adv. Logistics (Mining)": {
+        icon: "engage5",
+        Stats: {
+            1: "Health mod for Heavy Units"
+        }
+    },
+    "Adv. Proficient (Mining)": {
+        icon: "mine",
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+    "Geology (Advanced)": {
+        icon: "prospect",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Geology (Intermediate)": {
+        icon: "prospect",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Adv. Extortion": {
+        icon: "blackmail",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+}
+var ExcavatorTalentDescriptions = {
+    "Refined Automation": {
+        icon: "automation",
+        Stats: {
+            1: "Tank (H) Defence Boost vs PvE"
+        }
+    },
+    "Refined Logistics (Mining)": {
+        icon: "engage5",
+        Stats: {
+            1: "Health mod for Heavy Units"
+        }
+    },
+    "Refined Proficient (Mining)": {
+        icon: "mine",
+        Stats: {
+            1: "Threaten Success mod"
+        }
+    },
+    "Refined Geology (Advanced)": {
+        icon: "prospect",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Refined Geology (Intermediate)": {
+        icon: "prospect",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+    "Refined Extortion": {
+        icon: "blackmail",
+        Stats: {
+            1: "Army Deploy Cost mod"
+        }
+    },
+}
+
+// Combat Talent Costs
+var TalentTiers1 = {
+    "1": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 181
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 420,
+                    "Merit": 12
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 2800,
+                    "Merit": 55
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 5500,
+                    "Merit": 83,
+                    "Common Ruby": 234,
+                    "Uncommon Ruby": 5
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+    "2": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 226,
+                    "Merit": 5
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 560,
+                    "Merit": 14
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 3100,
+                    "Merit": 62,
+                    "Common Ruby": 116
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 6300,
+                    "Merit": 100,
+                    "Common Ruby": 334,
+                    "Uncommon Ruby": 7
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+    "3": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 203,
+                    "Merit": 3
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 630,
+                    "Merit": 15
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 3400,
+                    "Merit": 68,
+                    "Common Ruby": 175
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 6800,
+                    "Merit": 111,
+                    "Common Ruby": 368,
+                    "Uncommon Ruby": 10
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+    "4": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 248,
+                    "Merit": 6
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 840,
+                    "Merit": 17
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 3700,
+                    "Merit": 77,
+                    "Common Ruby": 204
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 7600,
+                    "Merit": 122,
+                    "Common Ruby": 401,
+                    "Uncommon Ruby": 15
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+}
+var PromoteCosts1 = {
+    1: {
+        Silver: 310,
+        "Merit": 3,
+    },
+    2: {
+        Silver: 1100,
+        "Merit": 10,
+    },
+    3: {
+        "Merit": 46,
+        "Common Ruby": 87,
+    },
+    4: {
+        "Merit": 139,
+        "Common Ruby": 334,
+        "Uncommon Ruby": 12
+    },
+}
+var TalentTiers2 = {
+    "1": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 5200,
+                    "Merit": 152,
+                    "Common Ruby": 406,
+                    "Uncommon Ruby": 7
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 11000,
+                    "Merit": 188,
+                    "Common Emerald": 41,
+                    "Uncommon Emerald": 4
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 34200,
+                    "Merit": 1100,
+                    "Common Emerald": 181,
+                    "Uncommon Emerald": 18
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 51200,
+                    "Merit": 842,
+                    "Common Emerald": 146,
+                    "Uncommon Emerald": 17
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+    "2": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 6400,
+                    "Merit": 227,
+                    "Common Ruby": 609,
+                    "Uncommon Ruby": 9
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 12500,
+                    "Merit": 282,
+                    "Common Emerald": 77,
+                    "Uncommon Emerald": 7
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 45600,
+                    "Merit": 1300,
+                    "Common Emerald": 321,
+                    "Uncommon Emerald": 22
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 58100,
+                    "Merit": 1100,
+                    "Common Emerald": 229,
+                    "Uncommon Emerald": 25
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+    "3": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 7600,
+                    "Merit": 273,
+                    "Common Ruby": 731,
+                    "Uncommon Ruby": 16
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 16400,
+                    "Merit": 339,
+                    "Common Emerald": 92,
+                    "Uncommon Emerald": 10
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 62700,
+                    "Merit": 1500,
+                    "Common Emerald": 362,
+                    "Uncommon Emerald": 28
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 68300,
+                    "Merit": 1200,
+                    "Common Emerald": 312,
+                    "Uncommon Emerald": 31
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+    "4": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 8800,
+                    "Merit": 303,
+                    "Common Ruby": 812,
+                    "Uncommon Ruby": 20
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 18000,
+                    "Merit": 376,
+                    "Common Emerald": 107,
+                    "Uncommon Emerald": 12
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 68400,
+                    "Merit": 1600,
+                    "Common Emerald": 402,
+                    "Uncommon Emerald": 35
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 78500,
+                    "Merit": 1400,
+                    "Common Emerald": 396,
+                    "Uncommon Emerald": 37
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+    "5": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 12000,
+                    "Merit": 334,
+                    "Common Ruby": 893,
+                    "Uncommon Ruby": 23
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 20300,
+                    "Merit": 414,
+                    "Common Emerald": 118,
+                    "Uncommon Emerald": 13
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 74100,
+                    "Merit": 1800,
+                    "Common Emerald": 442,
+                    "Uncommon Emerald": 44
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 85400,
+                    "Merit": 1600,
+                    "Common Emerald": 479,
+                    "Uncommon Emerald": 46
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+}
+var PromoteCosts2 = {
+    1: {
+        "Common Ruby": 609,
+        "Uncommon Ruby": 13,
+        "Merit": 227,
+    },
+    2: {
+        "Common Emerald": 77,
+        "Uncommon Emerald": 8,
+        "Merit": 282,
+    },
+    3: {
+        "Common Emerald": 301,
+        "Uncommon Emerald": 52,
+        "Merit": 1300,
+    },
+    4: {
+        "Common Emerald": 521,
+        "Uncommon Emerald": 52,
+        "Merit": 1500,
+    },
+}
+var TalentTiers3 = {
+    "1": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 18200,
+                    "Merit": 1800,
+                    "Common Emerald": 321,
+                    "Uncommon Emerald": 37
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 36800,
+                    "Merit": 1700,
+                    "Common Sapphire": 231
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 108500,
+                    "Merit": 2500,
+                    "Common Sapphire": 1200,
+                    "Uncommon Sapphire": 117
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 185000,
+                    "Merit": 10200,
+                    "Common Sapphire": 4900,
+                    "Uncommon Sapphire": 383
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+    "2": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 43700,
+                    "Merit": 2100,
+                    "Common Emerald": 569,
+                    "Uncommon Emerald": 46
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 88400,
+                    "Merit": 2300,
+                    "Common Sapphire": 463,
+                    "Uncommon Sapphire": 42
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 162700,
+                    "Merit": 3500,
+                    "Common Sapphire": 1600,
+                    "Uncommon Sapphire": 167
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 208100,
+                    "Merit": 11400,
+                    "Common Sapphire": 5200,
+                    "Uncommon Sapphire": 532
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+    "3": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 54600,
+                    "Merit": 2300,
+                    "Common Emerald": 641,
+                    "Uncommon Emerald": 55
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 110500,
+                    "Merit": 2600,
+                    "Common Sapphire": 602,
+                    "Uncommon Sapphire": 68
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 203400,
+                    "Merit": 4600,
+                    "Common Sapphire": 1900,
+                    "Uncommon Sapphire": 200
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 239000,
+                    "Merit": 11700,
+                    "Common Sapphire": 5800,
+                    "Uncommon Sapphire": 681
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+    "4": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 65500,
+                    "Merit": 2500,
+                    "Common Emerald": 733,
+                    "Uncommon Emerald": 69
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 132600,
+                    "Merit": 2800,
+                    "Common Sapphire": 741,
+                    "Uncommon Sapphire": 95
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 244100,
+                    "Merit": 5700,
+                    "Common Sapphire": 2200,
+                    "Uncommon Sapphire": 250
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 269800,
+                    "Merit": 12900,
+                    "Common Sapphire": 6400,
+                    "Uncommon Sapphire": 809
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+    "5": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 72800,
+                    "Merit": 2700,
+                    "Common Emerald": 778,
+                    "Uncommon Emerald": 83
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 147300,
+                    "Merit": 3300,
+                    "Common Sapphire": 880,
+                    "Uncommon Sapphire": 110
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 271200,
+                    "Merit": 6400,
+                    "Common Sapphire": 2600,
+                    "Uncommon Sapphire": 317
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 300600,
+                    "Merit": 14900,
+                    "Common Sapphire": 7300,
+                    "Uncommon Sapphire": 872
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+    "6": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 109100,
+                    "Merit": 2800,
+                    "Common Emerald": 870,
+                    "Uncommon Emerald": 101
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 220900,
+                    "Merit": 3600,
+                    "Common Sapphire": 1000,
+                    "Uncommon Sapphire": 131
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 366100,
+                    "Merit": 7400,
+                    "Common Sapphire": 2900,
+                    "Uncommon Sapphire": 367
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 339200,
+                    "Merit": 17200,
+                    "Common Sapphire": 7900,
+                    "Uncommon Sapphire": 979
+                },
+                stats: {
+                    "Fill Fill Filler": "5%"
+                }
+            },
+        }
+    },
+}
+var PromoteCosts3 = {
+    1: {
+        "Common Emerald": 687,
+        "Uncommon Emerald": 69,
+        "Merit": 2500,
+    },
+    2: {
+        "Common Sapphire": 694,
+        "Uncommon Sapphire": 79,
+        "Merit": 2900,
+    },
+    3: {
+        "Common Sapphire": 2200,
+        "Uncommon Sapphire": 250,
+        "Merit": 5300,
+    },
+}
+
+// Non-Combat Talent Costs
+var NonCombatTalentTiers1 = {
+    "1": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 100
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 200,
+                    "Merit": 7
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 1000,
+                    "Merit": 31
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 3100,
+                    "Merit": 44,
+                    "Common Ruby": 134,
+                    "Uncommon Ruby": 2
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+    "2": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 100,
+                    "Merit": 2
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 300,
+                    "Merit": 9
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 1300,
+                    "Merit": 40,
+                    "Common Ruby": 58
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 4200,
+                    "Merit": 56,
+                    "Common Ruby": 200,
+                    "Uncommon Ruby": 5
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+    "3": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 200,
+                    "Merit": 3
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 500,
+                    "Merit": 11
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 1800,
+                    "Merit": 49,
+                    "Common Ruby": 87
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 5200,
+                    "Merit": 78,
+                    "Common Ruby": 267,
+                    "Uncommon Ruby": 7
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+    "4": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 200,
+                    "Merit": 4
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 700,
+                    "Merit": 14
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 2300,
+                    "Merit": 62,
+                    "Common Ruby": 145
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 6300,
+                    "Merit": 105,
+                    "Common Ruby": 334,
+                    "Uncommon Ruby": 10
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+    "5": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 200,
+                    "Merit": 6
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 800,
+                    "Merit": 17
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 2600,
+                    "Merit": 80,
+                    "Common Ruby": 204
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 7300,
+                    "Merit": 133,
+                    "Common Ruby": 401,
+                    "Uncommon Ruby": 12
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+}
+var NonCombatPromoteCosts1 = {
+    1: {
+        Silver: 300,
+        "Merit": 3,
+    },
+    2: {
+        Silver: 1100,
+        "Merit": 10,
+    },
+    3: {
+        "Merit": 46,
+        "Common Ruby": 87,
+        Silver: 3900
+    },
+    4: {
+        "Merit": 139,
+        "Common Ruby": 334,
+        "Uncommon Ruby": 12
+    },
+}
+var NonCombatTalentTiers2 = {
+    "1": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 2000,
+                    "Merit": 167,
+                    "Common Ruby": 284,
+                    "Uncommon Ruby": 7
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 3900,
+                    "Merit": 169,
+                    "Common Emerald": 26
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 22800,
+                    "Merit": 607,
+                    "Common Emerald": 161,
+                    "Uncommon Emerald": 14
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 41000,
+                    "Merit": 996,
+                    "Common Emerald": 271,
+                    "Uncommon Emerald": 19
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+    "2": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 4800,
+                    "Merit": 190,
+                    "Common Ruby": 487,
+                    "Uncommon Ruby": 9
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 9400,
+                    "Merit": 226,
+                    "Common Emerald": 51,
+                    "Uncommon Emerald": 4
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 34200,
+                    "Merit": 868,
+                    "Common Emerald": 221,
+                    "Uncommon Emerald": 20
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 46100,
+                    "Merit": 1100,
+                    "Common Emerald": 292,
+                    "Uncommon Emerald": 26
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+    "3": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 6000,
+                    "Merit": 205,
+                    "Common Ruby": 568,
+                    "Uncommon Ruby": 11
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 11700,
+                    "Merit": 254,
+                    "Common Emerald": 67,
+                    "Uncommon Emerald": 7
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 42800,
+                    "Merit": 1100,
+                    "Common Emerald": 261,
+                    "Uncommon Emerald": 24
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 52900,
+                    "Merit": 1100,
+                    "Common Emerald": 323,
+                    "Uncommon Emerald": 33
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+    "4": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 7200,
+                    "Merit": 227,
+                    "Common Ruby": 650,
+                    "Uncommon Ruby": 13
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 14100,
+                    "Merit": 273,
+                    "Common Emerald": 82,
+                    "Uncommon Emerald": 10
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 51300,
+                    "Merit": 1400,
+                    "Common Emerald": 301,
+                    "Uncommon Emerald": 30
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 59800,
+                    "Merit": 1300,
+                    "Common Emerald": 354,
+                    "Uncommon Emerald": 39
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+    "5": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 8000,
+                    "Merit": 243,
+                    "Common Ruby": 690,
+                    "Uncommon Ruby": 16
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 15700,
+                    "Merit": 320,
+                    "Common Emerald": 97,
+                    "Uncommon Emerald": 11
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 57000,
+                    "Merit": 1600,
+                    "Common Emerald": 362,
+                    "Uncommon Emerald": 38
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 66600,
+                    "Merit": 1500,
+                    "Common Emerald": 406,
+                    "Uncommon Emerald": 42
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+    "6": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 12000,
+                    "Merit": 258,
+                    "Common Ruby": 771,
+                    "Uncommon Ruby": 19
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 23500,
+                    "Merit": 358,
+                    "Common Emerald": 113,
+                    "Uncommon Emerald": 13
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 77000,
+                    "Merit": 1800,
+                    "Common Emerald": 402,
+                    "Uncommon Emerald": 44
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 75100,
+                    "Merit": 1700,
+                    "Common Emerald": 437,
+                    "Uncommon Emerald": 48
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+}
+var NonCombatPromoteCosts2 = {
+    1: {
+        "Common Ruby": 609,
+        "Uncommon Ruby": 13,
+        "Merit": 227,
+    },
+    2: {
+        "Common Emerald": 77,
+        "Uncommon Emerald": 8,
+        "Merit": 282,
+    },
+    3: {
+        "Common Emerald": 301,
+        "Uncommon Emerald": 30,
+        "Merit": 1300,
+    },
+    4: {
+        "Common Emerald": 365,
+        "Uncommon Emerald": 36,
+        "Merit": 1050,
+    },
+}
+
+// Allegedy the Non-Combat Talent Tiers 3 costs are the same as the Combat Talent Tiers 3 costs
+var NonCombatTalentTiers3 = {
+    "1": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 18200,
+                    "Merit": 1800,
+                    "Common Emerald": 321,
+                    "Uncommon Emerald": 37
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 36800,
+                    "Merit": 1700,
+                    "Common Sapphire": 231
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 108500,
+                    "Merit": 2500,
+                    "Common Sapphire": 1200,
+                    "Uncommon Sapphire": 117
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 185000,
+                    "Merit": 10200,
+                    "Common Sapphire": 4900,
+                    "Uncommon Sapphire": 383
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+    "2": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 43700,
+                    "Merit": 2100,
+                    "Common Emerald": 549,
+                    "Uncommon Emerald": 46
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 88400,
+                    "Merit": 2300,
+                    "Common Sapphire": 463,
+                    "Uncommon Sapphire": 42
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 162700,
+                    "Merit": 2500,
+                    "Common Sapphire": 1200,
+                    "Uncommon Sapphire": 117
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 208100,
+                    "Merit": 10200,
+                    "Common Sapphire": 4900,
+                    "Uncommon Sapphire": 384
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+    "3": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 54600,
+                    "Merit": 2300,
+                    "Common Emerald": 641,
+                    "Uncommon Emerald": 55
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 110500,
+                    "Merit": 2600,
+                    "Common Sapphire": 602,
+                    "Uncommon Sapphire": 68
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 203400,
+                    "Merit": 4600,
+                    "Common Sapphire": 1900,
+                    "Uncommon Sapphire": 200
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 239000,
+                    "Merit": 11700,
+                    "Common Sapphire": 5800,
+                    "Uncommon Sapphire": 681
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+    "4": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 65500,
+                    "Merit": 2500,
+                    "Common Emerald": 733,
+                    "Uncommon Emerald": 69
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 132600,
+                    "Merit": 2800,
+                    "Common Sapphire": 741,
+                    "Uncommon Sapphire": 95
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 244100,
+                    "Merit": 5700,
+                    "Common Sapphire": 2200,
+                    "Uncommon Sapphire": 250
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 269800,
+                    "Merit": 12900,
+                    "Common Sapphire": 6400,
+                    "Uncommon Sapphire": 809
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+    "5": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 72800,
+                    "Merit": 2700,
+                    "Common Emerald": 778,
+                    "Uncommon Emerald": 83
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 147300,
+                    "Merit": 3300,
+                    "Common Sapphire": 880,
+                    "Uncommon Sapphire": 110
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 271200,
+                    "Merit": 6400,
+                    "Common Sapphire": 2600,
+                    "Uncommon Sapphire": 317
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 300600,
+                    "Merit": 14900,
+                    "Common Sapphire": 7300,
+                    "Uncommon Sapphire": 872
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+    "6": {
+        tiers: {
+            1: {
+                cost: {
+                    Silver: 109100,
+                    "Merit": 2800,
+                    "Common Emerald": 870,
+                    "Uncommon Emerald": 101
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            2: {
+                cost: {
+                    Silver: 220900,
+                    "Merit": 3600,
+                    "Common Sapphire": 1000,
+                    "Uncommon Sapphire": 131
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            3: {
+                cost: {
+                    Silver: 366100,
+                    "Merit": 7400,
+                    "Common Sapphire": 2900,
+                    "Uncommon Sapphire": 367
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+            4: {
+                cost: {
+                    Silver: 339200,
+                    "Merit": 17200,
+                    "Common Sapphire": 7900,
+                    "Uncommon Sapphire": 979
+                },
+                stats: {
+                    "N/A":"-"
+                }
+            },
+        }
+    },
+}
+var NonCombatPromoteCosts3 = {
+    1: {
+        "Common Emerald": 481,
+        "Uncommon Emerald": 48,
+        "Merit": 1750,
+    },
+    2: {
+        "Common Sapphire": 486,
+        "Uncommon Sapphire": 55,
+        "Merit": 2030,
+    },
+    3: {
+        "Common Sapphire": 1540,
+        "Uncommon Sapphire": 175,
+        "Merit": 3710,
+    },
+}
+
+var TalentTiers = {
+    Knight: {
+        "Knight": TalentTiers1,
+        "Paladin": TalentTiers2,
+        "Sentinel": TalentTiers3,
+    },
+    Captain: {
+        "Captain": TalentTiers1,
+        "Marshall": TalentTiers2,
+        "Justicar": TalentTiers3,
+    },
+    Subjugator: {
+        "Subjugator": TalentTiers1,
+        "Conquerer": TalentTiers2,
+        "Vanquisher": TalentTiers3,
+    },
+    Explorer: {
+        "Explorer": NonCombatTalentTiers1,
+        "Ranger": NonCombatTalentTiers2,
+    },
+    Merchant: {
+        "Merchant": NonCombatTalentTiers1,
+        "Agent": NonCombatTalentTiers2,
+    },
+    Collier: {
+        "Collier": NonCombatTalentTiers1,
+        "Prospector": NonCombatTalentTiers2,
+        "Excavator": TalentTiers3,
+    },
+}
+var TalentPromoteCosts = {
+    Captain: PromoteCosts1,
+    Marshall: PromoteCosts2,
+    Justicar: PromoteCosts3,
+    Knight: PromoteCosts1,
+    Paladin: PromoteCosts2,
+    Sentinel: PromoteCosts3,
+    Subjugator: PromoteCosts1,
+    Conquerer: PromoteCosts2,
+    Vanquisher: PromoteCosts3,
+    Explorer: NonCombatPromoteCosts1,
+    Ranger: NonCombatPromoteCosts2,
+    Merchant: NonCombatPromoteCosts1,
+    Agent: NonCombatPromoteCosts2,
+    Collier: NonCombatPromoteCosts1,
+    Prospector: NonCombatPromoteCosts2,
+    Excavator: PromoteCosts3,
+}
+var TalentDesciptions = {
+    Captain: CaptainTalentDescriptions,
+    Marshall: MarshallTalentDescriptions,
+    Justicar: JusticarTalentDescriptions,
+    Knight: KnightTalentDescriptions,
+    Paladin: PaladinTalentDescriptions,
+    Sentinel: SentinelTalentDescriptions,
+    Subjugator: SubjugatorTalentDescriptions,
+    Conquerer: ConquererTalentDescriptions,
+    Vanquisher: VanquisherTalentDescriptions,
+    Explorer: ExplorerTalentDescriptions,
+    Ranger: RangerTalentDescriptions,
+    Merchant: MerchantTalentDescriptions,
+    Agent: AgentTalentDescriptions,
+    Collier: CollierTalentDescriptions,
+    Prospector: ProspectorTalentDescriptions,
+    Excavator: ExcavatorTalentDescriptions,
+}
+
+var MeritType = {
+    Captain: "Enforcer Merit",
+    Marshall: "Enforcer Merit",
+    Justicar: "Enforcer Merit",
+    Knight: "Guardian Merit",
+    Paladin: "Guardian Merit",
+    Sentinel: "Guardian Merit",
+    Subjugator: "Harbinger Merit",
+    Conquerer: "Harbinger Merit",
+    Vanquisher: "Harbinger Merit",
+    Explorer: "Delve Merit",
+    Ranger: "Delve Merit",
+    Merchant: "Barter Merit",
+    Agent: "Barter Merit",
+    Collier: "Automation Merit",
+    Prospector: "Automation Merit",
+    Excavator: "Automation Merit",
+}
+
+const XPcosts = {
+    "1": 0,
+    "2": 71,
+    "3": 83,
+    "4": 96,
+    "5": 111,
+    "6": 128,
+    "7": 146,
+    "8": 166,
+    "9": 189,
+    "10": 214,
+    "11": 282,
+    "12": 371,
+    "13": 486,
+    "14": 636,
+    "15": 831,
+    "16": 1100,
+    "17": 1400,
+    "18": 1800,
+    "19": 2400,
+    "20": 3100,
+    "21": 4100,
+    "22": 5300,
+    "23": 6900,
+    "24": 8900,
+    "25": 11600,
+    "26": 15100,
+    "27": 19700,
+    "28": 25600,
+    "29": 33200,
+    "30": 43200,
+    "31": 44700,
+    "32": 46300,
+    "33": 47900,
+    "34": 49600,
+    "35": 51300,
+    "36": 53100,
+    "37": 55000,
+    "38": 56900,
+    "39": 58900,
+    "40": 61000,
+    "41": 0,
+    "42": 33600,
+    "43": 35300,
+    "44": 37100,
+    "45": 38900,
+    "46": 40900,
+    "47": 42900,
+    "48": 45100,
+    "49": 47400,
+    "50": 49700,
+    "51": 54700,
+    "52": 60200,
+    "53": 66200,
+    "54": 72800,
+    "55": 80100,
+    "56": 88100,
+    "57": 97000,
+    "58": 106700,
+    "59": 117300,
+    "60": 129100,
+    "61": 136800,
+    "62": 145000,
+    "63": 153700,
+    "64": 163000,
+    "65": 172700,
+    "66": 183100,
+    "67": 194100,
+    "68": 205700,
+    "69": 218100,
+    "70": 231200,
+    "71": 239300,
+    "72": 247600,
+    "73": 256300,
+    "74": 265300,
+    "75": 274600,
+    "76": 284200,
+    "77": 294200,
+    "78": 304500,
+    "79": 315100,
+    "80": 326100,
+    "81": 0,
+    "82": 186700,
+    "83": 199800,
+    "84": 213800,
+    "85": 228700,
+    "86": 244800,
+    "87": 261900,
+    "88": 280200,
+    "89": 299800,
+    "90": 320800,
+    "91": 349700,
+    "92": 381200,
+    "93": 415500,
+    "94": 452900,
+    "95": 493700,
+    "96": 538100,
+    "97": 586600,
+    "98": 639300,
+    "99": 696900,
+    "100": 759600,
+    "101": 797600,
+    "102": 837500,
+    "103": 879400,
+    "104": 923300,
+    "105": 969500,
+    "106": 1018000,
+    "107": 1070000,
+    "108": 1120000,
+    "109": 1180000,
+    "110": 1240000,
+    "111": 1270000,
+    "112": 1310000,
+    "113": 1350000,
+    "114": 1390000,
+    "115": 1430000,
+    "116": 1480000,
+    "117": 1520000,
+    "118": 1570000,
+    "119": 1610000,
+    "120": 1660000
+  }
+
+  
+// Building definitions
+const BUILDING_TYPES = {
+    tower: {
+        id: 'tower',
+        size: { w: 4, h: 4 },
+        color: '#9f59c7',
+        // Watchtower count by keep level thresholds
+        // Provided mapping (keep level => watchtower count):
+        // 1->4, 4->6, 7->8, 9->10, 10->12, 12->14, 14->16,
+        // 26->17, 29->18, 32->19, 35->20, 38->21
+        maxCount: (keepLevel) => {
+            if (typeof keepLevel !== 'number') return 4;
+            if (keepLevel >= 38) return 21;
+            if (keepLevel >= 35) return 20;
+            if (keepLevel >= 32) return 19;
+            if (keepLevel >= 29) return 18;
+            if (keepLevel >= 26) return 17;
+            if (keepLevel >= 14) return 16;
+            if (keepLevel >= 12) return 14;
+            if (keepLevel >= 10) return 12;
+            if (keepLevel >= 9) return 10;
+            if (keepLevel >= 7) return 8;
+            if (keepLevel >= 4) return 6;
+            return 4;
+        },
+        connectionRange: 42,
+        canRotate: true,
+        doorPositions: 9,
+        baseGarrison: 2000,
+        garrisonPerLevel: 500
+    },
+    defenceOutpost: {
+        id: 'Defence\nOutpost',
+        size: { w: 4, h: 4 },
+        color: '#45056a',
+        maxCount: () => {
+            return 2;
+        },
+        baseGarrison: 2000,
+        garrisonPerLevel: 500
+    },
+    keep: {
+        id: 'keep',
+        size: { w: 20, h: 20 },
+        color: '#8c3fff',
+        maxCount: () => 1,
+        canRotate: true,
+        doorPositions: 4,
+        baseGarrison: 5000,
+        garrisonPerLevel: 1500
+    },
+    stable: {
+        id: 'stable',
+        size: { w: 14, h: 14 },
+        color: '#e64846',
+        maxCount: () => 1,
+        canRotate: true,
+        doorPositions: 4,
+        baseGarrison: 0,
+        garrisonPerLevel: 0
+    },
+    barracks: {
+        id: 'barracks',
+        size: { w: 14, h: 14 },
+        color: '#e64846',
+        maxCount: () => 1,
+        canRotate: true,
+        doorPositions: 4,
+        baseGarrison: 0,
+        garrisonPerLevel: 0
+    },
+    range: {
+        id: 'Range',
+        size: { w: 10, h: 15 },
+        color: '#e64846',
+        maxCount: () => 1,
+        canRotate: true,
+        doorPositions: 4,
+        baseGarrison: 0,
+        garrisonPerLevel: 0
+    },
+    seige: {
+        id: 'Seige Factory',
+        size: { w: 14, h: 14 },
+        color: '#f66260',
+        maxCount: () => 1,
+        canRotate: true,
+        doorPositions: 4,
+        baseGarrison: 0,
+        garrisonPerLevel: 0
+    },
+    lair: {
+        id: 'Dragon Lair',
+        size: { w: 14, h: 14 },
+        color: '#be2c29',
+        maxCount: () => 1,
+        canRotate: true,
+        doorPositions: 4,
+        baseGarrison: 0,
+        garrisonPerLevel: 0
+    },
+    platform: {
+        id: 'platform',
+        size: { w: 9, h: 9 },
+        color: '#7227a8',
+        maxCount: (keepLevel) => {
+            // Platforms unlocked by keep level:
+            // keepLevel >= 11 => 6, keepLevel >= 6 => 4, otherwise 2
+            if (typeof keepLevel !== 'number') return 2;
+            if (keepLevel >= 11) return 6;
+            if (keepLevel >= 6) return 4;
+            return 2;
+        },
+        canRotate: false,
+        baseGarrison: 3000,
+        garrisonPerLevel: 800
+    },
+    housing: {
+        id: 'housing',
+        size: { w: 9, h: 9 },
+        color: '#4f612c',
+        maxCount: (keepLevel) => 8,
+        canRotate: false,
+        baseGarrison: 0,
+        garrisonPerLevel: 0
+    },
+    wall: {
+        id: 'wall',
+        color: '#777777',               // base wall color
+        maxCount: () => Infinity,
+        canRotate: false,
+        doorPositions: 2,               // 0 = open, 1 = gate closed
+        baseGarrison: 0,
+        garrisonPerLevel: 0
+        // NO size field anymore
+    }
+};

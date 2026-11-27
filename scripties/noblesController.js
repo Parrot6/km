@@ -1,0 +1,2751 @@
+function initializeNoblesScreen() {
+    loadState();
+    drawNobles();
+    initializeEfficiencySettings();
+
+    createFitlerOptions();
+    if (!nobleScreenInitialized) {
+        var select = document.getElementById('nobleFilterSelect');
+        select.oninput = (e) => {
+            currentFilter = e.target.value;
+            currentSubFilter = "None";
+            currentRankingFilter = "Breeding Score";
+            createFitlerOptions();
+            drawNobles();
+        }
+        var selectSubCatagory = document.getElementById('nobleSubFilterSelect');
+        selectSubCatagory.oninput = (e) => {
+            currentSubFilter = e.target.value;
+            createFitlerOptions();
+            drawNobles();
+        }
+        var rankingSubCatagory = document.getElementById('rankingResultsSelect');
+        rankingSubCatagory.oninput = (e) => {
+            currentRankingFilter = e.target.value;
+            createFitlerOptions();
+            drawNobles();
+        }
+
+        $('#nobleFilterRankAll').hide();
+        $('#backIcon').hide();
+    }
+    $('#rankingResultsSelect').hide();
+
+    setAvailableNobleName();
+    nobleScreenInitialized = true;
+}
+var nobleScreenInitialized = false;
+var currentFilter = "No Ranking";
+var currentSubFilter = "None";
+var currentRankingFilter = "Breeding Score"
+var SelectedBreedingScore = false;
+function resetFilters() {
+    SetSelectedSuitor(null);
+    nobleFilterSelect.oninput({ target: { value: 'No Ranking Desc' } });
+}
+const NobleFilterOptions = {
+    Combat: "Rank Combat",
+    Exploring: "Rank Exploring",
+    Trading: "Rank Trading",
+    Mining: "Rank Mining"
+}
+const ResultsFilterOptions = {
+    Score: "Breeding Score",
+    ScoreTotal: "Score Total",
+    TotalTraits: "Total Traits",
+    AvgIT: "Avg IT Baby",
+    Uniques: "Unique Traits",
+    Mythic: "Mythic Total"
+}
+function createFitlerOptions() {
+    if (SelectedSuitor) {
+        $('#suitorToggleHeader').show();
+        $('#nobleFilterRankAll').hide();
+    } else {
+        $('#suitorToggleHeader').hide();
+        $('#nobleFilterRankAll').show();
+    }
+    var select = document.getElementById('nobleFilterSelect');
+    var temp2 = document.createDocumentFragment();
+
+    for (var key of Object.keys(NobleFilterOptions)) {
+        var opt = document.createElement('option');
+        opt.value = key;
+        opt.innerHTML = NobleFilterOptions[key];
+        temp2.appendChild(opt);
+    }
+    select.innerHTML = '';
+    var opt = document.createElement('option');
+    opt.value = "No Ranking Desc";
+    opt.innerHTML = 'Oldest First';
+    temp2.prepend(opt);
+
+    var opt = document.createElement('option');
+    opt.value = "No Ranking";
+    opt.innerHTML = 'Newest First';
+    temp2.prepend(opt);
+
+    select.appendChild(temp2);
+    select.value = currentFilter
+    if (currentFilter != "No Ranking" && currentFilter != "No Ranking Desc") {
+        if (SelectedSuitor) $('#nobleFilterRankAll').hide();
+        $('#backIcon').show();
+    } else {
+        $('#nobleFilterRankAll').hide();
+        $('#backIcon').hide();
+    }
+    if (RankedAllActive) {
+        $('#rankingResultsSelect').show();
+    } else {
+        $('#rankingResultsSelect').hide();
+    }
+    //*** Sub Catagory only show if exists *****/
+    var selectSubCatagory = document.getElementById('nobleSubFilterSelect');
+    selectSubCatagory.innerHTML = "";
+    var val = select.value;
+    var source = NobleFilterEfficiencies[val]?.Specialty;
+    if (source != null) {
+        $(selectSubCatagory).show();
+        for (key in source) {
+            var opt = document.createElement('option');
+            opt.value = key;
+            opt.innerHTML = key;
+            selectSubCatagory.appendChild(opt);
+        }
+        if (currentSubFilter != "None") {
+            selectSubCatagory.value = currentSubFilter;
+        } else {
+            currentSubFilter = selectSubCatagory.value;
+        }
+    } else {
+        $(selectSubCatagory).hide();
+    }
+
+    //*** Results filter  *****/
+    var resultsSubCatagory = document.getElementById('rankingResultsSelect');
+    resultsSubCatagory.innerHTML = "";
+    var val = select.value;
+    for (var key in ResultsFilterOptions) {
+        var opt = document.createElement('option');
+        opt.value = ResultsFilterOptions[key];
+        opt.innerHTML = ResultsFilterOptions[key] + (key == "Score" ? "" : " (Top 10%)");
+        resultsSubCatagory.appendChild(opt);
+    }
+    if (currentRankingFilter != "Breeding Score") {
+        resultsSubCatagory.value = currentRankingFilter;
+    } else {
+        currentRankingFilter = resultsSubCatagory.value;
+    }
+}
+
+var NoblesByRank = new Array();
+NobleFilterEfficiencies = {
+    Exploring: {
+        "Dungeon Payout": 1,
+        "Explore Recovery": .8,
+        "Explore Recovery (Large Dungeon)": .8,
+        "Specialty": {
+            "Grass": {
+                "Dungeon Payout (Grass)": 1
+            },
+            "Sand": {
+                "Dungeon Payout (Sand)": 1
+            },
+            "Snow": {
+                "Dungeon Payout (Snow)": 1
+            },
+            "Lava": {
+                "Dungeon Payout (Lava)": 1
+            },
+        }
+    },
+    Combat: {
+        "Army Damage": 1,
+        "Army Health": 1,
+        "Troop Damage": 1,
+        "Troop Health": 1,
+        "Army Speed": 0,
+        "Army Healing Speed": 0,
+        "Bonus Damage to Structures": 0,
+        "Specialty": {
+            "Captain": {
+                "Infantry Unit Damage": .5,
+                "Ranged Unit Damage": .5,
+                "DPS (Arrow) Damage": .5,
+                "DPS (Arrow) Health": .5,
+                "Tank (Medium) Health": .5,
+                "Tank (Medium) Damage": .5
+            },
+            "Knight": {
+                "Ranged Unit Damage": .5,
+                "Mounted Unit Damage": .5,
+                "DPS (Bolt) Damage": .5,
+                "DPS (Bolt) Health": .5,
+                "Tank (Heavy) Health": .5,
+                "Tank (Heavy) Damage": .5
+            },
+            "Subjugator": {
+                "Infantry Unit Damage": .5,
+                "Machine Unit Damage": .5,
+                "DPS (Bldr) Damage": .5,
+                "DPS (Bldr) Health": .5,
+                "Tank (Light) Health": .5,
+                "Tank (Light) Damage": .5
+            }
+        }
+    },
+    Trading: {
+        "Trade Payout": 1,
+        "Trading Costs": .6,
+    },
+    Mining: {
+        "Mining Rate": 1,
+        "Specialty": {
+            "Gem": {
+                "Mining Rate (Gem)": 1,
+                "Mining Rate (Sapphire)": 1,
+                "Mining Rate (Ruby)": 1,
+                "Mining Rate (Emerald)": 1
+            },
+            "Rich Gem": {
+                "Mining Rate (Special)": 1,
+                "Mining Rate (Gem)": 1,
+                "Mining Rate (Rich Gem)": 1,
+                "Mining Rate (Sapphire)": 1,
+                "Mining Rate (Ruby)": 1,
+                "Mining Rate (Emerald)": 1
+            },
+            "Metal": {
+                "Mining Rate (Metal)": 1,
+                "Mining Rate (Bronze)": 1,
+                "Mining Rate (Iron)": 1,
+                "Mining Rate (Steel)": 1
+            },
+            "Rich Metal": {
+                "Mining Rate (Special)": 1,
+                "Mining Rate (Metal)": 1,
+                "Mining Rate (Rich Metal)": 1,
+                "Mining Rate (Bronze)": 1,
+                "Mining Rate (Iron)": 1,
+                "Mining Rate (Steel)": 1
+            },
+            "Mineral": {
+                "Mining Rate (Mineral)": 1,
+                "Mining Rate (Salt)": 1,
+                "Mining Rate (Sulfur)": 1,
+                "Mining Rate (Mercury)": 1
+            },
+            "Rich Mineral": {
+                "Mining Rate (Special)": 1,
+                "Mining Rate (Mineral)": 1,
+                "Mining Rate (Rich Mineral)": 1,
+                "Mining Rate (Salt)": 1,
+                "Mining Rate (Sulfur)": 1,
+                "Mining Rate (Mercury)": 1
+            },
+            "Orc Hoard": {
+                "Mining Rate (Hoards)": 1,
+                "Mining Rate (Orc Hoard)": 1,
+                "Mining Rate (Special)": 1,
+            },
+            "Undead Hoard": {
+                "Mining Rate (Hoards)": 1,
+                "Mining Rate (Undead Hoard)": 1,
+                "Mining Rate (Special)": 1,
+            },
+            "Dragon Hoard": {
+                "Mining Rate (Hoards)": 1,
+                "Mining Rate (Dragon Hoard)": 1,
+                "Mining Rate (Special)": 1,
+            },
+        }
+    },
+}
+
+// Add default efficiency settings
+const DefaultNobleFilterEfficiencies = JSON.parse(JSON.stringify(NobleFilterEfficiencies));
+
+function initializeEfficiencySettings() {
+    // Load saved settings or use defaults
+    loadEfficiencySettings();
+
+    // Generate inputs dynamically
+    const container = document.getElementById('efficiencyInputsContainer');
+    container.innerHTML = ''; // Clear existing content
+
+    // Get the default settings structure
+    const defaultSettings = JSON.parse(JSON.stringify(window.DefaultNobleFilterEfficiencies || NobleFilterEfficiencies));
+
+    // For each category in NobleFilterEfficiencies
+    for (const [category, settings] of Object.entries(defaultSettings)) {
+        const colDiv = document.createElement('div');
+        colDiv.className = 'col-md-3';
+
+        // Create category header
+        const h5 = document.createElement('h5');
+        h5.textContent = category;
+        colDiv.appendChild(h5);
+
+        // Create efficiency group
+        const groupDiv = document.createElement('div');
+        groupDiv.className = 'efficiency-group';
+
+        // Add inputs for each setting in this category
+        for (const [setting, value] of Object.entries(settings)) {
+            if (setting === 'Specialty' && typeof value === 'object') {
+                // Handle specialty subcategories
+                const specialtyDiv = document.createElement('div');
+                specialtyDiv.className = 'specialty-group';
+
+                // Add specialty header
+                const specialtyHeader = document.createElement('h6');
+                specialtyHeader.textContent = 'Specialty';
+                specialtyHeader.className = 'specialty-header';
+                specialtyDiv.appendChild(specialtyHeader);
+
+                // Add inputs for each specialty subcategory
+                for (const [subCategory, subSettings] of Object.entries(value)) {
+                    if (typeof subSettings === 'object') {
+                        const subCategoryDiv = document.createElement('div');
+                        subCategoryDiv.className = 'subcategory-group';
+
+                        // Add subcategory header
+                        const subHeader = document.createElement('label');
+                        subHeader.textContent = subCategory;
+                        subHeader.className = 'subcategory-header';
+                        subCategoryDiv.appendChild(subHeader);
+
+                        // Add inputs for each setting in the subcategory
+                        for (const [subSetting, subValue] of Object.entries(subSettings)) {
+                            if (typeof subValue === 'number') {
+                                const label = document.createElement('label');
+                                label.textContent = formatSettingName(subSetting) + ':';
+                                label.className = 'sub-setting-label';
+
+                                const input = document.createElement('input');
+                                input.type = 'number';
+                                input.step = '0.1';
+                                input.className = 'efficiency-input';
+                                input.id = `${category.toLowerCase()}_${subCategory.toLowerCase()}_${subSetting.toLowerCase().replace(/\s+/g, '_')}`;
+                                input.value = NobleFilterEfficiencies[category]?.Specialty?.[subCategory]?.[subSetting] ?? subValue;
+
+                                // Add input event listener for auto-save
+                                input.addEventListener('input', () => {
+                                    if (!NobleFilterEfficiencies[category]) NobleFilterEfficiencies[category] = {};
+                                    if (!NobleFilterEfficiencies[category].Specialty) NobleFilterEfficiencies[category].Specialty = {};
+                                    if (!NobleFilterEfficiencies[category].Specialty[subCategory]) NobleFilterEfficiencies[category].Specialty[subCategory] = {};
+                                    NobleFilterEfficiencies[category].Specialty[subCategory][subSetting] = parseFloat(input.value);
+                                    saveEfficiencySettings();
+                                });
+
+                                subCategoryDiv.appendChild(label);
+                                subCategoryDiv.appendChild(input);
+                            }
+                        }
+
+                        if (subCategoryDiv.children.length > 1) { // Only add if it has settings (>1 because of header)
+                            specialtyDiv.appendChild(subCategoryDiv);
+                        }
+                    }
+                }
+
+                if (specialtyDiv.children.length > 1) { // Only add if it has subcategories (>1 because of header)
+                    groupDiv.appendChild(specialtyDiv);
+                }
+            } else if (typeof value === 'number') {
+                // Handle regular settings
+                const label = document.createElement('label');
+                label.textContent = formatSettingName(setting) + ':';
+
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.step = '0.1';
+                input.className = 'efficiency-input';
+                input.id = `${category.toLowerCase()}_${setting.toLowerCase().replace(/\s+/g, '_')}`;
+                input.value = NobleFilterEfficiencies[category]?.[setting] ?? value;
+
+                // Add input event listener for auto-save
+                input.addEventListener('input', () => {
+                    if (!NobleFilterEfficiencies[category]) NobleFilterEfficiencies[category] = {};
+                    NobleFilterEfficiencies[category][setting] = parseFloat(input.value);
+                    saveEfficiencySettings();
+                });
+
+                groupDiv.appendChild(label);
+                groupDiv.appendChild(input);
+            }
+        }
+
+        if (groupDiv.children.length > 0) {
+            colDiv.appendChild(groupDiv);
+            container.appendChild(colDiv);
+        }
+    }
+}
+
+// Helper function to format setting names for display
+function formatSettingName(name) {
+    return name.replace(/([A-Z])/g, '$1').trim();
+}
+
+function saveEfficiencySettings() {
+    // Save to localStorage
+    localStorage['NobleFilterEfficiencies'] = JSON.stringify(NobleFilterEfficiencies);
+
+    // Refresh the nobles display
+    drawNobles();
+
+    // Refresh builder screen traits
+    RefreshTraits();
+}
+
+function loadEfficiencySettings() {
+    // Load saved settings or use defaults
+    const savedSettings = localStorage['NobleFilterEfficiencies'] ? JSON.parse(localStorage['NobleFilterEfficiencies']) : null;
+
+    // Get a fresh copy of default settings
+    const defaultSettings = JSON.parse(JSON.stringify(window.DefaultNobleFilterEfficiencies || NobleFilterEfficiencies));
+
+    if (savedSettings) {
+        // Only copy over values that exist in both structures
+        for (const [category, settings] of Object.entries(defaultSettings)) {
+            for (const [setting, value] of Object.entries(settings)) {
+                if (setting === 'Specialty' && typeof value === 'object') {
+                    // Handle specialty subcategories
+                    for (const [subCategory, subSettings] of Object.entries(value)) {
+                        if (typeof subSettings === 'object') {
+                            for (const [subSetting, subValue] of Object.entries(subSettings)) {
+                                if (typeof subValue === 'number' &&
+                                    savedSettings[category]?.Specialty?.[subCategory]?.[subSetting] !== undefined) {
+                                    defaultSettings[category].Specialty[subCategory][subSetting] =
+                                        savedSettings[category].Specialty[subCategory][subSetting];
+                                }
+                            }
+                        }
+                    }
+                } else if (typeof value === 'number' && savedSettings[category]?.[setting] !== undefined) {
+                    defaultSettings[category][setting] = savedSettings[category][setting];
+                }
+            }
+        }
+    }
+
+    // Update NobleFilterEfficiencies with cleaned structure
+    NobleFilterEfficiencies = defaultSettings;
+}
+
+function resetEfficiencySettings() {
+    // Reset to default values
+    NobleFilterEfficiencies = JSON.parse(JSON.stringify(DefaultNobleFilterEfficiencies));
+
+    // Update input fields
+    initializeEfficiencySettings();
+
+    // Clear saved settings
+    localStorage.removeItem('NobleFilterEfficiencies');
+
+    // Refresh the nobles display
+    drawNobles();
+}
+
+// Helper function to deep merge objects
+function mergeDeep(target, source) {
+    if (typeof target !== 'object' || typeof source !== 'object') return source;
+
+    for (const key in source) {
+        if (typeof source[key] === 'object' && source[key] !== null) {
+            if (!target[key]) Object.assign(target, { [key]: {} });
+            mergeDeep(target[key], source[key]);
+        } else {
+            Object.assign(target, { [key]: source[key] });
+        }
+    }
+
+    return target;
+}
+
+function rankNobles() {
+    switch (currentFilter) {
+        case "Combat": {
+            getScoreAndSort(NobleFilterEfficiencies.Combat)
+            break;
+        }
+        case "Exploring": {
+            getScoreAndSort(NobleFilterEfficiencies.Exploring)
+            break;
+        }
+        case "Trading": {
+            getScoreAndSort(NobleFilterEfficiencies.Trading)
+            break;
+        }
+        case "Mining": {
+            getScoreAndSort(NobleFilterEfficiencies.Mining)
+            break;
+        }
+        case "None":
+        default: {
+            NoblesByRank = [];
+            for (key in Nobles) {
+                var thisGuy = {
+                    name: key,
+                    score: 0
+                }
+                NoblesByRank.push(thisGuy);
+            }
+        }
+    }
+    function getScoreAndSort(source) {
+        NoblesByRank = new Array();
+        if (RankedAllActive) {
+            return compareAllRankedMates(source);
+        }
+        if (SelectedSuitor) {
+            return getSuitorScoreAndSort(source);
+        }
+        // Just plain ranking
+        for (var index in Nobles) {
+            var thisScore = 0;
+            var thisNoble = Nobles[index];
+            var scoreCatagories = {};
+            for (key in source) {
+                if (key == "Specialty") {
+                    if (currentSubFilter == "None") continue;
+                    //apply current sub filter 
+                    var thisSpecialty = source.Specialty[currentSubFilter];
+                    for (var item in thisSpecialty) {
+                        var score = thisNoble.GetStatTotal(item) * thisSpecialty[item];
+                        if (score > 0) {
+                            scoreCatagories[item] = {
+                                score: (scoreCatagories[item]?.score ?? 0) + score,
+                                ratio: thisSpecialty[item]
+                            }
+                        }
+                        thisScore += score;
+                    }
+                } else {
+                    var score = thisNoble.GetStatTotal(key) * source[key];
+                    if (score > 0) {
+                        scoreCatagories[key] = {
+                            score: (scoreCatagories[key]?.score ?? 0) + score,
+                            ratio: source[key]
+                        }
+                    }
+                    thisScore += score;
+                }
+            }
+            var thisGuy = {
+                name: index,
+                score: thisScore,
+                breakdown: scoreCatagories
+            }
+            NoblesByRank.push(thisGuy);
+        }
+        NoblesByRank.sort(compareNobles)
+    }
+    function getSuitorScoreAndSort(source) {
+        //The Suitor
+        var thisGuy = {
+            name: SelectedSuitor.Name,
+            message: "The Suitor (" + (SelectedSuitor.Gender ?? "???") + ")",
+            src: SelectedSuitor
+        }
+        NoblesByRank.push(thisGuy);
+
+        for (var index in Nobles) {
+            var totalSoFar = 0;
+            var otherNoble = Nobles[index];
+            var scoreCatagories = {};
+            var unsureGender = false;
+            if (SelectedSuitor.Gender) {
+                if (otherNoble.Gender) {
+                    if (SelectedSuitor.Gender == otherNoble.Gender) {
+                        continue; //same gender
+                    }
+                } else {
+                    unsureGender = true;
+                }
+            }
+
+            if (SelectedSuitor == otherNoble) continue; //Skip himself
+            var totalMatching = 0;
+            var totalTraits = ((Object.keys(SelectedSuitor.InheretedTraits).length + Object.keys(SelectedSuitor.InnateTraits).length) + (Object.keys(otherNoble.InheretedTraits).length + Object.keys(otherNoble.InnateTraits).length));
+            for (var key in otherNoble.InheretedTraits) {
+                var thisTrait = otherNoble.InheretedTraits[key];
+                var isMatching = false;
+                if (SelectedSuitor.InheretedTraits[key]) {
+                    isMatching = true;
+                }
+                if (SelectedSuitor.InnateTraits[key]) {
+                    isMatching = true;
+                }
+
+                if (isMatching) totalMatching++;
+                totalSoFar += getScoreFromTrait(thisTrait, isMatching);
+            }
+
+            for (var key in otherNoble.InnateTraits) {
+                var thisTrait = otherNoble.InnateTraits[key];
+                var isMatching = false;
+                if (SelectedSuitor.InheretedTraits[key]) {
+                    isMatching = true;
+                }
+                if (SelectedSuitor.InnateTraits[key]) {
+                    isMatching = true;
+                }
+
+                if (isMatching) totalMatching++;
+                totalSoFar += getScoreFromTrait(thisTrait, isMatching);
+            }
+
+            var uniq = totalTraits - totalMatching;
+            scoreCatagories["Unique Traits"] = {
+                score: uniq,
+                ratio: null
+            }
+            scoreCatagories["Matching"] = {
+                score: totalMatching,
+                ratio: null
+            }
+            scoreCatagories["Avg IT Baby"] = {
+                score: (((2 * totalMatching * TraitInheretChance) + (uniq * TraitInheretChance)) / 100),
+                ratio: null
+            }
+            if (unsureGender) {
+                scoreCatagories["Gender"] = {
+                    score: "???",
+                    ratio: null
+                }
+            }
+            var thisGuy = {
+                name: index,
+                score: totalSoFar,
+                breakdown: scoreCatagories
+            }
+            NoblesByRank.push(thisGuy);
+        }
+        NoblesByRank.sort(compareNobles)
+
+        function getScoreFromTrait(thisTrait, isMatching) {
+            var thisTotalSoFar = 0;
+            var thisTraitAbilityList = thisTrait.TraitAbilityList;
+            thisTraitAbilityList.forEach(ability => {
+                var thisAbilityEFfectType = ability.EffectType;
+                if (source[thisAbilityEFfectType]) {
+                    var efficiency = source[thisAbilityEFfectType] * (isMatching ? .5 : 1);
+                    var thisScore = parseInt(ability.EffectMultiplier) * efficiency;
+                    thisTotalSoFar += thisScore;
+                } else if (currentSubFilter != "None" && source["Specialty"][currentSubFilter][thisAbilityEFfectType]) {
+                    var efficiency = source["Specialty"][currentSubFilter][thisAbilityEFfectType] * (isMatching ? .5 : 1);
+                    var thisScore = parseInt(ability.EffectMultiplier) * efficiency;
+                    thisTotalSoFar += thisScore;
+                }
+            });
+            return thisTotalSoFar;
+        }
+    }
+
+    function compareAllRankedMates(source) {
+        for (var index1 in Nobles) {
+            var noble1 = Nobles[index1];
+
+            for (var index2 in Nobles) {
+                var totalSoFar = 0;
+                var otherNoble = Nobles[index2];
+                if (noble1 == otherNoble) continue; //Skip himself
+                var alreadyExists = false;
+                for (var index in NoblesByRank) { //Skip same combination
+                    var thisNobleByRank = NoblesByRank[index];
+                    if (thisNobleByRank.name == index2 && thisNobleByRank.name2 == index1) {
+                        alreadyExists = true;
+                    }
+                    if (thisNobleByRank.name == index1 && thisNobleByRank.name2 == index2) {
+                        alreadyExists = true;
+                    }
+                }
+                if (alreadyExists) continue;
+
+                var unsureGender = false;
+
+                if (noble1.Gender) {
+                    if (otherNoble.Gender) {
+                        if (noble1.Gender == otherNoble.Gender) {
+                            continue; //same gender
+                        }
+                    } else {
+                        unsureGender = true;
+                    }
+                } else {
+                    unsureGender = true;
+                }
+                var scoreCatagories = {};
+
+
+                var totalMatching = 0;
+                var noble1Score = 0;
+                var noble1ScoreUpgrades = {};
+                var otherNobleScore = 0;
+                var otherNobleUpgrades = {};
+                var totalTraits = ((Object.keys(noble1.InheretedTraits).length + Object.keys(noble1.InnateTraits).length) + (Object.keys(otherNoble.InheretedTraits).length + Object.keys(otherNoble.InnateTraits).length));
+                var totalMythicTraits = 0;
+                var mythicTraitsCount = {};
+                //Right hand side noble
+                for (var key in otherNoble.InheretedTraits) {
+                    var thisTrait = otherNoble.InheretedTraits[key];
+                    // console.log(thisTrait, thisTrait.Tier);
+
+                    var isMatching = false;
+                    if (noble1.InheretedTraits[key]) {
+                        isMatching = true;
+                    }
+                    if (noble1.InnateTraits[key]) {
+                        isMatching = true;
+                    }
+
+                    if (isMatching) {
+                        totalMatching++;
+                    }
+
+                    var sco = getScoreFromTrait(thisTrait, isMatching);
+                    // check upgrades scores
+                    var potentialUpgrades = compareTraitToUpgradedVersions(thisTrait, sco, isMatching, otherNoble, noble1);
+                    otherNobleUpgrades = { ...otherNobleUpgrades, ...potentialUpgrades };
+
+
+                    otherNobleScore += sco;
+                    totalSoFar += sco;
+
+                    if (thisTrait.Tier == TierQualityNumerical.Mythical) {
+                        totalMythicTraits++;
+                        mythicTraitsCount[thisTrait.Name] ? mythicTraitsCount[thisTrait.Name] = 1 : mythicTraitsCount[thisTrait.Name] = mythicTraitsCount[thisTrait.Name] + 1;
+                    }
+                }
+
+                for (var key in otherNoble.InnateTraits) {
+                    var thisTrait = otherNoble.InnateTraits[key];
+                    var isMatching = false;
+                    if (noble1.InheretedTraits[key]) {
+                        isMatching = true;
+                    }
+                    if (noble1.InnateTraits[key]) {
+                        isMatching = true;
+                    }
+
+                    if (isMatching) totalMatching++;
+                    var sco = getScoreFromTrait(thisTrait, isMatching);
+
+                    // check upgrades scores
+                    var potentialUpgrades = compareTraitToUpgradedVersions(thisTrait, sco, isMatching, otherNoble, noble1);
+                    otherNobleUpgrades = { ...otherNobleUpgrades, ...potentialUpgrades };
+
+                    otherNobleScore += sco;
+                    totalSoFar += sco;
+
+                    if (thisTrait.Tier == TierQualityNumerical.Mythical) {
+                        totalMythicTraits++;
+                        mythicTraitsCount[thisTrait.Name] ? mythicTraitsCount[thisTrait.Name] = 1 : mythicTraitsCount[thisTrait.Name] = mythicTraitsCount[thisTrait.Name] + 1;
+                    }
+                }
+
+                // Skip if garbage pairing
+                if (otherNobleScore <= 0) continue;
+
+                //Left hand side noble
+                for (var key in noble1.InheretedTraits) {
+                    var thisTrait = noble1.InheretedTraits[key];
+                    var isMatching = false;
+                    if (otherNoble.InheretedTraits[key]) {
+                        isMatching = true;
+                    }
+                    if (otherNoble.InnateTraits[key]) {
+                        isMatching = true;
+                    }
+
+                    var sco = getScoreFromTrait(thisTrait, isMatching);
+
+                    // check upgrades scores
+                    var potentialUpgrades = compareTraitToUpgradedVersions(thisTrait, sco, isMatching, noble1, otherNoble);
+                    noble1ScoreUpgrades = { ...noble1ScoreUpgrades, ...potentialUpgrades };
+                    noble1Score += sco;
+                    totalSoFar += sco;
+
+                    if (thisTrait.Tier == TierQualityNumerical.Mythical) {
+                        totalMythicTraits++;
+                        mythicTraitsCount[thisTrait.name] ? mythicTraitsCount[thisTrait.name] = 1 : mythicTraitsCount[thisTrait.name] = mythicTraitsCount[thisTrait.name] + 1;
+                    }
+                }
+
+                for (var key in noble1.InnateTraits) {
+                    var thisTrait = noble1.InnateTraits[key];
+                    var isMatching = false;
+                    if (otherNoble.InheretedTraits[key]) {
+                        isMatching = true;
+                    }
+                    if (otherNoble.InnateTraits[key]) {
+                        isMatching = true;
+                    }
+
+                    var sco = getScoreFromTrait(thisTrait, isMatching);
+
+                    // check upgrades scores
+                    var potentialUpgrades = compareTraitToUpgradedVersions(thisTrait, sco, isMatching, noble1, otherNoble);
+                    noble1ScoreUpgrades = { ...noble1ScoreUpgrades, ...potentialUpgrades };
+                    noble1Score += sco;
+                    totalSoFar += sco;
+
+                    if (thisTrait.Tier == TierQualityNumerical.Mythical) {
+                        totalMythicTraits++;
+                        mythicTraitsCount[thisTrait.name] ? mythicTraitsCount[thisTrait.name] = 1 : mythicTraitsCount[thisTrait.name] = mythicTraitsCount[thisTrait.name] + 1;
+                    }
+                }
+                // Skip if garbage pairing
+                if (noble1Score <= 0) continue;
+                scoreCatagories["Score Total"] = {
+                    score: totalSoFar.toFixed(3),
+                    ratio: null
+                }
+                var uniq = totalTraits - totalMatching;
+                scoreCatagories["Unique Traits"] = {
+                    score: uniq,
+                    ratio: null
+                }
+                scoreCatagories["Matching"] = {
+                    score: totalMatching,
+                    ratio: null
+                }
+                scoreCatagories["Total Traits"] = {
+                    score: totalTraits,
+                    ratio: null
+                }
+                var avgIt = ((totalMatching * (Math.pow(1 + (TraitInheretChance / 100), 2) - 1)) + ((totalTraits - (2 * totalMatching)) * (TraitInheretChance / 100))).toFixed(3);
+                scoreCatagories["Avg IT Baby"] = {
+                    score: avgIt,
+                    ratio: null
+                }
+
+                scoreCatagories["Mythic Total"] = {
+                    score: totalMythicTraits,
+                    ratio: null
+                }
+                var totalMatchingMythics = 0;
+                for (var key in mythicTraitsCount) {
+                    if (mythicTraitsCount[key] > 1) {
+                        totalMatchingMythics++;
+                    }
+                }
+                scoreCatagories["Avg Mythic"] = {
+                    score: ((totalMatchingMythics * (Math.pow(1 + (TraitInheretChance / 100), 2) - 1)) + ((totalMythicTraits - (2 * totalMatchingMythics)) * (TraitInheretChance / 100))).toFixed(3),
+                    ratio: null
+                }
+
+                if (unsureGender) {
+                    scoreCatagories["Gender"] = {
+                        score: "???",
+                        ratio: null
+                    }
+                }
+                scoreCatagories[noble1.Name + " Upgrades"] = {
+                    html: createUpgradeSkillHtml(markDuplicateValues(noble1ScoreUpgrades, otherNobleUpgrades)),
+                    score: Object.values(markDuplicateValues(noble1ScoreUpgrades, otherNobleUpgrades)).join(' & '),
+                    ratio: null
+                }
+                scoreCatagories[otherNoble.Name + " Upgrades"] = {
+                    html: createUpgradeSkillHtml(markDuplicateValues(otherNobleUpgrades, noble1ScoreUpgrades)),
+                    score: Object.values(markDuplicateValues(otherNobleUpgrades, noble1ScoreUpgrades)).join(' & '),
+                    ratio: null
+                }
+
+                // Scoring formula
+                // totalSoFar would be an exact perfect roll - top end
+                // totalSoFar/uniq * avgIt would be low end average
+                //totalSoFar = (totalSoFar) * (uniq/totalTraits) * avgIt;
+                totalSoFar = ((totalSoFar) + ((totalSoFar / uniq) * avgIt)) / 2;
+                var thisSet = {
+                    name: index1,
+                    name2: index2,
+                    score: totalSoFar.toFixed(3),
+                    breakdown: scoreCatagories,
+                    nameScore: noble1Score,
+                    name2Score: otherNobleScore
+                }
+
+                NoblesByRank.push(thisSet);
+            }
+
+            function getScoreFromTrait(thisTrait, isMatching) {
+                if (thisTrait.MythicTier) {
+                    thisTrait.SetMythicTier(MythicalTiers[8]);
+                }
+                var thisTotalSoFar = 0;
+                var thisTraitAbilityList = thisTrait.TraitAbilityList;
+                thisTraitAbilityList.forEach(ability => {
+                    var thisAbilityEFfectType = ability.EffectType;
+                    if (source[thisAbilityEFfectType]) {
+                        var efficiency = source[thisAbilityEFfectType] * (isMatching ? .5 : 1);
+                        var thisScore = parseInt(ability.EffectMultiplier) * efficiency;
+                        thisTotalSoFar += thisScore;
+                    } else if (currentSubFilter != "None" && source["Specialty"][currentSubFilter][thisAbilityEFfectType]) {
+                        var efficiency = source["Specialty"][currentSubFilter][thisAbilityEFfectType] * (isMatching ? .5 : 1);
+                        var thisScore = parseInt(ability.EffectMultiplier) * efficiency;
+                        thisTotalSoFar += thisScore;
+                    }
+                });
+                return thisTotalSoFar;
+            }
+
+            function markDuplicateValues(obj1, obj2) {
+                const result = structuredClone(obj1);
+
+                for (const [key, value1] of Object.entries(obj1)) {
+                    if (key in obj2) {
+                        const value2 = obj2[key];
+
+                        // Deep equality check for everything
+                        if (JSON.stringify(value1) === JSON.stringify(value2)) {
+                            // You can choose how to mark it
+                            result[key] = { ...value1, duplicate: true };
+                        }
+                    }
+                }
+
+                return result;
+            }
+
+            function compareTraitToUpgradedVersions(thisTrait, score, matching, thisNoble, theOtherNoble) {
+                var upgrades = {};
+                //console.log(thisTrait.Name, thisTrait.Tier < 4, thisTrait.Tier >= 2, thisTrait.copy().ID.replaceAll("Exceptional", "Legendary").replaceAll("Legendary", "Mythical"));
+
+                // Check if ultra exists and this trait is < tier 4 >= tier 2
+                if (thisTrait.Tier < 4 && thisTrait.Tier >= 2 && TraitList[thisTrait.copy().ID.replaceAll("Exceptional", "Legendary").replaceAll("Legendary", "Mythical")]) {
+                    var upgradedTrait = thisTrait.copy();
+                    var upgradedTrait = TraitList[upgradedTrait.ID.replaceAll("Legendary", "Mythical").replaceAll("Exceptional", "Legendary")];
+                    if (!(thisNoble.InheretedTraits[upgradedTrait.ID] || thisNoble.InnateTraits[upgradedTrait.ID])) {
+                        var isMatchingUpgraded = false;
+                        if (theOtherNoble.InheretedTraits[upgradedTrait.ID]) {
+                            isMatchingUpgraded = true;
+                        }
+                        if (theOtherNoble.InnateTraits[upgradedTrait.ID]) {
+                            isMatchingUpgraded = true;
+                        }
+                        var scoUpgraded = getScoreFromTrait(upgradedTrait, isMatchingUpgraded);
+                        if (scoUpgraded > score) {
+                            upgrades[upgradedTrait.ID] = {
+                                description: thisTrait.ID + " to " + upgradedTrait.ID + " (+" + (scoUpgraded - score) + "pts) " + (!isMatchingUpgraded && matching ? " (Uniques +1)" : ""),
+                                from: thisTrait.ID,
+                                to: upgradedTrait.ID,
+                                score: (scoUpgraded - score),
+                                addUniques: !isMatchingUpgraded && matching,
+                                removeUniques: !matching && isMatchingUpgraded
+                            };
+                        }
+
+                        if (upgradedTrait.Tier < 4) {
+                            var upgradedTrait2 = upgradedTrait.copy();
+                            var upgradedTrait2 = TraitList[upgradedTrait2.ID.replaceAll("Legendary", "Mythical").replaceAll("Exceptional", "Legendary")];
+                            if (!(thisNoble.InheretedTraits[upgradedTrait2.ID] || thisNoble.InnateTraits[upgradedTrait2.ID])) {
+                                var isMatchingUpgraded2 = false;
+                                if (theOtherNoble.InheretedTraits[upgradedTrait2.ID]) {
+                                    isMatchingUpgraded2 = true;
+                                }
+                                if (theOtherNoble.InnateTraits[upgradedTrait2.ID]) {
+                                    isMatchingUpgraded2 = true;
+                                }
+                                var scoUpgraded2 = getScoreFromTrait(upgradedTrait2, isMatchingUpgraded2);
+                                if (scoUpgraded2 > score) {
+                                    upgrades[upgradedTrait2.ID] = {
+                                        description: thisTrait.ID + " to " + upgradedTrait.ID + " (+" + (scoUpgraded - score) + "pts) " + (!isMatchingUpgraded && matching ? " (Uniques +1)" : ""),
+                                        from: thisTrait.ID,
+                                        to: upgradedTrait2.ID,
+                                        score: (scoUpgraded2 - score),
+                                        addUniques: !isMatchingUpgraded2 && matching,
+                                        removeUniques: !matching && isMatchingUpgraded
+                                    };
+                                }
+                            }
+                        }
+                    }
+                }
+                return upgrades;
+            }
+
+            function createUpgradeSkillHtml(json) {
+                var ul = document.createElement('div');
+                ul.style.display = 'flex';
+                ul.style.flexWrap = 'wrap';
+                ul.style.gap = '2px';
+                ul.style.alignItems = 'center';
+                ul.style.padding = '0px';
+
+                for (const [key, value] of Object.entries(json)) {
+                    var holder = document.createElement('div');
+                    holder.style.display = 'flex';
+                    holder.style.alignItems = 'center';
+                    holder.style.gap = '4px';
+                    holder.style.padding = '0px 4px';
+                    holder.style.borderRadius = '8px';
+                    holder.style.backgroundColor = '#1e1e1e';
+                    holder.style.border = '1px solid #444';
+
+                    if (value.duplicate === true) {
+                        var duplicate = document.createElement('div');
+                        duplicate.innerText = "[Duplicate]";
+                        duplicate.style.color = '#ff5555';
+                        duplicate.style.fontWeight = 'bold';
+                        duplicate.style.marginRight = '0px';
+                        holder.appendChild(duplicate);
+                    }
+
+                    // From trait
+                    var fromTrait = TraitList[value.from].copy();
+                    var fromHtml = fromTrait.TraitCardHTML;
+
+                    // Force image size + border thickness only
+                    var fromImages = fromHtml.querySelectorAll('img');
+                    fromImages.forEach(img => {
+                        img.style.width = '30px';
+                        img.style.height = '30px';
+                        img.style.borderWidth = '2px';
+                    });
+
+                    holder.appendChild(fromHtml);
+
+                    // "to" arrow
+                    var to = document.createElement('div');
+                    to.innerHTML = "&rarr;";
+                    to.style.color = '#77ffaa';
+                    to.style.fontSize = '2em';
+                    to.style.margin = '-4px -4px 0px -4px';
+                    holder.appendChild(to);
+
+                    // To trait
+                    var toTrait = TraitList[value.to].copy();
+                    var toHtml = toTrait.TraitCardHTML;
+
+                    // Force image size + border thickness only
+                    var toImages = toHtml.querySelectorAll('img');
+                    toImages.forEach(img => {
+                        img.style.width = '30px';
+                        img.style.height = '30px';
+                        img.style.borderWidth = '2px';
+                    });
+                    var toSpans = toHtml.querySelectorAll('span');
+                    toSpans.forEach(span => {
+                        span.style.display = 'none';
+                    });
+                    holder.appendChild(toHtml);
+
+                    // Score text
+                    var text = document.createElement('div');
+                    if (value.addUniques) {
+                        text.innerText = " (+" + value.score + " score & +1 uniques)";
+                        text.style.color = '#77ffaa';
+                    } else if (value.removeUniques) {
+                        text.innerText = " (+" + value.score + " score & -1 uniques)";
+                        text.style.color = '#ff5555';
+                    } else {
+                        text.innerText = " (+" + value.score + " score)";
+                        text.style.color = '#77ffaa';
+                    }
+
+                    text.style.marginLeft = '2px';
+                    text.style.fontWeight = '500';
+                    holder.appendChild(text);
+
+                    ul.appendChild(holder);
+                }
+
+                return ul;
+            }
+        }
+        NoblesByRank.sort((a, b) => { return b.score - a.score; });
+        NoblesByRank.forEach((item, index) => {
+            item.rank = index + 1;
+        })
+        NoblesByRank.sort(compareNobles)
+    }
+}
+
+
+var RankedAllActive = false;
+function StartCompareAllRankedMates() {
+    RankedAllActive = !RankedAllActive;
+    if (RankedAllActive) {
+        document.getElementById('nobleFilterRankAll').innerText = "Exit Compare All";
+        document.getElementById('nobleFilterRankAll').classList.add('rankedAllActive');
+        $('#rankingResultsSelect').show();
+    } else {
+        document.getElementById('nobleFilterRankAll').innerText = "Compare All Mates";
+        document.getElementById('nobleFilterRankAll').classList.remove('rankedAllActive');
+        $('#rankingResultsSelect').hide();
+    }
+    drawNobles();
+}
+function compareNobles(a, b) {
+    switch (currentRankingFilter) {
+        case "Breeding Score":
+            return b.score - a.score;
+        default:
+            if (!b.breakdown[currentRankingFilter]) return b.score - a.score;
+            return b.breakdown[currentRankingFilter].score - a.breakdown[currentRankingFilter].score;
+    }
+}
+function drawNobles() {
+    rankNobles();
+    var nobleHolder = document.getElementById('NobleHolder');
+    nobleHolder.innerHTML = '';
+    if (currentFilter != "No Ranking" && currentFilter != "No Ranking Desc") {
+        var row = document.createElement('div');
+        row.classList = "row gx-1 my-0 py-0"
+        row.style.color = "greenyellow";
+        row.style.justifyContent = "center";
+        row.style.fontSize = "small";
+        row.innerHTML = 'Showing (best "' + currentFilter + '" partner) ' + currentRankingFilter + (currentRankingFilter != "Breeding Score" ? " ranked - (Only top 10% of scored pairs considered)" : " [avg of max roll and avg min roll]") + (currentFilter != "No Ranking" && currentFilter != "No Ranking Desc" && NoblesByRank.length > 49 ? " - showing 50 results of" : "") + " " + NoblesByRank.length + " matches";
+        nobleHolder.append(row);
+    }
+    var count = 0;
+
+    if (currentFilter != "No Ranking" && currentFilter != "No Ranking Desc") {
+        for (var i = 0; i < NoblesByRank.length; i++) { // Only show top 50
+            if (NoblesByRank[i] == undefined) continue;
+            if (count >= 50) continue;
+            if (NoblesByRank[i].name2) { //SECOND NAME EXISTS ON SET
+                if (currentRankingFilter != "Breeding Score") {
+                    if (NoblesByRank.length > 10 && NoblesByRank[i].rank > (NoblesByRank.length / 10)) {
+                        continue;
+                    }
+                }
+                var row = document.createElement('div');
+                row.classList = "row gx-1"
+                var col1 = document.createElement('div');
+                var col2 = document.createElement('div');
+                var col3 = document.createElement('div');
+                col1.classList = "col-6";
+                col2.classList = "col-6";
+                col3.classList = "col-12";
+                row.appendChild(col1);
+                row.appendChild(col2);
+                row.appendChild(col3);
+                var ul = document.createElement('ul');
+                ul.classList = "breakdownList text-center ps-0";
+                ul.style.color = "white";
+
+                for (var key in NoblesByRank[i].breakdown) {
+                    var thisBreakdown = NoblesByRank[i].breakdown[key];
+                    var li = document.createElement('li');
+                    if (thisBreakdown.html) {
+                        li.innerHTML = "<span style='font-size:10'>" + key + "</span>";
+                        li.appendChild(thisBreakdown.html);
+                        ul.appendChild(li);
+                    } else {
+                        li.innerHTML = key + ": " + thisBreakdown.score;
+
+                        if (thisBreakdown.score != "") {
+                            ul.appendChild(li);
+                        }
+                    }
+                }
+                var thisBreakdown = NoblesByRank[i].score;
+                var li = document.createElement('li');
+                li.innerHTML = "Breeding Score" + ": " + thisBreakdown;
+                ul.prepend(li);
+                var li = document.createElement('li');
+                li.innerHTML = "#" + NoblesByRank[i].rank;
+                ul.prepend(li);
+
+                col3.appendChild(ul);
+                Nobles[NoblesByRank[i].name].DrawRankedNoble(col1, { score: NoblesByRank[i].nameScore }, true);
+                Nobles[NoblesByRank[i].name2].DrawRankedNoble(col2, { score: NoblesByRank[i].name2Score }, true);
+                nobleHolder.appendChild(row);
+                count++;
+                continue;
+            }
+            if (NoblesByRank[i].src) {
+                NoblesByRank[i].src.DrawRankedNoble(nobleHolder, NoblesByRank[i], true);
+            } else {
+                Nobles[NoblesByRank[i].name].DrawRankedNoble(nobleHolder, NoblesByRank[i], true);
+            }
+            count++;
+        }
+    } else {
+        if (currentFilter == "No Ranking Desc") {
+            for (var item in Nobles) {
+                Nobles[item].DrawNoble(nobleHolder);
+            }
+        } else {
+            var keys = Object.keys(Nobles);
+            for (var i = keys.length - 1; i >= 0; i--) {
+                Nobles[keys[i]].DrawNoble(nobleHolder);
+            }
+        }
+    }
+    if (Object.keys(Nobles).length == 0) {
+        nobleHolder.innerHTML = '<div class="row my-5" style="height: 50%;"><h1 class="text-center my-5">No Nobles Saved Yet!</h1></div>';
+    }
+}
+
+class Noble {
+    Name = "John";
+    UUID = null;
+    Tier = TierQuality.Normal;
+    Level = 1;
+    Role = Roles.Captain; //nullable
+    TalentRank = 1;
+    TalentsUpraded = {};
+    InheretedTraits = [];
+    InnateTraits = [];
+    StatSummaryHTML = '';
+    NobleHTML = null;
+    Selected = false;
+    Gender = null;
+    OnlineTags = {
+        "Online": false,
+        "Trade": false,
+        "Free": false,
+        "Showoff": true,
+        "Imported": false,
+        "Alliance": false
+    };
+    constructor(name, tier = TierQuality.Normal, inhertedTraits, innateTraits, statSummary, role, level = 1, copy = false, uuid = null, tags = {}, armyComposition = null, gender = null) {
+        this.Name = name;
+        this.Tier = tier ?? TierQuality.Normal;
+        this.InheretedTraits = inhertedTraits ?? [];
+        this.InnateTraits = innateTraits ?? [];
+        this.StatSummaryHTML = statSummary;
+        this.Selected = false;
+        this.Role = role;
+        this.Level = level ?? 0;
+        this.ArmyComposition = armyComposition;
+        this.Gender = gender;
+        if (this.StatSummaryHTML == "") {
+            this.StatSummaryHTML = updateStatsPanel(this);
+        }
+        if (tags != null && Object.keys(tags).length > 0) {
+            for (key in tags) {
+                this.OnlineTags[key] = tags[key];
+            }
+        }
+
+        if (!copy) {
+            this.nobleHtmlBuilder();
+        } else {
+            this.connectToHTML();
+        }
+
+        this.UUID = uuid ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
+    }
+    copy() {
+        return new Noble(this.Name, this.Tier, this.InheretedTraits, this.InnateTraits, this.StatSummaryHTML, this.Role, this.Level, true, this.UUID, this.OnlineTags, this.ArmyComposition, this.Gender)
+    }
+    connectToHTML() {
+        for (key in this.InheretedTraits) {
+            this.InheretedTraits[key].TraitCardHTML = TraitList[key].TraitCardHTML;
+        }
+        for (key in this.InnateTraits) {
+            this.InnateTraits[key].TraitCardHTML = TraitList[key].TraitCardHTML;
+        }
+        this.nobleHtmlBuilder();
+    }
+    toggleNobleTag(tag) {
+        this.OnlineTags["Showoff"] = false;
+        this.OnlineTags["Trade"] = false;
+        this.OnlineTags["Free"] = false;
+        this.OnlineTags[tag] = true;
+        refreshNobles();
+    }
+    nobleHtmlBuilder(copy = false) {
+        var row = document.createElement('div');
+        row.classList = "row nobleRow " + this.Tier + "NobleTitle";
+        row.id = this.Name + "NobleRow"; //Used to find block to share to discord
+        //left col
+        var mainCard = document.createElement('div');
+        mainCard.classList = "col-sm-12 col-lg-9 g-0";
+        if (copy) mainCard.classList = "col-12 g-0";
+        //right col
+        var rightCard = document.createElement('div');
+        rightCard.classList = "col-sm-12 col-lg ms-lg-4 mt-lg-1 g-0";
+        rightCard.style.position = "relative";
+        rightCard.style.overflowY = "auto";
+
+        var statsRow = document.createElement('div');
+        statsRow.classList = "row g-0";
+        statsRow.style.maxHeight = "200px";
+
+
+
+        //TITLE ROW
+        var titleRowHolder = document.createElement('div');
+        titleRowHolder.classList = "row";
+        var titleRow = document.createElement('div');
+        titleRow.innerText = this.Name;
+        titleRow.classList = "nobleRowTitle col-auto pe-0";
+        titleRowHolder.appendChild(titleRow);
+
+        var desc = document.createElement('div');
+        desc.innerText = "Level " + this.Level + " - " + this.Role;
+        desc.classList = "nobleRowRoleLevel col-auto";
+        titleRowHolder.appendChild(desc);
+
+        var spacer = document.createElement('div');
+        spacer.classList = "col";
+        titleRowHolder.appendChild(spacer);
+
+        var tier = document.createElement('div');
+        tier.innerText = this.Tier;
+        tier.classList = "nobleRowTier col-auto";
+        titleRowHolder.appendChild(tier);
+        mainCard.appendChild(titleRowHolder);
+
+        //CATAGORY ROW
+        var catagoryRow = document.createElement('div');
+        catagoryRow.classList = "row nobleRowCatagory";
+        var catagoryInhereted = document.createElement('div');
+        catagoryInhereted.innerText = "♕Inhereted";
+        catagoryInhereted.classList = "col-6 text-left";
+        var catagoryInnate = document.createElement('div');
+        catagoryInnate.innerText = "Innate";
+        catagoryInnate.classList = "col-6 text-left";
+        catagoryRow.append(catagoryInhereted);
+        catagoryRow.append(catagoryInnate);
+        mainCard.appendChild(catagoryRow);
+
+        //TRAIT ROW
+        var traitRow = document.createElement('div');
+        traitRow.classList = "row g-0"
+        var traitCatagoryInhereted = document.createElement('div');
+        traitCatagoryInhereted.classList = "col-6 text-left";
+        var traitCatagoryInheretedHolder = document.createElement('div');
+        traitCatagoryInheretedHolder.classList = "row text-left g-0";
+        traitCatagoryInhereted.appendChild(traitCatagoryInheretedHolder);
+
+        var traitCatagoryInnate = document.createElement('div');
+        traitCatagoryInnate.classList = "col-6 text-left";
+        var traitCatagoryInnateHolder = document.createElement('div');
+        traitCatagoryInnateHolder.classList = "row text-left g-0";
+        traitCatagoryInnate.appendChild(traitCatagoryInnateHolder);
+
+        for (key in this.InheretedTraits) {
+            traitCatagoryInheretedHolder.appendChild(this.InheretedTraits[key].copy().TraitCardHTML);
+        }
+        for (key in this.InnateTraits) {
+            traitCatagoryInnateHolder.appendChild(this.InnateTraits[key].copy().TraitCardHTML);
+        }
+        traitRow.appendChild(traitCatagoryInhereted);
+        traitRow.appendChild(traitCatagoryInnate);
+        mainCard.appendChild(traitRow);
+
+        //BUTTON ROW
+        var buttonRow = document.createElement('div');
+        buttonRow.classList = "row g-0 mt-1 mb-1"
+        rightCard.appendChild(statsRow);
+        row.appendChild(mainCard);
+        row.appendChild(rightCard);
+
+        //RIGHT CARD COL
+        //stats panel
+        statsRow.innerHTML = this.StatSummaryHTML;
+
+        //HR
+        var hr = document.createElement('div');
+        hr.classList = "row g-0 mb-2 " + this.Tier + "Divider";;
+        hr.style.height = "3px";
+
+        if (OnlineNobleMarketplaceEnabled == true) {
+            var shardInput = document.getElementById('loadShardInput').value;
+            var hasValue = shardInput == "";
+            var buttonHolderMarketplace = createButtonHolder("Noble Marketplace " + (hasValue ? "[Shard Not Set]" : document.getElementById('loadShardInput').value));
+            buttonHolderMarketplace.holder.classList.add('col-12');
+
+
+            var upload = document.createElement('button');
+            upload.innerText = (this.OnlineTags["Online"] == true ? "Uploaded" : "Upload");
+            upload.onclick = () => { uploadNoble(this); };
+            upload.classList = "col-6 px-1 col-sm-auto mt-1 selectBtn" + (this.OnlineTags["Online"] == true ? " selected" : "");
+            var remove = document.createElement('button');
+            remove.innerText = "De-List";
+            remove.onclick = () => { delistNoble(this); };
+            remove.classList = "col-6 px-1 col-sm-auto mt-1 ms-0 ms-sm-1 deleteBtn"
+            var off = document.createElement('div');
+            off.innerHTML = '<img src="assets/Icons/leave.png">';
+            off.onclick = () => { toggleOffMarketplace(); };
+            off.classList = "col-auto mt-1 ms-0 ms-sm-1 marketplaceNobleClose"
+
+            //TAGS
+            var Trade = document.createElement('button');
+            Trade.innerText = "Trade";
+            Trade.onclick = () => { this.toggleNobleTag("Trade"); };
+            Trade.classList = "col-6 px-1 col-sm-auto mt-1 ms-0 ms-sm-1 onlineTags" + (this.OnlineTags["Trade"] == true ? " selected" : "");
+
+            var Free = document.createElement('button');
+            Free.innerText = "Free";
+            Free.onclick = () => { this.toggleNobleTag("Free"); };
+            Free.classList = "col-6 px-1 col-sm-auto mt-1 ms-0 ms-sm-1 onlineTags" + (this.OnlineTags["Free"] == true ? " selected" : "");
+
+            var Showoff = document.createElement('button');
+            Showoff.innerText = "Showoff";
+            Showoff.onclick = () => { this.toggleNobleTag("Showoff"); };
+            Showoff.classList = "col-6 px-1 col-sm-auto mt-1 ms-0 ms-sm-1 onlineTags" + (this.OnlineTags["Showoff"] == true ? " selected" : "");
+
+            var alliance = document.createElement('button');
+            alliance.innerText = this.OnlineTags["Alliance"];
+            alliance.onclick = () => {
+                this.OnlineTags["Alliance"] = false;
+                alliance.classList = "col-6 px-1 col-sm-auto mt-1 ms-0 ms-sm-1 onlineTags" + (this.OnlineTags["Alliance"] != false ? " selected" : " d-none");
+                saveState();
+                alert('Alliance removed, re-upload to update to your current alliance.')
+            };
+            alliance.classList = "col-6 px-1 col-sm-auto mt-1 ms-0 ms-sm-1 onlineTags" + (this.OnlineTags["Alliance"] != false ? " selected" : " d-none");
+
+            var Browse = document.createElement('button');
+            Browse.innerText = "Browse";
+            Browse.onclick = () => { console.log("d"); };
+            Browse.classList = "col-6 px-1 py-0 col-sm-auto mt-1 ms-5 onlineTags";
+            if (!hasValue) {
+                Browse.onclick = () => {
+                    window.location.href = "#noblesOnline";
+                }
+            } else {
+                Browse.innerText = "Set Shard";
+                Browse.onclick = () => {
+                    window.location.href = "#tools"
+                }
+            }
+            var icon = document.createElement('img');
+            icon.src = "./assets/Icons/globe.png";
+            icon.style.height = "20px";
+            icon.classList = "ms-1"
+            Browse.appendChild(icon);
+
+            if (this.OnlineTags['Imported'] == true) {
+                buttonHolderMarketplace.holder.innerText = "Imported Noble.."
+                buttonHolderMarketplace.holder.classList.add('text-center')
+            } else {
+                buttonHolderMarketplace.buttonHolderRow.appendChild(upload);
+                buttonHolderMarketplace.buttonHolderRow.appendChild(Trade);
+                buttonHolderMarketplace.buttonHolderRow.appendChild(Free);
+                buttonHolderMarketplace.buttonHolderRow.appendChild(Showoff);
+                buttonHolderMarketplace.buttonHolderRow.appendChild(alliance);
+                if (this.OnlineTags['Online'] == true) buttonHolderMarketplace.buttonHolderRow.appendChild(remove);
+
+                //button row spacer
+                var spacer = document.createElement('div');
+                spacer.classList = "col col-lg-1";
+                buttonHolderMarketplace.buttonHolderRow.appendChild(spacer);
+
+            }
+            buttonHolderMarketplace.buttonHolderRow.appendChild(Browse);
+            buttonHolderMarketplace.buttonHolderRow.appendChild(off);
+
+            buttonRow.appendChild(buttonHolderMarketplace.holder);
+        } else {
+            var buttonHolder2 = createButtonHolder("Breeding", SelectedXY == this || SelectedXX == this);
+            buttonHolder2.holder.classList.add('ms-1')
+            var sim = document.createElement('button');
+            sim.innerText = "Simulate";
+            sim.onclick = () => { selectSimulate(this); };
+            sim.classList = "col-auto mt-1 selectBtn simulateBtn" + ((SelectedXY == this || SelectedXX == this) ? " selected" : "");
+
+            var BestPartner = document.createElement('button');
+            BestPartner.innerText = "Best";
+            BestPartner.onclick = () => { showCreateBestPartner(this); };
+            BestPartner.classList = "col-auto ms-1 mt-1 px-1 selectBtn";
+
+            var Gender = document.createElement('button');
+            Gender.classList = "col-auto ms-1 mt-1 px-1 selectBtn";
+            if (this.Gender) {
+                Gender.innerText = this.Gender;
+                if (this.Gender == "Male") {
+                    Gender.classList += " MaleGender"
+                } else {
+                    Gender.classList += " FemaleGender"
+                }
+            } else {
+                Gender.innerText = "Gender";
+            }
+            Gender.onclick = () => { selectGender(this); };
+
+            var Suitor = document.createElement('button');
+            Suitor.innerText = "Rank Mates";
+            Suitor.onclick = () => { SetSelectedSuitor(this); };
+            Suitor.classList = "col-auto ms-1 mt-1 px-1 selectBtn";
+
+            buttonHolder2.buttonHolderRow.appendChild(sim);
+            buttonHolder2.buttonHolderRow.appendChild(Gender);
+            buttonHolder2.buttonHolderRow.appendChild(BestPartner);
+            buttonHolder2.buttonHolderRow.appendChild(Suitor);
+            buttonRow.appendChild(buttonHolder2.holder);
+
+
+            //Level noble up button
+            var buttonHolderLevel = createButtonHolder("Level Up", false);
+            buttonHolderLevel.holder.classList.add('ms-1')
+            var levelUp = document.createElement('button');
+            levelUp.innerText = "Level Up";
+            levelUp.onclick = () => { this.levelUpNoble(); };
+            levelUp.classList = "col-auto mt-1 px-1 selectBtn"
+            buttonHolderLevel.buttonHolderRow.appendChild(levelUp);
+            buttonRow.appendChild(buttonHolderLevel.holder);
+
+            //*share buttons
+            var buttonHolder3 = createButtonHolder("Share", false);
+            buttonHolder3.holder.classList.add('ms-1')
+            var Share = document.createElement('img');
+            Share.src = "assets/Icons/discord.png";
+            Share.style.width = "30px";
+            Share.style.height = "30px";
+            Share.onclick = () => { showShareNobleDiscord(this); };
+            Share.classList = "col-auto mt-1 shareBtn"
+            var marketplace = document.createElement('img');
+            marketplace.src = "assets/Icons/marketplace.png";
+            marketplace.style.width = "30px";
+            marketplace.style.height = "30px";
+            marketplace.style.borderRadius = "5px";
+            marketplace.onclick = () => { toggleMarketplaceOptions() };
+            marketplace.classList = "col-auto mt-1 marketplaceBtn"
+            buttonHolder3.buttonHolderRow.appendChild(Share);
+            buttonHolder3.buttonHolderRow.appendChild(marketplace);
+            buttonRow.appendChild(buttonHolder3.holder);
+
+            //button row spacer
+            var spacer = document.createElement('div');
+            spacer.classList = "col col-lg-1";
+            buttonRow.appendChild(spacer);
+
+            //edit button
+            var buttonHolder3 = createButtonHolder(this.Name);
+            buttonHolder3.holder.classList.add('mb-0')
+            var edit = document.createElement('button');
+            edit.innerText = "Edit";
+            edit.onclick = () => { editNoble(this); };
+            edit.classList = "col-12 col-sm-auto mt-1 editBtn"
+            buttonHolder3.buttonHolderRow.appendChild(edit);
+
+            //delete button
+            var btn = document.createElement('button');
+            btn.innerText = "Delete";
+            btn.onclick = () => {
+                deleteNoble(this);
+            };
+            btn.classList = "col-12 col-sm-auto mt-1 ms-0 ms-sm-1 deleteBtn"
+            buttonHolder3.buttonHolderRow.appendChild(btn);
+            buttonRow.appendChild(buttonHolder3.holder);
+        }
+
+
+
+        mainCard.appendChild(buttonRow);
+        mainCard.appendChild(hr);
+
+        if (!copy) {
+            row.onmousemove = () => { };
+            row.onmousedown = () => { };
+        } else {
+            buttonRow.innerHTML = "";
+            statsRow.innerHTML = "";
+            //return noble copy and do not overwrite nobles
+            return row;
+        }
+
+        this.NobleHTML = row;
+    }
+
+    DrawNoble(container, copy = false) {
+        if (copy) {
+            container.appendChild(this.nobleHtmlBuilder(true));
+            return;
+        }
+        container.appendChild(this.NobleHTML);
+    }
+    DrawRankedNoble(container, rankedNoble) {
+        var rightSide = document.createElement('div');
+        rightSide.classList = "col-12 nobleScoreBlock mb-2 py-0";
+        var ul = document.createElement('ul');
+        ul.classList = "breakdownList justify-items-center";
+        if (rankedNoble) {
+            var stringSofar = "";
+            if (rankedNoble.message) {
+                stringSofar = rankedNoble.message + "<br>";
+            } else {
+                stringSofar = "Score: " + rankedNoble.score + "<br>";
+                for (var item in rankedNoble.breakdown) {
+                    if (rankedNoble.breakdown[item].ratio != null) {
+                        ul.innerHTML += "<li>" + item + ": " + rankedNoble.breakdown[item].score + "<b class='ratio'>(" + rankedNoble.breakdown[item].ratio + ":1)</b>" + "</li>";
+                    } else {
+                        ul.innerHTML += "<li>" + item + ": " + rankedNoble.breakdown[item].score + "</li>";
+                    }
+                }
+            }
+            rightSide.innerHTML = stringSofar;
+        }
+
+
+        var li = document.createElement('li');
+        var Share = document.createElement('img');
+        Share.src = "assets/Icons/discord.png";
+        Share.style.width = "30px";
+        Share.style.height = "30px";
+        Share.onclick = () => { showShareNobleDiscord(this); };
+        if (!rankedNoble) {
+            li.appendChild(Share);
+            ul.appendChild(li);
+        }
+
+        if (this == SelectedSuitor) {
+            var li = document.createElement('li');
+            li.innerText = "Share Compare Link: "
+            li.style.cursor = "pointer"
+            var Share = document.createElement('img');
+            Share.src = "assets/Icons/marketplace.png";
+            Share.style.background = "white";
+            Share.style.borderRadius = "5px";
+            Share.style.width = "30px";
+            Share.style.height = "30px";
+            if (this.OnlineTags.Online || this.OnlineTags.Imported) {
+                Share.onclick = () => { copyTextToClipboard("https://parrot6.com/km/#nobles/" + this.UUID) };
+            } else {
+                li.innerText = "Upload + Share Compare Link: "
+                Share.onclick = () => {
+                    if (uploadNoble(this, copyTextToClipboard("https://parrot6.com/km/#nobles/" + this.UUID))) {
+                        copyTextToClipboard("https://parrot6.com/km/#nobles/" + this.UUID)
+                    };
+                };
+            }
+            li.appendChild(Share);
+            ul.appendChild(li);
+        }
+        if (rankedNoble?.name) {
+            rightSide.appendChild(ul);
+        }
+
+        var original = this.nobleHtmlBuilder(true);
+        original.appendChild(rightSide);
+        container.appendChild(original);
+    }
+    SetSelected(isSelected) {
+        this.Selected = isSelected;
+    }
+
+    GetStatTotal(EffectType) {
+        var totalSoFar = 0;
+        for (var key in this.InheretedTraits) {
+            this.InheretedTraits[key].TraitAbilityList.forEach(TraitAbility => {
+                if (TraitAbility.EffectType == EffectType) {
+                    totalSoFar += parseInt(TraitAbility.EffectMultiplier);
+                }
+            })
+        };
+        for (var key in this.InnateTraits) {
+            this.InnateTraits[key].TraitAbilityList.forEach(TraitAbility => {
+                if (TraitAbility.EffectType == EffectType) {
+                    totalSoFar += parseInt(TraitAbility.EffectMultiplier);
+                }
+            })
+        };
+        return totalSoFar;
+    }
+    GetTraitIdArray() {
+        var array = new Array();
+        for (var key in this.InheretedTraits) {
+            array.push(key);
+        }
+        for (var key in this.InnateTraits) {
+            array.push(key);
+        }
+        return array;
+    }
+    levelUpNoble() {
+        // Create modal overlay
+        let modal = document.createElement('div');
+        modal.className = 'modal fade show';
+        modal.style.display = 'block';
+        modal.style.position = 'fixed';
+        modal.style.top = '0';
+        modal.style.left = '0';
+        modal.style.width = '100vw';
+        modal.style.height = '100vh';
+        modal.style.background = 'rgba(0,0,0,0.5)';
+        modal.style.zIndex = '9999';
+        modal.onclick = (e) => { if (e.target === modal) document.body.removeChild(modal); };
+        // Save state when modal closes by clicking overlay
+        modal.onclick = (e) => {
+            if (e.target === modal) {
+                document.body.removeChild(modal);
+                saveState();
+                refreshNobles();
+            }
+        };
+
+        // Modal content
+        let modalContent = document.createElement('div');
+        modalContent.className = 'modal-content';
+        modalContent.style.background = '#222';
+        modalContent.style.margin = '5vh auto';
+        modalContent.style.padding = '24px';
+        modalContent.style.borderRadius = '16px';
+        modalContent.style.maxWidth = '600px';
+        modalContent.style.boxShadow = '0 4px 32px #0008';
+        modalContent.style.display = 'flex';
+        modalContent.style.flexDirection = 'column';
+        modalContent.style.alignItems = 'stretch';
+
+        // Close button
+        let closeBtn = document.createElement('i');
+        closeBtn.innerText = 'close';
+        closeBtn.className = "closeIcon material-icons";
+        closeBtn.style.cursor = 'pointer';
+        closeBtn.style.position = 'absolute';
+        closeBtn.style.top = '12px';
+        closeBtn.style.right = '16px';
+        closeBtn.style.fontSize = '2em';
+        closeBtn.style.color = '#fff';
+        closeBtn.onclick = () => {
+            document.body.removeChild(modal);
+            saveState();
+            refreshNobles();
+        };
+        modalContent.appendChild(closeBtn);
+
+        // Noble HTML at the bottom
+        let nobleHtmlHolder = document.createElement('div');
+        nobleHtmlHolder.style.marginTop = '16px';
+        nobleHtmlHolder.style.background = '#181818';
+        nobleHtmlHolder.style.borderRadius = '8px';
+        nobleHtmlHolder.style.padding = '0px';
+        nobleHtmlHolder.style.boxShadow = '0 2px 8px #0004';
+        nobleHtmlHolder.appendChild(this.nobleHtmlBuilder(true));
+        modalContent.appendChild(nobleHtmlHolder);
+
+        // Bottom section
+        let wholeTalentSection = document.createElement('div');
+        wholeTalentSection.style.borderRadius = "8px 8px 0px 0px";
+        wholeTalentSection.style.background = "linear-gradient(to right, rgb(46,100,174) 0%, rgb(24,57,128) 80%)";
+        wholeTalentSection.style.padding = "0px 10px";
+
+        // Talents header
+        let talentsHeader = document.createElement('div');
+        talentsHeader.innerText = 'Talents';
+        talentsHeader.style.fontSize = '1.5em';
+        talentsHeader.style.fontWeight = 'bold';
+        talentsHeader.style.color = '#fff';
+        talentsHeader.style.marginBottom = '8px';
+        wholeTalentSection.appendChild(talentsHeader);
+
+        // Rank row
+        let rankRow = document.createElement('div');
+        rankRow.style.display = 'flex';
+        rankRow.style.justifyContent = 'space-between';
+        let rankLabel = document.createElement('label');
+        rankLabel.style.background = 'linear-gradient(to bottom, rgb(245,244,224) 20%, rgb(228,222,174) 100%)';
+        rankLabel.style.color = '#111';
+        rankLabel.style.padding = '4px 12px';
+        rankLabel.style.borderRadius = '0px 6px 6px 0px';
+        rankLabel.style.fontWeight = 'bold';
+        rankLabel.style.boxShadow = '0 1px 4px #0002';
+        rankLabel.style.marginRight = '8px';
+
+        let promoteButton = document.createElement('button');
+        promoteButton.innerText = 'Promote';
+        promoteButton.style.padding = '6px 12px';
+
+        promoteButton.onclick = () => {
+            const currentRank = this.TalentRank;
+            const thisNobleTalentTier = TalentTiers[this.Role];
+            var currentClass;
+            if (this.Level <= 40) {
+                currentClass = Object.keys(thisNobleTalentTier)[0];
+            } else if (this.Level <= 80) {
+                currentClass = Object.keys(thisNobleTalentTier)[1];
+            } else {
+                currentClass = Object.keys(thisNobleTalentTier)[2];
+            }
+            if (this.TalentRank < 4) {
+                this.TalentRank++;
+                this.TalentsUpraded = {};
+                addPromoteCostToTotal(currentRank, currentClass);
+                updateModal();
+            } else {
+                if (this.TalentRank == 4 && this.Level < 40) {
+                    alert("Level to 40 first!");
+                } else if (this.TalentRank == 4 && this.Level > 40 && this.Level < 80) {
+                    alert("Level to 80 first!");
+                } else if (this.TalentRank == 4 && this.Level > 80) {
+                    alert("Max rank reached!");
+                }
+
+                if (this.TalentRank == 4 && this.Level == 40) {
+                    this.TalentRank = 1;
+                    this.TalentsUpraded = {};
+                    this.Level = 41;
+                    addPromoteCostToTotal(currentRank, currentClass);
+                    updateModal();
+                }
+
+                if (this.TalentRank == 4 && this.Level == 80) {
+                    this.TalentRank = 1;
+                    this.TalentsUpraded = {};
+                    this.Level = 81;
+                    addPromoteCostToTotal(currentRank, currentClass);
+                    updateModal();
+                }
+            }
+        };
+
+        // Tooltip logic for promoteButton (reuse icon tooltip logic, but with CaptainPromoteCosts)
+        let promoteTooltip;
+        promoteButton.onmouseenter = (e) => {
+            const thisNobleTalentTier = TalentTiers[this.Role];
+            var currentClass;
+            if (this.Level <= 40) {
+                currentClass = Object.keys(thisNobleTalentTier)[0];
+            } else if (this.Level <= 80) {
+                currentClass = Object.keys(thisNobleTalentTier)[1];
+            } else {
+                currentClass = Object.keys(thisNobleTalentTier)[2];
+            }
+            // Remove any existing tooltip
+            if (promoteTooltip && promoteTooltip.parentNode) promoteTooltip.parentNode.removeChild(promoteTooltip);
+            promoteTooltip = document.createElement('div');
+            promoteTooltip.style.position = 'fixed';
+            promoteTooltip.style.zIndex = '10000';
+            promoteTooltip.style.background = 'rgba(30,40,60,0.98)';
+            promoteTooltip.style.color = '#fff';
+            promoteTooltip.style.padding = '10px 16px';
+            promoteTooltip.style.borderRadius = '8px';
+            promoteTooltip.style.boxShadow = '0 2px 12px #0008';
+            promoteTooltip.style.fontSize = '1em';
+            promoteTooltip.style.pointerEvents = 'none';
+            promoteTooltip.style.maxWidth = '320px';
+
+            // Get promote cost
+            let cost = TalentPromoteCosts[currentClass] && TalentPromoteCosts[currentClass][this.TalentRank] ? TalentPromoteCosts[currentClass][this.TalentRank] : null;
+            let costHtml = '';
+            if (cost && typeof cost === 'object') {
+                costHtml = '<ul style="margin:0 0 0 1em;padding:0;">';
+                for (let costKey in cost) {
+                    let iconHtml = '';
+                    try {
+                        let iconOrString = costKey === "Merit" ? GetStringOrResource(MeritType[currentClass]) : GetStringOrResource(costKey);
+                        if (typeof iconOrString === 'string' && iconOrString.startsWith('<img')) {
+                            iconHtml = iconOrString;
+                        } else {
+                            iconHtml = `<span style='margin-right:4px;'>${iconOrString}</span>`;
+                        }
+                    } catch (e) {
+                        iconHtml = `<span style='margin-right:4px;'>${costKey}</span>`;
+                    }
+                    costHtml += `<li class='talentTooltipLi' style='margin:0;padding:0;display:flex;align-items:center;'>${iconHtml}<b style='margin-left: 4px;'>${cost[costKey]}</b></li>`;
+                }
+                costHtml += '</ul>';
+            } else if (cost) {
+                costHtml = `<div>${cost}</div>`;
+            } else {
+                costHtml = 'N/A';
+            }
+            promoteTooltip.innerHTML = `<b>Promotion Cost:</b> ${costHtml}`;
+            // Position tooltip near mouse
+            let mouseX = e.clientX;
+            let mouseY = e.clientY;
+            promoteTooltip.style.left = (mouseX + 18) + 'px';
+            promoteTooltip.style.top = (mouseY + 8) + 'px';
+            document.body.appendChild(promoteTooltip);
+        };
+        promoteButton.onmousemove = (e) => {
+            if (promoteTooltip) {
+                promoteTooltip.style.left = (e.clientX + 18) + 'px';
+                promoteTooltip.style.top = (e.clientY + 8) + 'px';
+            }
+        };
+        promoteButton.onmouseleave = () => {
+            if (promoteTooltip && promoteTooltip.parentNode) promoteTooltip.parentNode.removeChild(promoteTooltip);
+        };
+
+        let rankHolder = document.createElement('div');
+        rankHolder.style.background = 'rgb(7,26,84)';
+        rankHolder.style.borderRadius = "4px";
+        rankHolder.style.padding = '4px';
+        let rankTitle = document.createElement('div');
+        rankTitle.innerText = 'Rank';
+        rankTitle.style.display = 'inline-block';
+        rankTitle.style.color = '#fff';
+        rankTitle.style.fontWeight = 'bold';
+        rankTitle.classList = "mx-1";
+        rankHolder.appendChild(rankTitle);
+        for (let i = 1; i < 5; i++) {
+            let star = document.createElement('div');
+            star.style.display = 'inline-block';
+            star.style.padding = '0px 4px';
+            star.style.borderRadius = '4px';
+            star.style.margin = '0 2px';
+            star.style.background = (i == this.TalentRank) ? 'rgb(65,134,199)' : 'rgb(25,61,119)';
+            star.style.color = (i == this.TalentRank) ? 'gold' : 'darkgoldenrod';
+            let svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('width', '24');
+            svg.setAttribute('height', '24');
+            svg.setAttribute('viewBox', '0 0 100 100');
+            let path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            if (i === 1) {
+                path.setAttribute('d', 'M30 60 L50 40 L70 60');
+                path.setAttribute('stroke', 'darkgoldenrod');
+                path.setAttribute('fill', 'none');
+                path.setAttribute('stroke-width', '10');
+                path.setAttribute('stroke-linecap', 'round');
+            } else if (i === 2) {
+                path.setAttribute('d', 'M30 70 L50 50 L70 70 M30 50 L50 30 L70 50');
+                path.setAttribute('stroke', 'darkgoldenrod');
+                path.setAttribute('fill', 'none');
+                path.setAttribute('stroke-width', '10');
+                path.setAttribute('stroke-linecap', 'round');
+            } else if (i === 3) {
+                path.setAttribute('d', 'M30 80 L50 60 L70 80 M30 60 L50 40 L70 60 M30 40 L50 20 L70 40');
+                path.setAttribute('stroke', 'darkgoldenrod');
+                path.setAttribute('fill', 'none');
+                path.setAttribute('stroke-width', '10');
+                path.setAttribute('stroke-linecap', 'round');
+            } else if (i === 4) {
+                path.setAttribute('d', 'M30 90 L50 70 L70 90 M30 70 L50 50 L70 70 M30 50 L50 30 L70 50 M30 30 L50 10 L70 30');
+                path.setAttribute('stroke', 'darkgoldenrod');
+                path.setAttribute('fill', 'none');
+                path.setAttribute('stroke-width', '10');
+                path.setAttribute('stroke-linecap', 'round');
+            }
+            svg.appendChild(path);
+            star.appendChild(svg);
+            rankHolder.appendChild(star);
+        }
+
+        rankRow.appendChild(rankLabel);
+        rankRow.appendChild(promoteButton);
+        rankRow.appendChild(rankHolder);
+        wholeTalentSection.appendChild(rankRow);
+
+
+        // Icons row
+        let iconsRow = document.createElement('div');
+        iconsRow.style.display = 'flex';
+        iconsRow.style.justifyContent = 'center';
+        iconsRow.style.gap = '12px';
+        iconsRow.style.borderRadius = "4px";
+        iconsRow.style.marginBottom = '12px';
+        iconsRow.style.background = 'rgb(18,40,97)';
+        iconsRow.style.padding = '8px';
+        // Talent Icons
+        // Done in UpdateModal
+        wholeTalentSection.appendChild(iconsRow);
+
+        // Noble level input
+        let levelRow = document.createElement('div');
+        levelRow.style.display = 'flex';
+        levelRow.style.justifyContent = 'center';
+        levelRow.style.alignItems = 'center';
+        levelRow.style.marginBottom = '16px';
+        let levelLabel = document.createElement('label');
+        levelLabel.innerText = 'LVL:';
+
+        // Core diamond styling
+        levelLabel.style.background = 'linear-gradient(135deg, darkgoldenrod 0%, darkgoldenrod 50%, darkgoldenrod 100%)';
+        levelLabel.style.borderRadius = '2px';       // soft corners
+        levelLabel.style.fontWeight = 'bold';
+        levelLabel.style.fontSize = '14px';
+        levelLabel.style.display = 'inline-flex';
+        levelLabel.style.alignItems = 'center';
+        levelLabel.style.justifyContent = 'center';
+        levelLabel.style.border = '3px inset #c9a12e';
+
+        // Diamond shape via rotation + inner compensation
+        levelLabel.style.transform = 'rotate(45deg)';
+        levelLabel.style.position = 'relative';
+        levelLabel.style.minWidth = '30px';
+        levelLabel.style.height = '30px';           // square base before rotation → diamond
+        levelLabel.style.lineHeight = '1';
+
+        // Undo rotation for the text only (using ::before pseudo or inner span is cleaner)
+        const innerSpan = document.createElement('span');
+        innerSpan.innerText = 'LVL';
+        innerSpan.style.fontSize = '10px';
+        innerSpan.style.transform = 'rotate(-45deg)';
+        innerSpan.style.display = 'inline-block';
+        innerSpan.style.whiteSpace = 'nowrap';
+        innerSpan.style.color = '#e0e0e0';
+
+        // Optional: shine / shadow
+        levelLabel.style.boxShadow = '0 4px 12px rgba(0,0,0,0.35), inset 0 2px 5px rgba(255,255,255,0.6)';
+        levelLabel.style.marginRight = '8px';
+
+        // Replace text with rotated span
+        levelLabel.innerHTML = '';
+        levelLabel.appendChild(innerSpan);
+
+        let levelInput = document.createElement('input');
+        levelInput.type = 'number';
+        levelInput.value = this.Level;
+        levelInput.min = 1;
+        levelInput.max = 120;
+        levelInput.style.setProperty("color", "white", "important");
+        levelInput.style.maxWidth = '70px';
+        levelInput.style.fontSize = '1.2em';
+        levelInput.style.borderRadius = '6px';
+        levelInput.style.border = '1px solid #888';
+        levelInput.style.backgroundColor = "darkgoldenrod";
+        levelInput.style.fontWeight = 'bold';
+        levelInput.style.padding = '4px 8px';
+        levelInput.onchange = () => {
+            let val = parseInt(levelInput.value);
+            let currentMin = 1;
+            let currentMax = 40;
+            if (parseInt(this.Level) <= 40) {
+                currentMin = 1;
+                currentMax = 40;
+            } else if (parseInt(this.Level) <= 80) {
+                currentMin = 41;
+                currentMax = 80;
+            } else {
+                currentMin = 81;
+                currentMax = 120;
+            }
+
+            if (isNaN(val)) val = 1;
+            if (val > currentMax) {
+                val = currentMax;
+            } else if (val < currentMin) {
+                val = currentMin;
+            }
+
+            if (!runningTotal["Noble XP"]) runningTotal["Noble XP"] = 0;
+            if (val > this.Level) {
+                for (let i = this.Level + 1; i <= val; i++) {
+                    runningTotal["Noble XP"] += XPcosts[i];
+                }
+            } else {
+                for (let i = this.Level; i > val; i--) {
+                    runningTotal["Noble XP"] -= XPcosts[i];
+                }
+                if (runningTotal["Noble XP"] <= 0) delete (runningTotal["Noble XP"]);
+            }
+            this.Level = val;
+            levelInput.value = val;
+            updateRunningTotalDisplay();
+            updateModal();
+        };
+        let levelDisplay = document.createElement('div');
+        levelDisplay.style.padding = '2px 12px';
+        levelDisplay.style.border = '2px solid black';
+        levelDisplay.style.width = '150px';
+        levelDisplay.style.borderRadius = '4px';
+        levelDisplay.style.backgroundColor = '#1a1a1a';
+        levelDisplay.style.color = 'white';
+        levelDisplay.style.textAlign = 'center';
+        levelDisplay.style.fontSize = '0.9em';
+        levelDisplay.style.fontWeight = 'bold';
+
+        levelRow.appendChild(levelLabel);
+        levelRow.appendChild(levelInput);
+        levelRow.appendChild(levelDisplay);
+        wholeTalentSection.appendChild(levelRow);
+        modalContent.appendChild(wholeTalentSection);
+
+        // Running total cost holder
+        let runningTotalHolder = document.createElement('div');
+        runningTotalHolder.style.background = '#181818';
+        runningTotalHolder.style.color = 'white';
+        runningTotalHolder.style.fontWeight = 'bold';
+        runningTotalHolder.style.padding = '8px 12px';
+        runningTotalHolder.style.borderRadius = '8px';
+        runningTotalHolder.style.marginBottom = '12px';
+        runningTotalHolder.style.fontSize = '1.1em';
+        runningTotalHolder.innerText = 'Total Cost: 0';
+        modalContent.appendChild(runningTotalHolder);
+
+        // Reset buttons container
+        let resetBtnsContainer = document.createElement('div');
+        resetBtnsContainer.style.display = 'flex';
+        resetBtnsContainer.style.flexDirection = 'row';
+        resetBtnsContainer.style.justifyContent = 'flex-start';
+        resetBtnsContainer.style.gap = '12px';
+        resetBtnsContainer.style.marginBottom = '8px';
+
+        // Reset total cost button
+        let resetTotalCost = document.createElement('button');
+        resetTotalCost.innerText = 'Reset Total Cost';
+        resetTotalCost.classList = "deleteBtn";
+        resetTotalCost.onclick = () => {
+            runningTotal = {};
+            updateRunningTotalDisplay();
+            updateModal();
+        };
+        resetBtnsContainer.appendChild(resetTotalCost);
+
+        // Reset button
+        let resetBtn = document.createElement('button');
+        resetBtn.innerText = 'Reset to LVL 1';
+        resetBtn.classList = "deleteBtn";
+        resetBtn.onclick = () => {
+            this.TalentRank = 1;
+            this.TalentsUpraded = {};
+            this.Level = 1;
+            runningTotal = {};
+            updateRunningTotalDisplay();
+            updateModal();
+        };
+        resetBtnsContainer.appendChild(resetBtn);
+
+        // fortyOneBtn button
+        let fortyOneBtn = document.createElement('button');
+        fortyOneBtn.innerText = 'Reset to LVL 41';
+        fortyOneBtn.classList = "deleteBtn";
+        fortyOneBtn.onclick = () => {
+            this.TalentRank = 1;
+            this.TalentsUpraded = {};
+            this.Level = 41;
+            runningTotal = {};
+            updateRunningTotalDisplay();
+            updateModal();
+        };
+        resetBtnsContainer.appendChild(fortyOneBtn);
+
+        if (Object.keys(TalentTiers[this.Role])[2]) {
+            // eightyOneBtn button
+            let eightyOneBtn = document.createElement('button');
+            eightyOneBtn.innerText = 'Reset to LVL 81';
+            eightyOneBtn.classList = "deleteBtn";
+            eightyOneBtn.onclick = () => {
+                this.TalentRank = 1;
+                this.TalentsUpraded = {};
+                this.Level = 81;
+                runningTotal = {};
+                updateRunningTotalDisplay();
+                updateModal();
+            };
+            resetBtnsContainer.appendChild(eightyOneBtn);
+        }
+
+        modalContent.appendChild(resetBtnsContainer);
+
+        var info = document.createElement('div');
+        info.innerHTML = "This tool is meant for estimating costs and planning out talent upgrades. <br>Closing the window will save your current level/talents.";
+        info.style.textAlign = 'center';
+        info.style.fontSize = '0.8em';
+        info.style.color = '#fff';
+        modalContent.appendChild(info);
+
+        // Running total cost object
+        let runningTotal = {};
+
+        // Helper to add or subtract a cost object to the running total
+        const addCostObject = (costObj, subtract = false) => {
+            if (!costObj) return;
+            const thisNobleTalentTier = TalentTiers[this.Role];
+            var currentRole;
+            if (this.Level <= 40) {
+                currentRole = Object.keys(thisNobleTalentTier)[0];
+            } else if (this.Level <= 80) {
+                currentRole = Object.keys(thisNobleTalentTier)[1];
+            } else {
+                currentRole = Object.keys(thisNobleTalentTier)[2];
+            }
+
+            for (let key in costObj) {
+                var finalKey = key === "Merit" ? MeritType[currentRole] : key;
+                if (!runningTotal[finalKey]) runningTotal[finalKey] = 0;
+                let val = parseInt(costObj[key]) || 0;
+                runningTotal[finalKey] += subtract ? -val : val;
+                if (runningTotal[finalKey] < 0) runningTotal[finalKey] = 0;
+            }
+            updateRunningTotalDisplay();
+        }
+
+        // Helper to add promote cost to running total
+        const addPromoteCostToTotal = (talentRank, classKey) => {
+            let cost = TalentPromoteCosts[classKey] && TalentPromoteCosts[classKey][talentRank] ? TalentPromoteCosts[classKey][talentRank] : null;
+            if (cost && typeof cost === 'object') {
+                addCostObject(cost);
+            }
+        }
+
+        // Helper to add talent upgrade cost to running total
+        const addTalentUpgradeCostToTotal = (tierKey, subtract = false) => {
+            const thisNobleTalentTier = TalentTiers[this.Role];
+            var CurrentTier = this.Level <= 40 ? Object.keys(thisNobleTalentTier)[0] : this.Level <= 80 ? Object.keys(thisNobleTalentTier)[1] : Object.keys(thisNobleTalentTier)[2];
+            var CurrentTalentTier = thisNobleTalentTier[CurrentTier];
+            let talentTier = CurrentTalentTier[tierKey];
+            let tierData = talentTier && talentTier.tiers && talentTier.tiers[this.TalentRank];
+            let cost = tierData && tierData.cost ? tierData.cost : null;
+            if (cost && typeof cost === 'object') {
+                addCostObject(cost, subtract);
+            }
+        }
+
+        // Helper to update running total display
+        function updateRunningTotalDisplay() {
+            let html = 'Total Cost: ';
+            runningTotalHolder.style.minHeight = '60px';
+            runningTotalHolder.style.display = 'flex';
+            runningTotalHolder.style.alignItems = 'center';
+            runningTotalHolder.style.flexWrap = 'wrap';
+            runningTotalHolder.style.gap = '8px';
+            let keys = Object.keys(runningTotal);
+            if (keys.length === 0) {
+                html += '-';
+            } else {
+                html += keys.map(k => {
+                    let label;
+                    try {
+                        label = GetStringOrResource(k);
+                    } catch (e) {
+                        label = k;
+                    }
+                    // If label is an <img> tag, show it inline, else just text
+                    if (typeof label === 'string' && label.startsWith('<img')) {
+                        return `<span style="display: inline-flex; align-items: center; gap: 4px;">${label} <b>${runningTotal[k].toLocaleString()}</b></span>`;
+                    } else {
+                        return `<span style="display: inline-flex; align-items: center; gap: 4px;"><b>${label}:</b> ${runningTotal[k].toLocaleString()}</span>`;
+                    }
+                }).join('');
+            }
+            runningTotalHolder.innerHTML = html;
+        }
+
+        // Helper to update modal content
+        const updateModal = () => {
+            // Update rank label
+            const thisNobleTalentTier = TalentTiers[this.Role];
+            var currentRole;
+            if (this.Level <= 40) {
+                currentRole = Object.keys(thisNobleTalentTier)[0];
+            } else if (this.Level <= 80) {
+                currentRole = Object.keys(thisNobleTalentTier)[1];
+            } else {
+                currentRole = Object.keys(thisNobleTalentTier)[2];
+            }
+            rankLabel.innerText = currentRole;
+            // Update stars
+            for (let i = 1; i < 5; i++) {
+                let star = rankHolder.children[i]; // 0 is rankTitle
+                if (star) {
+                    star.style.background = (i == this.TalentRank) ? 'rgb(65,134,199)' : 'rgb(25,61,119)';
+                    star.style.color = (i == this.TalentRank) ? 'gold' : 'darkgoldenrod';
+                }
+            }
+            // var CurrentTier = this.Level <= 40 ? Object.keys(thisNobleTalentTier)[0] : this.Level <= 80 ? Object.keys(thisNobleTalentTier)[1] : Object.keys(thisNobleTalentTier)[2];
+            var NextTier = this.Level <= 40 ? Object.keys(thisNobleTalentTier)[1] : this.Level <= 80 ? Object.keys(thisNobleTalentTier)[2] : null;
+            var CurrentTalentTier = thisNobleTalentTier[currentRole];
+            iconsRow.innerHTML = '';
+            Object.keys(CurrentTalentTier).forEach(tierKey => {
+                // Create a wrapper for the icon and overlay
+                let iconWrapper = document.createElement('div');
+                iconWrapper.style.position = 'relative';
+                iconWrapper.style.display = 'inline-block';
+                iconWrapper.style.width = '40px';
+                iconWrapper.style.height = '40px';
+                // Icon image
+                const ThisRolesTalentDesciptions = TalentDesciptions[currentRole];
+                const TalentDescriptionKey = Object.keys(ThisRolesTalentDesciptions)[parseInt(tierKey) - 1];
+                const TalentDescription = ThisRolesTalentDesciptions[TalentDescriptionKey];
+                let icon = document.createElement('img');
+                if (TalentDescription.icon) {
+                    icon.src = 'assets/Talents/icon_talents_' + TalentDescription.icon + '_mRes.png';
+                } else {
+                    icon.src = 'assets/Talents/icon_talents_' + (TalentDescriptionKey.includes(" ") ? TalentDescriptionKey.replaceAll(" ", "-").replaceAll("(", "").replaceAll(")", "") : TalentDescriptionKey.toLowerCase()) + '_mRes.png';
+                }
+                icon.onerror = () => {
+                    icon.src = 'assets/Talents/icon_talents_PLACEHOLDER_mRes.png';
+                    icon.onerror = null;
+                }
+                icon.style.width = '40px';
+                icon.style.height = '40px';
+                icon.style.borderRadius = '8px 0px 8px 0px';
+                icon.style.background = '#333';
+                icon.style.border = '4px ridge darkgoldenrod';
+                icon.style.opacity = this.TalentsUpraded[TalentDescriptionKey] ? '1' : '0.5';
+                // Tooltip logic
+                let tooltip;
+                icon.onmouseenter = (e) => {
+                    icon.style.opacity = '1';
+                    // Remove any existing tooltip
+                    if (tooltip && tooltip.parentNode) tooltip.parentNode.removeChild(tooltip);
+                    // Create tooltip
+                    tooltip = document.createElement('div');
+                    tooltip.style.position = 'fixed';
+                    tooltip.style.zIndex = '10000';
+                    tooltip.style.background = 'rgba(30,40,60,0.98)';
+                    tooltip.style.color = '#fff';
+                    tooltip.style.padding = '10px 16px';
+                    tooltip.style.borderRadius = '8px';
+                    tooltip.style.boxShadow = '0 2px 12px #0008';
+                    tooltip.style.fontSize = '1em';
+                    tooltip.style.pointerEvents = 'none';
+                    tooltip.style.maxWidth = '320px';
+                    // Get cost and stats
+                    let talentTier = CurrentTalentTier[tierKey];
+                    let tierData = talentTier && talentTier.tiers && talentTier.tiers[this.TalentRank];
+                    let cost = tierData && tierData.cost ? tierData.cost : null;
+                    let stats = tierData && tierData.stats ? tierData.stats : null;
+                    let costHtml = '';
+                    if (cost && typeof cost === 'object') {
+                        costHtml = '<ul style="margin:0 0 0 1em;padding:0;">';
+                        for (let costKey in cost) {
+                            let iconHtml = '';
+                            try {
+                                let iconOrString = costKey === "Merit" ? GetStringOrResource(MeritType[currentRole]) : GetStringOrResource(costKey);
+                                if (typeof iconOrString === 'string' && iconOrString.startsWith('<img')) {
+                                    iconHtml = iconOrString;
+                                } else {
+                                    iconHtml = `<span style='margin-right:4px;'>${iconOrString}</span>`;
+                                }
+                            } catch (e) {
+                                iconHtml = `<span style='margin-right:4px;'>${costKey}</span>`;
+                            }
+                            costHtml += `<li class='talentTooltipLi' style='margin:0;padding:0;display:flex;align-items:center;'>${iconHtml}<b style='margin-left: 4px;'>${cost[costKey]}</b></li>`;
+                        }
+                        costHtml += '</ul>';
+                    } else if (cost) {
+                        costHtml = `<div>${cost}</div>`;
+                    } else {
+                        costHtml = 'N/A';
+                    }
+                    /*let statsHtml = '';
+                    if (stats && typeof stats === 'object') {
+                        statsHtml = '<ul style="margin:0 0 0 1em;padding:0;">';
+                        for (let statKey in stats) {
+                            statsHtml += `<li class='talentTooltipLi' style='margin:0;padding:0;'>${statKey}: <b>${stats[statKey]}</b></li>`;
+                        }
+                        statsHtml += '</ul>';
+                    } else if (stats) {
+                        statsHtml = `<div>${stats}</div>`;
+                    }
+                    tooltip.innerHTML = `<div style='color: goldenrod; font-weight: bold; margin-bottom: -4px;'>${TalentDescriptionKey}</div><b>Cost:</b> ${costHtml}<b>Stats:</b> ${statsHtml}`;*/
+                    tooltip.innerHTML = `<div style='color: goldenrod; font-weight: bold; margin-bottom: -4px;'>${TalentDescriptionKey}</div><b>Cost:</b> ${costHtml}`;
+                    // Position tooltip near mouse
+                    let mouseX = e.clientX;
+                    let mouseY = e.clientY;
+                    tooltip.style.left = (mouseX + 18) + 'px';
+                    tooltip.style.top = (mouseY + 8) + 'px';
+                    document.body.appendChild(tooltip);
+                };
+                icon.onmousemove = (e) => {
+                    if (tooltip) {
+                        tooltip.style.left = (e.clientX + 18) + 'px';
+                        tooltip.style.top = (e.clientY + 8) + 'px';
+                    }
+                };
+                icon.onmouseleave = () => {
+                    icon.style.opacity = this.TalentsUpraded[TalentDescriptionKey] ? '1' : '0.5';
+                    if (tooltip && tooltip.parentNode) tooltip.parentNode.removeChild(tooltip);
+                };
+                icon.onclick = () => {
+                    if (tooltip && tooltip.parentNode) tooltip.parentNode.removeChild(tooltip);
+                    // Add or subtract talent upgrade cost to running total
+                    const isSelected = !!(this.TalentsUpraded[TalentDescriptionKey]);
+                    addTalentUpgradeCostToTotal(tierKey, isSelected); // subtract if already selected
+                    this.TalentsUpraded[TalentDescriptionKey] = !isSelected;
+                    updateModal();
+                };
+                iconWrapper.appendChild(icon);
+                // Overlay diamond if not upgraded
+                if (!this.TalentsUpraded[TalentDescriptionKey]) {
+                    let overlaySvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                    overlaySvg.setAttribute('width', '18');
+                    overlaySvg.setAttribute('height', '18');
+                    overlaySvg.setAttribute('viewBox', '0 0 100 100');
+                    overlaySvg.style.position = 'absolute';
+                    overlaySvg.style.top = '-6px';
+                    overlaySvg.style.right = '-6px';
+                    overlaySvg.style.pointerEvents = 'none';
+                    let overlayPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    overlayPath.setAttribute('d', 'M50 10 L80 40 L65 40 L65 70 L35 70 L35 40 L20 40 Z');
+                    overlayPath.setAttribute('fill', 'greenyellow');
+                    overlayPath.setAttribute('stroke', 'none');
+                    overlaySvg.appendChild(overlayPath);
+                    iconWrapper.appendChild(overlaySvg);
+                }
+                iconsRow.appendChild(iconWrapper);
+            });
+            var showPromoteButton = true;
+            Object.keys(TalentDesciptions[currentRole]).forEach(talent => {
+                if (!this.TalentsUpraded[talent]) {
+                    showPromoteButton = false;
+                }
+            });
+            if (!NextTier && this.TalentRank == 4) {
+                showPromoteButton = false;
+            }
+            if (showPromoteButton) {
+                promoteButton.style.display = 'block';
+            } else {
+                promoteButton.style.display = 'none';
+            }
+
+            // Refresh icon opacity
+            Array.from(iconsRow.children).forEach((icon, idx) => {
+                if (icon.tagName === 'IMG') {
+                    const tierKey = Object.keys(CurrentTalentTier)[idx];
+                    icon.style.opacity = this.TalentsUpraded[tierKey] ? '1' : '0.5';
+                }
+            });
+
+            levelInput.value = this.Level;
+            levelDisplay.innerHTML = `${XPcosts[this.Level + 1] ? '0 / ' + XPcosts[this.Level + 1] + ' xp' : 'Max Level!'}`;
+            if(!XPcosts[this.Level + 1]){
+                 levelDisplay.style.background = "rgb(38,183,214)";
+            } else {
+                levelDisplay.style.background = "#1a1a1a";
+            }
+        };
+
+        updateModal();
+        // Reset running total when modal opens
+        runningTotal = {};
+        updateRunningTotalDisplay();
+        modal.appendChild(modalContent);
+        document.body.appendChild(modal);
+    }
+}
+function SetSelectedSuitor(noble) {
+    if (noble) {
+        currentFilter = "Combat";
+        currentSubFilter = "None";
+        SelectedSuitor = noble;
+        createFitlerOptions();
+        drawNobles();
+    } else {
+        currentFilter = "No Ranking";
+        currentSubFilter = "None";
+        SelectedSuitor = null;
+        createFitlerOptions();
+        drawNobles();
+    }
+}
+
+function createButtonHolder(label, selected = false) {
+    var buttonBarSection3 = document.createElement('div');
+    buttonBarSection3.classList = "col-auto g-0 mt-auto mt-sm-0 buttonHolder"
+    var buttonBarSection3Label = document.createElement('div');
+    buttonBarSection3Label.classList = "col-12 text-center buttonHolderLabel" + (selected == true ? " selected" : "");
+    buttonBarSection3Label.innerText = label;
+    var buttowHolderRow = document.createElement('div');
+    buttowHolderRow.classList = "row g-0 thisNobleButtonHolder";
+    buttonBarSection3.appendChild(buttonBarSection3Label);
+    buttonBarSection3.appendChild(buttowHolderRow);
+    buttonBarSection3.onmouseenter = () => { buttonBarSection3.classList.add("hover"); };
+    buttonBarSection3.onmouseleave = () => { buttonBarSection3.classList.remove("hover"); };
+    return {
+        "holder": buttonBarSection3,
+        "buttonHolderRow": buttowHolderRow
+    }
+}
+
+function saveNoble() {
+    var name = document.getElementById('SaveNobleName').value;
+    if (name == '') {
+        alert('Name your noble first!');
+        return;
+    }
+    if (Nobles[name] !== undefined) {
+        if (!confirm("Do you want to overwrite " + name + "?")) return;
+    }
+    var inheretedCopy = {};
+    var innateCopy = {};
+    for (key in InheretedTraitPool) {
+        var copy = InheretedTraitPool[key].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
+        inheretedCopy[copy.ID] = copy;
+    }
+    for (key in InnateTraitPool) {
+        var copy = InnateTraitPool[key].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
+        innateCopy[copy.ID] = copy;
+    }
+
+    Nobles[name] = new Noble(name, document.getElementById('nobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('statsPreviewBox').innerHTML, document.getElementById('roleTypeSelector').value, 1, false, Nobles[name]?.UUID ?? null, Nobles[name]?.OnlineTags ?? {}, Nobles[name]?.ArmyComposition ?? null, Nobles[name]?.Gender ?? null)
+    setAvailableNobleName();
+    saveState();
+    initializeTraitScreen();
+}
+
+function setAvailableNobleName() {
+    for (var i = 1; i < 100; i++) {
+        var name = 'Android' + i;
+        if (Nobles[name] == null) {
+            document.getElementById('SaveNobleName').value = name;
+            break;
+        }
+    }
+}
+
+function reloadTraits(thisNoble) {
+
+    for (it in thisNoble.InheretedTraits) {
+        thisNoble.InheretedTraits[it] = TraitList[it].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); }, thisNoble.InheretedTraits[it].MythicTier);
+    }
+    for (inn in thisNoble.InnateTraits) {
+        thisNoble.InnateTraits[inn] = TraitList[inn].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); }, thisNoble.InnateTraits[inn].MythicTier);
+    }
+}
+
+var SelectedNoble = null;
+function select(obc) {
+    for (key in Nobles) {
+        Nobles[key].SetSelected(false);
+    }
+    obc.SetSelected(true);
+    SelectedNoble = obc;
+}
+
+var SelectedSuitor = null;
+function selectSuitor(obc) {
+    SelectedSuitor = obc;
+}
+
+function editNoble(obc) {
+    initializeTraitScreen(obc.Role);
+
+    document.getElementById('innateContainer').parentElement.onclick();
+    for (key in obc.InnateTraits) {
+        TraitList[key].TraitCardHTML.onclick();
+        TraitList[key].TraitCardHTML.onclick();
+    }
+
+    document.getElementById('inheretedContainer').parentElement.onclick();
+    for (key in obc.InheretedTraits) {
+        TraitList[key].TraitCardHTML.onclick();
+        TraitList[key].TraitCardHTML.onclick();
+    }
+    window.location.href = BaseUrl("#icons");
+    document.getElementById('SaveNobleName').value = obc.Name;
+    document.getElementById('roleTypeSelector').value = obc.Role;
+    document.getElementById('nobleTierSelector').value = obc.Tier;
+}
+function deleteNoble(noble) {
+    if (noble.OnlineTags["Online"] == true) {
+        delistNoble(noble);
+    }
+    delete Nobles[noble.Name];
+    saveState();
+    initializeNoblesScreen();
+}
+
+var SelectedXX = null;
+var SelectedXY = null;
+function selectSimulate(noble) {
+    if (noble == SelectedXX) {
+        if (SelectedXY) {
+            SelectedXX = SelectedXY;
+        } else {
+            SelectedXX = null;
+        }
+        SelectedXY = null;
+    } else if (noble == SelectedXY) {
+        SelectedXY = null;
+    } else {
+        if (SelectedXX && SelectedXY) {
+            SelectedXX = SelectedXY;
+            SelectedXY = noble;
+        } else if (SelectedXX) {
+            SelectedXY = noble;
+        } else {
+            SelectedXX = noble;
+        }
+    }
+    saveState();
+    refreshNobles();
+}
+function selectGender(noble) {
+    if (noble.Gender) {
+        switch (noble.Gender) {
+            case "Female":
+                noble.Gender = null;
+                break;
+            case "Male":
+                noble.Gender = "Female";
+                break;
+        }
+    } else {
+        noble.Gender = "Male";
+    }
+    saveState();
+    refreshNobles();
+}
+function refreshNobles() {
+    for (key in Nobles) {
+        Nobles[key].nobleHtmlBuilder();
+    }
+    initializeNoblesScreen();
+}
+
+function showShareNobleDiscord(targetNoble) {
+    $('#shareDiscordPopup').show();
+    var holder = document.getElementById('shareDiscordPopupHolder');
+    var message = document.getElementById('optionalShareDiscordMessage');
+    $(message).hide();
+    $(message).prev().hide();
+    document.getElementById('optionalShareDiscordTitle').value = targetNoble.Name;
+    holder.innerHTML = "";
+    for (key in SavedDiscordWebHooks) {
+        var thisConfig = document.createElement('button');
+        thisConfig.classList = "loadConfigArmyOption"
+        thisConfig.innerText = "Share to " + key;
+        thisConfig.setAttribute('data-target', targetNoble.Name);
+        thisConfig.setAttribute('data-source', key);
+        thisConfig.onclick = (e) => {
+            hideLoadConfig();
+            var target = e.target.getAttribute('data-target');
+            var source = e.target.getAttribute('data-source');
+            var string = Nobles[target].StatSummaryHTML.toString();
+            var optionalMessage = string.replaceAll("<br>", "\n").replaceAll("<ul>", "").replaceAll("</ul>", "").replaceAll("<li>", "").replaceAll("</li>", "");
+            var optionalTitle = document.getElementById('optionalShareDiscordTitle').value;
+            printNobleToDiscord(target, SavedDiscordWebHooks[source], optionalMessage, optionalTitle);
+            hideShareDiscordPopup();
+        }
+        holder.prepend(thisConfig);
+    }
+}
+function printNobleToDiscord(noble, targetWebhook, optionalMessage, optionalTitle) {
+    var targ = $("#" + noble + "NobleRow")[0];
+    if (targ.getElementsByClassName('buttonHolder')[0] != undefined) {
+        var buttonHolders = targ.getElementsByClassName('buttonHolder')[0].parentElement;
+        $(buttonHolders).hide();
+    }
+    var role = targ.getElementsByClassName('nobleRowRoleLevel')[0];
+    var tier = targ.getElementsByClassName('nobleRowTier')[0];
+    role.style.borderRadius = "0px";
+    tier.style.borderRadius = "0px";
+    var restoreClass = targ.classList.value;
+    console.log(restoreClass);
+    var restoreBackground = targ.style.background;
+    targ.style.background = "#224f93";
+    targ.style.color = "black";
+    targ.classList = "p-2 pr-4 " + noble.Tier;
+
+    html2canvas(targ, {
+        useCORS: true, //By passing this option in function Cross origin images will be rendered properly in the downloaded version of the PDF
+        onrendered: function (canvas) {
+            //your functions here
+        }
+    }).then((canvas) => {
+        upload(canvas, targetWebhook, optionalMessage, optionalTitle);
+    });
+
+    //Undo changes made above
+    targ.style.background = restoreBackground;
+    targ.classList = restoreClass;
+    targ.style.removeProperty('color');
+    role.style.removeProperty('border-radius');
+    tier.style.removeProperty('border-radius');
+    $(buttonHolders).show();
+
+}
+
+function calculateBestMate(targetNoble) {
+    var usedTraits = {};
+    var bestMateRole = document.getElementById('createBestPartnerTraitCatagory').value;
+    var bestMateSubFilter = document.getElementById('createBestPartnerTraitSubCatagory').value;
+    var AllTraitList = buildTraitCopy();
+    var availableTraits = buildTraitCopy();
+    for (var key in targetNoble.InheretedTraits) {
+        usedTraits[key] = targetNoble.InheretedTraits[key];
+        delete availableTraits[key];
+    }
+    for (var key in targetNoble.InnateTraits) {
+        usedTraits[key] = targetNoble.InnateTraits[key];
+        delete availableTraits[key];
+    }
+
+    var usedTraitsScores = getBestTrait(usedTraits, bestMateRole, bestMateSubFilter);
+    var usedTraitsScoresArray = [];
+    for (var key in usedTraitsScores) {
+        usedTraitsScoresArray.push(usedTraitsScores[key]);
+    }
+    usedTraitsScoresArray.sort(function (a, b) {
+        return b[Object.keys(b)[0]] - a[Object.keys(a)[0]];
+    });
+
+    var unusedTraits = getBestTrait(availableTraits, bestMateRole, bestMateSubFilter);
+    var unusedTraitsArray = [];
+    for (var key in unusedTraits) {
+        unusedTraitsArray.push(unusedTraits[key]);
+    }
+    unusedTraitsArray.sort(function (a, b) {
+        return b[Object.keys(b)[0]] - a[Object.keys(a)[0]];
+    });
+
+    var targetNobleNumTraits = $('#createBestPartnerTraitNumber').val();
+    var maxInheretedChance = [];
+    var maxInheretedChanceScore = 0;
+    var count = 0;
+    var resultHolder = document.getElementById('calculateBestMateResult');
+    resultHolder.innerHTML = "";
+
+    var calculateChoice = $('#createBestPartnerTraitStrategy').val();
+    switch (calculateChoice) {
+        case "MaxCount":
+            for (var index in unusedTraitsArray) {
+                if (AllTraitList[Object.keys(unusedTraitsArray[index])[0]].Catagory.includes('Other')) continue;
+                count++;
+                maxInheretedChance.push(unusedTraitsArray[index]);
+                maxInheretedChanceScore += unusedTraitsArray[index][Object.keys(unusedTraitsArray[index])[0]];
+                AllTraitList[Object.keys(unusedTraitsArray[index])[0]].copy().DrawTrait(resultHolder);
+                if (count >= targetNobleNumTraits) {
+                    return maxInheretedChance;
+                }
+            }
+            break;
+        case "AvgScore":
+            var usedTraitsIndex = 0;
+            for (var index in unusedTraitsArray) {
+                if (AllTraitList[Object.keys(unusedTraitsArray[index])[0]].Catagory.includes('Other')) continue;
+                count++;
+                if (unusedTraitsArray[index][Object.keys(unusedTraitsArray[index])[0]] < (usedTraitsScoresArray[usedTraitsIndex][Object.keys(usedTraitsScoresArray[usedTraitsIndex])[0]] / 2)) {
+                    maxInheretedChance.push(usedTraitsScoresArray[usedTraitsIndex]);
+                    maxInheretedChanceScore += usedTraitsScoresArray[usedTraitsIndex][Object.keys(usedTraitsScoresArray[usedTraitsIndex])[0]];
+                    AllTraitList[Object.keys(usedTraitsScoresArray[usedTraitsIndex])[0]].copy().DrawTrait(resultHolder);
+                    usedTraitsIndex++;
+                } else {
+                    maxInheretedChance.push(unusedTraitsArray[index]);
+                    maxInheretedChanceScore += unusedTraitsArray[index][Object.keys(unusedTraitsArray[index])[0]];
+                    AllTraitList[Object.keys(unusedTraitsArray[index])[0]].copy().DrawTrait(resultHolder);
+                }
+
+                if (count >= targetNobleNumTraits) {
+                    return maxInheretedChance;
+                }
+            }
+            break;
+    }
+}
+
+
+function showCreateBestPartner(targetNoble) {
+    $('#createBestPartnerPopup').show();
+    var targetNoblePreview = document.getElementById('bestPartnerTargetNoble');
+    targetNoblePreview.innerHTML = "";
+    targetNoble.DrawNoble(targetNoblePreview, true);
+
+    var usedTraits = {};
+    for (var key in targetNoble.InheretedTraits) {
+        usedTraits[key] = targetNoble.InheretedTraits[key];
+    }
+    for (var key in targetNoble.InnateTraits) {
+        usedTraits[key] = targetNoble.InnateTraits[key];
+    }
+
+    var catagorySelect = document.getElementById('createBestPartnerTraitCatagory');
+    catagorySelect.innerHTML = "";
+    for (var key in Roles) {
+        var option = document.createElement('option');
+        option.value = key;
+        option.innerHTML = key;
+        catagorySelect.appendChild(option);
+    }
+    PopulateSubRoleSelector(catagorySelect.value, "createBestPartnerTraitSubCatagory");
+    catagorySelect.onchange = () => {
+        //*** Sub Catagory only show if exists *****/
+        PopulateSubRoleSelector(catagorySelect.value, "createBestPartnerTraitSubCatagory");
+    }
+    $('#createBestPartnerTraitNumber').val(Object.keys(usedTraits).length)
+    var bestMate = document.getElementById('calculateBestMateButton');
+    bestMate.onclick = () => {
+        calculateBestMate(targetNoble);
+    }
+
+    var resultHolder = document.getElementById('calculateBestMateResult');
+    resultHolder.innerHTML = "";
+}
+
+function hideCreateBestPartner() {
+    $('#createBestPartnerPopup').hide();
+}

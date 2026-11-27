@@ -1,0 +1,115 @@
+#onlineNoblesHolder {
+    border-top: 2px solid greenyellow;
+    border-bottom: 2px solid greenyellow;
+    border-radius: 32px 32px 32px 32px;
+    margin-top: 4px;
+    margin-left: 0px !important;
+    margin-right: 0px !important;
+    min-height: 100px;
+    overflow-x: clip;
+}
+#screenshotNoblePartsHolder {
+    border-top: 2px solid greenyellow;
+    border-bottom: 2px solid greenyellow;
+    border-radius: 32px 32px 32px 32px;
+    margin-top: 4px;
+    margin-left: 0px !important;
+    margin-right: 0px !important;
+    min-height: 100px;
+    overflow-x: clip;
+    max-height: 500px;
+    overflow-y: scroll;
+}
+#marketplaceToggleHolder {
+    color: white;
+    border-bottom: 1px solid white;
+    border-top: 1px solid white;
+    padding-bottom: 6px;
+    padding-top: 8px;
+    border-radius: 8px 8px 8px 8px;
+}
+#noblesOnlineSheet {
+    color: white;
+}
+#playerNameInput {
+    margin-right: -25px;
+    margin-top: -1px !important;
+    border-radius: 16px 4px 4px 16px;
+    height: 30px;
+    padding-left: 10px;
+}
+
+#loadShardInput {
+    z-index: 0;
+    margin-right: -15px !important;
+    text-align: center;
+    border-radius: 16px 0px 0px 16px;
+    border: 2px solid #1e73be;
+    height: 30px;
+}
+
+#playerNameInput {
+    border: 2px solid #1e73be;
+    margin-top: 0px !important;
+    padding-bottom: 4px;
+}
+.nobleOnlineTag {
+    border: 2px outset black;
+    background-color: var(--Mythic);
+    border-radius: 4px 16px 16px 4px;
+    vertical-align: middle;
+    text-align: right;
+    z-index: -1;
+    color: white;
+    width: fit-content !important;
+    margin-left: 8px !important;
+    padding-left: 4px !important;
+    padding-right: 8px !important;
+    white-space: wrap;
+    line-height: 15px !important;
+    font-weight: 500;
+    padding: 4px 4px;
+    padding-top: 2px;
+}
+.verticalButton {
+    border: 2px outset black;
+    background-color: var(--ActionBackground);
+    border-radius: 16px 16px 16px 16px;
+    vertical-align: middle;
+    text-align: center;
+    color: white;
+    width: auto !important;
+    margin-left: 8px;
+    margin-right: 3px;
+    white-space: wrap;
+    line-height: 15px !important;
+    font-weight: 500;
+    padding: 4px 6px !important;
+    padding-top: 2px;
+    cursor: pointer;
+}
+.verticalButton:hover {
+    background-color: #b3fd9c;
+    border: 2px inset #b3fd9c;
+}
+.onlineNobleContainer {
+    border-radius: 16px 16px 16px 16px;
+    margin-bottom: 8px;
+    padding-bottom: 3px;
+    margin-top: 0px !important;
+    border-bottom: 2px solid black;
+}
+
+.FreeCategoryOnlineTag {
+  background-color: green;
+}
+.ShowoffCategoryOnlineTag {
+    background-color: var(--Mythic);
+}
+
+.AllianceCategoryOnlineTag {
+    background-color: red;
+}
+.TradeCategoryOnlineTag {
+    background-color: purple;
+}

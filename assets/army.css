@@ -1,0 +1,321 @@
+.armyCard {
+    background: #0f2451;
+    padding: 10px;
+    border-radius: 16px;
+    border: 2px solid lightblue;
+    margin-bottom: 8px;
+    min-height: 100px;
+    justify-content: center;
+    text-align: center;
+}
+.armyCardTitle {
+    color: white;
+    font-weight: 700;
+}
+.armyCardBattalionInput {
+    border-top-left-radius: 0px;
+    border-top-right-radius: 20px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    background-image: linear-gradient(to right, rgba(0, 0, 0, 0.845), rgb(36, 36, 36) , rgba(0, 0, 0, 0.845));
+}
+.armyCardBattalionInput.t0 {
+    background-image: linear-gradient(to right, var(--t0), rgb(36, 36, 36), rgb(36, 36, 36), rgb(36, 36, 36) , var(--t0));
+}
+.armyCardBattalionInput.t1 {
+    background-image: linear-gradient(to right, var(--t1), rgb(36, 36, 36), rgb(36, 36, 36), rgb(36, 36, 36) , var(--t1));
+}
+.armyCardBattalionInput.t2 {
+    background-image: linear-gradient(to right, var(--t2), rgb(36, 36, 36), rgb(36, 36, 36), rgb(36, 36, 36) , var(--t2));
+}
+.armyCardBattalionInput.t3 {
+    background-image: linear-gradient(to right, var(--t3), rgb(36, 36, 36), rgb(36, 36, 36), rgb(36, 36, 36) , var(--t3));
+}
+.armyCardBattalionInput.t4 {
+    background-image: linear-gradient(to right, var(--t4), rgb(36, 36, 36), rgb(36, 36, 36), rgb(36, 36, 36) , var(--t4));
+}
+.armyCardBattalion {
+    font-size: 10px;
+    height: 40px;
+    background-color: aquamarine;
+    border-radius: 4px;
+    line-height: 13px;
+    padding-top: 2px;
+    text-align: center;
+}
+.armyCardBattalionHolder {
+    padding: 4px;
+    padding-left: 10px;
+    padding-right: 10px;
+    justify-content: center;
+    text-align: center;
+}
+.armyCardChampion {
+    height: 90px;
+    min-width: 90px;
+    background-color: rgba(127, 255, 212, 0.494);
+    border: 3px outset gray;
+    border-radius: 4px;
+    line-height: 13px;
+}
+.armyCardBanner {
+    background-color: rgba(233, 255, 248, 0.494);
+    border: 3px outset gray;
+    border-radius: 4px;
+    line-height: 13px;
+}
+
+select.armyCardBattalion {
+    background-color: black;
+}
+select.armyCardBattalion.t1 {
+    color: var(--t1);
+}
+select.armyCardBattalion.t2 {
+    color: var(--t2);
+}
+select.armyCardBattalion.t3 {
+    color: var(--t3);
+}
+select.armyCardBattalion.t4 {
+    color: var(--t4);
+}
+#previewChampion.Common, .Common {
+    color: var(--Normal);
+    border-color: var(--Normal) !important;
+}
+#previewChampion.Uncommon, .Uncommon {
+    color: var(--Impressive);
+    border-color: var(--Impressive) !important;
+}
+#previewChampion.Rare, .Rare {
+    color: var(--Exceptional);
+    border-color: var(--Exceptional) !important;
+}
+#previewChampion.Epic, .Epic {
+    color: var(--Legendary);
+    border-color: var(--Legendary) !important;
+}
+.armyCardChampion {
+    background-color: gray;
+}
+.champCardSelect, .bannerCardSelect {
+    background-color: black;
+}
+.bannerCardSelect {
+    height: 70px;
+    border-radius: 8px;
+    white-space: wrap;
+}
+#saveArmyConfigPopup, #loadArmyConfigPopup, #shareDiscordPopup, #saveDiscordWebhookPopup, #userDataPopup {
+    position: fixed;
+    width: 80%;
+    top:25%;
+    left: 10%;
+    border-radius: 16px;
+    border: 4px solid greenyellow;
+    background-color: var(--ActionBackground);
+    display: none;
+    z-index: 15;
+}
+#saveDiscordWebhookPopup {
+    color: white;
+}
+#saveDiscordWebhookPopupManageHolder {
+    max-height: 300px;
+    overflow-y: auto;
+}
+#userDataPopup {
+    color: white;
+    font-weight: 600;
+    letter-spacing: 1px;
+    padding-bottom: 30px;
+}
+#userDataPopup img {
+    margin-top: 30px;
+}
+#shareDiscordPopupHolder {
+    max-height: 400px;
+    overflow-y: auto;
+}
+.shareBtn {
+    height: 33px;
+    width: 33px;
+}
+#previewChampion {
+    position: fixed;
+    border-radius: 16px;
+    border: 4px solid black;
+    background-color: var(--ActionBackground);
+    display: none;
+    z-index: 15;
+}
+#loadArmyConfigButtonHolder {
+    overflow: auto;
+    height: 300px;
+    margin-right: 0px;
+}
+#saveArmyConfigPopupInput {
+    text-align: center;
+    padding: 20px;
+    font-weight: 600;
+    margin-top: 5%;
+    margin-left: 5%;
+    width: 90%;
+    white-space: wrap;
+}
+#saveArmyConfigPopupDesc {
+    text-align: center;
+    padding-left: 5px;
+    padding-right: 5px;
+    font-weight: 600;
+    margin-top: 5%;
+    margin-left: 5%;
+    width: 90%;
+    white-space: wrap;
+}
+#saveArmyConfigPopupTitle, #loadArmyConfigPopupTitle, #shareDiscordPopupTitle, #saveDiscordWebhookPopupTitle {
+    font-size: 24px;
+    line-height: 30px;
+    text-align: center;
+    font-weight: 600;
+    color: white;
+}
+
+#saveArmyConfigPopupSubmit {
+    width: 90%;
+    margin: 5%;
+}
+.closeSaveArmy, .closeLoadArmy {
+    margin-top: 1% !important;
+    right: 1%;
+    border: 4px outset black;
+    position: absolute;
+    width: 40px !important;
+    min-width: 40px !important;
+}
+.loadConfigArmyOption {
+    width: 90%;
+    margin-left: 5%;
+    margin-bottom: 4px;
+    text-align: center;
+}
+#previewChampion {
+    text-align: center;
+    font-weight: 600;
+    background-color: var(--NobleBackground);
+}
+#previewChampionTitle {
+    font-size: 24px;
+    letter-spacing: 2px;
+    border-bottom: 2px solid greenyellow;
+    border-radius: 8px;
+}
+#previewChampionHolder {
+    text-align: left;
+    padding-left: 8px;
+}
+.armyChampImage {
+    max-height: 100px;
+    max-width: 100px !important;
+    width: 100%;
+}
+.armyLevelInput {
+    background-color: var(--NobleBackground);
+    color: white !important;
+    font-weight: 600;
+    letter-spacing: 2px;
+    border: 2px outset lightblue;
+}
+.armyTopButtons {
+    padding-top: 0px;
+    margin-left: 0px !important;
+}
+.armyTopButtons > button {
+    background: linear-gradient(rgb(0, 255, 255),black,black);
+    border-radius: 0px 0px 24px 24px !important;
+    border: 4px solid rgb(0, 255, 255);
+    padding: 8px;
+    padding-bottom: 10px;
+    border-top: 0px;
+    border-bottom: 0px solid black;
+}
+.armyTopButtons > button:hover {
+    background: linear-gradient(black, rgb(0, 255, 255),black);
+    border-left: 6px solid white;
+    border-right: 6px solid white;
+    padding-left: 6px;
+    padding-right: 6px;
+}
+.armyDescription {
+    color: rgb(175, 175, 175);
+    overflow-y: auto;
+    overflow-x: hidden;
+    max-height: 140px;
+}
+.unitTypePreview {
+    width: 40px;
+}
+#previewChampion.t0, .t0 {
+    border: 3px outset var(--t0) !important;
+    color: var(--t0) !important;
+}
+#previewChampion.t1, .t1 {
+    border: 3px outset var(--t1) !important;
+    color: var(--t1) !important;
+}
+#previewChampion.t2, .t2 {
+    border: 3px outset var(--t2);
+    color: var(--t2) !important;
+}
+#previewChampion.t3, .t3 {
+    border: 3px outset var(--t3);
+    color: var(--t3) !important;
+}
+#previewChampion.t4, .t4 {
+    border: 3px outset var(--t4);
+    color: var(--t4) !important;
+}
+.champPickerImage {
+    width: 60px !important;
+    height: 60px;
+    margin: 3px;
+    border: 4px solid black;
+    border-radius: 8px;
+}
+.champReplaceImage {
+    width: 120px !important;
+    height: 120px;
+    padding: 0px !important;
+}
+.champPickerImage.Common {
+    background-color: var(--Normal);
+}
+.champPickerImage:hover {
+    border-color: greenyellow !important;
+}
+.champPickerImage.Uncommon {
+    background-color: var(--Impressive);
+}
+.champPickerImage.Rare {
+    background-color: var(--Exceptional);
+}
+.champPickerImage.Epic {
+    background-color: var(--Legendary);
+}
+#champPickerContainer {
+    width: 100%;
+    height: 100%;
+    padding-left: 10% !important;
+    padding-right: 10% !important;
+    padding-top: 25% !important;
+    left: 0;
+    top: 0;
+    border-radius: 8px;
+    padding: 4px;
+    border: 4px solid greenyellow;
+    display: none;
+    background-image: linear-gradient(var(--NobleBackground), rgb(0, 255, 255) , var(--NobleBackground));
+    position: fixed;
+    z-index: 15;
+}

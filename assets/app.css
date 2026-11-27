@@ -1,0 +1,1374 @@
+:root {
+    --Mythic: #e59a35;
+    --Legendary: #824cbb;
+    --Exceptional: #149ac0;
+    --Impressive: lightgreen;
+    --Normal: gray;
+    --ActionBackground: #224f93;
+    --NobleBackground: #0a1a34;
+    --t0: rgb(101, 101, 101); /*Empty Selection*/
+    --t1: #b38243;
+    --t2: #a2c6d5;
+    --t3: #f8eca5;
+    --t4: #9dced6;
+}
+
+body {
+    background-color: var(--NobleBackground) !important;
+}
+
+#nobleTraitPreviewBox {
+    position: absolute;
+    width: 250px;
+    border-radius: 16px;
+    border: 4px solid greenyellow;
+    background-color: var(--ActionBackground);
+    display: none;
+    z-index: 15;
+}
+
+#statePreviewBox {
+    color: white;
+    position: absolute;
+    width: 215px;
+    border-radius: 16px;
+    border: 4px solid greenyellow;
+    background-color: var(--ActionBackground);
+    display: none;
+}
+
+#statsbutton {
+    text-align: center;
+    vertical-align: middle;
+    font-size: 20;
+    margin-left: 4px;
+    margin-right: 4px;
+    min-width: 150px;
+    border: 1px solid lightblue;
+    border-radius: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    padding-left: 2px;
+    padding-right: 2px;
+}
+
+#statsPreviewBox {
+    position: absolute;
+    z-index: 20;
+    border-radius: 16px;
+    overflow: auto;
+    padding: 4px;
+    border: 4px solid greenyellow;
+    background-color: var(--ActionBackground);
+    display: none;
+}
+
+#helpBox {
+    position: absolute;
+    z-index: 20;
+    text-align: center;
+    border-radius: 16px;
+    font-size: 20px;
+    color: white;
+    overflow: auto;
+    padding: 4px;
+    margin-top: 10px;
+    border: 4px solid greenyellow;
+    background-color: var(--ActionBackground);
+    display: none;
+}
+
+#nextBestTraitHolder {
+    border: 4px solid rgb(0, 0, 0);
+    background-image: linear-gradient(to right, rgb(0, 229, 0), rgba(0, 0, 0, 0.845));
+    border-radius: 16px;
+}
+
+#noblesSheet {
+    background-color: var(--NobleBackground);
+    min-height: 95%;
+}
+
+button {
+    font-weight: 700;
+    font-size: 18px;
+    border-radius: 15px !important;
+    background-color: #1e73be;
+    color: white;
+    padding: 6px 12px;
+    cursor: pointer;
+    border: 4px inset #1e80be;
+    line-height: 13px !important;
+}
+
+select {
+    height: 30px;
+}
+
+
+button:hover,
+.selectBtn:hover {
+    border-left: 4px solid rgb(0, 255, 255);
+    border-right: 4px solid rgb(0, 255, 255);
+    color: black;
+    background: -webkit-linear-gradient(rgb(0, 255, 255), #1e73be, #1e73be, #1e73be, #1e73be, rgb(0, 255, 255));
+    cursor: pointer;
+}
+
+.sheetNavigation {
+    background: -webkit-linear-gradient(rgb(0, 0, 0), rgb(0, 255, 255), rgb(0, 0, 0));
+    background-color: blue;
+    padding-right: 57px;
+}
+
+#statSummaryBox {
+    overflow-y: auto;
+}
+
+#SaveNobleName {
+    width: 100px;
+}
+
+.simulateBtn {
+    padding: 0px 4px !important;
+    background-color: #1e80be;
+    border-radius: 16px;
+    border: 4px solid #1e73be;
+    text-align: center;
+    vertical-align: middle;
+    line-height: 22px;
+}
+
+.simulateBtn.selected {
+    border: 4px outset greenyellow;
+}
+
+.selectBtn {
+    border: 4px inset rgb(11, 62, 202);
+    background-color: #1f2df8;
+}
+
+.editBtn {
+    background-color: green;
+    border: 4px inset rgb(41, 164, 41);
+}
+
+.editBtn:hover {
+    border: 4px inset rgb(128, 255, 128);
+}
+
+input {
+    background-color: rgb(210, 255, 210);
+    color: black !important;
+}
+
+.deleteBtn {
+    background-color: coral;
+    border: 4px inset rgb(237, 65, 65);
+}
+
+.deleteBtn:hover {
+    background-color: red;
+    border: 4px inset black;
+}
+
+#iconsSheet {
+    background-color: rgb(3, 23, 41);
+    color: white;
+}
+
+.nobleRow {
+    padding: 0px 8px 0px 8px;
+    box-shadow: 1px 2px 0px 3px rgb(0, 0, 0);
+    background-color: var(--ActionBackground);
+    margin: 8px 0px 10px 0px !important;
+    border-radius: 16px;
+    color: black;
+    font-weight: 500;
+    overflow: hidden;
+}
+
+.nobleRow.selected {
+    border: 8px solid yellowgreen;
+}
+
+.nobleHolderEmpty {
+    padding: 40px 0px 0px 8px !important;
+    vertical-align: middle;
+    box-shadow: 1px 2px 0px 3px rgb(0, 0, 0);
+    background-color: var(--ActionBackground);
+    margin: 0px 0px 6px 0px !important;
+    border-radius: 16px;
+    color: greenyellow;
+    font-weight: 500;
+    overflow: hidden;
+    height: 100px;
+}
+
+.nobleRowTitle {
+    color: white;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: .3rem;
+}
+
+.nobleRowRoleLevel {
+    color: rgb(0, 0, 0);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .05rem;
+    margin-top: auto !important;
+    margin-bottom: auto !important;
+}
+
+.boxes {
+    background-color: rgb(12, 60, 137);
+    margin: 3px;
+    padding: 0px !important;
+    padding-left: 10px !important;
+    color: white;
+    height: 500px;
+    border-radius: 8px;
+    border: 4px solid lightblue;
+    overflow: auto;
+}
+
+.statSummary {
+    height: 525px;
+}
+
+.boxes.active {
+    border: 4px solid rgb(170, 255, 0);
+    background-image: url("./Icons/selectedBg6.png");
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-repeat: round;
+    background-color: rgb(18, 76, 170);
+}
+
+.trait {
+    background-color: transparent;
+    margin: 8px;
+    color: white;
+    border-radius: 8px;
+    padding: 2px;
+    border: 4px solid lightblue;
+}
+
+.trait>img {
+    width: 100%;
+}
+
+.traitIcon {
+    height: 60px;
+    width: 60px;
+}
+
+#previewName,
+#nobleTraitPreviewName {
+    font-size: large;
+    font-weight: 400;
+    color: White;
+}
+
+.traitIcon.TraitTier0 {
+    border: 4px solid var(--Normal);
+    border-radius: 30px;
+}
+
+.traitIcon.TraitTier1 {
+    border: 4px solid var(--Impressive);
+    border-radius: 30px;
+}
+
+.traitIcon.TraitTier2 {
+    border: 4px solid var(--Exceptional);
+    border-radius: 30px;
+}
+
+.traitIcon.TraitTier3 {
+    border: 4px solid var(--Legendary);
+    border-radius: 30px;
+}
+
+.traitIcon.TraitTier4 {
+    border: 4px solid var(--Mythic);
+    border-radius: 30px;
+}
+
+.traitIconHolder {
+    border: 4px solid transparent;
+}
+
+.traitIconHolder.mythicTier {
+  position: relative; /* Establishes positioning context for ::after */
+  display: inline-block; /* Ensures the div wraps tightly around the image */
+}
+
+.mythic-badge {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: absolute;
+  bottom: 0; /* Matches your updated CSS */
+  right: 0;
+  width: 25px;
+  height: 25px;
+  background-color: #010306;
+  border: 2px solid var(--Mythic); /* Matches your CSS */
+  color: white;
+  font-size: 11px;
+  border-radius: 50%;
+  text-align: center;
+  line-height: 25px;
+  z-index: 10;
+  cursor: pointer; /* Indicates clickability */
+}
+
+/* Optional: Hover effect for interactivity */
+.mythic-badge.editable:hover {
+  background-color: var(--Mythic);
+}
+
+.mythic-dropdown {
+  background-color: #010306;
+  color: white;
+  border: 2px solid var(--Mythic);
+  border-radius: 4px;
+  font-size: 11px;
+  padding: 2px;
+  cursor: pointer;
+}
+
+.mythic-dropdown option {
+  background-color: #010306;
+  color: white;
+}
+
+.traitIconHolder:hover {
+    border: 4px solid greenyellow;
+    border-radius: 8px;
+}
+
+#TraitPoolMythical {
+    border: 4px solid var(--Mythic);
+}
+
+#TraitPoolLegendary {
+    border: 4px solid var(--Legendary);
+}
+
+#TraitPoolExceptional {
+    border: 4px solid var(--Exceptional);
+}
+
+#TraitPoolImpressive {
+    border: 4px solid var(--Impressive);
+}
+
+#TraitPoolNormal {
+    border: 4px solid var(--Normal);
+}
+
+.TraitPoolWithLabel {
+    position: relative;
+}
+
+.verticalTraitPoolLabel {
+    position: absolute;
+    text-align: center;
+    font-size: 12px;
+    line-height: 12px;
+    right: 8;
+    bottom: 8;
+    font-weight: 800;
+    color: black;
+}
+
+.horizontalTraitPoolLabel, .fixedHorizontalTraitPoolLabel {
+    position: absolute;
+    text-align: center;
+    font-size: 12px;
+    line-height: 12px;
+    right: 8;
+    bottom: 8;
+    font-weight: 800;
+}
+
+.verticalBestUpgradeLabel {
+    position: absolute;
+    text-align: center;
+    font-size: 12px;
+    line-height: 12px;
+    top: 8;
+    left: 8;
+    font-weight: 800;
+    background: -webkit-linear-gradient(rgb(0, 1, 0), rgba(0, 0, 0, 0.748));
+    line-height: 15px;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.symbolArrow {
+    font-size: 40px;
+    font-weight: 900;
+    background: -webkit-linear-gradient(green, rgb(21, 255, 0));
+    line-height: 12px;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.nobleRowTitle,
+.nobleRowRoleLevel {
+    margin-top: 6px !important;
+    color: black;
+    background-color: #e5d9b3;
+    height: 30px;
+    line-height: 100%;
+    box-shadow: 3px 5px 3px 0px rgba(0, 0, 0, 0.75);
+    margin-bottom: 2px;
+}
+
+.nobleRowTier {
+    margin-top: 6px !important;
+    box-shadow: 3px 5px 3px 0px rgba(0, 0, 0, 0.75);
+    border-bottom-left-radius: 16px;
+    border-top-left-radius: 16px;
+    border: 1px solid rgba(0, 0, 0, 0.326);
+    height: 23px;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+ul li {
+    display: inline-block;
+    margin-right: 5px;
+    margin-bottom: 2px;
+    border-left: 1px solid black;
+    border-right: 1px solid black;
+    padding-left: 6px;
+    padding-right: 6px;
+    border-radius: 6px;
+}
+
+.nobleRowRoleLevel {
+    padding-top: 8px;
+    border-top-right-radius: 16px;
+    border-bottom-right-radius: 16px;
+}
+
+.mythical {
+    color: var(--Mythic);
+    font-weight: 600;
+}
+
+.legendary {
+    color: var(--Legendary);
+    font-weight: 700;
+}
+
+.exceptional {
+    color: var(--Exceptional);
+    font-weight: 700;
+}
+
+.impressive {
+    color: var(--Impressive);
+    font-weight: 700;
+}
+
+.normal {
+    color: var(--Normal);
+    font-weight: 700;
+}
+
+.NormalDivider {
+    margin-left: -8px !important;
+    background-image: linear-gradient(to right, var(--Normal), transparent);
+}
+
+.ImpressiveDivider {
+    margin-left: -8px !important;
+    background-image: linear-gradient(to right, var(--Impressive), transparent);
+}
+
+.ExceptionalDivider {
+    margin-left: -8px !important;
+    background-image: linear-gradient(to right, var(--Exceptional), transparent);
+}
+
+.LegendaryDivider {
+    margin-left: -8px !important;
+    background-image: linear-gradient(to right, var(--Legendary), transparent);
+}
+
+.MythicalDivider {
+    margin-left: -8px !important;
+    background-image: linear-gradient(to right, var(--Mythic), transparent);
+}
+
+.NormalNobleTitle {
+    background: -webkit-linear-gradient(var(--Normal), var(--ActionBackground));
+}
+
+.ImpressiveNobleTitle {
+    background: -webkit-linear-gradient(var(--Impressive), var(--ActionBackground));
+}
+
+.ExceptionalNobleTitle {
+    background: -webkit-linear-gradient(var(--Exceptional), var(--ActionBackground));
+}
+
+.LegendaryNobleTitle {
+    background: -webkit-linear-gradient(var(--Legendary), var(--ActionBackground));
+}
+
+.MythicalNobleTitle {
+    background: -webkit-linear-gradient(var(--Mythic), var(--ActionBackground));
+}
+
+.previewBox {
+    border: solid lightblue 2px;
+    border-radius: 8px;
+    padding: 2px;
+}
+
+.sheet {
+    display: none;
+}
+
+/* TRADING */
+.tradeCardHolder {
+    border: 2px solid rgb(173, 200, 227);
+    color: white;
+    border-radius: 16px;
+    padding: 8px !important;
+    background-color: #233b67;
+}
+.tradeCardHolder.uncommonTrade {
+    background-color: #295135;
+}
+.tradeCardHolder.rareTrade {
+    background-color: #0c6a7c;
+}
+.tradeCardHolder.Wandering {
+    border: 2px solid rgb(184, 153, 12)
+}
+.tradeCardSectionLabel {
+    border-top: 1px ridge rgba(255, 255, 255, 0.25);
+    border-bottom: 2px solid white;
+    margin-top: 0px !important;
+    font-weight: 600;
+    font-size: 16px;
+    line-height: 18px;
+    padding-bottom: 1px;
+}
+
+#TradePostTasksLabel {
+    background-color: #2d4886;
+    margin-top: 8px;
+    padding-bottom: 4px;
+    border-top: 4px solid #4068a0;
+    border-bottom: 4px solid #4068a0;
+}
+
+.tradeHovered, .merchSelected {
+    border: 4px outset yellowgreen !important;
+}
+
+#tradingSheet {
+    background-color: #181b48;
+    Color: white;
+    padding-bottom: 30px;
+    padding-top: 8px;
+    border-end-end-radius: 20px;
+    border-end-start-radius: 20px;
+}
+
+.userTip {
+    color: whitesmoke;
+    font-size: 12px;
+    font-weight: 100;
+    line-height: 100%;
+    height: 20px;
+}
+
+.payoutTips {
+    display: inline-block !important;
+    color: rgb(0, 0, 0);
+    font-size: 8px;
+    margin-top: auto !important;
+    margin-bottom: auto !important;
+    position: absolute;
+    right: 30;
+    top: 9;
+    user-select: none;
+}
+
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button {
+
+    opacity: 1;
+
+}
+
+/*** TRADE DATA TABLE **/
+
+.tradeTableTab, .modaltradeTableTab  {
+    margin-left: 4px;
+    margin-right: 4px;
+    margin-bottom: 0px !important;
+    padding-bottom: 0px !important;
+    border-top: 3px solid transparent;
+    background-color: #1a8db0;
+    border-top-right-radius: 16px;
+    border-top-left-radius: 16px;
+}
+
+.tradeTableTab:hover, .modaltradeTableTab:hover {
+    border-top: 3px solid greenyellow;
+    border-left: 0px solid greenyellow;
+    border-right: 0px solid greenyellow;
+    cursor: pointer;
+}
+
+.tradeTableTab.selected, .modaltradeTableTab.selected {
+    border-top: 3px solid greenyellow;
+    border-left: 2px solid greenyellow;
+    border-right: 2px solid greenyellow;
+}
+
+.tradeTableHolder, .modaltradeTableHolder {
+    margin: 0px -10px !important;
+    padding-top: 6px;
+    display: none !important;
+}
+
+.tradeTableHolder.selected, .modaltradeTableHolder.selected {
+    display: block !important;
+    border-top: 3px solid rgba(251, 255, 0, 0.846);
+    border-top-right-radius: 6px;
+    border-top-left-radius: 6px;
+}
+
+#statePreviewName {
+    font-weight: 700;
+    font-size: 1.5rem;
+    letter-spacing: .25rem;
+}
+
+.buttonHolder {
+    position: relative;
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+    padding-top: 12px !important;
+    padding-bottom: 3px !important;
+    color: white;
+    border: 1px solid black;
+    border-top: 3px solid black;
+    background-color: var(--NobleBackground);
+    border-radius: 16px 16px 4px 4px;
+}
+
+.buttonHolder.hover {
+    border: 1px solid greenyellow;
+    border-top: 3px solid greenyellow;
+}
+
+.buttonHolderLabel {
+    height: 15px;
+    margin-left: -4px !important;
+    line-height: 11px;
+    font-size: 10px;
+    border-top: 2px solid var(--ActionBackground);
+    border-radius: 16px 16px 0px 0px;
+    position: absolute;
+    top: 1;
+}
+
+.buttonHolderLabel.selected {
+    border-top: 2px solid greenyellow;
+}
+
+.onlineTags.selected {
+    border: 4px inset rgb(128, 255, 128);
+}
+
+.onlineTags.selected:hover {
+    border: 4px inset black;
+}
+
+.selectBtn.selected {
+    border: 4px inset rgb(128, 255, 128);
+}
+
+.marketplaceNobleClose {
+    margin-top: 4px !important;
+    width: 35px !important;
+    min-width: 40px !important;
+    bottom: 2;
+    background-color: coral;
+    border: 4px outset red;
+}
+
+.marketplaceNobleClose>img {
+    height: 20px;
+    margin: 2px;
+    margin-left: 5px;
+    margin-right: auto;
+}
+
+.marketplaceNobleClose:hover>img {
+    content: url('./Icons/leave_selected_red.png');
+    height: 20px;
+    margin: 2px;
+    margin-left: 8px;
+    margin-right: auto;
+}
+
+.marketplaceNobleClose:hover {
+    background-image: linear-gradient(to right, rgb(0, 0, 0), rgb(83, 83, 83));
+    border: 4px inset rgb(135, 0, 0);
+}
+
+#toggleMarketplaceNobleSheet {
+    height: 40px;
+    width: 52px;
+
+    z-index: 5;
+    background-image: linear-gradient(to right, rgb(0, 183, 255), rgb(0, 130, 223));
+    border-right: 2px solid rgb(59, 55, 55);
+    border-bottom: 4px solid black;
+    border-radius: 0px 0px 16px 16px;
+}
+
+#toggleMarketplaceNobleSheet:hover {
+    background-image: linear-gradient(to right, rgb(0, 138, 192), rgba(172, 255, 47, 1));
+    border-bottom: 4px solid greenyellow;
+    border-left: 2px solid rgb(59, 55, 55);
+    border-right: 0px solid rgb(59, 55, 55);
+}
+
+#toggleMarketplaceNobleSheet.selected {
+    background-image: linear-gradient(to right, rgb(0, 183, 255), rgba(172, 255, 47, 1));
+    border-bottom: 4px solid rgb(44, 65, 13);
+    border-left: 2px solid rgb(59, 55, 55);
+    border-right: 0px solid rgb(59, 55, 55);
+}
+
+#toggleMarketplaceNobleSheet.selected:hover {
+    background-image: linear-gradient(to right, rgb(0, 0, 0), rgb(83, 83, 83));
+    border-bottom: 4px solid black;
+    border-right: 2px solid rgb(59, 55, 55);
+    border-left: 0px solid rgb(59, 55, 55);
+}
+
+#toggleMarketplaceNobleSheet>img {
+    margin-left: 3px;
+    margin-right: 3px;
+    height: 35px;
+    width: 44px;
+}
+
+#toggleMarketplaceNobleSheet.selected>img {
+    content: url('./Icons/marketplace_selected.png')
+}
+
+#toggleMarketplaceNobleSheet.selected:hover>img {
+    content: url('./Icons/leave_selected_red.png');
+    height: 30px;
+    width: 30px;
+    margin-left: 9px;
+    margin-top: 4px;
+}
+.MaleGender {
+    border-color: rgb(0, 174, 255) !important;
+}
+.FemaleGender {
+    border-color: pink !important;
+}
+#MarketplaceLinkNobleSheet {
+    position: absolute;
+    top: 45;
+    width: 40px;
+    z-index: 3;
+    margin-left: -10px;
+    right: calc(5% - 25px);
+    height: 40px;
+    background-image: linear-gradient(to right, rgba(255, 255, 255, 0.901), rgb(0, 255, 217));
+    border-right: 2px solid rgb(59, 55, 55);
+    border-bottom: 4px solid black;
+    border-radius: 0px 0px 16px 0px;
+}
+
+#MarketplaceLinkNobleSheet:hover {
+    background-image: linear-gradient(to right, rgba(34, 255, 0, 1), rgb(9, 255, 0));
+    right: calc(5% - 28px);
+    border-bottom: 4px solid greenyellow;
+    border-left: 2px solid rgb(59, 55, 55);
+    border-right: 0px solid rgb(59, 55, 55);
+
+}
+
+#MarketplaceLinkNobleSheetIcon {
+    margin-left: 13px;
+    margin-top: 5px;
+    width: 25px;
+    height: 25px;
+}
+
+#mapIcon,
+#armyIcon,
+#tradeIcon,
+#sexIcon,
+#groupIcon,
+#builderIcon,
+#parrotIcon,
+#moreIcon {
+    width: 30px;
+    height: 30px;
+}
+
+#sexIcon {
+    width: 27px;
+    height: 27px;
+    margin-top: 3px;
+}
+
+#groupIcon {
+    padding-top: 2px;
+}
+
+#builderIcon,
+#tradeIcon {
+    margin-top: 2px;
+}
+
+#armyIcon {
+    margin-top: 2px;
+    width: 28px;
+    height: 28px;
+}
+.marketplaceBtn {
+    background-image: linear-gradient(to right, rgb(0, 183, 255), rgb(0, 130, 223));
+}
+.shareBtn:hover, .marketplaceBtn:hover {
+    border: 1px solid greenyellow;
+    border-radius: 8px;
+}
+#helpWidget {
+    display: none;
+    border-right: 2px solid rgba(255, 0, 0, 0.5);
+    border-left: 2px solid rgba(255, 0, 0, 0.5);
+    position: fixed;
+    right: 0;
+    top: 30%;
+    border-radius: 40px;
+    padding: 4px;
+    background-image: linear-gradient(rgba(255, 0, 0, 0.4), rgba(0, 195, 255, .4));
+}
+#helpWidget:hover {
+    border-right: 2px solid rgba(255, 0, 0, 1);
+    border-left: 2px solid rgba(255, 0, 0, 1);
+    background-image: linear-gradient(rgba(255, 0, 0, 0.8), rgba(0, 195, 255, .8));
+}
+#helpWidget > img {
+    width: 60px;
+}
+.helpPopupParrot {
+    width: 80px;
+    position: absolute;
+    left: 10;
+    top: 4;
+}
+#helpPopup {
+    display: none;
+    color: white;
+    position: fixed;
+    z-index: 50;
+    top: 0%;
+    left: 0%;
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    background-color: var(--NobleBackground);
+    background-image: linear-gradient(to right,#010306, rgba(0, 0, 0, 0),rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), #010306);
+    border-radius: 0px 0px 0px 0px;
+    border: 4px solid greenyellow;
+}
+#helpPopup > hr {
+    color: greenyellow;
+    opacity: 1;
+    margin-top: 4px;
+    margin-bottom: 2px;
+    height: 2px;
+
+}
+#helpPopupContent > hr {
+    color: white;
+    opacity: 1;
+    margin-top: 6px;
+    margin-bottom: 6px;
+    height: 2px;
+}
+.closehelpPopup {
+    top: 10px !important;
+    right: 25px;
+    border: 4px outset black;
+    position: fixed;
+    width: 40px !important;
+    min-width: 40px !important;
+}
+.dontShowHelpPopup {
+    background-color: red;
+    border: 4px red outset;
+}
+.helpStepTitle {
+    font-weight: 700;
+    font-size: 20px;
+    text-decoration: underline;
+}
+.helpPopupImg {
+    max-width: 360px;
+}
+
+.spolierText {
+    color: lightgray;
+    font-size: 12px;
+}
+.nobleScoreBlock {
+    border: 4px solid rgb(0, 0, 0);
+    color: white;
+    vertical-align: middle;
+    text-align: center;
+    font-weight: 900;
+    font-size: 30px;
+    letter-spacing: 5px;
+    background-image: linear-gradient(rgba(0, 0, 0, 0.845), rgb(0, 23, 229), rgba(0, 0, 0, 0.845));
+    padding-left: 12px;
+    border-radius: 16px;
+}
+.breakdownList > li {
+    font-size: 15px;
+    margin: 1px;
+    align-items: center;
+    letter-spacing: 1px;
+    border-color: white !important;
+}
+.ratio {
+    font-size: 10px;
+    line-height: 2px;
+    color: rgb(151, 151, 151);
+}
+#nobleFilterSelect, #nobleSubFilterSelect, #suitorToggleHeader, #rankingResultsSelect {
+    text-align: center;
+    background: linear-gradient(rgb(0, 255, 255),black,black);
+    background-color: black;
+    border-radius: 0px 0px 24px 24px !important;
+    border: 4px solid rgb(0, 255, 255);
+    color: white;
+    font-weight: 600;
+    border-top: 0px;
+    border-bottom: 0px solid black;
+}
+#suitorToggleHeader {
+    height: 30px;
+    border: 4px solid red;
+    border-bottom: 0px solid black;
+    border-top: 0px solid black;
+}
+#suitorToggleHeader:hover {
+    background: linear-gradient(black, red,black);
+    background-color: black;
+    border-left: 6px solid white;
+    border-right: 6px solid white;
+}
+#nobleRecordBaby {
+    text-align: center;
+    background: linear-gradient(rgb(104, 255, 144),black,black);
+    background-color: black;
+    border-radius: 0px 0px 24px 24px !important;
+    border: 4px solid rgb(104, 255, 144);
+    color: white;
+    font-weight: 600;
+    border-top: 0px;
+    border-bottom: 0px solid black;
+}
+#nobleRecordBaby:hover {
+    background: linear-gradient(black, rgb(104, 255, 144),black);
+    background-color: black;
+    border-left: 6px solid white;
+    border-right: 6px solid white;
+}
+#nobleSubFilterSelect:hover, #nobleFilterSelect:hover, #rankingResultsSelect:hover {
+    background: linear-gradient(black, rgb(0, 255, 255),black);
+    background-color: black;
+    border-left: 6px solid white;
+    border-right: 6px solid white;
+}
+#nobleRecordBaby {
+    padding: 8px;
+}
+#nobleSubFilterSelect, #rankingResultsSelect {
+    border: 4px solid rgba(0, 255, 255,.5);
+    border-bottom: 0px solid black;
+    border-top: 0px;
+}
+#recordBabyPopup {
+    overflow-x: hidden;
+    border: 4px solid black;
+    padding: 0;;
+    text-align: center;
+    color: white;
+    display: none;
+    z-index: 120;
+    position: fixed;
+    width: 100%;
+    height: 100%;
+    top:0;
+    left: 0;
+    background-color: var(--ActionBackground);
+}
+.closeRecordBabyPopup {
+    position: absolute;
+    overflow-y: auto;
+    width: 50px;
+    right: 20;
+    top: 8;
+    border-radius: 32px;
+    border-top-right-radius: 16px !important;
+    border: 0px;
+    border-left: 4px solid #010306 !important;
+    border-right: 4px solid #010306 !important;
+}
+#babyStats > h3, .underline {
+    text-decoration: underline;
+}
+#recordBabyPopupHolder {
+    padding: 8px;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+#recordBabyParentSelect{
+    margin-left: 0;
+}
+.breedingScoreButton {
+    background-color: rgba(255, 192, 203, 0.511);
+    height: 30px;
+    padding: 2px;
+    text-align: center;
+    border-radius: 0px 0px 8px 8px !important;
+    border: 4px solid rgba(0,255,255,.5);
+    margin-top: -6px;
+    color: white;
+    font-weight: 600;
+    border-top: 0px solid transparent;
+    border-bottom: 0px solid black;
+}
+.breedingScoreButton.selected, .breedingScoreButton:hover {
+    background-color: rgba(255, 192, 203, 1);
+    border: 5px solid rgb(255, 255, 255);
+    border-top: 0px solid transparent;
+    border-bottom: 0px solid black;  
+}
+
+#createBestPartnerPopup {
+    text-align: center;
+    color: white;
+    height: 70%;
+    overflow-y: auto;
+    position: fixed;
+    width: 90%;
+    top:15%;
+    left: 5%;
+    border-radius: 16px;
+    border: 4px solid greenyellow;
+    background-color: var(--ActionBackground);
+    display: none;
+    z-index: 15;
+}
+
+#closeCreateBestPartner {
+    margin-top: 1% !important;
+    right: 10px;
+    font-weight: 600;
+    border: 4px outset black;
+    position: absolute;
+    width: 40px !important;
+    min-width: 40px !important;
+    border-radius: 16px;
+    cursor: pointer;
+    background-color: var(--ActionBackground);
+}
+
+#closeCreateBestPartner:hover {
+    border: 4px outset greenyellow;
+}
+
+.hrAbove {
+    padding-top: 4px;
+    border-top: 1px double white;
+    border-radius: 10px 10px 0px 0px;
+}
+.hrBelow {
+    padding-bottom: 4px;
+    border-bottom: 1px double white;
+    border-radius: 10px 10px 10px 10px;
+}
+
+#nobleFilterRankAll {
+    text-align: center;
+    background: linear-gradient(rgb(0, 255, 255),black,black);
+    background-color: black;
+    border-radius: 0px 0px 24px 24px !important;
+    border: 4px solid rgb(0, 255, 255);
+    color: white;
+    height: 30px;
+    font-weight: 600;
+    border-top: 0px;
+    border-bottom: 0px solid black;
+}
+#nobleFilterRankAll.rankedAllActive {
+    border: 4px solid red;
+    border-bottom: 0px solid black;
+    border-top: 0px solid black;
+}
+#nobleFilterRankAll:hover {
+    background: linear-gradient(black, rgb(0, 255, 0),black);
+    border-left: 6px solid white;
+    border-right: 6px solid white;
+}
+#nobleFilterRankAll.rankedAllActive:hover {
+    background: linear-gradient(black, red,black);
+    border-left: 6px solid white;
+    border-right: 6px solid white;
+}
+
+#filterEfficiencySettings {
+    padding: 20px;
+    margin: 20px 0;
+    border-radius: 8px;
+    border: 2px solid rgb(0, 255, 255);
+    color: white;
+}
+
+#filterEfficiencySettings h4 {
+    text-align: center;
+    margin-bottom: 20px;
+    color: rgb(0, 255, 255);
+}
+
+#filterEfficiencySettings h5 {
+    color: rgb(0, 255, 255);
+    border-bottom: 1px solid rgb(0, 255, 255);
+    padding-bottom: 5px;
+    margin-bottom: 15px;
+}
+
+.efficiency-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.efficiency-input {
+    background: rgba(0, 0, 0, 0.8);
+    border: 1px solid rgb(0, 255, 255);
+    color: rgb(200, 200, 200) !important;
+    padding: 5px;
+    border-radius: 4px;
+    width: 100%;
+    font-size: 14px;
+}
+
+.efficiency-input:focus {
+    outline: none;
+    border-color: white;
+    color: white;
+}
+
+#saveEfficiencySettings, #resetEfficiencySettings {
+    background: linear-gradient(rgb(0, 255, 255),black,black);
+    border: 2px solid rgb(0, 255, 255);
+    color: white;
+    padding: 5px 15px;
+    border-radius: 4px;
+    margin: 10px;
+    cursor: pointer;
+}
+
+#saveEfficiencySettings:hover, #resetEfficiencySettings:hover {
+    background: linear-gradient(black, rgb(0, 255, 255),black);
+    border-left: 4px solid white;
+    border-right: 4px solid white;
+}
+
+#playerTable > tbody > tr > td {
+    padding-left: 2px;
+    padding-right: 2px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+#shardStatsSheet {
+    color: white;
+}
+
+#shardStatsTable > tbody > tr > td {
+    padding-right: 2px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+#shardStatsTable > thead > tr > th {
+    text-orientation: upright;
+    font-size: 12px;
+    padding-left: 2px;
+    padding-right: 8px;
+    vertical-align: middle;
+}
+
+#viewShardPlayer {
+    border: 2px solid yellow;
+    border-radius: 16px;
+    padding: 8px;
+    margin: 4px;
+}
+
+#shardPlayerName {
+    background: linear-gradient(to right, rgba(0,255,255,.1), rgba(0,255,255,.5), rgba(0,255,255,.1));
+}
+
+#parseOutputConsole {
+    border: 6px ridge black;
+    background-color: antiquewhite;
+    height: 200px;
+    min-width: 300px;
+    overflow-y: auto;
+    border-radius: 16px;
+    padding: 2px 4px;
+    color: #010306;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.gradientFromAbove {
+    background: linear-gradient( rgba(255,255,255,.1), rgba(0,255,255,0), rgba(0,255,255,0));
+}
+
+.gradientFromBelow {
+    background: linear-gradient( rgba(255,255,255,0), rgba(255,255,255,0), rgba(255,255,255,.1));
+}
+
+.bestContainerLabel{
+    right: 3;
+    top: 3;
+    font-size: 20px;
+    line-height: 20px !important;
+    color: black;
+    position: absolute;
+    background-color: rgba(255,255,255, .5);
+    border-radius: 8px;
+    padding: 0px 3px !important;
+}
+.bestScoreContainers {
+    background: linear-gradient( rgba(0,0,0,.8), rgba(0,255,255,0), rgba(0,255,255,0), rgba(0,0,0,.8)) !important;
+}
+
+.specialty-group {
+    margin-top: 15px;
+    padding: 10px;
+    background: rgba(0, 255, 255, 0.1);
+    border-radius: 4px;
+    border: 1px solid rgba(0, 255, 255, 0.3);
+}
+
+.specialty-header {
+    color: rgb(0, 255, 255);
+    font-size: 14px;
+    margin-bottom: 10px;
+    text-align: center;
+    border-bottom: 1px solid rgba(0, 255, 255, 0.3);
+    padding-bottom: 5px;
+}
+
+.subcategory-group {
+    margin-bottom: 15px;
+    padding: 8px;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 4px;
+}
+
+.subcategory-header {
+    color: rgb(0, 255, 255);
+    font-size: 13px;
+    display: block;
+    margin-bottom: 8px;
+    text-align: center;
+}
+
+.sub-setting-label {
+    font-size: 12px;
+    color: rgb(200, 200, 200);
+    margin-left: 5px;
+}
+
+.addTrade {
+    vertical-align: center;
+    display: flex;
+    justify-content: center;
+    text-align: center;
+    position: absolute; 
+    right: 8px;
+    bottom: 6px;
+}
+
+.addTradePlusButton:hover {
+    background-color: rgba(34, 255, 0, .6);
+    border: 2px solid rgb(3, 222, 3);
+    cursor: pointer;
+}
+
+.addTradePlusButton {
+    border-radius: 0px 8px 8px 0px;
+    border: 2px solid rgba(3, 222, 3, .7);
+    background-color: rgba(34, 255, 0, .2);
+    font-size: 26px;
+    line-height: 20px;
+    width: 25px;
+}
+
+.resourceIcon {
+    height: 24px !important;
+    width: 24px !important;
+    display: inline-block;
+}
+
+#showAllMerchants {
+    display: inline-block;
+    height: 40px;
+    min-width: 250px;
+    max-width: 50%;
+    vertical-align: middle;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.info {
+    font-size: 10px;
+    text-align: center;
+    line-height: 20px;
+}
+
+.resource-negative {
+    color: rgb(255, 100, 100) !important;
+    font-weight: 900 !important;
+}
+
+.apply-trades-btn {
+    font-weight: 600;
+    padding: 2px 0px;
+    cursor: pointer;
+}

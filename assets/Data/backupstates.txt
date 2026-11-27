@@ -1,0 +1,323 @@
+Wipham,State,
+Odstone,State,
+Heahdale,State,
+Shropade,State,
+Aftopton,State,
+Primbed,State,
+Warcube,State,
+Prydrift,State,
+Godwich,State,
+Unendlor,State, IronMine
+Orclandia,State, IronMine
+Wifoscor,State, EmeraldMine
+Undorcor,State, EmeraldMine
+Fairbed,State, IronMine
+Primham,State, SulfurMine
+Ealdwolf,State, SulfurMine
+Newica,State, SulfurMine
+Wervaros,State, SulfurMine
+Toland,State, IronMine
+Frostos,State, EmeraldMine
+Oldwich,State, EmeraldMine
+Afscape,State, EmeraldMine
+Odinham,State, IronMine
+Magmabed,State, SulfurMine
+Wartoria,State, SulfurMine
+Twifolk,State, SulfurMine
+Coldhill,State, SulfurMine
+Snowvar,State, IronMine
+Bitteros,State, IronMine
+Tetonia,State, EmeraldMine
+Ealfall,State, EmeraldMine
+Wifsnow,State, EmeraldMine
+Lytscape,State, IronMine
+Woodley,State, SulfurMine
+Bibedos,State, SulfurMine
+Yorkcube,State, SulfurMine
+Davicor,State, SulfurMine
+Forefold,State, IronMine
+Unwich,State, MysteriousMine
+Samsnow,State, SteelMine
+Leofas,State, SapphireMine
+Oldenham,State, SapphireMine
+Thorhead,State, SapphireMine
+Geospell,State, SapphireMine
+Henley,State, SapphireMine
+Diapeak,State, SteelMine
+Devonlor,State, SteelMine
+Tovardor,State, SteelMine
+Oferton,State, MysteriousMine
+Coldtop,State,
+Forehill,State,
+Afend,State,
+Odinton,State,
+Becorade,State,
+Davihead,State,
+Soulend,State,
+Warlash,State,
+Tolsnow,State,
+Beicales,State,
+Oradedor,State, SteelMine
+Pryton,State, SteelMine
+Primfolk,State, MercuryMine
+Godham,State, MercuryMine
+Insnow,State, MercuryMine
+Tegurry,State, MercuryMine
+Godhill,State, SteelMine
+Tolosham,State, SteelMine
+Angland,State, SteelMine
+Ashford,State, MysteriousMine
+Snowton,State, IronMine
+Friggvar,State, SulfurMine
+Forenath,State, EmeraldMine
+Eastgate,State, EmeraldMine
+Purhica,State, EmeraldMine
+Geotonia,State, SulfurMine
+Scottsgate,State, IronMine
+Feoros,State, IronMine
+Tobedkar,State, IronMine
+Tolstone,State, SulfurMine
+Diaend,State, SteelMine
+Lostgate,State, SteelMine
+Diahead,State, SteelMine
+Odinland,State, SteelMine
+Widcor,State, MercuryMine
+Bemaria,State, MercuryMine
+Primdor,State, SteelMine
+Bibedvar,State, SteelMine
+Unkar,State, SteelMine
+Frostgate,State, MercuryMine
+Oferstan,State, SteelMine
+Whiteos,State, SteelMine
+Bicoros,State, SteelMine
+Conles,State, SteelMine
+Biton,State, MercuryMine
+Amonica,State, MercuryMine
+Orington,State, MercuryMine
+Warshire,State, MercuryMine
+High Wycombe,State, SteelMine
+Tolwich,State, MysteriousMine
+Amonton,State, MercuryMine
+Idundor,State, MercuryMine
+Wifcoros,State, SapphireMine
+Bifolkos,State, SapphireMine
+Toldor,State, SapphireMine
+Diastein,State, SapphireMine
+Bigurry,State, SapphireMine
+Bikarham,State, MercuryMine
+Lahwolf,State, MercuryMine
+Newash,State, MysteriousMine
+Afosdor,State, SteelMine
+Oxdale,State, SteelMine
+Lyldor,State, SteelMine
+Samspell,State, SapphireMine
+Foresia,State, SapphireMine
+Samica,State, SapphireMine
+Fairland,State, MysteriousMine
+Ortoples,State, SteelMine
+Geoland,State, MercuryMine
+Oxlorcor,State, MercuryMine
+Tosia,State, MercuryMine
+Fairfall,State, MercuryMine
+Oldwall,State, SteelMine
+Ladfold,State, SapphireMine
+Wifosend,State, SteelMine
+Bedorica,State, MysteriousMine
+Beicaton,State, IronMine
+Widnath,State, SulfurMine
+Ordorbed,State, EmeraldMine
+Lytstein,State, EmeraldMine
+Ortopeau,State, SulfurMine
+Orlash,State, IronMine
+Fyrndor,State, IronMine
+Samgurry,State, IronMine
+Leofade,State, IronMine
+Lytosvar,State, SulfurMine
+Toadetop,State, SteelMine
+Marlston,State, MercuryMine
+Conham,State, MercuryMine
+Angdale,State, MercuryMine
+Bedoreau,State, MercuryMine
+Geobedos,State, MercuryMine
+Oxloros,State, SteelMine
+Wildorn,State, SteelMine
+Tolaki,State, SteelMine
+Afcorade,State, MysteriousMine
+Belonos,State, MercuryMine
+Hertkar,State, MercuryMine
+Tedale,State, SapphireMine
+Oferham,State, SapphireMine
+Aficatop,State, SapphireMine
+Aftonham,State, SapphireMine
+Forevar,State, SapphireMine
+Oxleston,State, SapphireMine
+Lytoskar,State, MercuryMine
+Tolesbed,State, MysteriousMine
+Unvarton,State, SapphireMine
+Totondor,State, SapphireMine
+Prifall,State, SapphireMine
+Prifold,State, SteelMine
+Warosdor,State, SapphireMine
+Drygro,State, SapphireMine
+Unshain,State, SapphireMine
+Harbay,State, SapphireMine
+Lytoseau,State, MysteriousMine
+Orcorend,State, SapphireMine
+Thrupp,State, SapphireMine
+Werhill,State, SteelMine
+Rockridge,State, SteelMine
+Windfold,State, SteelMine
+Hertos,State, SteelMine
+Slough,State, SteelMine
+Heahend,State, SteelMine
+Afoslor,State, SteelMine
+Oxtonsia,State, MysteriousMine
+Minshire,State, MercuryMine
+Aridbosk,State, MercuryMine
+Wiltgro,State, MercuryMine
+Ladnath,State, MercuryMine
+Ladgurry,State, SteelMine
+Tolcor,State, SteelMine
+Reading,State, SteelMine
+Shutree,State, SteelMine
+Maidenhead,State, SteelMine
+Galloways,State, MercuryMine
+Belopica,State, IronMine
+Orlestop,State, SulfurMine
+Lahdor,State, EmeraldMine
+Widshain,State, EmeraldMine
+Hull,State, EmeraldMine
+Lastrad,State, SulfurMine
+Tetoria,State, IronMine
+Warostop,State, IronMine
+Lahkaros,State, SulfurMine
+Prifolk,State, EmeraldMine
+Margate,State, SapphireMine
+Tehamica,State, SapphireMine
+Prilor,State, SulfurMine
+Cornfarm,State, SulfurMine
+Bikareau,State, IronMine
+Chacica,State, IronMine
+Tolfall,State, EmeraldMine
+Chacbed,State, EmeraldMine
+Unosham,State, EmeraldMine
+Wilfold,State, IronMine
+Hewland,State, SulfurMine
+Osirkar,State, MysteriousMine
+Aridhill,State, SulfurMine
+Windridge,State, SulfurMine
+Tolnath,State, SulfurMine
+Feorcor,State, IronMine
+Becorkar,State, EmeraldMine
+Deados,State, EmeraldMine
+Pryflats,State, EmeraldMine
+Lytsteen,State, EmeraldMine
+Tosiador,State, IronMine
+Twitopos,State, IronMine
+Agenlaki,State, SulfurMine
+Belorvar,State, SulfurMine
+Rustfall,State, SulfurMine
+Rustland,State, IronMine
+Osirdust,State, EmeraldMine
+Lytdust,State, EmeraldMine
+Widade,State, EmeraldMine
+Chacker,State, EmeraldMine
+Warcoros,State, IronMine
+Cornkar,State, IronMine
+Drywich,State, IronMine
+Drybud,State, SulfurMine
+Beadedor,State, SulfurMine
+Oldbedos,State, SulfurMine
+Testeen,State, IronMine
+Oricabed,State, EmeraldMine
+Aftopcor,State, EmeraldMine
+Dianath,State, EmeraldMine
+Bistanos,State, EmeraldMine
+Oldicaos,State, MysteriousMine
+Henwick,State,
+Priflats,State,
+Tedune,State,
+Oldshire,State,
+Werbedos,State,
+Aflashos,State,
+Minfall,State,
+Gadorend,State,
+Lands End,State,
+Cornvar,State,
+Inplain,State,
+Gadoros,State,
+Heahtop,State, RubyMine
+Wilton,State, BronzeMine
+Toeauos,State, BronzeMine
+Geohamos,State, RubyMine
+Prywald,State, RubyMine
+Widshire,State, RubyMine
+Godshire,State, RubyMine
+Oferbone,State, RubyMine
+Becanyon,State, BronzeMine
+Mindale,State, BronzeMine
+Orloupe,State, SaltMine
+Agenmesa,State, SaltMine
+Wiftop,State, SaltMine
+Unloupe,State, BronzeMine
+Davithar,State, BronzeMine
+Unstein,State, BronzeMine
+Medsiaos,State, SaltMine
+Wipdune,State, BronzeMine
+Bifolk,State, BronzeMine
+Geosiaos,State, BronzeMine
+Shunath,State, BronzeMine
+Unend,State, BronzeMine
+Unflats,State, BronzeMine
+Warvar,State, SaltMine
+Afnathos,State, SaltMine
+Prilaki,State, BronzeMine
+Sambone,State, RubyMine
+Tekaros,State, RubyMine
+Fulspell,State,
+Wilplain,State,
+Diador,State,
+Lytfolk,State,
+Prigully,State,
+Basthead,State, RubyMine
+Leofthar,State, RubyMine
+Werfrus,State, RubyMine
+Osirsia,State,
+Ladkar,State,
+Bibedton,State, RubyMine
+Conshire,State, SaltMine
+Wericaos,State,
+Underlor,State,
+Purhthar,State,
+Shuhole,State,
+Ealfold,State,
+Bigully,State, RubyMine
+Werend,State, RubyMine
+Falakade,State, BronzeMine
+Shufold,State, BronzeMine
+Wilgully,State, SaltMine
+Westbay,State, SaltMine
+Minfold,State, SaltMine
+Werdust,State, SaltMine
+Orstone,State, SaltMine
+Newton,State, BronzeMine
+Afoswich,State, SaltMine
+Deadlash,State, BronzeMine
+Beoshead,State, BronzeMine
+Aftonia,State,
+Sethtop,State, SaltMine
+Angshain,State, SaltMine
+Lytica,State, SaltMine
+Unbay,State, SaltMine
+Fulfolk,State, SaltMine
+Amontop,State, BronzeMine
+Pridune,State, BronzeMine
+Fairdust,State, RubyMine
+Warham,State, RubyMine
+Bastvar,State,
+Aficakar,State,
+Bekarlor,State,
+Lyticaos,State,
+Unadedor,State, SaltMine
+Warplain,State, RubyMine
+Acatles,State, RubyMine

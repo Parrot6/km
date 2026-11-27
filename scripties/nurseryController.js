@@ -1,0 +1,788 @@
+function initializeNurseryScreen() {
+    var xx = document.getElementById('SelectedXXPreview');
+    var xy = document.getElementById('SelectedXYPreview');
+    xx.innerHTML = "";
+    xy.innerHTML = "";
+    SelectedXX?.DrawNoble(xx, true);
+    SelectedXY?.DrawNoble(xy, true);
+
+    var filterSelect = document.getElementById('filterBabiesBy');
+    var temp = document.createDocumentFragment();
+    for (var key of Object.keys(fliterBabyBy)) {
+        var opt = document.createElement('option');
+        opt.value = fliterBabyBy[key];
+        opt.innerHTML = key;
+        temp.appendChild(opt);
+    }
+    filterSelect.innerHTML = '';
+    filterSelect.appendChild(temp);
+    filterSelect.value = selectedFilterBabyBy;
+    filterSelect.onchange = function () {
+        selectedFilterBabyBy = this.value;
+        DoNotDisplayAnyBabies = this.value == -2;
+        if(DoNotDisplayAnyBabies){
+            deleteBabies();
+        }
+        drawBabies();
+    }
+    
+    /* var parentSelect = document.getElementById('selectedParents');
+    parentSelect.innerHTML = "";
+    var parentSelectOptions = document.createDocumentFragment();
+    for(var key in RecordedBabyCouples){
+        var thisOption = document.createElement('option');
+        thisOption.innerHTML = key;
+        thisOption.value = key;
+        parentSelectOptions.appendChild(thisOption);
+    }
+    parentSelect.appendChild(parentSelectOptions);
+    parentSelect.value = SelectedRecordBabyCouple;
+    if(!recordBabyInitialized){
+        parentSelect.oninput = (e) => {
+            SelectedRecordBabyCouple = e.target.value;
+                if(RecordedBabyCouples[SelectedRecordBabyCouple].XX != undefined){
+                var XX = Nobles[RecordedBabyCouples[SelectedRecordBabyCouple].XX];
+                var XY = Nobles[RecordedBabyCouples[SelectedRecordBabyCouple].XY];
+            }
+            SelectedXXOverride = XX;
+            SelectedXYOverride = XY;
+            initializeNurseryScreen();
+        }
+    }  */
+   if(DoNotDisplayAnyBabies){
+        summarizeBabies();
+   } else {
+        flattenBabies();
+        drawBabies();
+        summarizeBabies();
+   }
+
+    createBabyResultHeader('recordBabyHistoryTableHead', "Quality", "Legendary", "Exceptional", "Impressive", "Normal");
+    populateRecordHistoryDatatable();
+}
+var SelectedXXOverride;
+var SelectedXYOverride;
+var fliterBabyBy = {
+    "Show All": -1,
+    "1 Inherited": 1,
+    "2 Inherited": 2,
+    "3 Inherited": 3,
+    "4 Inherited": 4,
+    "5 Inherited": 5,
+    "6 Inherited": 6,
+    "7 Inherited": 7,
+    "8 Inherited": 8,
+    "9 Inherited": 9,
+    "10+ Inherited": 10,
+    "Stats Only (Fast)": -2
+}
+var selectedFilterBabyBy = -1;
+var Babies = {};
+var BabyCount = {};
+var TotalBabies = 0;
+const TraitInheretChance = 7.5;
+var DoNotDisplayAnyBabies = false;
+
+var babyNumberInput = document.getElementById('makeBabyInput');
+function makeBaby() {
+    if (SelectedXX != null && SelectedXY != null) {
+    } else {
+        if(SelectedXX || SelectedXY){
+            alert("Select a second parent on the nobles tab first!  Press [Simulate] on another noble!");
+
+        } else {
+            alert("Select two parents on the Nobles tab first! Press [Simulate] on two different nobles!");
+        }
+        return;
+    }
+
+    const loadingSpinner = document.createElement('div');
+    loadingSpinner.className = 'loading-spinner';
+    loadingSpinner.innerHTML = '<div class="spinner"></div>';
+    document.body.appendChild(loadingSpinner);
+    
+    // Add CSS for the spinner if not already present
+    if (!document.getElementById('spinner-styles')) {
+        const style = document.createElement('style');
+        style.id = 'spinner-styles';
+        style.textContent = `
+            .loading-spinner {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0, 0, 0, 0.5);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                z-index: 9999;
+            }
+            .spinner {
+                width: 50px;
+                height: 50px;
+                border: 5px solid #f3f3f3;
+                border-top: 5px solid #3498db;
+                border-radius: 50%;
+                animation: spin 1s linear infinite;
+            }
+            @keyframes spin {
+                0% { transform: rotate(0deg); }
+                100% { transform: rotate(360deg); }
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    // Remove spinner when processing is complete
+    const removeSpinner = () => {
+        const spinner = document.querySelector('.loading-spinner');
+        if (spinner) {
+            spinner.remove();
+        }
+    };
+    
+    setTimeout(() => {
+        var number = babyNumberInput.value;
+
+        var mythicRate = {
+            Mythic: 7,
+            Legendary: 7000,
+            Exceptional: 2500,
+            Impressive: 500,
+            Normal: 100
+        }
+        var legRate = {
+            Mythic: 5,
+            Legendary: 6500,
+            Exceptional: 2500,
+            Impressive: 1000,
+            Normal: 100
+        }
+        var exceptionalRate = {
+            Mythic: 3,
+            Legendary: 2000,
+            Exceptional: 6500,
+            Impressive: 1500,
+            Normal: 100
+        }
+        var impressiveRate = {
+            Mythic: 3,
+            Legendary: 500,
+            Exceptional: 3000,
+            Impressive: 6500,
+            Normal: 100
+        }
+        var normalRate = {
+            Mythic: 0,
+            Legendary: 100,
+            Exceptional: 1000,
+            Impressive: 2500,
+            Normal: 6500
+        }
+        
+        var thisCouplesRate = {
+
+        };
+        switch(SelectedXX.Tier){
+            case TierQuality.Mythic:
+                for(key in mythicRate){
+                    thisCouplesRate[key] = mythicRate[key];
+                }
+            break;
+            case TierQuality.Legendary:
+                for(key in legRate){
+                    thisCouplesRate[key] = legRate[key];
+                }
+            break;
+            case TierQuality.Exceptional:
+                for(key in exceptionalRate){
+                    thisCouplesRate[key] = exceptionalRate[key];
+                }
+            break;
+            case TierQuality.Impressive:
+                for(key in impressiveRate){
+                    thisCouplesRate[key] = impressiveRate[key];
+                }
+            break;
+            case TierQuality.Normal:
+                for(key in normalRate){
+                    thisCouplesRate[key] = normalRate[key];
+                }
+            break;
+        }
+        switch(SelectedXY.Tier){
+            case TierQuality.Mythic:
+                for(key in mythicRate){
+                    thisCouplesRate[key] += mythicRate[key];
+                }
+            break;
+            case TierQuality.Legendary:
+                for(key in legRate){
+                    thisCouplesRate[key] += legRate[key];
+                }
+            break;
+            case TierQuality.Exceptional:
+                for(key in exceptionalRate){
+                    thisCouplesRate[key] += exceptionalRate[key];
+                }
+            break;
+            case TierQuality.Impressive:
+                for(key in impressiveRate){
+                    thisCouplesRate[key] += impressiveRate[key];
+                }
+            break;
+            case TierQuality.Normal:
+                for(key in normalRate){
+                    thisCouplesRate[key] += normalRate[key];
+                }
+            break;
+        }
+        for(key in thisCouplesRate){
+            thisCouplesRate[key] = (thisCouplesRate[key] / 2);
+        }
+
+        for (let i = 0; i < number; i++) {
+            var babyInheretedTraits = []
+            for (key in SelectedXX.InheretedTraits) {
+                if (SelectedXX.InheretedTraits[key].Catagory.includes('Other')) continue; // Other is non-inheretable catagory
+                let x = Math.random() * 10000; //100.00%
+                if (x < (TraitInheretChance * 100)) {
+                    babyInheretedTraits[key] = SelectedXX.InheretedTraits[key].copy();
+                }
+            }
+            for (key in SelectedXX.InnateTraits) {
+                if (SelectedXX.InnateTraits[key].Catagory.includes('Other')) continue;
+                let x = Math.random() * 10000; //100.00%
+                if (x < (TraitInheretChance * 100)) {
+                    babyInheretedTraits[key] = SelectedXX.InnateTraits[key].copy();
+                }
+            }
+            for (key in SelectedXY.InheretedTraits) {
+                if (SelectedXY.InheretedTraits[key].Catagory.includes('Other')) continue;
+                let x = Math.random() * 10000; //100.00%
+                if (x < (TraitInheretChance * 100)) {
+                    babyInheretedTraits[key] = SelectedXY.InheretedTraits[key].copy();
+                }
+            }
+            for (key in SelectedXY.InnateTraits) {
+                if (SelectedXY.InnateTraits[key].Catagory.includes('Other')) continue;
+                let x = Math.random() * 10000; //100.00%
+                if (x < (TraitInheretChance * 100)) {
+                    babyInheretedTraits[key] = SelectedXY.InnateTraits[key].copy();
+                }
+            }
+            
+            let innateTraitCount = 2;
+            var rolledTier = TierQuality.Normal;
+            //Assumed Leg/Leg
+            let x = Math.random() * 10000; //100.00%
+    /*         var MythicRate = 7; // 0.07% for myth/myth 1/1500
+            var LegendaryRate = 6500; // 65%
+            var ExceptionalRate = 2500; // 20% 
+            var ImpressiveRate = 1000; // 15%
+            var NormalRate = 100; // 1% */
+            var MythicRate = thisCouplesRate.Mythic; 
+            var LegendaryRate =  thisCouplesRate.Legendary; 
+            var ExceptionalRate =  thisCouplesRate.Exceptional;
+            var ImpressiveRate = thisCouplesRate.Impressive;  
+            var NormalRate = thisCouplesRate.Normal;  
+            if (x <= MythicRate) {
+                rolledTier = TierQuality.Mythic;
+                innateTraitCount = 4;
+            } else if (x <= LegendaryRate + MythicRate) {//63.5% legendary
+                rolledTier = TierQuality.Legendary;
+                innateTraitCount = 3;
+            } else if (x <= ExceptionalRate + LegendaryRate + MythicRate) {//20% Exceptional
+                rolledTier = TierQuality.Exceptional;
+                innateTraitCount = 3;
+            } else if (x <= ImpressiveRate + ExceptionalRate + LegendaryRate + MythicRate) {//15% impressive
+                rolledTier = TierQuality.Impressive;
+                innateTraitCount = 2;
+            } else if (x <= NormalRate + ImpressiveRate + ExceptionalRate + LegendaryRate + MythicRate) { //1% chance normal
+                    rolledTier = TierQuality.Normal;
+                    innateTraitCount = 2;
+            }
+                    
+                        
+            if (DoNotDisplayAnyBabies) {
+                if(!NoVisibleBabyList[Object.keys(babyInheretedTraits).length]){
+                    NoVisibleBabyList[Object.keys(babyInheretedTraits).length] = 1;
+                } else {
+                    NoVisibleBabyList[Object.keys(babyInheretedTraits).length] += 1;
+                }
+                continue;
+            }               
+            var name = makeRandomBabyName();
+            Babies[name] = new Noble(name, rolledTier, babyInheretedTraits, null, null, null, 0);
+            Babies[name].Duplicates = 1;
+        }
+
+        initializeNurseryScreen();
+        removeSpinner();
+    }, 10); // 10ms is enough to let the browser render the spinner
+}
+
+function drawBabies() {
+    var holder = document.getElementById('babyNobleHolder');
+    if (Object.keys(Babies).length === 0) {
+        holder.innerHTML = '<h6 class="text-center my-auto" style="color: lightgreen">Select nobles to breed on the Nobles Tab!<br> (Simulate Button)</h1>'
+    } else {
+        holder.innerHTML = ""
+    }
+
+    TotalBabies = 0;
+    for (keys in Babies) {
+        TotalBabies += (Babies[keys].Duplicates ?? 1);
+    }
+
+    var printedAlready = {};
+    var fragment = document.createDocumentFragment();
+    while (Object.keys(printedAlready).length < Object.keys(Babies).length) {
+        var largestCount = 0;
+        var printThis = "null";
+        for (baby in Babies) {
+            if (printedAlready[baby] == undefined) {
+                if (Babies[baby].Duplicates > largestCount) {
+                    largestCount = Babies[baby].Duplicates;
+                    printThis = baby;
+                }
+            }
+        }
+        printBaby(printThis);
+        printedAlready[printThis] = true;
+    }
+
+    function printBaby(babyName) {
+        var length = Object.keys(Babies[babyName].InheretedTraits)?.length ?? 0;
+        if(length != selectedFilterBabyBy && selectedFilterBabyBy != -1 && !(length > 8 && length > selectedFilterBabyBy)) return; //Anything past 8 shows when 8 selected as well
+        var row = document.createElement('div');
+        row.classList = "row babyNobleRow my-auto";
+        var colLeft = document.createElement('div');
+        colLeft.classList = "col-10";
+        Babies[babyName].DrawNoble(colLeft, true);
+
+        var count = document.createElement('div');
+        count.classList = "";
+        count.innerText = "x" + (Babies[babyName].Duplicates) + "\n(" + ((Babies[babyName].Duplicates / TotalBabies) * 100).toFixed(2) + "%" + ")";
+        var countHolder = document.createElement('div');
+        countHolder.classList = "col babyCountHolder text-center";
+        countHolder.appendChild(count);
+        row.appendChild(colLeft);
+        row.appendChild(countHolder);
+        fragment.appendChild(row);
+    }
+    holder.appendChild(fragment);
+}
+
+function makeRandomBabyName() {
+    var name = names[Math.floor(Math.random() * names.length)] + nameSuffixes[Math.floor(Math.random() * nameSuffixes.length)];
+    if (Babies[name] == undefined) {
+        return name;
+    } else {
+        return makeRandomBabyName();
+    }
+}
+
+function flattenBabies() {
+    var babyArray = [];
+    for (key in Babies) {
+        babyArray.push(Babies[key]);
+    }
+
+    for (var i = 0; i < babyArray.length; i++) {
+        for (var j = babyArray.length - 1; j > i; j--) {
+            if (isEqualBaby(babyArray[i], babyArray[j])) {
+                babyArray[i].Duplicates = babyArray[i].Duplicates + 1;
+                babyArray.splice(j, 1);
+            }
+        }
+    }
+    /*for(keys in BabyCount){
+        for(var i = babyArray.length - 1; i >= 0; i--){
+            if(key = babyArray[i].Name) continue;
+            if(isEqualBaby(babyArray[i], Babies[keys])){
+                BabyCount[keys] += 1;
+                babyArray.splice(index, 1);
+            }
+            if(BabyCount[babyArray[i].Name] != undefined) continue;
+        }
+    }
+    var clean = babyArray.filter((arr, index, self) =>
+    index === self.findIndex((t) => {
+        if(isEqualBaby(arr, t)){
+            if(BabyCount[t.Name] == undefined){
+                BabyCount[t.Name] = 1;
+            } else {
+                if(t.Name == arr.name) return true;
+                BabyCount[t.Name] += 1;
+            }
+            return true;
+        }
+        return false;
+    }))*/
+    Babies = {};
+    babyArray.forEach(noble => {
+        Babies[noble.Name] = noble;
+    })
+}
+NoVisibleBabyList = {};
+function summarizeBabies() {
+    if(SelectedXX == null || SelectedXY == null){
+        return;
+    }
+    var inhereted = {
+        "0 Inherited": 0,
+        "1 Inherited": 0,
+        "2 Inherited": 0,
+        "3 Inherited": 0,
+        "4 Inherited": 0,
+        "5 Inherited": 0,
+        "6 Inherited": 0,
+    };
+    if(DoNotDisplayAnyBabies){
+        inhereted = NoVisibleBabyList;
+        TotalBabies = 0;
+        Object.keys(NoVisibleBabyList).forEach(key => {
+            TotalBabies += NoVisibleBabyList[key];
+        })
+    } else {
+    for (var baby in Babies) {
+            var length = Object.keys(Babies[baby].InheretedTraits)?.length ?? 0;
+            var keyToSave = length + " Inherited";
+            if (inhereted[keyToSave] == undefined) {
+                inhereted[keyToSave] = Babies[baby].Duplicates;
+            } else {
+                inhereted[keyToSave] += Babies[baby].Duplicates;
+            }
+        }
+    }
+    
+    var matching = 0;
+    var totalTraits = ((Object.keys(SelectedXX.InheretedTraits).length + Object.keys(SelectedXX.InnateTraits).length) + (Object.keys(SelectedXY.InheretedTraits).length + Object.keys(SelectedXY.InnateTraits).length));
+    for (var key in SelectedXX.InheretedTraits) {
+        if (SelectedXY.InheretedTraits[key] != undefined) matching++;
+    }
+    for (var key in SelectedXX.InheretedTraits) {
+        if (SelectedXY.InnateTraits[key] != undefined) matching++;
+    }
+    for (var key in SelectedXX.InnateTraits) {
+        if (SelectedXY.InheretedTraits[key] != undefined) matching++;
+    }
+    for (var key in SelectedXX.InnateTraits) {
+        if (SelectedXY.InnateTraits[key] != undefined) matching++;
+    }
+    var summaryHolder = document.getElementById('babySummaryHolder');
+    summaryHolder.innerHTML = "Summary of " + TotalBabies + " babies<br>";
+    summaryHolder.innerHTML += SelectedXX.Name + "(" + Object.keys(SelectedXX.InheretedTraits).length + "/" + Object.keys(SelectedXX.InnateTraits).length + ")  " + SelectedXY.Name + "(" + Object.keys(SelectedXY.InheretedTraits).length + "/" + Object.keys(SelectedXY.InnateTraits).length + ")<br>";
+    summaryHolder.innerHTML += "Matching Traits: " + matching + "<br>";
+    var uniques = (totalTraits - matching);
+    summaryHolder.innerHTML += "Unique Traits: " + uniques + "<br>";
+    for (quants in inhereted) {
+        summaryHolder.innerHTML += quants + ": x(" + inhereted[quants] + ") (" + ((inhereted[quants]/TotalBabies)*100).toFixed(3) + "%)<Br>";
+    }
+}
+function deleteBabies() {
+    Babies = {};
+    BabyCount = {};
+    NoVisibleBabyList = {};
+    initializeNurseryScreen();
+}
+function isEqualBaby(Noble1, Noble2) {
+    if (Noble1.Tier != Noble2.Tier) {
+        return false;
+    }
+    for (key in Noble1.InheretedTraits) {
+        if (Noble2.InheretedTraits[key] == undefined) return false;
+    }
+    for (key in Noble1.InnateTraits) {
+        if (Noble2.InnateTraits[key] == undefined) return false;
+    }
+    for (key in Noble2.InheretedTraits) {
+        if (Noble1.InheretedTraits[key] == undefined) return false;
+    }
+    for (key in Noble2.InnateTraits) {
+        if (Noble1.InnateTraits[key] == undefined) return false;
+    }
+    return true;
+}
+function compareInheretedCount(Noble1, Noble2) {
+    if (Noble1.InheretedTraits.length < Noble2.InheretedTraits.length)
+        return -1;
+    if (Noble1.InheretedTraits.length > Noble2.InheretedTraits.length)
+        return 1;
+    return 0;
+}
+
+function showBabySummary(anchor){
+    $(anchor).text("2x Click To Copy");
+    positionPopupContainer('babySummaryHolder', anchor);
+    $('#babySummaryHolder').show();
+}
+
+function hideBabySummary(anchor){
+    var $anchor = $(anchor);
+    document.getElementById('babySummaryHolder').style.display = "none";
+    anchor.innerText = "Summary Stats";
+    $anchor.removeClass("active");
+}
+function copyBabySummary(){
+    // Get the text field
+    var copyText = document.getElementById("babySummaryHolder");
+
+    // Copy the text inside the text field
+    copyTextToClipboard(copyText.innerText);
+}
+
+
+$("#showBabySummaryButton").on("click", function () {
+    if (touchtime == 0) {
+        // set first click
+        touchtime = new Date().getTime();
+    } else {
+        // compare first click to this click and see if they occurred within double click threshold
+        if (((new Date().getTime()) - touchtime) < 800) {
+            copyBabySummary();
+            touchtime = 0;
+        } else {
+            // not a double click so set as a new first click
+            touchtime = new Date().getTime();
+        }
+    }
+});
+
+var RecordedBabyCouples = {
+    "Current Selected XX and XY": null,
+}
+var SelectedRecordBabyCouple = "Current Selected XX and XY";
+var recordBabyInitialized = false;
+function recordBaby(){
+    document.getElementById('babyStatsSelectQuality').value = "Legendary";
+    document.getElementById('InhetedLegendaryInput').value = 0;
+    document.getElementById('InhetedExceptionalInput').value = 0;
+    document.getElementById('InhetedImpressiveInput').value = 0;
+    document.getElementById('InhetedNormalInput').value = 0;
+
+    $('#recordBabyPopup').show();
+    var parent1 = document.getElementById('recordBabyParent1');
+    var parent2 = document.getElementById('recordBabyParent2');
+    parent1.innerHTML = "";
+    parent2.innerHTML = "";
+    if(RecordedBabyCouples[SelectedRecordBabyCouple] === null){
+        if(SelectedXX == undefined || SelectedXY == undefined){
+            alert('Select a XX and XY breeding noble on the Noble tab.');
+            hideRecordBaby();
+            window.location.href = "#nobles"
+        }
+        SelectedXX.copy().DrawNoble(parent1, true);
+        SelectedXY.copy().DrawNoble(parent2, true);
+    } else {
+        if(RecordedBabyCouples[SelectedRecordBabyCouple].XX == undefined ||
+            RecordedBabyCouples[SelectedRecordBabyCouple].XY == undefined){
+                alert("One of these parents no longer exists");
+                return;
+            }
+        var XX = Nobles[RecordedBabyCouples[SelectedRecordBabyCouple].XX];
+        var XY = Nobles[RecordedBabyCouples[SelectedRecordBabyCouple].XY];
+        XX.copy().DrawNoble(parent1, true);
+        XY.copy().DrawNoble(parent2, true);
+    }
+    var parentSelect = document.getElementById('recordBabyParentSelect');
+    parentSelect.innerHTML = "";
+    var parentSelectOptions = document.createDocumentFragment();
+    for(var key in RecordedBabyCouples){
+        var thisOption = document.createElement('option');
+        thisOption.innerHTML = key;
+        thisOption.value = key;
+        parentSelectOptions.appendChild(thisOption);
+    }
+    parentSelect.appendChild(parentSelectOptions);
+    parentSelect.value = SelectedRecordBabyCouple;
+    if(!recordBabyInitialized){
+        parentSelect.oninput = (e) => {
+            SelectedRecordBabyCouple = e.target.value;
+            var parent1 = document.getElementById('recordBabyParent1');
+            var parent2 = document.getElementById('recordBabyParent2');
+            parent1.innerHTML = "";
+            parent2.innerHTML = "";
+            if(RecordedBabyCouples[SelectedRecordBabyCouple] == null){
+                SelectedXX.copy().DrawNoble(parent1, true);
+                SelectedXY.copy().DrawNoble(parent2, true);
+            } else {
+                if(RecordedBabyCouples[SelectedRecordBabyCouple].XX == undefined ||
+                    RecordedBabyCouples[SelectedRecordBabyCouple].XY == undefined){
+                        alert("One of these parents no longer exists");
+                        return;
+                    }
+                var XX = Nobles[RecordedBabyCouples[SelectedRecordBabyCouple].XX];
+                var XY = Nobles[RecordedBabyCouples[SelectedRecordBabyCouple].XY];
+                XX.copy().DrawNoble(parent1, true);
+                XY.copy().DrawNoble(parent2, true);
+            }
+            updateRecordHistoryDatatable(recordHistoryDatatable, SelectedRecordBabyCouple);
+        }
+        recordBabyInitialized = true;
+    } 
+    $("#uploadDataCheckbox").prop('checked', currentUploadBabyConfig);
+    updateRecordHistoryDatatable(recordHistoryDatatable, SelectedRecordBabyCouple);
+}
+function hideRecordBaby(){
+    $('#recordBabyPopup').hide();
+}
+function submitBabyResult(){
+    var Quality = document.getElementById('babyStatsSelectQuality');
+    var Legendary = document.getElementById('InhetedLegendaryInput');
+    var Exceptional = document.getElementById('InhetedExceptionalInput');
+    var Impressive = document.getElementById('InhetedImpressiveInput');
+    var Normal = document.getElementById('InhetedNormalInput');
+    var SelectedCouple = document.getElementById('recordBabyParentSelect');
+    var AddedMythic = document.getElementById('AddedInhetedLegendaryInput');
+    var AddedLegendary = document.getElementById('AddedInhetedLegendaryInput');
+    var AddedExceptional = document.getElementById('AddedInhetedExceptionalInput');
+    var AddedImpressive = document.getElementById('AddedInhetedImpressiveInput');
+    var AddedNormal = document.getElementById('AddedInhetedNormalInput');
+
+    var XX;
+    var XY;
+    var saveTo = "";
+    if(RecordedBabyCouples[SelectedCouple.value] == null){
+            XX = SelectedXX;
+            XY = SelectedXY;
+            saveTo = SelectedXX.Name+"+"+SelectedXY.Name;
+    } else {
+        XX = Nobles[RecordedBabyCouples[SelectedCouple.value].XX];
+        XY = Nobles[RecordedBabyCouples[SelectedCouple.value].XY];
+        saveTo = SelectedCouple.value;
+    }
+    var thisResult = {
+        ParentTier: JSON.stringify({ XX: XX.Tier, XY: XY.Tier}),
+        XX: JSON.stringify(XX.GetTraitIdArray()),
+        XY: JSON.stringify(XY.GetTraitIdArray()),
+        Quality: Quality.value,
+        Legendary: Legendary.value,
+        Exceptional: Exceptional.value,
+        Impressive: Impressive.value,
+        Normal: Normal.value,
+        Added: JSON.stringify({
+            Mythic: AddedMythic.value,
+            Legendary: AddedLegendary.value,
+            Exceptional: AddedExceptional.value,
+            Impressive: AddedImpressive.value,
+            Normal: AddedNormal.value,
+        })
+    }
+    var slimResult = {
+        Quality: Quality.value,
+        Legendary: Legendary.value,
+        Exceptional: Exceptional.value,
+        Impressive: Impressive.value,
+        Normal: Normal.value 
+    }
+    //Save Locally
+    if(RecordedBabyCouples[saveTo] == undefined){
+        RecordedBabyCouples[saveTo] = {};
+        RecordedBabyCouples[saveTo].XX = SelectedXX.Name;
+        RecordedBabyCouples[saveTo].XY = SelectedXY.Name;
+        RecordedBabyCouples[saveTo].Babies = {};
+        var babies = RecordedBabyCouples[saveTo].Babies;
+        var length = Object.keys(babies).length;
+        babies[length+1] = slimResult;
+    } else {
+        var babies = RecordedBabyCouples[saveTo].Babies ?? {};
+        var length = Object.keys(babies).length;
+        babies[length+1] = slimResult;
+        RecordedBabyCouples[saveTo].Babies = babies;
+    }
+    //Upload
+    if($("#uploadDataCheckbox").prop('checked')){
+        var playerName = document.getElementById('playerNameInput').value;
+        var shardName = document.getElementById('loadShardInput').value;
+        thisResult['shard_code'] = shardName;
+        thisResult['player_name'] = playerName;
+        
+        $.ajax({
+            url : this.ApiUrl("recordBaby"),
+            type : "POST",
+            data : thisResult,
+            success : function(data) {
+                window.alert("Recorded!");
+                recordBaby();
+            },
+            error : function(data) {
+                console.log(data)
+                window.alert("Failed to record..");
+            }
+        }); 
+    } else {
+        recordBaby();
+    }
+    localStorage['RecordedBabyCouples'] = JSON.stringify(RecordedBabyCouples);
+}
+
+var currentUploadBabyConfig = true;
+function changeUploadBabyConfig(checkbox){
+    currentUploadBabyConfig = $(checkbox).prop('checked');
+    localStorage['currentUploadBabyConfig'] = currentUploadBabyConfig;
+}
+var recordHistoryDatatable;
+function populateRecordHistoryDatatable() {
+    if (!$.fn.dataTable.isDataTable("#recordBabyHistoryTable")) {
+        recordHistoryDatatable = $("#recordBabyHistoryTable").dataTable({
+        searching: false,
+        fixedColumns: true,
+        paging: false,
+        scrollCollapse: true,
+        scrollX: true,
+        scrollY: 300
+        });
+    } else {
+        recordHistoryDatatable.fnDraw();
+    }
+}
+function updateRecordHistoryDatatable(dataTable, parentIndex) {
+    dataTable.fnClearTable();
+    if (RecordedBabyCouples[parentIndex] == null) return;
+    var babies = RecordedBabyCouples[parentIndex].Babies;
+    for (var i = Object.keys(babies).length; i >= 1; i--) {
+        var thisBaby = babies[i];
+
+        var row = document.createElement('tr');
+        var quality = document.createElement('td');
+        quality.appendChild(document.createTextNode(thisBaby.Quality));
+        row.appendChild(quality);
+        var leg = document.createElement('td');
+        leg.appendChild(document.createTextNode(thisBaby.Legendary));
+        row.appendChild(leg);
+        var ex = document.createElement('td');
+        ex.appendChild(document.createTextNode(thisBaby.Exceptional));
+        row.appendChild(ex);
+        var imp = document.createElement('td');
+        imp.appendChild(document.createTextNode(thisBaby.Impressive));
+        row.appendChild(imp);
+        var nor = document.createElement('td');
+        nor.appendChild(document.createTextNode(thisBaby.Normal));
+        row.appendChild(nor);
+        dataTable.fnAddData(row);
+    }
+}
+function createBabyResultHeader(headId, colOneLabel, colTwolabel, colThreeLabel, colFourLabel, ColFiveLabel) {
+    var tableHead = document.getElementById(headId)
+    var headRow = document.createElement('tr');
+    var quant = document.createElement('td');
+    quant.appendChild(document.createTextNode(colOneLabel));
+    var totalBonus = document.createElement('td');
+    totalBonus.appendChild(document.createTextNode(colTwolabel));
+    var thirdCol = document.createElement('td');
+    thirdCol.appendChild(document.createTextNode(colThreeLabel));
+    var fourthCol = document.createElement('td');
+    fourthCol.appendChild(document.createTextNode(colFourLabel));
+    var fifthCol = document.createElement('td');
+    fifthCol.appendChild(document.createTextNode(ColFiveLabel));
+    tableHead.innerHTML = "";
+    tableHead.appendChild(headRow);
+    headRow.appendChild(quant);
+    headRow.appendChild(totalBonus);
+    headRow.appendChild(thirdCol);
+    headRow.appendChild(fourthCol);
+    headRow.appendChild(fifthCol);
+}

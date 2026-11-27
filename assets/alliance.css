@@ -1,0 +1,11 @@
+#allianceSheet {
+    background-color: rgb(255, 245, 245) ;
+    overflow-x: clip;
+}
+
+.bubble_tooltip {
+    padding: 4px;
+    border: 1px solid black;
+    border-radius: 4px;
+    line-height: 14px;
+}

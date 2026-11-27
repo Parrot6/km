@@ -1,0 +1,90 @@
+.babyCountHolder {
+    padding: 8px 8px 0px 8px;
+    box-shadow : 1px 2px 0px 3px rgb(0, 0, 0);
+    background-color: var(--ActionBackground);
+    margin: 8px 0px 10px 0px !important;
+    border-radius: 16px;
+    color: black;
+    font-weight: 500;
+    overflow: hidden;
+    text-align: center;
+    vertical-align: middle;
+    line-height: 1rem;
+    font-size: 1rem;
+}
+#makeBabyInput {
+    z-index: 0;
+    margin-left: -15px !important;
+    text-align: center;
+    border-radius: 0 16px 16px 0px;
+    border: 2px solid #1e73be;
+    padding-right: 2px;
+    height: 30px;
+}
+
+#babyParentHolder {
+    border-bottom: 2px solid greenyellow;
+    border-radius: 0 0 32px 32px;
+    margin-left: 0px !important;
+    margin-right: 0px !important;
+    overflow-y: hidden;
+}
+#babyNobleHolder {
+    border-top: 2px solid greenyellow;
+    border-bottom: 2px solid greenyellow;
+    border-radius: 32px 32px 32px 32px;
+    margin-top: 4px;
+    margin-left: 0px !important;
+    margin-right: 0px !important;
+    min-height: 100px;
+    overflow: auto;
+}
+#babySummaryHolder > h6, #babyNobleHolder > h6 {
+    border-top: 4px solid rgb(0, 0, 0);
+    border-radius: 32px 32px 32px 32px;
+    margin-top: 0px;
+    min-height: 100px;
+}
+#babySummaryHolder {
+    position: absolute;
+    left: 0 !important;
+    border-top: 3px solid greenyellow;
+    border-bottom: 2px solid rgb(0, 0, 0);
+    color: white;
+    border-radius: 32px 32px 32px 32px;
+    margin-top: 4px;
+    margin-left: 0px !important;
+    margin-right: 0px !important;
+    min-height: 100px;
+    background-color: var(--NobleBackground);
+    text-align: center;
+    font-weight: 600;
+    z-index: 15;
+}
+#makeBabyButton {
+    z-index: 2;
+}
+#nurserySheet{
+    background: linear-gradient(to right, var(--NobleBackground) 0%,greenyellow 40%, greenyellow 50%, greenyellow 60%, var(--NobleBackground) 100%);
+}
+#nurseryButtons, #babyNobleHolder, #babyParentHolder {
+    background-color: var(--NobleBackground);
+
+}
+#SelectedXXPreview {
+    margin-bottom: -10px !important;
+}
+#showBabySummaryButton {
+    text-align: center;
+    vertical-align: middle;
+    font-size: 20;
+    margin-left: 4px;
+    margin-right: 4px;
+    min-width: 150px;
+    border: 1px solid lightblue;
+    border-radius: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    padding-left: 6px;
+    padding-right: 6px;
+}

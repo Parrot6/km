@@ -1,0 +1,259 @@
+var TabRouter = Backbone.Router.extend({
+    routes: {//List of URL routes with the corresponding function name which will get called when user will visit a page having URL containing this route
+        "icons": "icons",    // localhost:8080/#list
+        "": "icons",
+        "list": "list",  // localhost:8080/#search/saurav
+        "nobles": "nobles",
+        "nobles/:compareID": "nobles",  // localhost:8080/#search/kiwis/p7
+        "uploadScreenshot": "uploadScreenshot",
+        "saveload": "saveload",
+        "profile/:userId": "profile", // localhost:8080/#profile/92
+        "trading": "trading",
+        "alliance": "alliance",
+        "tools": "tools",
+        "nursery": "nursery",
+        "army": "army",
+        "base": "base",
+        "map": "map",
+        "tools/:tool": "tools",
+        "noblesOnline": "noblesOnline",
+        "uploadProfile": "uploadProfile",
+        "shardStats": "shardStats",
+        "contactMe": "contactMe",
+        "advancedSettings": "advancedSettings",
+        "resourcePlanner": "resourcePlanner"
+    },
+    icons: function () {
+        resetButtons();
+        document.getElementById('icons').classList.add("active");
+        document.getElementById('iconsSheet').style.display = "block";
+        document.getElementById('iconsSheet').classList.add("active");
+    },
+    list: function () {
+        resetButtons();
+        document.getElementById('list').classList.add("active");
+        document.getElementById('listSheet').style.display = "block";
+        document.getElementById('listSheet').classList.add("active");
+    },
+    nobles: function (compareID) {
+        resetButtons();
+        initializeNoblesScreen();
+        document.getElementById('nobles').classList.add("active");
+        document.getElementById('noblesSheet').style.display = "block";
+        document.getElementById('noblesSheet').classList.add("active");
+        if(compareID){
+            loadNobleToCompare(compareID);
+        } else {
+        }
+    },
+    uploadScreenshot: function () {
+        resetButtons();
+        initializeUploadScreenshot();
+        document.getElementById('uploadScreenshot').classList.add("active");
+        document.getElementById('uploadScreenshotSheet').style.display = "block";
+        document.getElementById('uploadScreenshotSheet').classList.add("active");
+    },
+    uploadProfile: function () {
+        resetButtons();
+        initializeUploadProfile();
+        document.getElementById('uploadProfile').classList.add("active");
+        document.getElementById('uploadProfileSheet').style.display = "block";
+        document.getElementById('uploadProfileSheet').classList.add("active");
+    },
+    shardStats: function () {
+        resetButtons();
+        initializeShardStatsScreen();
+        document.getElementById('shardStats').classList.add("active");
+        document.getElementById('shardStatsSheet').style.display = "block";
+        document.getElementById('shardStatsSheet').classList.add("active");
+    },
+    trading: function () {
+        resetButtons();
+        initializeTradingScreen();
+        document.getElementById('trading').classList.add("active");
+        document.getElementById('tradingSheet').style.display = "block";
+        document.getElementById('tradingSheet').classList.add("active");
+    },
+    alliance: function () {
+        resetButtons();
+        initializeAllianceScreen();
+        document.getElementById('alliance').classList.add("active");
+        document.getElementById('allianceSheet').style.display = "block";
+        document.getElementById('allianceSheet').classList.add("active");
+    },
+    base: function () {
+        resetButtons();
+        initializeBaseScreen();
+
+        document.getElementById('base').classList.add("active");
+        document.getElementById('baseSheet').style.display = "block";
+        document.getElementById('baseSheet').classList.add("active");
+    },
+    army: function () {
+        resetButtons();
+        initializeArmyScreen();
+
+        document.getElementById('army').classList.add("active");
+        document.getElementById('armySheet').style.display = "block";
+        document.getElementById('armySheet').classList.add("active");
+    },
+    map: function () {
+        resetButtons();
+        initializeMapScreen();
+        document.getElementById('map').classList.add("active");
+        document.getElementById('mapSheet').style.display = "block";
+        document.getElementById('mapSheet').classList.add("active");
+    },
+    tools: function (tool) {
+        resetButtons();
+        initializeToolsScreen();
+
+        document.getElementById('tools').classList.add("active");
+        document.getElementById('toolsSheet').style.display = "block";
+        document.getElementById('toolsSheet').classList.add("active");
+        try{
+            if(tool != null) showTool(tool);
+        } catch (Exception){
+            document.location.href = BaseUrl('#tools')
+        }
+    },
+    nursery: function(){
+        resetButtons();
+        initializeNurseryScreen();
+        
+        document.getElementById('nursery').classList.add("active");
+        document.getElementById('nurserySheet').style.display = "block";
+        document.getElementById('nurserySheet').classList.add("active");
+    },
+    noblesOnline: function(){
+        resetButtons();
+        initializeNoblesOnlineScreen();
+
+        document.getElementById('noblesOnline').classList.add("active");
+        document.getElementById('noblesOnlineSheet').style.display = "block";
+        document.getElementById('noblesOnlineSheet').classList.add("active");
+
+    },
+    advancedSettings: function(){
+        resetButtons();
+        initializeNoblesOnlineScreen();
+        document.getElementById('advancedSettings').classList.add("active");
+        document.getElementById('advancedSettingsSheet').style.display = "block";
+        document.getElementById('advancedSettingsSheet').classList.add("active");
+    },
+    resourcePlanner: function(){
+        resetButtons();
+        initializeResourcePlannerScreen();
+        document.getElementById('resourcePlanner').classList.add("active");
+        document.getElementById('resourcePlannerSheet').style.display = "block";
+        document.getElementById('resourcePlannerSheet').classList.add("active");
+    },
+    contactMe: function(){
+        resetButtons();
+        initializeContactMe();
+        
+        document.getElementById('other').classList.add("active");
+        document.getElementById('contactMeSheet').style.display = "block";
+        document.getElementById('contactMeSheet').classList.add("active");
+    }
+});
+var quickbarLinks = {"#icons":true, "#nobles":true, "#tools":true, "#contactMe": true};
+function resetButtons() {
+    toggleMenu(true);
+    $('#kmTopNav').show();
+    var items = document.getElementsByClassName("sheetNavigationButton");
+    Array.prototype.forEach.call(items, function (el) {
+        var thisLink = el.firstElementChild?.getAttribute('href');
+        if(quickbarLinks[thisLink]){
+            el.classList.add('quickbarVisible');
+        } else {
+            el.classList.remove('quickbarVisible');
+        }
+        el.classList.remove('active');
+    });
+    var sheets = document.getElementsByClassName("sheet");
+    Array.prototype.forEach.call(sheets, function (el) {
+        el.classList.remove('active');
+        el.style.display = "none";
+    });
+}
+
+jQuery(document).ready(function () {
+    // When the document is ready we instantiate the router
+    var userList = new TabRouter();
+    // And tell Backbone to start routing
+    Backbone.history.start();
+});
+
+async function userHardReload() {
+    console.log("attempting hard reload");
+    // caches.keys().then((keyList) => Promise.all(keyList.map((key) => caches.delete(key))))
+    // const url = new URL(window.location.href);
+    // url.searchParams.set('reloadTime', Date.now().toString());
+    // window.location.href = url.toString();
+    var url = window.location.href;
+    await fetch(url, {
+        headers: {
+            Pragma: 'no-cache',
+            Expires: '-1',
+            'Cache-Control': 'no-cache',
+        },
+    });
+    window.location.href = url;
+    // This is to ensure reload with url's having '#'
+    window.location.reload();
+}
+
+const menu = document.querySelector(".menu");
+const menuItems = document.querySelectorAll(".menuItem");
+const hamburger= document.querySelector(".hamburger");
+const closeIcon= document.querySelector(".closeIcon");
+const menuIcon = document.querySelector(".menuIcon");
+
+function toggleMenu(override = false) {
+    $('.quickbarOption').each((index, el) => {
+        if(quickbarLinks[el.getAttribute('data-href')]){
+            el.checked = true;
+        } else {
+            el.checked = false;
+        }
+    })
+  if (menu.classList.contains("showMenu") || override == true) {
+    menu.classList.remove("showMenu");
+    closeIcon.style.display = "none";
+    menuIcon.style.display = "block";
+  } else {
+    menu.classList.add("showMenu");
+    closeIcon.style.display = "block";
+    menuIcon.style.display = "none";
+  }
+}
+
+hamburger.addEventListener("click", toggleMenu);
+
+function toggleQuickbarItem(input){
+    var link = input.getAttribute('data-href');
+    if(input.checked){
+        if(quickbarLinks[link]){
+            //already there
+        } else {
+            quickbarLinks[link] = true;
+        }
+    } else {
+        delete quickbarLinks[link];
+    }
+    refreshQuickBar();
+    localStorage['quickbarLinks'] = JSON.stringify(quickbarLinks);
+}
+function refreshQuickBar(){
+    var items = document.getElementsByClassName("sheetNavigationButton");
+    Array.prototype.forEach.call(items, function (el) {
+        var thisLink = el.firstElementChild?.getAttribute('href');
+        if(quickbarLinks[thisLink]){
+            el.classList.add('quickbarVisible');
+        } else {
+            el.classList.remove('quickbarVisible');
+        }
+        el.classList.remove('active');
+    });
+}

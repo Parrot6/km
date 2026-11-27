@@ -1,0 +1,2049 @@
+<html data-bs-theme="light">
+<!--🦍 💎 🍌 Buy, Hodl 🍌 💎 🦍-->
+<!--Author: Parrot6
+    Discord: Parrot6#7225
+    Reddit: u/Killerparrot6
+-->
+
+<head>
+    <title>KM Companion</title>
+    <link rel="icon" type="image/x-icon" href="parrot.ico">
+    <link rel="stylesheet" href="assets/app.css">
+    <link rel="stylesheet" href="assets/tools.css">
+    <link rel="stylesheet" href="assets/nursery.css">
+    <link rel="stylesheet" href="assets/noblesOnline.css">
+    <link rel="stylesheet" href="assets/army.css">
+    <link rel="stylesheet" href="assets/contactMe.css">
+    <link rel="stylesheet" href="assets/alliance.css">
+    <link rel="stylesheet" href="assets/navigation.css">
+    <link rel="stylesheet" href="assets/imageDetection.css">
+    <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/ms-dropdown@4.0.3/dist/css/dd.min.css" />
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js"
+        integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg=="
+        crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/underscore@1.13.6/underscore-umd-min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet"
+        integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM"
+        crossorigin="anonymous"></script>
+    <script src="scripties/datatables.js"></script>
+    <script src="scripties/datatablesBootstrap.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
+    <link rel="stylesheet" href="assets/datatableTheme.css">
+</head>
+
+<body>
+    <ul class="menu">
+        <h6 class="hrAbove">Nobles</h6>
+        <li><a class="fullscreenMenuItem" href="#icons">
+                <img id="builderIcon" src="assets/Images/edit-info.png">
+                Noble Builder
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#icons" />
+            </a></li>
+        <li><a class="fullscreenMenuItem" href="#nobles">
+                <img id="groupIcon" src="assets/Images/group.png">
+                Saved Nobles
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#nobles" />
+            </a></li>
+        <li><a class="fullscreenMenuItem" href="#uploadScreenshot">
+                <img id="groupIcon" src="assets/Icons/uploadScreenshot.svg">
+                Create Nobles From Screenshot
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)"
+                    data-href="#uploadScreenshot" />
+            </a></li>
+        <li><a class="fullscreenMenuItem" href="#nursery">
+                <img id="sexIcon" src="assets/Images/sex.png" />
+                Nursery
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#nursery" />
+            </a></li>
+        <li><a class="fullscreenMenuItem" href="#noblesOnline">
+                <img id="armyIcon" src="assets/Icons/marketplace.png">
+                Noble Marketplace
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)"
+                    data-href="#noblesOnline" />
+            </a></li>
+        <li><a class="fullscreenMenuItem" href="#advancedSettings">
+                <img id="builderIcon" src="assets/Images/edit-info.png">
+                <img width="15" height="15" style="margin: -18px 0px 0px -20px;" src="assets/Images/settings2.png">
+                Advanced
+            </a></li>
+        <h6 class="hrAbove d-none">Shard (Under Development)</h6>
+        <li class="d-none"><a class="fullscreenMenuItem" href="#shardStats">
+                <img id="groupIcon" src="assets/Icons/globe.png">
+                View Player Stats
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)"
+                    data-href="#shardStats" />
+            </a></li>
+        <li class="d-none"><a class="fullscreenMenuItem" href="#uploadProfile">
+                <img id="groupIcon" src="assets/Icons/globe.png">
+                Update Profiles From Screenshot/Video
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)"
+                    data-href="#uploadProfile" />
+            </a></li>
+        <h6 class="hrAbove">Combat</h6>
+        <li><a class="fullscreenMenuItem" href="#base">
+                <img id="armyIcon" src="assets/Icons/icon_lg_traits_wallhpbuff_mRes.png">
+                Base Design (WIP)
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#base" />
+            </a></li>
+        <li><a class="fullscreenMenuItem" href="#army">
+                <img id="armyIcon" src="assets/Images/army2.png">
+                Your Armies
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#army" />
+            </a></li>
+        <li><a class="fullscreenMenuItem" href="#tools/armyGuides">Army Guides</a></li>
+        <h6 class="hrAbove">Materials</h6>
+        <li><a class="fullscreenMenuItem" href="#trading">
+                <img id="tradeIcon" src="assets/Images/trade.png">
+                Trading Calculator
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#trading" />
+            </a></li>
+        <li><a class="fullscreenMenuItem" href="#resourcePlanner">Resource Planner</a></li>
+        <li><a class="fullscreenMenuItem" href="#tools/buildingCosts">Building Cost Calculator</a></li>
+        <h6 class="hrAbove d-none">Alliance</h6>
+        <li class="d-none"><a class="fullscreenMenuItem" href="#alliance">
+                <img id="mapIcon" src="assets/Images/army.png">
+                Power Chart
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)"
+                    data-href="#alliance" />
+            </a></li>
+        <h6 class="hrAbove">Other</h6>
+        <li><a class="fullscreenMenuItem" href="#map">
+                <img id="mapIcon" src="assets/Images/mapIcon.png">
+                Interactive Map
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#map" />
+            </a></li>
+        <li><a class="fullscreenMenuItem" href="#tools/textDecoration">Colored Text Generator</a></li>
+        <li><a class="fullscreenMenuItem" href="#tools">
+                <img id="mapIcon" src="assets/Images/settings2.png">
+                Tools
+            </a></li>
+
+        <h6 class="hrAbove">Parrot6</h6>
+        <li><a class="fullscreenMenuItem" href="#contactMe">
+                <img id="mapIcon" src="parrot.ico">
+                Links / Contact Me
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)"
+                    data-href="#contactMe" />
+            </a></li>
+        <h6 style="font-size: 10;" class="mt-3">Use the Check Boxes to add those tabs to your navigation bar.</h6>
+    </ul>
+    <button class="hamburger">
+        <!-- material icons https://material.io/resources/icons/ -->
+        <i class="menuIcon material-icons">menu</i>
+        <i class="closeIcon material-icons" style="display: none;">close</i>
+    </button>
+    <div id="kmTopNav" class="container-fluid">
+        <div class="sheetNavigation row">
+            <div id="icons" class="sheetNavigationButton p-0 col mx-0 ms-1 me-1 text-center active"><a class="w-100"
+                    href="#icons"><img id="builderIcon" src="assets/Images/edit-info.png"></a>
+            </div>
+            <div id="list" class="sheetNavigationButton col mx-0 me-1 text-center d-none"><a href="#list">Traits
+                    Table</a></div>
+            <div id="nobles" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#nobles"><img
+                        id="groupIcon" src="assets/Images/group.png"></a></div>
+            <div id="uploadScreenshot" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a
+                    href="#uploadScreenshot"><img id="groupIcon" src="assets/Icons/uploadScreenshot.svg"></a></div>
+            <div id="shardStats" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#shardStats"><img
+                        id="groupIcon" src="assets/Icons/uploadScreenshot.svg"></a></div>
+            <div id="uploadProfile" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a
+                    href="#uploadProfile"><img id="groupIcon" src="assets/Icons/globe.png"></a></div>
+            <div id="noblesOnline" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a
+                    href="#noblesOnline"><img id="groupIcon" src="assets/Icons/marketplace.png"></a></div>
+            <div id="nursery" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#nursery"><img
+                        id="sexIcon" src="assets/Images/sex.png"></a>
+            </div>
+            <div id="base" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#base">
+                    <img id="armyIcon" src="assets/Icons/icon_lg_traits_wallhpbuff_mRes.png"></a>
+            </div>
+            <div id="army" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#army">
+                    <img id="armyIcon" src="assets/Images/army2.png"></a>
+            </div>
+            <div id="map" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#map">
+                    <img id="mapIcon" src="assets/Images/mapIcon.png"></a>
+            </div>
+            <div id="trading" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#trading"><img
+                        id="tradeIcon" src="assets/Images/trade.png"></a>
+            </div>
+            <div id="alliance" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#alliance"><img
+                        id="tradeIcon" src="assets/Images/army.png"></a>
+            </div>
+            <div id="resourcePlanner" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a
+                    href="#resourcePlanner"><img id="tradeIcon" src="assets/Images/settings2.png"></a>
+            </div>
+            <div id="nobles" class="sheetNavigationButton col-auto mx-0 me-1 no-gutters text-center d-none"
+                onclick="displayHelp(this)" onmouseenter="displayHelp(this)" onmouseleave="hideHelp(this)">Help</div>
+
+            <div class="col px-0 mx-0"></div>
+            <div id="tools" class="sheetNavigationButton col-auto px-2 mx-0 me-1 text-center"><a href="#tools"><img
+                        id="moreIcon" src="assets/Images/settings2.png"></a></div>
+            <div id="advancedSettings" class="sheetNavigationButton col-auto px-2 mx-0 me-1 text-center"><a
+                    href="#advancedSettings"><img id="builderIcon" src="assets/Images/edit-info.png">
+                    <img width="15" height="15" style="margin: -18px 0px 0px -20px;" src="assets/Images/settings2.png">
+                    Advanced</a></div>
+            <div id="other" class="sheetNavigationButton p-0 col-auto mx-0 me-1 text-center px-1"><a
+                    style="text-decoration: none;" href="#contactMe"><img id="parrotIcon" src="parrot.ico"></a>
+            </div>
+        </div>
+    </div>
+    <div class="sheet container-fluid" id="baseSheet">
+        <!-- Popup for building edit -->
+        <div id="buildingPopup"
+            style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#333; color:white; padding:20px; border:2px solid #fff; z-index:1000; min-width:450px; box-shadow:0 0 20px rgba(0,0,0,0.8);">
+            <h3 id="popupTitle">Edit Building</h3>
+
+            <div class="row armyCardBattalionHolder mb-2 px-1 px-sm-2">
+                <div class="col-auto px-0">
+                    <img class="unitTypePreview" data-id="" src="" style="width:64px; height:64px; display:none;">
+                </div>
+                <input class="col armyCardBattalionInput px-0 text-center t2" type="number" min="0" value=""
+                    placeholder="Count">
+                <select class="col-12 mx-auto armyCardBattalion mx-auto justify-content-center t2" id="popupUnits">
+                    <option class="t0" value="-">Empty</option>
+                    <!-- Populated dynamically -->
+                </select>
+            </div>
+
+            <div style="margin:10px 0;">
+                <label>Level: <input type="number" id="popupLevel" min="1" max="50" value="1"></label>
+            </div>
+
+            <div style="margin:10px 0;">
+                <button id="popupRotateBtn">Rotate Door (state: <span id="popupState">0</span>)</button>
+            </div>
+
+            <div style="margin-top:10px;">
+                Garrison Capacity: <strong id="popupGarrison">0</strong>
+            </div>
+            <div id="popupGarrisonWarning" style="margin-top:8px; color:#ffd966; display:none;">Towers without doors cannot hold troops</div>
+
+            <div style="margin-top:12px; display:flex; gap:12px; align-items:flex-end; vertical-align: bottom;">
+                <div style="flex:1;">
+                    <div style="font-weight:600; margin-bottom:6px;">Move Building</div>
+                    <div style="display:inline-grid; grid-template-columns: 40px 40px 40px; gap:6px;">
+                        <div></div>
+                        <button id="moveUpBtn" class="btn btn-sm btn-outline-light">Up</button>
+                        <div></div>
+                        <button id="moveLeftBtn" class="btn btn-sm btn-outline-light">Left</button>
+                        <input id="moveStep" type="number" min="1" value="1" style="width:40px; text-align:center;" />
+                        <button id="moveRightBtn" class="btn btn-sm btn-outline-light">Right</button>
+                        <div></div>
+                        <button id="moveDownBtn" class="btn btn-sm btn-outline-light">Down</button>
+                        <div></div>
+                    </div>
+                </div>
+                <div style="text-align:right; min-width:120px;">
+                    <button id="popupDelete" class="btn btn-outline-danger">Delete</button>
+                    <button id="popupClose">Close</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Overlay -->
+        <div id="popupOverlay"
+            style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.1); z-index:999; cursor:all-scroll">
+        </div>
+
+        <!-- Canvas container -->
+        <div id="canvasContainer" style="overflow: auto; max-height: 80vh; border: 2px solid #444; background: #000;">
+            <canvas id="baseCanvas"></canvas>
+        </div>
+
+        <!-- Toolbar -->
+        <div id="toolbar"
+            style="margin: 16px 0; padding: 12px; background: #222; color: white; gap: 12px; flex-wrap: wrap; align-items: center; border-radius: 8px;">
+            <div class="row">
+                <!-- Left: Pointer + Building dropdown -->
+                <div class="col-auto" style="min-width: 220px;">
+                    <label for="buildingTypeSelect">Add Building:</label>
+                    <select id="buildingTypeSelect">
+                        <option value="">No Building Selected</option>
+                    </select>
+                </div>
+                <!-- Middle: Modes + Zoom -->
+                <div class="col btn-group">
+                    <span class="align-self-center">
+                        <!-- Modes removed; use building popup to delete or rotate -->
+                        Mode: <strong id="selectedTypeDisplay">Select</strong>
+                    </span>
+                </div>
+            </div>
+            <div class="row mt-3">
+
+                <div class="col-auto btn-group">
+                    <button id="zoomOut" class="btn btn-outline-light ms-1"><i class="bi bi-dash-lg"></i></button>
+                    <span class="btn btn-outline-secondary" style="color: white">Zoom: <strong
+                            id="zoomLevel">100%</strong></span>
+                    <button id="zoomIn" class="btn btn-outline-light me-1"><i class="bi bi-plus-lg"></i></button>
+                    <button id="resetZoom" class="ms-2 btn btn-outline-light"><i
+                            class="bi bi-arrow-counterclockwise"></i>
+                        Reset</button>
+
+                </div>
+                <div class="col text-center">
+                    <button id="adjustAllBtn" class="btn btn-outline-light" style="margin-left:12px;">Adjust all
+                        buildings</button>
+                </div>
+                <!-- Right: Save/Load/Clear + status -->
+                <div class="col-auto btn-group ms-auto align-items-center">
+                    <button id="saveBase" class="btn btn-outline-success"><i class="bi bi-floppy"></i> Save</button>
+                    <button id="loadBase" class="btn btn-outline-info mx-2"><i class="bi bi-download"></i> Load</button>
+                    <button id="clearBase" class="btn btn-outline-danger me-2"><i class="bi bi-trash3"></i>
+                        Clear</button>
+                    <button id="shareBaseBtn" class="btn btn-outline-primary mx-2" onclick="showShareBaseDiscord()"><i
+                            class="bi bi-send"></i> Share</button>
+                    <button id="savedBasesBtn" class="btn btn-outline-secondary" style="color: white"
+                        title="Manage saved bases" style="margin-left:8px; margin-right:8px;"><i
+                            class="bi bi-gear"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Saved bases popup -->
+    <div id="savedBasesPopup"
+        style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#222; color:white; padding:16px; border:2px solid #fff; z-index:1200; min-width:360px; max-height:70vh; overflow:auto; box-shadow:0 0 20px rgba(0,0,0,0.8);">
+        <h3>Saved Bases</h3>
+        <div id="savedBasesList" style="margin-top:8px;"></div>
+        <div style="margin-top:12px; text-align:right;">
+            <button id="savedBasesClose" class="btn btn-outline-light">Close</button>
+        </div>
+    </div>
+    <div id="savedBasesOverlay"
+        style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:1199;"></div>
+    <!-- Adjust All popup -->
+    <div id="adjustAllPopup"
+        style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#222; color:white; padding:16px; border:2px solid #fff; z-index:1201; min-width:320px; max-height:70vh; overflow:auto; box-shadow:0 0 20px rgba(0,0,0,0.8);">
+        <h3>Adjust All Buildings</h3>
+        <div style="margin-top:8px; display:flex; gap:12px; align-items:flex-start;">
+            <div style="flex:1;">
+                <div style="font-weight:600; margin-bottom:6px;">Shift All</div>
+                <div style="display:inline-grid; grid-template-columns: 40px 40px 40px; gap:6px; align-items:center;">
+                    <div></div>
+                    <button id="adjustUpBtn" class="btn btn-sm btn-outline-light">↑</button>
+                    <div></div>
+                    <button id="adjustLeftBtn" class="btn btn-sm btn-outline-light">←</button>
+                    <input id="adjustStep" type="number" min="1" value="1" style="width:40px; text-align:center;" />
+                    <button id="adjustRightBtn" class="btn btn-sm btn-outline-light">→</button>
+                    <div></div>
+                    <button id="adjustDownBtn" class="btn btn-sm btn-outline-light">↓</button>
+                    <div></div>
+                </div>
+            </div>
+            <div style="min-width:120px; text-align:right;">
+                <div style="font-weight:600; margin-bottom:6px;">Rotate Grid</div>
+                <button id="rotateAllBtn" class="btn btn-outline-light">Rotate 90° CW</button>
+            </div>
+        </div>
+        <div style="margin-top:12px; text-align:right;">
+            <button id="adjustAllClose" class="btn btn-outline-light">Close</button>
+        </div>
+    </div>
+    <div id="adjustAllOverlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:1200;">
+    </div>
+    </div>
+    <div class="sheet active container-fluid" id="iconsSheet">
+        <div id="statsPreviewBox" class="col-12 col-md-6 px-auto">
+
+        </div>
+        <div class="row">
+            <div class="col-12">
+                <div class="row ">
+                    <div class="col-6">
+                        Inhereted
+                    </div>
+                    <div class="col-6">
+                        Innate
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col boxes" onclick="selectContainer(this, 0)">
+                        <div class="row g-0" id="inheretedContainer">
+                            <!-- INHERETED TRAITS GO IN HERE -->
+                        </div>
+                    </div>
+                    <div class="col boxes active" id="defaultContainer" onclick="selectContainer(this, 1)">
+                        <div class="row g-0" id="innateContainer">
+                            <!-- INNATE TRAITS GO IN HERE -->
+                        </div>
+                    </div>
+                </div>
+                <div class="row mb-1">
+                    <div class="col-auto my-auto ps-1 pe-0">
+                        <select name="roleType" id="roleTypeSelector">
+                        </select>
+                        <select name="roleSubType" id="roleSubTypeSelector">
+                        </select>
+                    </div>
+                    <div class="col-auto my-auto ps-1 pe-1">
+                        <select name="nobleTier" id="nobleTierSelector">
+                        </select>
+                    </div>
+                    <div class="col-auto mr-2 mx-0 my-auto g-0">
+                        <input class="text-center" type="text" id="SaveNobleName" value="Android1"></input>
+                    </div>
+                    <div class="col" id="statsbutton" class="spacer" onclick="" onmouseenter="displayStats(this)"
+                        onmouseleave="hideStats(this)">STATS</div>
+                    <div class="col-auto g-0 mx-auto ps-1 pe-0">
+                        <button onclick="toggleTraitRanking(this)">Rank By Score</button>
+                    </div>
+                    <div class="col-auto g-0 mx-auto ps-1 pe-0">
+                        <button onclick="saveNoble()">Save Noble</button>
+                    </div>
+                    <div class="col-auto g-0 mx-auto ps-1 pe-1">
+                        <button onclick="initializeTraitScreen()" class="deleteBtn">Reset</button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 g-0">
+                <div class="nextBestContainer" class="row g-0" style="position: relative;">
+                    <!-- SKILL Ranking List GO IN HERE -->
+                    <div class="col g-0">
+                        <div class="row g-0" id="nextBestTraitHolder">
+
+                        </div>
+                    </div>
+                    <div class="verticalBestUpgradeLabel impressive col-auto">B<br>E<br>S<br>T<br></div>
+                    <div class="verticalBestUpgradeLabel col-auto"
+                        style="color: greenyellow !important; right: 8px !important; top: unset !important; bottom: 8px; left: unset !important;">
+                        B<br>E<br>S<br>T<br></div>
+                </div>
+            </div>
+            <div class="col-12 g-0">
+                <div class="row g-0 TraitPoolWithLabel" id="TraitPoolMythicalParent">
+                    <div class="col g-0">
+                        <div class="row g-0" id="TraitPoolMythical">
+                            <!-- AVAILABLE TRAITS GO IN HERE -->
+                        </div>
+                    </div>
+                    <div class="fixedHorizontalTraitPoolLabel mythical col-auto d-lg-block">MYTHICAL</div>
+                </div>
+
+                <div class="row g-0 TraitPoolWithLabel" id="TraitPoolLegendaryParent">
+                    <div class="col g-0">
+                        <div class="row g-0" id="TraitPoolLegendary">
+                            <!-- AVAILABLE TRAITS GO IN HERE -->
+                        </div>
+                    </div>
+                    <div class="verticalTraitPoolLabel legendary col-auto d-sm-block d-lg-none">
+                        L<br>E<br>G<br>E<br>N<br>D<br>A<br>R<br>Y<br></div>
+                    <div class="horizontalTraitPoolLabel legendary col-auto d-none d-lg-block">LEGENDARY</div>
+                </div>
+
+                <div class="row g-0 TraitPoolWithLabel" id="TraitPoolExceptionalParent">
+                    <div class="col g-0">
+                        <div class="row g-0" id="TraitPoolExceptional">
+                            <!-- AVAILABLE TRAITS GO IN HERE -->
+                        </div>
+                    </div>
+                    <div class="verticalTraitPoolLabel exceptional col-auto d-sm-block d-lg-none">
+                        E<br>X<br>C<br>E<br>P<br>T<br>I<br>O<br>N<br>A<br>L<br></div>
+                    <div class="horizontalTraitPoolLabel exceptional col-auto d-none d-lg-block">EXCPETIONAL</div>
+                </div>
+
+                <div class="row g-0 TraitPoolWithLabel" id="TraitPoolImpressiveParent">
+                    <div class="col g-0">
+                        <div class="row g-0" id="TraitPoolImpressive">
+                            <!-- AVAILABLE TRAITS GO IN HERE -->
+                        </div>
+                    </div>
+                    <div class="verticalTraitPoolLabel impressive col-auto d-sm-block d-lg-none">
+                        I<br>M<br>P<br>R<br>E<br>S<br>S<br>I<br>V<br>E<br></div>
+                    <div class="horizontalTraitPoolLabel impressive col-auto d-none d-lg-block">IMPRESSIVE</div>
+                </div>
+
+                <div class="row g-0 TraitPoolWithLabel" id="TraitPoolNormalParent">
+                    <div class="col g-0">
+                        <div class="row g-0" id="TraitPoolNormal">
+                            <!-- AVAILABLE TRAITS GO IN HERE -->
+                        </div>
+                    </div>
+                    <div class="verticalTraitPoolLabel normal col-auto d-sm-block d-lg-none">
+                        N<br>O<br>R<br>M<br>A<br>L<br></div>
+                    <div class="horizontalTraitPoolLabel normal col-auto d-none d-lg-block">NORMAL</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+    <div class="sheet container-fluid" id="advancedSettingsSheet">
+        <div id="filterEfficiencySettings">
+            <h4 class="mb-0">Trait Efficiency Settings</h4>
+            <div class="text-center pb-2" style="font-size: 10px">Note: These settings will affect noble score/ranking
+                and the noble builder trait pool.</br>e.g. 0.8 efficieny means 1% will be worth 0.8 point.</div>
+            <div id="efficiencyInputsContainer" class="row">
+                <!-- Inputs will be generated dynamically -->
+            </div>
+            <button id="resetEfficiencySettings" onclick="resetEfficiencySettings()">Reset to Defaults</button>
+        </div>
+    </div>
+    <div class="sheet container-fluid" id="noblesSheet">
+        <div class="row">
+            <div class="col-auto">
+                <img id="backIcon" src="assets/Icons/back.png" onclick="resetFilters();" style="height: 30px">
+                <select id="nobleFilterSelect" name="nobleFilterSelect"></select>
+                <select id="nobleSubFilterSelect"></select>
+                <select id="rankingResultsSelect"></select>
+                <button id="nobleFilterRankAll" onclick="StartCompareAllRankedMates()">Compare All Mates</button>
+            </div>
+        </div>
+
+        <div class="row">
+            <div id="NobleHolder" class="col">
+                <div class="row" style="height: 50%;">
+                    <h1>No Nobles Saved Yet!</h1>
+                </div>
+            </div>
+        </div>
+        <div id="createBestPartnerPopup">
+            <div id="closeCreateBestPartner" onclick="hideCreateBestPartner()">X</div>
+            <h1 class="mb-0">Optimize Best Partner</h1>
+            <div class="row mx-1">
+                <div class="col-12" id="bestPartnerTargetNoble">
+
+                </div>
+            </div>
+            <label for="createBestPartnerTraitNumber">Partner Trait Count:</label>
+            <input id="createBestPartnerTraitNumber" type="number" /><br>
+            <label for="createBestPartnerTraitNumber">Strategy:</label>
+            <select id="createBestPartnerTraitStrategy" class="mt-2">
+                <option value="MaxCount">Maximum IT</option>
+                <option value="AvgScore">Best Avg IT Score</option>
+            </select>
+            <select id="createBestPartnerTraitCatagory" class="mt-2">
+            </select>
+            <select id="createBestPartnerTraitSubCatagory" class="mt-2">
+            </select>
+            <button id="calculateBestMateButton">Calculate</button>
+            <h6 class="mt-1">Sorted by value</h6>
+            <div id="calculateBestMateResult" class="row mx-2 mt-2">
+            </div>
+        </div>
+    </div>
+    <div class="sheet container-fluid" id="armySheet">
+        <div class="row g-0 armyTopButtons">
+            <button class="col-auto" onclick="window.location.href='#tools/armyGuides'">Army Guides</button>
+            <button class="col-auto ms-1" onclick="showManageSavedConfig()">Manage Saved Configs</button>
+            <button class="col-auto p-0 px-1" onclick="showSaveDiscordWebhook()"
+                style="border-bottom-left-radius: 8px !important; border-bottom-right-radius: 8px !important;"><img
+                    style="height: 30px;" src="assets/Icons/discord.png" /></button>
+        </div>
+        <div class="row">
+            <div id="armyHolder" class="row mx-0 px-0 mt-1 justify-content-around">
+            </div>
+        </div>
+        <div id="saveArmyConfigPopup" class="col-6 px-auto">
+            <button class="closeSaveArmy" onclick="hideSaveConfig()">X</button>
+            <div id="saveArmyConfigPopupTitle">
+                <!---Title Here -->
+            </div>
+            <input id="saveArmyConfigPopupInput" type="text" class="row" />
+            <textarea id="saveArmyConfigPopupDesc" type="text" placeholder="Description/Notes" class="row"></textarea>
+            <button id="saveArmyConfigPopupSubmit" class="editBtn" onclick="saveConfig()">Save</button>
+        </div>
+        <div id="champPickerContainer" class="col-12 g-0">
+            <button class="closeLoadArmy" onclick="hideChampPicker()">X</button>
+            <div id="champPickerHolder" class="row g-0">
+
+            </div>
+        </div>
+    </div>
+    <div class="sheet container-fluid" id="nurserySheet">
+        <div id="nurseryButtons" class="row px-4 pt-1">
+            <button class="col-auto" id="makeBabyButton" onclick="makeBaby()">Make X Babies</button>
+            <input class="col-auto ms-1" id="makeBabyInput" placeholder="X" type="number" min="0" max="1000"></input>
+            <select class="col-auto ms-2" id="filterBabiesBy">
+
+            </select>
+            <button id="nobleRecordBaby" class="ms-2 col-auto" onclick="recordBaby()">Record Baby</button>
+            <select id="selectedParents" class="col-auto ms-2 d-none"></select>
+            <div class="col"></div>
+            <button class="col-auto ms-1 mt-1 mt-sm-0" id="showBabySummaryButton" onmouseenter="showBabySummary(this)"
+                onmouseleave="hideBabySummary(this)">Summary Stats</button>
+            <button class="col-auto deleteBtn mt-1 mt-sm-0 ms-1" id="deleteBabyButton" onclick="deleteBabies()">Delete
+                Babies</button>
+        </div>
+        <div id="babyParentHolder" class="row pb-2">
+            <div id="SelectedXXPreview" class="col-12 col-md-6">
+
+            </div>
+            <div id="SelectedXYPreview" class="col-12 col-md-6">
+
+            </div>
+        </div>
+        <div class="col-12">
+            <div id="babyNobleHolder" class="row gx-2">
+
+            </div>
+            <div class="row gx-2 w-100">
+
+            </div>
+        </div>
+        <div id="babySummaryHolder" class="col-12" style="display: none;">
+            <h6 class="text-center">Summary</h6>
+        </div>
+        <div id="recordBabyPopup">
+            <div id="recordBabyPopupHolder">
+                <label for="recordBabyParentSelect">Breeding Couple:</label>
+                <select id="recordBabyParentSelect" class="mt-2">
+                </select>
+                <button class="closeRecordBabyPopup" onclick="hideRecordBaby()">X</button>
+                <div id="recordBabyParent1" class="col-12">
+
+                </div>
+                <div id="recordBabyParent2" class="col-12">
+
+                </div>
+                <div id="babyStats">
+                    <h3>New Baby: </h3>
+                    <h6>(please record all consecutive births for better data, e.g. dont skip 0 IT babies)</h6>
+                    <div class="row">
+                        <div class="col-12">
+                            <select id="babyStatsSelectQuality">
+                                <option value="Normal" class="normal">Normal</option>
+                                <option value="Impressive" class="impressive">Impressive</option>
+                                <option value="Exceptional" class="exceptional">Exceptional</option>
+                                <option value="Legendary" class="legendary" selected>Legendary</option>
+                                <option value="Mythic" class="mythic">Mythic</option>
+                            </select><br />
+                            <label for="InhetedLegendaryInput" class="legendary">Inhereted Legendary Traits:</label>
+                            <input id="InhetedLegendaryInput" type="number" min="0" max="10" value="0" /><br />
+                            <label for="InhetedExceptionalInput" class="exceptional">Inhereted Exceptional
+                                Traits:</label>
+                            <input id="InhetedExceptionalInput" type="number" min="0" max="10" value="0" /><br />
+                            <label for="InhetedImpressiveInput" class="impressive">Inhereted Impressive Traits:</label>
+                            <input id="InhetedImpressiveInput" type="number" min="0" max="10" value="0" /><br />
+                            <label for="InhetedNormalInput" class="normal">Inhereted Normal Traits:</label>
+                            <input id="InhetedNormalInput" type="number" min="0" max="10" value="0" /><br />
+                        </div>
+                        <div class="col-12">
+                            <h4 class="underline">Underwear/Research</h4>
+                            <div class="col-auto mx-auto">
+                                <label for="AddedInhetedMythicInput" class="mythic">Added Mythic%:</label>
+                                <input id="AddedInhetedMythicInput" type="number" min="0" max="300" value="0" /><br />
+
+                            </div>
+                            <div class="col-auto mx-auto">
+                                <label for="AddedInhetedLegendaryInput" class="legendary">Added Legendary%:</label>
+                                <input id="AddedInhetedLegendaryInput" type="number" min="0" max="300"
+                                    value="0" /><br />
+                            </div>
+                            <div class="col-auto mx-auto">
+                                <label for="AddedInhetedExceptionalInput" class="exceptional">Added
+                                    Exceptional%:</label>
+                                <input id="AddedInhetedExceptionalInput" type="number" min="0" max="300"
+                                    value="0" /><br />
+                            </div>
+                            <div class="col-auto mx-auto">
+                                <label for="AddedInhetedImpressiveInput" class="impressive">Added Impresive%:</label>
+                                <input id="AddedInhetedImpressiveInput" type="number" min="0" max="300"
+                                    value="0" /><br />
+                            </div>
+                            <div class="col-auto mx-auto">
+                                <label for="AddedInhetedNormalInput" class="normal">Added Normal%:</label>
+                                <input id="AddedInhetedNormalInput" type="number" min="0" max="300" value="0" /><br />
+                            </div>
+                        </div>
+                    </div>
+                    <label for="uploadDataCheckbox">Upload Data:</label>
+                    <input id="uploadDataCheckbox" onchange="changeUploadBabyConfig(this)" type="checkbox" /><br />
+                    <button onclick="submitBabyResult()" class="editBtn mt-1 w-25">Submit</button>
+                </div>
+                <hr class="mt-5">
+                <h6>Baby History:</h6>
+                <div class="row g-0 text-center">
+                    <div class="col-12 g-0">
+                        <table id="recordBabyHistoryTable" class="table table-striped" style="width:100%">
+                            <thead id="recordBabyHistoryTableHead">
+                            </thead>
+                            <tbody id="recordBabyHistoryTableBody">
+
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="sheet container-fluid" id="tradingSheet">
+        <!-- Trade Info Modal: Always Exists -->
+        <div class="modal fade" id="tradeInfoModal" tabindex="-1" aria-labelledby="tradeInfoModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header tradeCardHolder">
+                        <h5 class="modal-title" id="tradeInfoModalLabel">Trade Info</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body tradeCardHolder">
+                        <div id="tradeInfoModalBody"></div>
+                        <div class="row mb-2 mt-3">
+                            <div class="col text-center modaltradeTableTab selected"
+                                onclick="selectModalTradeTableTab(0)">
+                                Trade Payout
+                            </div>
+                            <div class="col text-center modaltradeTableTab" onclick="selectModalTradeTableTab(1)">
+                                Trade Cost
+                            </div>
+                        </div>
+                        <div class="row mx-sm-0 mx-md-2 mt-0 modaltradeTableHolder selected">
+                            <table id="modaltradeTable" class="table table-striped" style="width:100%">
+                                <thead id="modaltradeTableHead"></thead>
+                                <tbody id="modaltradeTableBody"></tbody>
+                            </table>
+                        </div>
+                        <div class="row mx-sm-0 mx-md-2 mt-0 modaltradeTableHolder">
+                            <table id="modaltradeTableCost" class="table table-striped" style="width:100%">
+                                <thead id="modaltradeTableCostHead"></thead>
+                                <tbody id="modaltradeTableCostBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row g-0" id="tradingPostNoblePreview">
+
+        </div>
+
+        <div class="row hrAbove hrBelow mt-1">
+            <div class="col-12"><b>Update your selected merchant</b> <span class="info">(click [i] on a trade in-game,
+                    enter 'emerald'% and exp%
+                    on reward tab, enter cost% from cost tab)</span></div>
+            <div class="col-auto pe-1 position-relative flex-nowrap">
+                <label for="additionalPayout">Total Payout:</label>
+                <input type="number" oninput="updatePayout()" id="additionalPayout" min="0" />
+                <div id="TradePayoutBonusMultiplier" class="col-auto g-0 payoutTips">
+
+                </div>
+            </div>
+            <div class="col-auto pe-1 position-relative">
+                <label for="additionalPayout">Total Cost Efficiency:</label>
+                <input type="number" oninput="updatePayout()" id="additionalCostEfficiency" min="0" />
+                <div id="TradeEfficiencyBonusMultiplier" class="col-auto g-0 payoutTips">
+
+                </div>
+            </div>
+            <div class="col-auto pe-1 position-relative">
+                <label for="additionalTradingSpeed">Total Trading Speed:</label>
+                <input type="number" oninput="updatePayout()" id="additionalTradingSpeed" min="0" />
+                <div id="TradeSpeedBonusMultiplier" class="col-auto g-0 payoutTips">
+
+                </div>
+            </div>
+            <div class="col-auto pe-1 position-relative">
+                <label for="additionalXP">Added XP Bonus:</label>
+                <input type="number" oninput="updatePayout()" id="additionalXP" min="0" />
+                <div id="XPBonusMultiplier" class="col-auto g-0 payoutTips">
+
+                </div>
+            </div>
+        </div>
+        <div class="row g-0">
+            <button id="showAllMerchants" class="my-2">Change Selected Merchant</button>
+        </div>
+        <div class="row">
+            <div class="col-sm-0 col-lg"></div>
+            <div class="col text-center tradeTableTab selected" onclick="selectTradeTableTab(0)">
+                Trades [+]
+            </div>
+            <div class="col text-center tradeTableTab" onclick="selectTradeTableTab(1)">
+                Planned Trades [+-]
+            </div>
+            <div class="col text-center tradeTableTab" onclick="selectTradeTableTab(2)">
+                Event Payout
+            </div>
+            <div class="col text-center tradeTableTab" onclick="selectTradeTableTab(3)">
+                Resources
+            </div>
+            <div class="col-sm-0 col-lg"></div>
+        </div>
+        <div class="col-12">
+            <div class="row tradeTableHolder selected">
+                <div class="col-12">
+                    <div class="row" id="TradeFilterHolder">
+
+                    </div>
+                    <div class="row g-0" id="TradesHolder">
+
+                    </div>
+                </div>
+            </div>
+            <div class="row tradeTableHolder">
+                <table id="currentTradesTable" class="table table-striped" style="width:100%">
+                    <thead id="currentTradesHead">
+                    </thead>
+                    <tbody id="currentTradesBody">
+
+                    </tbody>
+                </table>
+                <div class="col-12">
+                    <div class="row">
+                        <div class="col-auto ms-auto" style="font-size: small;">
+                            *[Apply Trades] to update your Resources. This will subtract the total cost from your
+                            resources, and add the total payout.
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row tradeTableHolder">
+                <table id="eventsTable" class="table table-striped" style="width:100%">
+                    <thead id="eventHead">
+
+                    </thead>
+                    <tbody id="eventBody">
+
+                    </tbody>
+                </table>
+            </div>
+            <div class="row tradeTableHolder">
+                <table id="resourcesTable" class="table table-striped" style="width:100%">
+                    <thead id="resourcesHead">
+
+                    </thead>
+                    <tbody id="resourcesBody">
+
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="sheet container-fluid px-0" id="allianceSheet">
+        <div class="row g-0" id="allianceSheetContent">
+
+        </div>
+        <div class="row">
+            <div class="col-auto ms-auto">
+                <select id="multiModeSelect" onchange="updateMultiMode(this)">
+                    <option value="true">All Data Sets</option>
+                    <option value="false">One Data Set</option>
+                </select>
+            </div>
+            <div class="col-auto me-auto">
+                <select id="setsSelect" onchange="updateSelectedSet(this)">
+                </select>
+            </div>
+        </div>
+        <hr>
+        <div class="row px-2">
+            <div class="col-12">
+                <div class="row">
+                    <div class="col-auto mt-1 pe-0 ps-1">
+                        <input class="col" type="text" id="memberName" placeholder="name: parrot6"
+                            style="width: 110px;">
+                    </div>
+                    <div class="col-auto mt-1 pe-0 ps-1">
+                        <input type="number" id="memberKeep" placeholder="Keep: 25" style="width: 90px;">
+                    </div>
+                    <div class="col-auto mt-1 pe-0 ps-1">
+                        <input type="number" id="memberPower" placeholder="power: 70000000" style="width: 150px;">
+                    </div>
+                    <div class="col-auto mt-1 pe-0 ps-1">
+                        <select id="memberRole">
+                            <option value="Alliance Leader">Alliance Leader</option>
+                            <option value="Temple Keeper">Temple Keeper</option>
+                            <option value="Alliance Manager">Alliance Manager</option>
+                            <option value="Alliance Member" selected>Alliance Member</option>
+                        </select>
+                    </div>
+                    <div class="col-auto mt-1 pe-0 ps-1">
+                        <select id="timezonePicker" style="width: 120px;">
+
+                        </select>
+                    </div>
+                    <div class="col-auto mt-1 pe-0 ps-1">
+                        <button onclick="addMember()">Add/Update Member</button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-lg-6 mt-lg-2">
+                <div class="row">
+                    <div id="rosterList" class="col-12 px-4">
+
+                    </div>
+                </div>
+            </div>
+            <div class="col-auto col-lg-6 mt-lg-2">
+                <div class="row">
+                    <div class="col-auto">
+                        <button onclick="exportRoster()">Export This Roster</button>
+                    </div>
+                    <div class="col-auto">
+                        <label for="importRosterFile" class="col-auto">Update This Roster</label>
+                        <input type="file" id="importRosterFile">
+                    </div>
+                    <div class="col-auto">
+                        <button onclick="deleteRoster()" class="deleteBtn">Clear This Roster</button>
+                        <button onclick="deleteRoster(true)" class="deleteBtn">X</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row mt-5">
+
+        </div>
+        <hr>
+        <div class="row">
+            <div class="col-auto">
+                <label for="importNewRosterFile" class="col-auto">Import New Roster</label>
+                <input type="file" id="importNewRosterFile">
+            </div>
+        </div>
+    </div>
+    <div class="sheet container-fluid" id="listSheet">
+        <div class="row mx-5">
+            <table id="traitTable">
+                <thead>
+                    <tr>
+                        <th>Icon</th>
+                        <th>Name</th>
+                        <th>Catagory</th>
+                        <th>Normal</th>
+                        <th>Impressive</th>
+                        <th>Exceptional</th>
+                        <th>Legendary</th>
+                    </tr>
+                <tbody id="traitTableBody">
+
+                </tbody>
+                </thead>
+            </table>
+        </div>
+
+    </div>
+    <div class="sheet container-fluid" id="resourcePlannerSheet" style="color: white">
+        <h1 class="text-center">Choose a screenshot to update resources from it.</h1>
+        <h3 class="text-center">It will take some time! (10-25 seconds)</h3>
+        <div class="row">
+            <div class="col-auto ms-auto me-auto">
+                <img id="resourceImageSrc" alt="No Image" class="" />
+                <div class="caption">Select a screenshot to begin process: <input type="file" id="resourceFileInput"
+                        name="file" /></div>
+            </div>
+        </div>
+        <div class="inputoutput">
+            <canvas id="resourcePlannerCanvasOutput"></canvas>
+            <div class="caption">canvasOutput</div>
+        </div>
+        <div id="resultDisplay"></div>
+    </div>
+    <div class="sheet container-fluid" id="uploadScreenshotSheet" style="color: white">
+        <h2 class="text-center hrBelow">Choose a fullscreen traits screenshot to create a noble from it.</h2>
+        <div>
+            <div class="col">
+                <div class="row mx-1 hrBelow hrAbove gradientFromAbove text-center">
+                    <div class="col-12">
+                        <img id="imageSrc" alt="No Image" class="d-none" />
+                        <div class="caption">Select noble screenshot to begin process: <input type="file"
+                                id="fileInput2" name="file" accept="image/*" /></div>
+                    </div>
+                    <div id="additionalImageInputRow" class="col-12 ms-auto me-auto mt-1">
+                        <img id="imageSrc2" alt="No Image" class="d-none" />
+                        <div class="caption">Additional screenshot (16+ Inheret / Innate): <input type="file" id="fileInput3"
+                                accept="image/*" name="file" /></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col mb-1" id="screenshotNoblePartsHolder">
+                <div class="inputoutput d-none">
+                    <canvas id="canvasOutput"></canvas>
+                    <div class="caption">canvasOutput</div>
+                </div>
+                <div class="inputoutput d-none">
+                    <canvas id="canvasOutputMask"></canvas>
+                    <div class="caption">canvasOutput</div>
+                </div>
+                <div class="row">
+                    <div class="inputoutput col-auto mx-auto">
+                        <canvas id="canvasNameSectionResult" style="max-width: 100%; max-height: 100px;"></canvas>
+                        <div class="caption text-center d-none">Name Section</div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="inputoutput col mx-auto">
+                        <canvas id="canvasOutputResult" style="max-width: 100%;"></canvas>
+                        <div class="caption text-center d-none">Trait Breakdown</div>
+                    </div>
+                </div>
+                <div class="row" id="additionalImageResult">
+                    <div class="inputoutput col mx-auto">
+                        <canvas id="additionalCanvasOutputResult" style="max-width: 100%;"></canvas>
+                        <div class="caption text-center d-none">Additional Breakdown Image</div>
+                    </div>
+                </div>
+
+                <canvas id="testLoc" class="d-none" style="max-width: 100%; max-height: 100px;"></canvas>
+            </div>
+            <div class="col mx-auto hrAbove hrBelow gradientFromAbove pt-1">
+                <div class="row justify-content-center">
+                    <div class="col-auto mb-1">
+                        <div class="row text-center">
+                            <label class="col-auto pe-1 pt-1" for="nobleScreenshotName">Name:</label>
+                            <div class="col-auto px-0">
+                                <input id="nobleScreenshotName" class="text-center" type="text" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <div class="row">
+                            <label class="col-auto pe-1 pt-1" for="merchantCheckbox">Role:</label>
+                            <div class="col px-0">
+                                <select name="roleType" id="screenshotRoleTypeSelector">
+                                </select>
+                            </div>
+                            <label class="col-auto pe-1 pt-1" for="screenshotNobleTierSelector">Tier:</label>
+                            <div class="col px-0">
+                                <select id="screenshotNobleTierSelector">
+                                </select>
+                            </div>
+                            <label class="col-auto pe-1 pt-1" for="screenshotNobleGenderSelector">Gender:</label>
+                            <div class="col px-0">
+                                <select id="screenshotNobleGenderSelector">
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-11 text-center hrAbove hrBelow mx-auto gradientFromAbove py-1 mt-1">
+                        <button class="my-0 mb-1" onclick="createScreenshotNoble()">Create Noble</button>
+                        <button class="my-0 mb-1 col-auto editBtn" onclick="editScreenshotNoble()">Edit
+                            Noble</button>
+                        <button class="my-0 col-auto deleteBtn" onclick="clearView()">Clear</button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 hrAbove hrBelow my-1 gradientFromAbove">
+                <div class="d-none">
+                    <img id="mythframe" src="assets/Traits/mythicbot.png" />
+                    <img id="mythframe2" src="assets/Traits/mythicbot_alt1.png" />
+                    <img id="legframe" src="assets/Traits/legframe.png" />
+                    <img id="excframe" src="assets/Traits/excframe.png" />
+                    <img id="impframe" src="assets/Traits/impframe.png" />
+                    <img id="normalframe" src="assets/Traits/normalframe.png" />
+                </div>
+                <h3 class="text-center  mt-1">Traits to search:</h3>
+                <div class="row me-1 justify-content-center">
+                    <div class="col-auto my-0">
+                        <div class="row">
+                            <label class="col-auto pe-1" for="combatCheckbox">Combat:</label>
+                            <div class="col px-0 mt-2">
+                                <input id="combatCheckbox" class="text-center screenshotUploadClassCheckbox autoChecked"
+                                    checked disabled type="checkbox" oninput="updateAllIconPictures()" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-auto my-0">
+                        <div class="row">
+                            <label class="col-auto pe-1" for="merchantCheckbox">Merchant:</label>
+                            <div class="col px-0 mt-2">
+                                <input id="merchantCheckbox"
+                                    class="text-center screenshotUploadClassCheckbox autoChecked" disabled
+                                    type="checkbox" oninput="updateAllIconPictures()" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-auto my-0">
+                        <div class="row">
+                            <label class="col-auto pe-1" for="explorerCheckbox">Explorer:</label>
+                            <div class="col px-0 mt-2">
+                                <input id="explorerCheckbox"
+                                    class="text-center screenshotUploadClassCheckbox autoChecked" disabled
+                                    type="checkbox" oninput="updateAllIconPictures()" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-auto my-0">
+                        <div class="row">
+                            <label class="col-auto pe-1" for="collierCheckbox">Collier:</label>
+                            <div class="col px-0 mt-2">
+                                <input id="collierCheckbox"
+                                    class="text-center screenshotUploadClassCheckbox autoChecked" disabled
+                                    type="checkbox" oninput="updateAllIconPictures()" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-auto my-0">
+                        <div class="row">
+                            <label class="col-auto pe-1" for="interactionCheckbox">+Interaction:</label>
+                            <div class="col px-0 mt-2">
+                                <input id="interactionCheckbox" class="text-center screenshotUploadClassCheckbox"
+                                    type="checkbox" oninput="updateAllIconPictures()" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-auto my-0">
+                        <div class="row">
+                            <label class="col-auto pe-1" for="otherCheckbox">+Other:</label>
+                            <div class="col px-0 mt-2">
+                                <input id="otherCheckbox" class="text-center screenshotUploadClassCheckbox"
+                                    type="checkbox" oninput="updateAllIconPictures()" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-auto my-0">
+                        <div class="row">
+                            <label class="col-auto pe-1" for="specialCheckbox">+Special:</label>
+                            <div class="col px-0 mt-2">
+                                <input id="specialCheckbox" class="text-center screenshotUploadClassCheckbox"
+                                    type="checkbox" oninput="updateAllIconPictures()" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="d-block text-center mt-2" id="hiddenIconHolder">
+
+                </div>
+                <div class="row">
+                    <div class="col-auto me-auto ms-auto my-2">
+                        <div class="row">
+                            <label class="col-auto" for="thresholdInput">Match Threshold:</label>
+                            <div class="col px-0">
+                                <input readonly disabled id="thresholdInput" class="text-center" type="number" min="0.6"
+                                    max="0.95" value=".88" step=".01" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-12 text-center">
+                        <details>
+                            <summary>Search Log</summary>
+                            <div id="uploadScreenshotOutputLog" class="hrAbove hrBelow mx-5 mb-2"
+                                style="max-height: 200px; overflow-y: auto;">
+                                No Logs Yet..
+                            </div>
+                        </details>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="sheet container-fluid g-0" id="toolsSheet">
+        <div id="toolSheetOptions" class="row g-0">
+            <div class="col-12 text-center">
+                <h6 class="mb-0 mt-1">Settings</h6>
+            </div>
+            <div class="row toolsIconRow mt-2 g-0 text-center ">
+                <div class="col-12 ms-auto me-2">
+                    <button class="px-1" onclick="ShowHelpWidget()">Enable Tips<img
+                            style="height: 40px !important; padding-top: 2px;"
+                            src="assets/Images/parrot6help2.png" /></button>
+                    <button class="px-1 settingsGearHoverHolder" onclick="showSaveDiscordWebhook()"><img
+                            class="settingsGearHover" src="assets/Images/settings3.png" /><img
+                            style="height: 40px !important;" src="assets/Icons/discord.png" /></button>
+                    <button class="px-1" id="showUserDataButton" onclick="showUserDataPopup()"
+                        style="background: transparent;"><img style="height: 40px !important;"
+                            src="assets/Images/cloud-storage.png" /></button>
+                </div>
+                <div class="col-12 p-0 g-0 toolsUserInputs mt-1 mx-auto">
+                    <div class="row g-0">
+                        <div class="col-auto">
+                            <label for="playerNameInput">Name: </label>
+                        </div>
+                        <div class="col g-0 me-1">
+                            <input id="playerNameInput" type="text" oninput="saveState()" />
+                        </div>
+                    </div>
+                    <div class="row g-0">
+                        <div class="col-auto">
+                            <label for="loadShardInput">Shard: </label>
+                        </div>
+                        <div class="col g-0">
+                            <input id="loadShardInput" name="loadShardInput" type="text"
+                                oninput="saveState(); knownShardsSelect.value = this.value" placeholder="X" />
+                        </div>
+                        <div class="col ms-3">
+                            <label for="knownShardsSelect">Known: </label>
+                        </div>
+                        <div class="col-auto">
+                            <select id="knownShardsSelect" name="knownShardsSelect"
+                                oninput="loadShardInput.value = this.value; saveState();"></select>
+                        </div>
+                    </div>
+                    <div class="row g-0">
+                        <div class="col-auto">
+                            <label for="allianceCodeInput">Alliance Code: </label>
+                        </div>
+                        <div class="col g-0 me-1">
+                            <input id="allianceCodeInput" type="text" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 text-center mt-3">
+                <h6 class="mb-0">Version</h6>
+            </div>
+            <div class="col-12 mx-0 g-0 text-center mt-2"><button
+                    style="white-space: nowrap; font-size: 14px !important" class="toolOptionButton"
+                    onclick="userHardReload()"><span>v1.41 - Click To Clear Cache</span>
+                </button></div>
+            <div class="col-12 text-center">
+                <h6 class="mb-0 mt-3">Bugs / Suggestions / Help</h6>
+            </div>
+            <div class="col-12 mt-2">
+                <div class="row toolOptionButton">
+                    <div class="col-10">
+                        <a href="https://discord.gg/CwSt9vuzD9" class="row g-0" target="_blank">
+                            <button style="height: 40px !important; padding-top: 0px; "><img
+                                    src="assets/Icons/discord.png" style="height: 35px !important">
+                                Join On Discord!</button>
+                        </a>
+                    </div>
+                    <div class="col-2 g-0">
+                        <button style="height: 40px !important; padding-top: 4px;" onclick="showErrorLog();">
+                            Error Log</button>
+                    </div>
+                </div>
+                <div class="row" style="position: relative;" id="errorLogHolder">
+                    <textarea class="col-12" id="errorLog"></textarea>
+                    <button class="col-auto" id="errorLogShare" onclick="sendErrorLogToDiscord()">Share to
+                        discord</button>
+                </div>
+            </div>
+
+            <div class="col-12 text-center">
+                <h6 class="mb-0 mt-3">Donate / Shop Parrot6</h6>
+            </div>
+            <div class="col-12 mt-2">
+                <a href="https://venmo.com/u/Parrot6" class="row g-0" target="_blank">
+                    <button class="toolOptionButton" style="height: 40px !important; padding-top: 2px;"><img
+                            src="assets/Icons/coffee-cup.png" style="height: 30px !important; margin-right: 10px">
+                        Venmo @Parrot6<img src="assets/Icons/beer.png"
+                            style="height: 30px !important; margin-left: 10px;"></button></a>
+                <a href="#contactMe" class="row g-0 mt-1">
+                    <button class="toolOptionButton" style="height: 40px !important; padding-top: 2px;"><img
+                            src="parrot.ico" style="height: 30px !important; margin-right: 10px">
+                        Links / Contact Me<img src="parrot.ico"
+                            style="height: 30px !important; margin-left: 10px;"></button></a>
+            </div>
+            <div id="bigParrot" class="d-none"></div>
+            <div id="parrot6ad">
+                <div class="text-center w-100 mx-0 mb-0" style="position: relative;">
+                    <a id="parrot6adTitle" style="color: white;" target="_blank">Sale Of The Day</a>
+                    <img id="rollParrotAd" src="assets/Icons/dice.png" onclick="updateParrotAd()"
+                        style="height: 40px !important; position: absolute; height: 20px; right: 8px; top: 8px">
+                </div>
+                <img id="parrot6adImage" class="w-100">
+                <h6 class="text-center w-100 mx-0 mb-0">
+                    <a id="parrot6adCatagories" style="color: white" target="_blank"
+                        href="https://parrot6.com/shop/#product/58">Sale Of The Day</a>
+                </h6>
+            </div>
+        </div>
+        <div class="toolSheet row g-0" id="buildingCosts">
+            <button class="toolSheetClose" onclick="window.location='#tools'">X</button>
+            <h1 class="text-center mb-1 pb-1 toolTitleRow">Building Cost Calculator</h1>
+
+            <div class="col-12 text-center">
+                <div class="row">
+                    <div class="col-12" id="buildingCostsContainer">
+                            
+                    </div>
+                    <div class="col-12 mt-0 mb-3" id="totalbuildingCostsContainer">
+                            
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="toolSheet row g-0" id="armyGuides">
+            <button class="toolSheetClose" onclick="window.location='#tools'">X</button>
+            <h1 class="text-center mb-2 pb-1 toolTitleRow">Army Guides</h1>
+            <div id="armyGuidesCreateBrowseButtons" class="col-12 text-center">
+                <button id="browseArmyGuidesOption" class="col-auto armyGuideOptions"
+                    onclick="selectBrowseArmyGuide()">Browse Guides</button>
+                <button id="createArmyGuidesOption" class="col-auto armyGuideOptions"
+                    onclick="selectCreateArmyGuide()">Create Guides</button>
+            </div>
+            <div id="armyGuideSelectionButtonHolder" class="col-12">
+                <div class="row gx-4 mx-auto justify-content-center">
+                    <div class="col-auto">
+                        <label>Faction:</label>
+                        <select id="armyGuideFactionSelect"></select>
+                    </div>
+                    <div class="col-auto">
+                        <label>Type:</label>
+                        <select id="armyGuideTypeSelect"></select>
+                    </div>
+                    <div class="col-auto">
+                        <label>Level:</label>
+                        <select id="armyGuideLevelSelect"></select>
+                    </div>
+                    <div class="col-auto">
+                        <label>Attack Style:</label>
+                        <select id="armyGuideAttackStyleSelect"></select>
+                    </div>
+                    <div id="armyGuidesBrowseButtons" class="col-auto">
+                        <button class="editBtn" onclick="searchArmyGuides()">Search</button>
+                    </div>
+                </div>
+            </div>
+            <div id="armyGuidesPreview" class="col-12 mt-2 g-3 text-center">
+
+            </div>
+            <div id="browseArmyGuidesPreview" class="row gx-0">
+
+            </div>
+
+            <textarea id="armyGuidesDescription" style="height: 100px;" class="col-12 mt-1 text-left">
+                Instructions
+            </textarea>
+            <div id="armyGuidesButtons" class="col-12 mt-2 g-3 text-center">
+                <button class="col-auto editBtn" onclick="uploadArmyGuide()">Submit</button>
+                <button class="col-auto deleteBtn" onclick="resetArmyGuideSelects()">Reset</button>
+                <button class="col-auto deleteBtn" onclick="deleteArmyGuideArmy()">Clear Army</button>
+            </div>
+
+            <div id="saveBrowseArmyConfigPopup" class="col-6 px-auto">
+                <button class="closeSaveArmy" onclick="hideBrowseSaveConfig()">X</button>
+                <div id="saveBrowseArmyConfigPopupTitle">
+                    <!---Title Here -->
+                </div>
+                <input id="saveBrowseArmyConfigPopupInput" type="text" class="row" />
+                <textarea id="saveBrowseArmyConfigPopupDesc" type="text" placeholder="Description/Notes"
+                    class="row"></textarea>
+                <button id="saveBrowseArmyConfigPopupSubmit" class="editBtn" onclick="saveBrowseConfig()">Save</button>
+            </div>
+        </div>
+        <div class="toolSheet row g-0" id="textDecoration">
+            <div id="rainbowColoringToolBlock" class="col-12">
+                <h2 id="rainbowTitle" class="text-center col-auto mx-auto">Rainbow Text Generator</h2>
+                <div class="row mt-2 g-0">
+                    <div class="col-auto ms-auto">
+                        <label>Text To Color: </label>
+                        <input onchange="generateRainbowText()" oninput="generateRainbowText()" id="rainbowTextInput"
+                            placeholder="Some Text To Color" type="text" class="text-center"></input>
+                    </div>
+                    <div class="col-auto g-0 me-auto">
+                        <button class="deleteBtn"
+                            onclick="document.getElementById('rainbowTextInput').value = ''; generateRainbowText();">X</button>
+                    </div>
+                </div>
+                <div class="row mt-1">
+                    <div class="col"></div>
+                    <div class="col-auto">
+                        <button onclick="copyRainbowText(); ">Copy To Clipboard</button>
+                    </div>
+
+                    <div class="col"></div>
+                </div>
+                <div class="row mt-2">
+                    <div class="col-4"></div>
+                    <div class="col">
+                        <textarea id="rainbowTextOutput" class="text-center w-100"></textarea>
+                    </div>
+                    <div class="col-4"></div>
+                </div>
+                <hr class="w-50 mx-auto mt-2 mb-1" />
+                <h6 class="text-center">Color/Order:</h6>
+                <div class="row">
+                    <div class="col"></div>
+                    <div class="col-6">
+                        <div class="row text-center justify-content-around" id="colorList">
+
+                        </div>
+                    </div>
+                    <div class="col"></div>
+                </div>
+            </div>
+            <hr class="mt-4 mb-3 mx-auto" style="height: 3px; width: 95%;">
+            <div id="keywordColoringToolBlock" class="col-12">
+                <h2 class="text-center">Keyword Text Coloring</h2>
+                <div class="row mt-2 g-0">
+                    <div class="col-auto ms-auto">
+                        <label>Text To Color: </label>
+                        <input id="keywordColoringInput" oninput="generateKeywordColoredText()"
+                            onchange="generateKeywordColoredText()" placeholder="Some Text To Color" type="text"
+                            class="text-center"></input>
+                    </div>
+                    <div class="col-auto g-0 me-auto">
+                        <button class="deleteBtn"
+                            onclick="document.getElementById('keywordColoringInput').value = ''; generateKeywordColoredText();">X</button>
+                    </div>
+                </div>
+                <div class="row mt-1">
+                    <div class="col"></div>
+                    <div class="col-auto">
+                        <button>Copy To Clipboard</button>
+                    </div>
+                    <div class="col"></div>
+                </div>
+                <div class="row mt-2">
+                    <div class="col-4"></div>
+                    <div class="col">
+                        <textarea id="keywordColoringOutput" class="text-center w-100"></textarea>
+                    </div>
+                    <div class="col-4"></div>
+                </div>
+                <hr class="w-50 mx-auto mt-2 mb-1" />
+                <h6 class="text-center">Keywords will be colored as seen below (case insensitive):</h6>
+                <div class="row">
+                    <div class="col"></div>
+                    <div class="col-6">
+                        <div class="row text-center justify-content-around" id="keywordList">
+
+                        </div>
+                    </div>
+                    <div class="col"></div>
+                </div>
+                <div class="row mt-1 justify-content-center">
+                    <div class="col-8 col-sm-auto text-center">
+                        <input id="addKeywordKey" type="text" class="text-center" placeholder="Exceptional" />
+                        <input id="addKeywordColor" type="text" placeholder="blue" class="text-center mx-auto" />
+                        <button onclick="addKeyword()">Add Keyword</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>
+    </div>
+    <div class="sheet container-fluid g-0" id="mapSheet">
+        <button id="mapSheetClose" onclick="closeMapScreen()">X</button>
+        <svg id="miningMapSvg" version="1.1" xmlns="http://www.w3.org/2000/svg"
+            xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 5000 5256">
+            <defs>
+                <radialGradient id="RadialGradient0">
+                    <stop offset="50%" stop-color="rgba(255, 255, 255, 0.5)" />
+                    <stop offset="70%" stop-color="rgba(251, 255, 3, 1)" />
+                    <stop offset="90%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradient1">
+                    <stop offset="50%" stop-color="rgba(0, 0, 255, 0.5)" />
+                    <stop offset="70%" stop-color="rgba(0, 0, 255, 1)" />
+                    <stop offset="90%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradient2">
+                    <stop offset="50%" stop-color="rgba(0, 255, 0, 0.5)" />
+                    <stop offset="70%" stop-color="rgba(0, 255, 0, 1)" />
+                    <stop offset="90%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradient3">
+                    <stop offset="50%" stop-color="rgba(223, 153, 0, 0.5)" />
+                    <stop offset="70%" stop-color="rgba(223, 153, 0, 1)" />
+                    <stop offset="90%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradient4">
+                    <stop offset="50%" stop-color="rgba(254, 170, 234, 0.5)" />
+                    <stop offset="70%" stop-color="rgba(254, 170, 234, 1)" />
+                    <stop offset="90%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradient5">
+                    <stop offset="50%" stop-color="rgba(255, 0, 0, 0.5)" />
+                    <stop offset="70%" stop-color="rgba(255, 0, 0, 1)" />
+                    <stop offset="90%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradientLegend">
+                    <stop offset="50%" stop-color="transparent" />
+                    <stop offset="70%" stop-color="rgba(251, 255, 3, 0.6)" />
+                    <stop offset="90%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradientUndead">
+                    <stop offset="50%" stop-color="rgba(0, 0, 255, 0.5)" />
+                    <stop offset="90%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradientUndead1">
+                    <stop offset="35%" stop-color="rgba(0, 0, 255, 0.5)" />
+                    <stop offset="38%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradientUndead2">
+                    <stop offset="35%" stop-color="rgba(0, 0, 255, 0.6)" />
+                    <stop offset="39%" stop-color="transparent" />
+                    <stop offset="43%" stop-color="rgba(0, 0, 255, 0.6)" />
+                    <stop offset="47%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradientUndead3">
+                    <stop offset="35%" stop-color="rgba(0, 0, 255, 0.7)" />
+                    <stop offset="39%" stop-color="transparent" />
+                    <stop offset="43%" stop-color="rgba(0, 0, 255, 0.7)" />
+                    <stop offset="47%" stop-color="transparent" />
+                    <stop offset="51%" stop-color="rgba(0, 0, 255, 0.7)" />
+                    <stop offset="55%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradientUndead4">
+                    <stop offset="35%" stop-color="rgba(0, 0, 255, 0.8)" />
+                    <stop offset="39%" stop-color="transparent" />
+                    <stop offset="43%" stop-color="rgba(0, 0, 255, 0.8)" />
+                    <stop offset="47%" stop-color="transparent" />
+                    <stop offset="51%" stop-color="rgba(0, 0, 255, 0.8)" />
+                    <stop offset="55%" stop-color="transparent" />
+                    <stop offset="59%" stop-color="rgba(0, 0, 255, 0.8)" />
+                    <stop offset="63%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradientOrc1">
+                    <stop offset="35%" stop-color="rgba(255, 0, 0, 0.5)" />
+                    <stop offset="38%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradientOrc2">
+                    <stop offset="35%" stop-color="rgba(255, 0, 0, 0.6)" />
+                    <stop offset="39%" stop-color="transparent" />
+                    <stop offset="43%" stop-color="rgba(255, 0, 0, 0.6)" />
+                    <stop offset="47%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradientOrc3">
+                    <stop offset="35%" stop-color="rgba(255, 0, 0, 0.7)" />
+                    <stop offset="39%" stop-color="transparent" />
+                    <stop offset="43%" stop-color="rgba(255, 0, 0, 0.7)" />
+                    <stop offset="47%" stop-color="transparent" />
+                    <stop offset="51%" stop-color="rgba(255, 0, 0, 0.7)" />
+                    <stop offset="55%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradientOrc4">
+                    <stop offset="35%" stop-color="rgba(255, 0, 0, 0.8)" />
+                    <stop offset="39%" stop-color="transparent" />
+                    <stop offset="43%" stop-color="rgba(255, 0, 0, 0.8)" />
+                    <stop offset="47%" stop-color="transparent" />
+                    <stop offset="51%" stop-color="rgba(255, 0, 0, 0.8)" />
+                    <stop offset="55%" stop-color="transparent" />
+                    <stop offset="59%" stop-color="rgba(255, 0, 0, 0.8)" />
+                    <stop offset="63%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradientOrcUndead1">
+                    <stop offset="20%" stop-color="rgba(0, 0, 255, 0.5)" />
+                    <stop offset="35%" stop-color="rgba(255, 0, 0, 0.5)" />
+                    <stop offset="38%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradientOrcUndead2">
+                    <stop offset="20%" stop-color="rgba(0, 0, 255, 0.6)" />
+                    <stop offset="35%" stop-color="rgba(255, 0, 0, 0.6)" />
+                    <stop offset="39%" stop-color="transparent" />
+                    <stop offset="43%" stop-color="rgba(0, 0, 255, 0.6)" />
+                    <stop offset="47%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradientOrcUndead3">
+                    <stop offset="20%" stop-color="rgba(0, 0, 255, 0.7)" />
+                    <stop offset="35%" stop-color="rgba(255, 0, 0, 0.7)" />
+                    <stop offset="39%" stop-color="transparent" />
+                    <stop offset="43%" stop-color="rgba(0, 0, 255, 0.7)" />
+                    <stop offset="47%" stop-color="transparent" />
+                    <stop offset="51%" stop-color="rgba(255, 0, 0, 0.7)" />
+                    <stop offset="55%" stop-color="transparent" />
+                </radialGradient>
+                <radialGradient id="RadialGradientOrcUndead4">
+                    <stop offset="20%" stop-color="rgba(255, 0, 0, 0.8)" />
+                    <stop offset="39%" stop-color="transparent" />
+                    <stop offset="43%" stop-color="rgba(0, 0, 255, 0.8)" />
+                    <stop offset="47%" stop-color="transparent" />
+                    <stop offset="51%" stop-color="rgba(255, 0, 0, 0.8)" />
+                    <stop offset="55%" stop-color="transparent" />
+                    <stop offset="59%" stop-color="rgba(0, 0, 255, 0.8)" />
+                    <stop offset="63%" stop-color="transparent" />
+                </radialGradient>
+            </defs>
+            <image width="5000" height="5256" id="miningMapImage"></image>
+            <svg id="MapHome" x="1000" y="1000" xmlns="http://www.w3.org/2000/svg" width="100" height="100"
+                fill="currentColor" class="bi bi-house" viewBox="0 0 16 16" id="IconChangeColor">
+                <path fill-rule="evenodd"
+                    d="M2 13.5V7h1v6.5a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5V7h1v6.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 13.5zm11-11V6l-2-2V2.5a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5z"
+                    id="mainIconPathAttribute"></path>
+                <path fill-rule="evenodd"
+                    d="M7.293 1.5a1 1 0 0 1 1.414 0l6.647 6.646a.5.5 0 0 1-.708.708L8 2.207 1.354 8.854a.5.5 0 1 1-.708-.708L7.293 1.5z"
+                    id="mainIconPathAttribute" />
+            </svg>
+        </svg>
+        <div id="floatingMapLegend" class="">
+            <!-- BUTTONS IN HERE -->
+        </div>
+        <div id="floatingMapControls" class="col-auto">
+            <!-- BUTTONS IN HERE -->
+        </div>
+        <div id="floatingMapXpad" class="col-auto">
+            <!-- BUTTONS IN HERE -->
+        </div>
+        <div id="floatingMapTools" class="col-auto">
+            <!-- BUTTONS IN HERE -->
+        </div>
+        <div id="mapTools" class="row gx-0">
+            <div class="col-auto mt-auto">
+                <div class="col-12">
+                    <button class="div iconButton" id="enablePinsButton" onclick="enablePins()"><img id="markersIcon"
+                            src="assets/Images/markersIcon.png"></button>
+                </div>
+
+                <div class="col-12">
+                    <button class="div iconButton" id="selectStatesButton" onclick="selectStates()"><img id="statesIcon"
+                            src="assets/Images/statesIcon.png"></button>
+                </div>
+            </div>
+            <div class="col-auto">
+                <div class="col-12 selectStatesToolbox" style="display: none">
+                    <div class="row g-0 mx-auto my-1 justify-content-center">
+                        <div class="selectOption col-auto selected" onclick="selectStateColor(0)"
+                            style="background-color: white;">
+                            Select Areas in White
+                        </div>
+                        <div class="selectOption col-auto" onclick="selectStateColor(1)"
+                            style="background-color: blue;">
+                            Select Areas in Blue
+                        </div>
+                        <div class="selectOption col-auto" onclick="selectStateColor(2)"
+                            style="background-color: green;">
+                            Select Areas in Green
+                        </div>
+                        <div class="selectOption col-auto" onclick="selectStateColor(3)"
+                            style="background-color: orange;">
+                            Select Areas in Orange
+                        </div>
+                        <div class="selectOption col-auto" onclick="selectStateColor(4)"
+                            style="background-color: pink;">
+                            Select Areas in Pink
+                        </div>
+                        <div class="selectOption col-auto" onclick="selectStateColor(5)" style="background-color: red;">
+                            Select Areas in Red
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="row px-auto">
+                        <div class="col"></div>
+                        <button class="col-4 pinToolboxButton" id="printPinsButton" onclick="printPins()"
+                            style="display: none"> Print Pins </button>
+                        <button class="col-4 pinToolboxButton deleteBtn" id="undoButton" onclick="removeLastPin()"
+                            style="display: none"> Remove Last Marker </button>
+                        <button class="col-auto selectToolboxButton" id="printSelectionsButton" onclick="printStates()"
+                            style="display: none"> Print Selections </button>
+                        <button class="col-auto selectToolboxButton deleteBtn" onclick="resetStatesSelection()"
+                            style="display: none"> Delete Selections </button>
+                        <div class="col"></div>
+                    </div>
+                </div>
+                <div class="row pinToolbox" style="display: none">
+                    <div class="col-auto">
+                        <input class="w-100 mt-1" type="text" placeholder="Some Pin Title" id="pinTitle" />
+                    </div>
+                    <div class="pinOption col selected" onclick="selectPin(0)">
+                        <svg width="40px" height="40px">
+                            <circle cx="20" cy="20" r="20" style="fill: black; stroke: blue; stroke-width: 1px;">
+                            </circle>
+                        </svg>
+                    </div>
+                    <div class="pinOption col" onclick="selectPin(1)">
+                        <svg width="40px" height="40px">
+                            <circle cx="20" cy="20" r="15" stroke="red" fill="transparent" stroke-width="5" />
+                        </svg>
+                    </div>
+                    <div class="pinOption col" onclick="selectPin(2)">
+                        <svg width="40px" height="40px">
+                            <circle cx="20" cy="20" r="3" stroke="red" fill="transparent" stroke-width="5" />
+                        </svg>
+                    </div>
+                    <div class="pinOption col" onclick="selectPin(3)">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" fill="currentColor"
+                            class="bi bi-house" viewBox="0 0 16 16" id="IconChangeColor">
+                            <path fill-rule="evenodd"
+                                d="M2 13.5V7h1v6.5a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5V7h1v6.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 13.5zm11-11V6l-2-2V2.5a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5z"
+                                id="mainIconPathAttribute"></path>
+                            <path fill-rule="evenodd"
+                                d="M7.293 1.5a1 1 0 0 1 1.414 0l6.647 6.646a.5.5 0 0 1-.708.708L8 2.207 1.354 8.854a.5.5 0 1 1-.708-.708L7.293 1.5z"
+                                id="mainIconPathAttribute" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+    <div class="sheet container-fluid" id="noblesOnlineSheet">
+        <h1 style="color: white" class="text-center mb-0">NOBLE MARKETPLACE</h1>
+        <div class="col mx-2">
+            <div class="row mt-2 gradientFromAbove pb-2 hrAbove" id="marketplaceSelectedShardHolder">
+                <h3 id="currentShardDisplay" style="color: white" class="text-center mb-2">Shard</h3>
+                <button class="col-10 mx-auto" id="loadShardButton" style="z-index: 2" onclick="loadShard()">Load
+                    Nobles
+                    From
+                    Your Shard</button>
+            </div>
+            <h6 class="text-center">or</h6>
+            <div class="row mt-2 gradientFromBelow pb-2 hrBelow" id="marketplaceSelectedShardHolder">
+                <div class="col-12 text-center mb-2">
+                    <input type="text" class="text-center w-50" id="loadAllNoblesFromPlayerName"
+                        placeholder="Parrot6" />
+                </div>
+                <button class="col-10 mx-auto" id="loadShardButton" style="z-index: 2" onclick="loadAllPlayerNobles()">
+                    Load Nobles From Player
+                </button>
+            </div>
+            <div class="row mt-2 gradientFromAbove pb-2 hrAbove hrBelow" id="marketplaceSelectedShardHolder">
+                <h5 id="currentShardDisplay" style="color: white" class="text-center mb-2">Manage Your Nobles
+                </h5>
+                <button class="col-10 mx-auto mt-2" id="loadShardButton" style="z-index: 2"
+                    onclick="uploadAllPlayerNobles()">
+                    Upload All Your Nobles (skips imported nobles)
+                </button>
+                <button class="col-10 mx-auto mt-2 deleteBtn" id="loadShardButton" style="z-index: 2"
+                    onclick="deleteAllImportedNobles()">
+                    Delete All Imported Nobles (skips your created nobles)
+                </button>
+            </div>
+            <div class="row">
+                <div class="col-12" id="onlineNoblesHolder">
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+    <div class="sheet container-fluid" id="contactMeSheet">
+        <div class="row">
+            <div id="outerCardHolder" class="col-11 col-md-6 col-xl-4 mx-auto g-0">
+                <div class="row">
+                    <img src="assets/Images/parrot-right-light-small.png" width="100%" />
+                </div>
+                <div id="businessCardBottomBorder" class="row g-0">
+                    <div id="contactMeLinksHolder" class="col-12">
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="sheet container-fluid" id="uploadProfileSheet">
+        <div style="color: white">
+            <h1 class="text-center">Choose a video to create profiles from it.</h1>
+            <div class="row">
+                <div class="col-auto ms-auto me-auto">
+                    <video id="profileVideoSrc" controls style="max-width: 600px;"></video>
+                    <div class="text-center">Select video to begin process: <input type="file" id="profileVideoInput"
+                            name="file" /></div>
+                </div>
+            </div>
+            <div class="row text-center">
+                <label for="macroCheckbox" class="col-auto ms-auto">Macro Recording?</label>
+                <input id="macroCheckbox" type="checkbox" checked class="col-auto" />
+                <label for="startAtTime" class="ms-3 col-auto">Start At:</label>
+                <input class="col-auto" style="width: 100px;" id="startAtTime" type="number" min="0" step="1" value="0">
+                <label for="stopAtTime" class="ms-1 col-auto">End At [X]:</label>
+                <input class="col-auto" style="width: 100px;" id="stopAtTime" type="number" min="0" step="1" value="0">
+                <input class="col-auto ms-1 me-auto text-center px-0" tooltip="Update in tools" readonly disabled
+                    style="width: 50px; background: gray;" id="uploadProfileShard">
+            </div>
+            <div class="row mx-5">
+                <button class="col" onclick="parseVideo()">Start Processing Video</button>
+            </div>
+            <div class="row mx-5">
+                <div class="col-6" id="parseOutputConsole">
+
+                </div>
+            </div>
+            <div class="row d-none">
+                <div class="col-auto ms-auto me-auto">
+                    <img id="profileImageSrc" alt="No Image" class="d-block" />
+                    <canvas id="profileImageParseRegion" alt="No Image" class="d-none"></canvas>
+                    <div class="caption">Select noble screenshot to begin process: <input type="file"
+                            id="profileFileInput" name="file" /></div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-auto">
+                    <img style="border: 1px solid red;" id="frameBottomCorner"
+                        src="assets/Profile/frameBottomBorder40x65.png" />
+
+                    <canvas class="m-0" id="testOutputCanvas" style="max-width: 100;"></canvas>
+                </div>
+                <div class="col">
+                    <div class="row" id="outputFrames" style="max-height: 200px; overflow-y: scroll;">
+                    </div>
+                </div>
+            </div>
+            <div class="row mx-5 d-none">
+                <button id="parseAllFramesButton" class="col" onclick="parseAllFrame()">Parse All Profile
+                    Frames</button>
+            </div>
+            <div class="row mx-5">
+                <button id="populateDatatableButton" class="col-auto ms-auto"
+                    onclick="populateAllPlayerTableFromLocal()">Populate All Profiles Below</button>
+                <button id="populateDatatableButton" class="col-auto me-auto deleteBtn"
+                    onclick="populatePlayerTableFromLocal()">Populate Only Incomplete Profiles Below</button>
+            </div>
+            <div class="row text-center">
+                <img class="mx-auto" id="dataTablePic" src="" style="display: none; width: 400px;" />
+            </div>
+            <div class="row mt-3">
+                <h6 class="text-center">Profiles with bad reading will be highlighted in red. Focus a input box
+                    to view
+                    that profile screenshot and you can update the input.</h6>
+                <table id="playerTable" class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Player Name</th>
+                            <th>Alliance</th>
+                            <th>Power (m)</th>
+                            <th>Boinks</th>
+                            <th>Births</th>
+                            <th>Marriages</th>
+                            <th>Sacrifices</th>
+                            <th>Executions</th>
+                            <th>Battles Won</th>
+                            <th>Troops Maimed</th>
+                            <th>Image (click)</th>
+                        </tr>
+                    <tbody id="playerTableBody">
+
+                    </tbody>
+                    </thead>
+                </table>
+            </div>
+            <div class="row mx-5">
+                <button class="col mx-5" onclick="uploadPlayers()">Upload All Player Profiles</button>
+            </div>
+        </div>
+    </div>
+    <div class="sheet container-fluid" id="shardStatsSheet">
+        <h1 class="text-center">Shard Stats</h1>
+        <div class="row w-50 mx-auto">
+            <h6 class="text-center">Load external/existing players</h6>
+            <input class="col-auto" type="text" placeholder="c018" id="loadShardPlayersName" style="width: 70px">
+            <button class="col" onclick="loadPlayers()">Load Players</button>
+        </div>
+        <div id="viewShardPlayer" class="row w-50 mx-auto" style="min-width: 320px; display: none">
+            <h1 id="shardPlayerName" class="text-center hrBelow mb-0">Parrot6</h1>
+            <h3 id="shardPlayerAlliance" class="text-center my-0 pb-1">Alliance: Dawnguard</h3>
+            <div class="col">
+                <div class="row hrBelow hrAbove playerStatRow">
+                    <div style="width: 50px;" id="boinkRank"></div>
+                    <div class="col-auto">Boinks</div>
+                    <div class="col text-end" id="boinkCount"></div>
+                </div>
+                <div class="row hrBelow hrAbove playerStatRow">
+                    <div style="width: 50px;" id="birthsRank"></div>
+                    <div class="col-auto">Births</div>
+                    <div class="col text-end" id="birthsCount"></div>
+                </div>
+                <div class="row hrBelow hrAbove playerStatRow">
+                    <div style="width: 50px;" id="marriagesRank"></div>
+                    <div class="col-auto">Marriages</div>
+                    <div class="col text-end" id="marriagesCount"></div>
+                </div>
+                <div class="row hrBelow hrAbove playerStatRow">
+                    <div style="width: 50px;" id="sacrificesRank"></div>
+                    <div class="col-auto">Sacrifices</div>
+                    <div class="col text-end" id="sacrificesCount"></div>
+                </div>
+                <div class="row hrBelow hrAbove playerStatRow">
+                    <div style="width: 50px;" id="executionsRank"></div>
+                    <div class="col-auto">Executions</div>
+                    <div class="col text-end" id="executionsCount"></div>
+                </div>
+                <div class="row hrBelow hrAbove playerStatRow">
+                    <div style="width: 50px;" id="battlesWonRank"></div>
+                    <div class="col-auto">Battles Won</div>
+                    <div class="col text-end" id="battlesWonCount"></div>
+                </div>
+                <div class="row hrBelow hrAbove playerStatRow">
+                    <div style="width: 50px;" id="troopsMaimedRank"></div>
+                    <div class="col-auto">Troops Maimed</div>
+                    <div class="col text-end" id="troopsMaimedCount"></div>
+                </div>
+            </div>
+        </div>
+        <table id="shardStatsTable" class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Player Name</th>
+                    <th>Alliance</th>
+                    <th>Power (Millions)</th>
+                    <th>Boinks</th>
+                    <th>Births</th>
+                    <th>Marriages</th>
+                    <th>Sacrifices</th>
+                    <th>Executions</th>
+                    <th>Battles Won</th>
+                    <th>Troops Maimed</th>
+                    <th>Action</th>
+                </tr>
+            <tbody id="shardStatsTableBody">
+
+            </tbody>
+            </thead>
+        </table>
+        <div class="row">
+            <label for="chartCount" class="col-auto ms-auto">Top:</label>
+            <input id="chartCount" type="number" value="20" style="width: 100px;">
+            <button onclick="createAllCharts()" class="col-auto me-auto">Update</button>
+        </div>
+        <div class="row" id="chartHolder">
+        </div>
+    </div>
+    <!-----------------------------POP UPS ------------------------------------------------>
+    <div id="userDataPopup" class="col-6 text-center">
+        <button class="closeSaveArmy" onclick="hideUserDataPopup()">X</button>
+        <h1>Backup Data</h1>
+        <label for="userDataPopupKeyInput">Filename:</label>
+        <input id="userDataPopupKeyInput" type="text" /><br>
+        <button id="saveDiscordWebhookPopupSubmit" class="editBtn mt-2" onclick="saveLocalStorageToFile()">DOWNLOAD FULL
+            PROFILE</button>
+        <hr>
+        <h1>Load In Data</h1>
+        <h5>Select a file to overwrite all local data with that data</h5>
+        <input type="file" id="fileInput" accept=".parrot6" class="mt-2">
+    </div>
+    <div id="previewChampion" class="px-2">
+        <div id="previewChampionTitle">
+            Basilea
+        </div>
+        <div id="previewChampionHolder">
+            <!--- Champ Stats Here -->
+        </div>
+    </div>
+    <div id="saveDiscordWebhookPopup" class="col-6 px-auto text-center">
+        <button class="closeSaveArmy" onclick="hideSaveDiscordWebhookPopup()">X</button>
+        <div id="saveDiscordWebhookPopupTitle" class="mb-2 mt-3">
+            <!---Title Here -->
+        </div>
+        <label for="saveDiscordWebhookPopupKeyInput">Name:</label>
+        <input id="saveDiscordWebhookPopupKeyInput" type="text" />
+        <br>
+        <label for="saveDiscordWebhookPopupValueInput">Webhook Url:</label>
+        <input id="saveDiscordWebhookPopupValueInput" type="text" />
+        <button id="saveDiscordWebhookPopupSubmit" class="editBtn" onclick="saveDiscordWebhook()">Save</button>
+        <hr class="col-11 mx-auto">
+        <div id="saveDiscordWebhookPopupTitle" class="mb-1">
+            Manage Saved Webhooks
+        </div>
+        <div id="saveDiscordWebhookPopupManageHolder" class="mb-4 col-10 mx-auto">
+            <!---Manage Hooks Here -->
+        </div>
+        <hr>
+        <div id="" class="mb-1 mt-0 text-center">
+            <b>Create a Webhook</b><br>
+            1. Press settings on a discord channel.<br>
+            2. Click 'Integrations' on left-side menu.<br>
+            3. Click Webhooks > [New Webhook]<br> or click existing Hook to get Url.
+        </div>
+    </div>
+    <div id="helpBox" class="col-6 px-auto">
+        Click the Inhereted Or Innate Box To Add Traits To It.
+        <br><br>
+        Double Click Traits to Add Or Remove Them From Noble.
+    </div>
+    <div id="loadArmyConfigPopup" class="col-10 col-lg-6 px-auto">
+        <button class="closeLoadArmy" onclick="hideLoadConfig()">X</button>
+        <div id="loadArmyConfigPopupTitle" class="mb-2">
+            Select a saved <br>army configuration.
+        </div>
+        <div id="loadArmyConfigButtonHolder">
+            <!--- Saved Army Configs Here -->
+        </div>
+    </div>
+    <div id="shareDiscordPopup" class="col-10 col-lg-6 px-auto text-center">
+        <button class="closeLoadArmy" onclick="hideShareDiscordPopup()">X</button>
+        <div id="shareDiscordPopupTitle" class="mb-2">
+            Share to discord:
+        </div>
+        <label style="color: white;" for="optionalShareDiscordMessage">Optional Title:</label>
+        <input class="mt-2" id="optionalShareDiscordTitle" type="text" /><br>
+        <label style="color: white;" for="optionalShareDiscordMessage">Optional Message:</label>
+        <input class="mb-2 mt-1" id="optionalShareDiscordMessage" type="text" />
+        <div id="shareDiscordPopupHolder">
+            <!--- Saved Army Configs Here -->
+        </div>
+        <hr style="color: white">
+        <button class="col-auto mb-2 deleteBtn" onclick="hideShareDiscordPopup(); showSaveDiscordWebhook()"
+            style="border-bottom-left-radius: 8px !important; border-bottom-right-radius: 8px !important;">Add/Delete
+            Webhooks</button>
+    </div>
+    <div id="nobleTraitPreviewBox" class="container-fluid">
+        <div class="row mt-2 mb-4">
+            <!-- NOVLE SKILL HOVER PREVIEW GO IN HERE -->
+            <div class="col-auto">
+                <img id="nobleTraitPreviewImage">
+            </div>
+            <div class="col text-left align-center my-auto" id="nobleTraitPreviewName">
+            </div>
+            <div class="col-12 mt-1">
+                <div class="row g-0" id="nobleTraitPreviewTextContaier">
+
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="statePreviewBox" class="container-fluid gx-3">
+        <div class="row">
+            <!-- NOVLE SKILL HOVER PREVIEW GO IN HERE -->
+            <div class="col-12 mt-2 gx-2" id="statePreviewResourceImage">
+
+            </div>
+            <div class="col-12">
+                <div class="row">
+                    <div class="col-10 text-left align-center my-auto ge-0 pe-0" id="statePreviewName">
+                    </div>
+                    <div class="col-2 mt-2 gx-0" id="statePreviewNameIcon">
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 mt-1">
+                <div class="row g-0 mb-2" id="statePreviewTextContaier">
+
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="helpWidget" onclick="showHelpPopup()">
+        <img src="assets/Images/parrot6help2.png" />
+    </div>
+    <div id="helpPopup" class="text-center">
+        <img class="helpPopupParrot" src="assets/Images/parrot6help2.png" />
+        <button class="closehelpPopup" onclick="hideHelpPopup()">X</button>
+        <h1 id="helpPopupTitle">Help</h1>
+        <hr>
+        <hr>
+        <div id="helpPopupContent" class="row mx-2 mb-3 mt-2">
+
+        </div>
+        <button class="dontShowHelpPopup" onclick="dontShowHelpWidget()">Dont Show Again</button>
+        <div class="spolierText mb-2">re-enable in '...' tools</div>
+    </div>
+    <input id="Image1" class="d-none py-1 mt-2 ImageUpload standardButton w-100 mb-2" type="file"
+        data-buttontext="Choose Image" accept="image/*" data-max-size="5000" style="border: 1px solid black;">
+    <!-----------------------------POP UPS ------------------------------------------------>
+
+</body>
+<script>
+    $(document).ready(function () {
+        mainControllerEngage();
+    });
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/backbone.js/1.5.0/backbone.js"
+    integrity="sha512-mMtcMTZ8CHm4nQuxOXKf63ODaSoiIJr4ZztH4Hf4S5wcpuBIoyYzi4r6tHgYNgdyd0lrlD8/0bUwG9a5wXGU+Q=="
+    crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+<script src="sw.js"></script>
+<script src="scripties/data.js"></script>
+<script src="scripties/buildingData.js"></script>
+<script src="scripties/mainController.js"></script>
+<script src="scripties/traitBuilderController.js"></script>
+<script src="scripties/dataTableController.js"></script>
+<script src="scripties/tradingPostController.js"></script>
+<script src="scripties/allianceController.js"></script>
+<script src="scripties/nurseryController.js"></script>
+<script src="scripties/baseDesignController.js"></script>
+<script src="scripties/armyController.js"></script>
+<script src="scripties/discordWebHook.js"></script>
+<script src="scripties/upload.js"></script>
+<script src="scripties/toolsController.js"></script>
+<script src="scripties/navigationLogic.js"></script>
+<script src="scripties/mapController.js"></script>
+<script src="scripties/noblesController.js"></script>
+<script src="scripties/uploadScreenshot.js"></script>
+<script src="scripties/noblesOnlineController.js"></script>
+<script src="scripties/uploadProfile.js"></script>
+<script src="scripties/shardStats.js"></script>
+<script src="scripties/contactMe.js"></script>
+<script async src="scripties/opencv.js"></script>
+<script src="scripties/tesseract.min.js"></script>
+<script src="scripties/haar.js"></script>
+<script src="scripties/utils.js"></script>
+<script src="scripties/parrotAd.js"></script>
+
+</html>

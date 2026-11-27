@@ -1,0 +1,702 @@
+function initializeUploadScreenshot() {
+    if (!uploadScreenshotInitialized) {
+        let imgElement = document.getElementById('imageSrc');
+        let inputElement = document.getElementById('fileInput2');
+        inputElement.addEventListener('change', (e) => {
+            imgElement.src = URL.createObjectURL(e.target.files[0]);
+            let additionalInputElement = document.getElementById('fileInput3');
+            additionalInputElement.value = null;
+        }, false);
+        imgElement.onload = function () {
+            clearView(false);
+            parseImage(imgElement);
+        };
+
+        let imgElement2 = document.getElementById('imageSrc2');
+        let additionalInputElement = document.getElementById('fileInput3');
+        additionalInputElement.addEventListener('change', (e) => {
+            imgElement2.src = URL.createObjectURL(e.target.files[0]);
+        }, false);
+        imgElement2.onload = function () {
+            parseImage(imgElement2, true);
+        };
+
+
+        createAllIconPictures();
+
+        //Create ROLE select
+        var temp = document.createDocumentFragment();
+        for (var key of Object.keys(Roles)) {
+            var opt = document.createElement('option');
+            opt.value = Roles[key];
+            opt.innerHTML = Roles[key];
+            temp.appendChild(opt);
+        }
+        document.getElementById('screenshotRoleTypeSelector').innerHTML = '';
+        document.getElementById('screenshotRoleTypeSelector').appendChild(temp);
+
+        //Create TIER select
+        var temp2 = document.createDocumentFragment();
+        for (var key of Object.keys(TierQuality)) {
+            var opt = document.createElement('option');
+            opt.classList = TierQuality[key].toLowerCase();
+            opt.value = TierQuality[key];
+            opt.innerHTML = TierQuality[key];
+            temp2.appendChild(opt);
+        }
+        document.getElementById('screenshotNobleTierSelector').innerHTML = '';
+        document.getElementById('screenshotNobleTierSelector').appendChild(temp2);
+
+        $("#additionalImageResult").hide();
+        $("#additionalImageInputRow").hide();
+        uploadScreenshotInitialized = true;
+        clearView();
+    }
+}
+//Results
+var Inhereted = [];
+var Innate = [];
+
+var uploadScreenshotInitialized = false;
+var Module = {
+    // https://emscripten.org/docs/api_reference/module.html#Module.onRuntimeInitialized
+    onRuntimeInitialized() {
+        //document.getElementById('status').innerHTML = 'OpenCV.js is ready.';
+    }
+};
+var IconRatio = 1;
+function rescaleFrame(frame, scale) {
+    let width = frame.shape[1] * scale;
+    let height = frame.shape[0] * scale;
+    return cv.resize(frame, (width, height), interpolation = cv.INTER_AREA);
+}
+
+function getGrayscale(img) {
+    return cv.cvtColor(img, cv.COLOR_BGR2GRAY);
+}
+
+function getCropped(img, x, y, x2, y2) {
+    return img[(x, y), (x2, y2)]
+}
+
+function createAllIconPictures() {
+    var holder = document.getElementById('hiddenIconHolder');
+    var iconWidth = 136; // 96 * IconRatio;
+
+    $(".TraitTemplate").remove();
+
+    doList(Combat);
+    doList(Interaction);
+    doList(Trading);
+    doList(Exploration);
+    doList(Mining);
+    doList(Other);
+    doList(Special);
+
+    function doList(rawTraitList) {
+        rawTraitList.forEach(row => {
+            var cols = row.split(',');
+            var name = cols[0];
+            let imageUrl = BaseUrl("assets/Icons/icon_lg_traits_") + name.toLowerCase().replaceAll('-', '').replaceAll(' ', '').replaceAll('(', '_').replaceAll(')', '').replaceAll('.', '') + "_mRes.png";
+            var img = document.createElement('img');
+            img.id = TrimNameIconPictures(cols[0]) + "HiddenIcon";
+            img.setAttribute('data-name', name);
+            img.src = imageUrl;
+            img.style.width = iconWidth + "px";
+            img.classList = "TraitTemplate";
+            holder.appendChild(img);
+        })
+    }
+
+    updateAllIconPictures();
+}
+function TrimNameIconPictures(name) {
+    return name.replaceAll(" ", "").replaceAll("(", "").replaceAll(")", "");
+}
+function updateAllIconPictures() {
+    $(".TraitTemplate").addClass("d-none")
+    if (document.getElementById('combatCheckbox').checked) {
+        doList(Combat);
+        $("#BastardHiddenIcon").removeClass("d-none");
+        $("#InbredHiddenIcon").removeClass("d-none");
+    }
+    if (document.getElementById('interactionCheckbox').checked) doList(Interaction);
+    if (document.getElementById('merchantCheckbox').checked) {
+        $("#BastardHiddenIcon").removeClass("d-none");
+        doList(Trading);
+    }
+    if (document.getElementById('explorerCheckbox').checked) {
+        doList(Exploration);
+        $("#BastardHiddenIcon").removeClass("d-none");
+        $("#BrightHiddenIcon").removeClass("d-none");
+    }
+    if (document.getElementById('collierCheckbox').checked) doList(Mining);
+    if (document.getElementById('otherCheckbox').checked) doList(Other);
+    if (document.getElementById('specialCheckbox').checked) doList([Special[3]]);
+
+    function doList(rawTraitList) {
+        rawTraitList.forEach(row => {
+            var cols = row.split(',');
+            var name = TrimNameIconPictures(cols[0]);
+            var id = name + "HiddenIcon";
+            $("#" + id).removeClass("d-none");
+        })
+    }
+}
+
+function createScreenshotNoble() {
+    var name = document.getElementById('nobleScreenshotName').value;
+    if (name == '') {
+        alert('Name your noble first!');
+        return;
+    }
+    var playerName = document.getElementById('playerNameInput').value;
+    var shardName = document.getElementById('loadShardInput').value;
+
+    if (shardName == "" || playerName == "") {
+        // Store the current hash to compare later
+        const currentHash = window.location.hash;
+
+        // Navigate to the new hash
+        window.location.href = BaseUrl('#tools');
+
+        // Listen for the hashchange event
+        window.addEventListener('hashchange', function handler() {
+            // Remove the event listener to prevent multiple triggers
+            window.removeEventListener('hashchange', handler);
+
+            // Check if the hash has changed to the expected value
+            if (window.location.hash === '#tools') {
+                alert('Please update *Name/*Shard/Alliance Code before creating this noble!');
+            }
+        }, { once: true }); // 'once: true' auto-removes the listener after one trigger
+        return false;
+    }
+    if (Nobles[name] !== undefined) {
+        if (!confirm("Do you want to overwrite " + name + "?")) return;
+    }
+    var inheretedCopy = {};
+    var innateCopy = {};
+    Inhereted.forEach(traitName => {
+        console.log(traitName);
+        var copy = TraitList[traitName].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
+        inheretedCopy[copy.ID] = copy;
+    })
+    Innate.forEach(traitName => {
+        console.log(traitName);
+        var copy = TraitList[traitName].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
+        innateCopy[copy.ID] = copy;
+    })
+    Nobles[name] = new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, null, document.getElementById('screenshotRoleTypeSelector').value, null, null, null, null, null, document.getElementById('screenshotNobleGenderSelector').value);
+    if (Nobles[name].OnlineTags.Online) delistNoble(Nobles[name], true);
+    uploadNoble(Nobles[name], () => { }, true);
+    saveState();
+    alert(name + ' Added!');
+    clearView();
+}
+
+function editScreenshotNoble() {
+    var inheretedCopy = {};
+    var innateCopy = {};
+    Inhereted.forEach(name => {
+        var copy = TraitList[name].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
+        inheretedCopy[copy.ID] = copy;
+    });
+    Innate.forEach(name => {
+        var copy = TraitList[name].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
+        innateCopy[copy.ID] = copy;
+    });
+    editNoble(new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, null, document.getElementById('screenshotRoleTypeSelector').value, null, null, null, null, null, document.getElementById('#screenshotNobleGenderSelector'.value)));
+}
+
+async function findText(image) {
+    const worker = await Tesseract.createWorker('eng');
+    await worker.setParameters({
+        tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ,'
+    });
+    const ret = await worker.recognize(image, lang = 'eng', config = '--psm 7');
+    var text = ret.data.text;
+    console.log(text)
+    var lines = text.split("\n");
+    var name = lines[0].split(" ").filter(a => a.length >= 4);
+    var className = lines[1].split(",")[0].split(" ");
+    className = className[className.length - 1]
+    document.getElementById('nobleScreenshotName').value = name.join(" ");
+
+    $(".screenshotUploadClassCheckbox.autochecked").prop("checked", false);
+
+    var higherThreshhold = .88;
+    var standardThreshold = .88;
+
+    document.getElementById('thresholdInput').value = standardThreshold;
+    if (text.indexOf("Ranger") > 0 || text.indexOf("Explorer") > 0) {
+        document.getElementById('screenshotRoleTypeSelector').value = "Explorer";
+        document.getElementById('explorerCheckbox').checked = true;
+    }
+    else if (text.indexOf("Agent") > 0 || text.indexOf("Merchant") > 0) {
+        document.getElementById('screenshotRoleTypeSelector').value = "Merchant";
+        document.getElementById('merchantCheckbox').checked = true;
+    }
+    else if (text.indexOf("Collier") > 0 || text.indexOf("Prospector") > 0 || text.indexOf("Surveyor") > 0) {
+        document.getElementById('screenshotRoleTypeSelector').value = "Collier";
+        document.getElementById('collierCheckbox').checked = true;
+        document.getElementById('thresholdInput').value = .85;
+    }
+    else if (text.indexOf("Marshal") > 0 || text.indexOf("Captain") > 0 || text.indexOf("Justicar") > 0) {
+        document.getElementById('screenshotRoleTypeSelector').value = "Captain";
+        document.getElementById('combatCheckbox').checked = true;
+    }
+    else if (text.indexOf("Knight") > 0 || text.indexOf("Paladin") > 0 || text.indexOf("Sentinel") > 0) {
+        document.getElementById('screenshotRoleTypeSelector').value = "Knight";
+        document.getElementById('combatCheckbox').checked = true;
+    }
+    else if (text.indexOf("Subjugator") > 0 || text.indexOf("Conqueror") > 0 || text.indexOf("Vanquisher") > 0) {
+        document.getElementById('screenshotRoleTypeSelector').value = "Subjugator";
+        document.getElementById('combatCheckbox').checked = true;
+    }
+    else {
+        document.getElementById('combatCheckbox').checked = true;
+        document.getElementById('explorerCheckbox').checked = true;
+        document.getElementById('merchantCheckbox').checked = true;
+        document.getElementById('collierCheckbox').checked = true;
+    }
+
+    if (text.indexOf("Mythic") > 0) {
+        document.getElementById('screenshotNobleTierSelector').value = "Mythic";
+    }
+    if (text.indexOf("Legendary") > 0 || text.indexOf("egendary")) {
+        document.getElementById('screenshotNobleTierSelector').value = "Legendary";
+    }
+    if (text.indexOf("Exceptional") > 0) {
+        document.getElementById('screenshotNobleTierSelector').value = "Exceptional";
+    }
+    if (text.indexOf("Impressive") > 0) {
+        document.getElementById('screenshotNobleTierSelector').value = "Impressive";
+    }
+    if (text.indexOf("Normal") > 0) {
+        document.getElementById('screenshotNobleTierSelector').value = "Normal";
+    }
+    await worker.terminate();
+
+    updateAllIconPictures();
+
+    // Signal completion by adding a flag class to the container
+    $('#hiddenIconHolder').addClass('updates-complete');
+}
+
+function parseImage(imgElement, additional = false) {
+    const loadingSpinner = document.createElement('div');
+    loadingSpinner.className = 'loading-spinner';
+    loadingSpinner.innerHTML = '<div class="spinner"></div>';
+    document.body.appendChild(loadingSpinner);
+
+    let original = cv.imread(imgElement);
+    var width = original.cols;
+
+    IconRatio = 128;
+    if (IconRatio != (width / 1080)) {
+        IconRatio = 128; // width / 1080;
+        createAllIconPictures();
+    }
+
+    var ThisElemName = "";
+    var SkillName = "";
+    //Results
+    if (!additional) {
+        Inhereted = [];
+        Innate = [];
+        ThisElemName = "";
+        SkillName = "";
+    }
+
+
+    //origin X, origin Y, WIDTH, HEIGHT
+    let rect = new cv.Rect(50, original.rows * .2, original.cols - 70, original.rows * .7);
+    let sourceImage = original.roi(rect);
+    cv.imshow('canvasOutput', sourceImage);
+
+    // let rectTop = new cv.Rect(0, 0, (original.cols * .7), (original.rows * .2));
+    let rectTop = new cv.Rect(original.cols * .18, original.rows * .095, original.cols * .6, original.rows * .08);
+    let sourceImageTop = original.roi(rectTop);
+    let img = new cv.Mat();
+    cv.cvtColor(sourceImageTop, img, cv.COLOR_RGBA2GRAY, 0);
+
+    cv.imshow('canvasOutputMask', img);
+    if (!additional) {
+        findText(document.getElementById('canvasOutputMask'));
+    }
+
+    let mythFrame = cv.imread("mythframe");
+    let mythFrame2 = cv.imread("mythframe2");
+    let legFrame = cv.imread("legframe");
+    let excFrame = cv.imread("excframe");
+    let impFrame = cv.imread("impframe");
+    let normalFrame = cv.imread("normalframe");
+
+    var idlist = {};
+
+
+    // Add CSS for the spinner if not already present
+    if (!document.getElementById('spinner-styles')) {
+        const style = document.createElement('style');
+        style.id = 'spinner-styles';
+        style.textContent = `
+            .loading-spinner {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0, 0, 0, 0.5);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                z-index: 9999;
+            }
+            .spinner {
+                width: 50px;
+                height: 50px;
+                border: 5px solid #f3f3f3;
+                border-top: 5px solid #3498db;
+                border-radius: 50%;
+                animation: spin 1s linear infinite;
+            }
+            @keyframes spin {
+                0% { transform: rotate(0deg); }
+                100% { transform: rotate(360deg); }
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    // Remove spinner when processing is complete
+    const removeSpinner = () => {
+        const spinner = document.querySelector('.loading-spinner');
+        if (spinner) {
+            spinner.remove();
+        }
+    };
+
+    const waitForDOMUpdate = () => {
+        return new Promise((resolve) => {
+            // Target the parent container of .TraitTemplate elements (adjust selector as needed)
+            const targetNode = $('#hiddenIconHolder')[0]; // Or a more specific container like $('#someContainer')[0]
+            const observer = new MutationObserver((mutations) => {
+                // Check if the container has the 'updates-complete' class
+                if (targetNode.classList.contains('updates-complete')) {
+                    observer.disconnect(); // Stop observing
+                    targetNode.classList.remove('updates-complete'); // Clean up the flag class
+                    setTimeout(() => { resolve() }, 10);
+                }
+            });
+
+
+
+            // Observe changes to class attributes or subtree
+            observer.observe(targetNode, {
+                attributes: true,
+                childList: true,
+                subtree: true,
+                attributeFilter: ['class'],
+            });
+
+            // Fallback: Resolve after a timeout if no changes are detected (e.g., 2 seconds)
+            setTimeout(() => {
+                observer.disconnect();
+                resolve();
+            }, 5000);
+        });
+    };
+
+
+    const outputLog = document.getElementById("uploadScreenshotOutputLog");
+    outputLog.innerHTML = "";
+    waitForDOMUpdate().then(async () => {
+    try {
+        let allCandidates = [];
+        let idlist = {};
+
+        // Collect all visible template elements upfront
+        let elements = $('.TraitTemplate:not(.d-none)').get();
+
+        const BATCH_SIZE = 10; // Process 10 templates at a time (fast progress), then yield for UI
+
+        for (let i = 0; i < elements.length; i += BATCH_SIZE) {
+            const batch = elements.slice(i, i + BATCH_SIZE);
+
+            for (let elem of batch) {
+                var ThisElemName = elem.dataset.name.split("Hidden")[0];
+                if (idlist[elem.id]) {
+                    continue;
+                }
+                idlist[elem.id] = true;
+
+                let maskImageOriginal = cv.imread(elem.id);
+                let cropAmount = .22;
+                let rect = new cv.Rect(
+                    maskImageOriginal.cols * (cropAmount + .06),
+                    maskImageOriginal.rows * (cropAmount + .05),
+                    maskImageOriginal.cols - (maskImageOriginal.cols * ((cropAmount - 0.0) * 2)),
+                    maskImageOriginal.rows - (maskImageOriginal.rows * ((cropAmount + .04) * 2)));
+                let maskImage = maskImageOriginal.roi(rect);
+
+                let templateCols = maskImage.cols;
+                let templateRows = maskImage.rows;
+
+                let threshold = parseFloat(document.getElementById('thresholdInput').value);
+
+                let dst = new cv.Mat();
+                let mask = new cv.Mat();
+
+                cv.matchTemplate(sourceImage, maskImage, dst, cv.TM_CCOEFF_NORMED, mask);
+
+                let globalMm = cv.minMaxLoc(dst);
+
+                // Threshold + dilate + contours
+                let binary = new cv.Mat();
+                cv.threshold(dst, binary, threshold, 1.0, cv.THRESH_BINARY);
+
+                let binary8 = new cv.Mat();
+                binary.convertTo(binary8, cv.CV_8UC1, 255);
+
+                let kernelSize = 21;
+                let kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(kernelSize, kernelSize));
+                let dilated = new cv.Mat();
+                cv.dilate(binary8, dilated, kernel);
+
+                let contours = new cv.MatVector();
+                let hierarchy = new cv.Mat();
+                cv.findContours(dilated, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+
+                let matches = [];
+                for (let j = 0; j < contours.size(); ++j) {
+                    let contour = contours.get(j);
+                    let boundingRect = cv.boundingRect(contour);
+
+                    let roiRect = new cv.Rect(
+                        boundingRect.x,
+                        boundingRect.y,
+                        boundingRect.width,
+                        boundingRect.height
+                    );
+                    let roi = dst.roi(roiRect);
+
+                    let mm = cv.minMaxLoc(roi);
+                    if (mm.maxVal >= threshold) {
+                        let globalX = boundingRect.x + mm.maxLoc.x;
+                        let globalY = boundingRect.y + mm.maxLoc.y;
+                        matches.push({
+                            x: globalX,
+                            y: globalY,
+                            score: mm.maxVal
+                        });
+                    }
+
+                    roi.delete();
+                }
+
+                matches.sort((a, b) => b.score - a.score);
+
+                if (matches.length === 0) {
+                    console.log(`${ThisElemName} no match above threshold (best: ${(globalMm.maxVal * 100).toFixed(1)}%)`);
+                    outputLog.innerHTML += `<div>${ThisElemName}: No match above threshold (best: ${(globalMm.maxVal * 100).toFixed(1)}%)</div>`;
+                } else {
+                    console.log(`${ThisElemName} found ${matches.length} distinct candidate(s) above threshold`);
+                    outputLog.innerHTML += `<div>${ThisElemName}: Found ${matches.length} distinct candidate(s) above threshold</div>`;
+                }
+
+                // Process matches and collect candidates
+                for (let match of matches) {
+                    let maxPointX = match.x;
+                    let maxPointY = match.y;
+
+                    const frameX = maxPointX - (0.5 * templateCols) - 5;
+                    const frameY = maxPointY + templateRows + 10;
+                    const frameW = 2 * templateCols;
+                    const frameH = templateRows;
+
+                    let resultCatagory = 1;
+                    let SkillName = ThisElemName + "Normal";
+
+                    try {
+                        let frameAreaCopy = sourceImage.clone();
+                        let frameArea = frameAreaCopy.roi(new cv.Rect(frameX, frameY, frameW, frameH));
+
+                        let framedst = new cv.Mat();
+                        let framemask = new cv.Mat();
+
+                        let scores = {};
+                        [mythFrame, mythFrame2, legFrame, excFrame, impFrame, normalFrame].forEach((frameMat, idx) => {
+                            cv.matchTemplate(frameMat, frameArea, framedst, cv.TM_CCOEFF_NORMED, framemask);
+                            scores[["Mythical", "Mythical2", "Legendary", "Exceptional", "Impressive", "Normal"][idx]] = cv.minMaxLoc(framedst, framemask).maxVal;
+                            framedst.delete();
+                            framemask.delete();
+                            framedst = new cv.Mat();
+                            framemask = new cv.Mat();
+                        });
+
+                        let maxRarity = Object.keys(scores).reduce((a, b) => scores[a] > scores[b] ? a : b);
+                        if (maxRarity === "Mythical") resultCatagory = 5, SkillName = ThisElemName + "Mythical";
+                        if (maxRarity === "Mythical2") resultCatagory = 5, SkillName = ThisElemName + "Mythical";
+                        if (maxRarity === "Legendary") resultCatagory = 4, SkillName = ThisElemName + "Legendary";
+                        if (maxRarity === "Exceptional") resultCatagory = 3, SkillName = ThisElemName + "Exceptional";
+                        if (maxRarity === "Impressive") resultCatagory = 2, SkillName = ThisElemName + "Impressive";
+
+                        frameArea.delete();
+                        frameAreaCopy.delete();
+                    } catch (ex) {
+                        console.log("Frame detection failed for " + ThisElemName, ex);
+                    }
+
+                    let isInherited = frameX < (original.cols / 2);
+
+                    let finalname = (ThisElemName + " " + resultCatagory)
+                        .replace("Fixated ", "").replace("Meticulous ", "")
+                        .replace("Discerning ", "").replace("(", "").replace(")", "");
+
+                    let scoreLocX = maxPointX + 10;
+                    let scoreLocY = maxPointY + 30;
+
+                    allCandidates.push({
+                        score: match.score,
+                        scoreLoc: { x: scoreLocX, y: scoreLocY },
+                        skillName: SkillName,
+                        isInherited: isInherited,
+                        drawing: {
+                            matchTL: new cv.Point(maxPointX, maxPointY),
+                            matchBR: new cv.Point(maxPointX + templateCols, maxPointY + templateRows),
+                            frameTL: new cv.Point(frameX, frameY),
+                            frameBR: new cv.Point(frameX + frameW, frameY + frameH),
+                            score: match.score,
+                            scoreLoc: new cv.Point(scoreLocX, scoreLocY),
+                            scoreLocShadow: new cv.Point(scoreLocX + 1, scoreLocY + 2),
+                            finalname: finalname,
+                            textLoc: new cv.Point(maxPointX - (.4 * templateCols) + 1, maxPointY + templateRows + 37),
+                            textLocShadow: new cv.Point(maxPointX - (.4 * templateCols) + 3, maxPointY + templateRows + 39)
+                        }
+                    });
+                }
+
+                // Cleanup per template
+                dst.delete();
+                mask.delete();
+                binary.delete();
+                binary8.delete();
+                kernel.delete();
+                dilated.delete();
+                contours.delete();
+                hierarchy.delete();
+                maskImage.delete();
+                maskImageOriginal.delete();
+            }
+
+            // Yield after each batch - keeps UI responsive while making good progress
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+
+        // Global NMS and drawing
+        allCandidates.sort((a, b) => b.score - a.score);
+
+        const OVERLAP_THRESHOLD = 50;
+
+        let accepted = []; // {scoreLoc: {x,y}, skillName}
+        let usedSkillNames = new Set();
+        let drawCandidates = [];
+
+        for (let cand of allCandidates) {
+            // Duplicate skill name check
+            if (usedSkillNames.has(cand.skillName)) {
+                console.log(`Rejected duplicate ${cand.skillName} - ${(cand.score * 100).toFixed(1)}%`);
+                outputLog.innerHTML += `<div>${cand.skillName}: Rejected duplicate - ${(cand.score * 100).toFixed(1)}%</div>`;
+                continue;
+            }
+
+            // Overlap check against better (already accepted) candidates
+            let overlappingBetterSkill = null;
+            for (let acc of accepted) {
+                let dx = cand.scoreLoc.x - acc.scoreLoc.x;
+                let dy = cand.scoreLoc.y - acc.scoreLoc.y;
+                if (Math.hypot(dx, dy) < OVERLAP_THRESHOLD) {
+                    overlappingBetterSkill = acc.skillName;
+                    break; // Take the first (highest-confidence) conflicting match
+                }
+            }
+
+            if (overlappingBetterSkill) {
+                console.log(`Rejected ${cand.skillName} - ${(cand.score * 100).toFixed(1)}% (slot taken by ${overlappingBetterSkill})`);
+                outputLog.innerHTML += `<div>${cand.skillName}: Rejected - ${(cand.score * 100).toFixed(1)}% (slot taken by ${overlappingBetterSkill})</div>`;
+                continue;
+            }
+
+            // Accepted
+            accepted.push({
+                scoreLoc: cand.scoreLoc,
+                skillName: cand.skillName
+            });
+            usedSkillNames.add(cand.skillName);
+            if (cand.isInherited) {
+                Inhereted.push(cand.skillName);
+            } else {
+                Innate.push(cand.skillName);
+            }
+            drawCandidates.push(cand.drawing);
+        }
+
+        // Drawing
+        let colorfound = new cv.Scalar(255, 0, 255, 255);
+        let colorfoundNum = new cv.Scalar(0, 0, 0, 255);
+
+        drawCandidates.forEach(cand => {
+            try {
+                cv.rectangle(sourceImage, cand.matchTL, cand.matchBR, colorfound, 2);
+                cv.rectangle(sourceImage, cand.frameTL, cand.frameBR, colorfound, 2);
+
+                let scoreText = cand.score.toFixed(2).toString().replace("0.", "") + "%";
+                cv.putText(sourceImage, scoreText, cand.scoreLocShadow, cv.FONT_HERSHEY_COMPLEX_SMALL, 1, colorfoundNum, 2, cv.LINE_AA);
+                cv.putText(sourceImage, scoreText, cand.scoreLoc, cv.FONT_HERSHEY_COMPLEX_SMALL, 1, colorfound, 1, cv.LINE_AA);
+                cv.putText(sourceImage, cand.finalname, cand.textLocShadow, cv.FONT_HERSHEY_COMPLEX_SMALL, .7, colorfoundNum, 2, cv.LINE_AA);
+                cv.putText(sourceImage, cand.finalname, cand.textLoc, cv.FONT_HERSHEY_COMPLEX_SMALL, .7, colorfound, 1, cv.LINE_AA);
+            } catch (ex) {
+                console.log("tried to draw offscreen", ex);
+            }
+        });
+
+        console.log("Inherited:", Inhereted);
+        console.log("Innate:", Innate);
+
+    } catch (ex) {
+        console.log(ex);
+    } finally {
+        let rect = new cv.Rect(original.cols * .32, original.rows * .18, original.cols * .4, original.rows * .2);
+        let nameshot = original.roi(rectTop);
+        if (additional) {
+            cv.imshow('additionalCanvasOutputResult', sourceImage);
+            $("#additionalImageResult").show();
+        } else {
+            cv.imshow('canvasNameSectionResult', nameshot);
+            cv.imshow('canvasOutputResult', sourceImage);
+            $("#additionalImageInputRow").show();
+        }
+        removeSpinner();
+
+        if (nameshot) nameshot.delete();
+    }
+}, 10);
+}
+
+function clearView(removeImage = true) {
+    document.getElementById('fileInput3').value = "";
+    document.getElementById('canvasNameSectionResult').width = 0;
+    document.getElementById('canvasNameSectionResult').height = 0;
+    document.getElementById('canvasOutputResult').width = 0;
+    document.getElementById('canvasOutputResult').height = 0;
+    document.getElementById('additionalCanvasOutputResult').width = 0;
+    document.getElementById('additionalCanvasOutputResult').height = 0;
+    $("#additionalImageResult").hide();
+    $("#additionalImageInputRow").hide();
+    Inhereted = [];
+    Innate = [];
+    document.getElementById('nobleScreenshotName').value = "";
+    if (removeImage) document.getElementById('fileInput2').value = null;
+    document.getElementById('fileInput3').value = null;
+}

@@ -1,0 +1,625 @@
+.toolTitleRow {
+    border-bottom: 2px solid rgb(0, 255, 255);
+    border-bottom-left-radius: 16px;
+    border-bottom-right-radius: 16px;
+    background-image: linear-gradient( rgba(0, 0, 0, 1), rgb(0, 255, 255), rgba(0, 0, 0, 1));
+    color: black;
+}
+
+.toolOptionButton {
+    width: 80% !important;
+    margin-left: 10% !important;
+    margin-right: 10%;
+}
+.toolsIconRow {
+    width: 100% !important;
+}
+
+.toolSheetClose {
+    margin-top: 4px !important;
+    right: 8;
+    position: absolute;
+    width: 40px !important;
+    min-width: 40px !important;
+    border: 5px solid black;
+    border-top: 2px solid black;
+    border-bottom: 2px solid black;
+}
+
+#mapSheetClose {
+    margin-top: 4px !important;
+    left: 4;
+    position: fixed;
+    width: 40px !important;
+    min-width: 40px !important;
+}
+
+.SelectedState {
+    opacity: 100 !important;
+}
+
+.SelectedState.Selection0 {}
+
+.SelectedState.Selection1 {}
+
+.SelectedState.Selection2 {}
+
+.SelectedState.Selection3 {}
+
+.SelectedState.Selection4 {}
+
+.SelectedState.Selection5 {}
+
+#selectStatesToolbox {
+    justify-content: center !important;
+}
+
+#toolsSheet,
+#mapSheet {
+    color: white;
+}
+
+.pinToolbox {
+    margin: 0px !important;
+    padding: 4px;
+    padding-bottom: 0px;
+    border-radius: 16px;
+}
+
+#miningMapSvg {
+    width: 100%;
+    height: 100%;
+}
+
+#enablePinsButton.selected,
+#selectStatesButton.selected {
+    border: 4px outset yellowgreen;
+    background: linear-gradient(to right, rgb(0, 229, 0), rgba(255, 255, 255, 0.816));
+}
+
+.pinToolbox>div {
+    border: 1px solid black;
+    border-radius: 16px;
+    text-align: center;
+    margin: 4px;
+    padding: 4px;
+    border: 4px solid transparent;
+    background-color: rgba(20, 48, 255, 0.679);
+}
+
+.pinToolbox>div.selected {
+    border: 4px solid greenyellow;
+    border-radius: 16px;
+    background-color: rgb(20, 48, 255);
+}
+
+.selectOption {
+    border: 4px solid gray;
+    border-radius: 16px;
+    width: 180px !important;
+    text-align: center;
+    color: black;
+    font-weight: 600;
+    margin-top: 4px !important;
+    margin-left: 4px !important;
+}
+
+.selectOption.selected {
+    border: 4px solid yellowgreen;
+}
+
+#toolSheetOptions>*>h6 {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.57);
+    margin-left: 15%;
+    margin-right: 15%;
+    padding-bottom: 4px;
+}
+
+#floatingMapTools {
+    position: fixed;
+    left: 0.5%;
+    bottom: .5%;
+    border-radius: 16px;
+    padding: 4px;
+    border: 1px solid transparent;
+}
+
+#mapTools {
+    position: fixed;
+    left: calc(0.5% + 65px);
+    bottom: calc(.5% + 0px);
+    width: auto;
+    border-radius: 16px;
+    padding: 4px;
+    border: 1px solid transparent;
+}
+
+.mapToolsButton {
+    padding-top: 24% !important;
+    font-weight: 700;
+    line-height: 14px !important;
+    letter-spacing: 1px;
+}
+
+#mapFreeze {
+    padding-top: 17px;
+    width: 60px;
+    height: 60px !important;
+    font-size: 11px;
+    border: 2px solid red;
+    border-radius: 30px;
+}
+
+#mapFreeze.selected {
+    border: 2px solid yellowgreen;
+}
+
+#floatingMapControls:hover {
+    background-color: rgba(250, 235, 215, 0.633);
+    border: 1px solid blue;
+}
+
+#floatingMapControls {
+    position: fixed;
+    right: 0.5%;
+    top: 40px;
+    border-radius: 16px;
+    padding: 4px;
+    border: 1px solid transparent;
+}
+
+#floatingMapXpad {
+    display: none;
+    position: fixed;
+    right: 0.5%;
+    top: 45%;
+    width: 150px;
+    border-radius: 16px;
+    padding: 4px;
+    border: 1px solid transparent;
+}
+
+.floatingMapXpadButton {
+    background-image: url(./Images/CircleButtonBlueTR.png);
+    background-size: 100% 100%;
+    justify-content: center;
+    height: 50px !important;
+    /** 1/3 parent **/
+    padding: 8px !important;
+    text-align: center;
+    vertical-align: middle;
+    line-height: 12px;
+}
+
+#floatingMapControls:hover {
+    background-color: rgba(250, 235, 215, 0.633);
+    border: 1px solid blue;
+}
+
+.xpadCenter {}
+
+#mapZoomToggle {
+    font-size: 13;
+    border: 2px solid red;
+    border-radius: 30px;
+}
+
+#mapZoomToggle.selected {
+    border: 2px solid greenyellow;
+}
+
+#mapZoomToggle.selected:hover {
+    border: 2px solid red;
+}
+
+#mapHome {
+    padding-top: 5px;
+    width: 50px;
+    height: 50px !important;
+}
+
+.floatingMapControl {
+    background-image: url(./Images/CircleButtonBlueTR.png);
+    background-size: 100% 100%;
+    justify-content: center;
+    height: 60px !important;
+    width: 60px;
+    text-align: center;
+    vertical-align: middle;
+    padding-top: 30%;
+    line-height: 12px;
+}
+
+.floatingMapControl:hover {
+    font-weight: 700;
+    border: 1px solid greenyellow;
+    border-radius: 30px;
+}
+
+.floatingMapControl.selected {
+    border: 2px solid greenyellow;
+    border-radius: 30px;
+}
+
+.floatingMapControl.selected:hover {
+    border: 2px solid red;
+    border-radius: 30px;
+}
+
+.floatingMapControlLabel {
+    text-align: center;
+    background-color: black;
+    border-radius: 3px;
+    font-weight: 700;
+    margin-left: 20% !important;
+    margin-right: 20% !important;
+    margin-top: 2px !important;
+    margin-bottom: 2px !important;
+}
+
+.zoomButton {
+    height: 40px !important;
+    width: 40px;
+    font-size: 12px;
+    padding-top: 9.5px;
+}
+
+#floatingMapLegend {
+    position: fixed;
+    max-width: 198px;
+    right: 0.5%;
+    min-height: 35px !important;
+    bottom: 0.5%;
+    border-radius: 4px;
+    background-image: url(./Images/MapLegendBackground.png);
+    padding: 8px;
+    padding-bottom: 12px;
+    background-size: 100% 100%;
+}
+
+.MapLegendItem {
+    background: linear-gradient(to right, rgb(0, 55, 255), rgba(255, 255, 255, 0.327));
+    border: 2px solid gray;
+    padding: 3px;
+    border-radius: 16px;
+}
+.MapLegendItem.T3Mine {
+    border: 2px solid red;
+}
+.MapLegendItem.T2Mine {
+    border: 2px solid orange;
+}
+.MapLegendItem.T1Mine {
+    border: 2px solid yellow;
+}
+
+.MapLegendItem.selected {
+    border: 2px solid greenyellow;
+    background: linear-gradient(to right, rgb(26, 255, 0), rgba(255, 255, 255, 0.327));
+}
+
+.MapLegendItem:hover {
+    cursor: pointer;
+    border: 2px solid rgb(255, 255, 255);
+    background: linear-gradient(to right, rgb(0, 55, 255), rgba(255, 255, 255, 0.9));
+}
+
+.mapMarker {
+    display: none;
+}
+
+.mapMarker.legendToggled {
+    display: block;
+}
+
+.oreLocation {
+    border: 4px solid black !important;
+}
+
+.stateRegion.legendToggled {
+    opacity: 0%;
+    /** Change to 0% if user decides?**/
+}
+
+.stateRegion.legendToggled:hover {
+    opacity: 100%;
+}
+
+.legendIcon {
+    width: 60px !important;
+}
+
+.legendIconClose {
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px;
+    position: absolute;
+    right: 8;
+    bottom: 10;
+}
+
+.legendIconClose.selected {
+    width: 100% !important;
+    margin: 8px;
+    margin-bottom: -12px;
+    border-radius: 4px !important;
+    height: 40px;
+    position: relative;
+}
+
+#markersIcon,
+#statesIcon {
+    width: 40px;
+    height: 40px;
+}
+
+.iconButton {
+    padding: 0px !important;
+    margin-bottom: 4px;
+    height: 48px;
+    width: 60px !important;
+}
+
+#armyGuidesDescription {
+    margin-left: 1%;
+    width: 98%;
+    padding-left: 8px;
+    padding-right: 8px;
+    border-radius: 8px 8px 0px 8px;
+    border: 2px solid black;
+}
+
+#armyGuidesCreateBrowseButtons>button {
+    border: 4px solid rgb(95, 140, 26);
+    border-radius: 16px 16px 0px 0px !important;
+    width: 45%;
+    margin-bottom: -4px;
+}
+
+#armyGuidesCreateBrowseButtons>button.selected {
+    color: black;
+    border: 4px solid greenyellow;
+    background: linear-gradient(
+            greenyellow,
+            rgb(0, 255, 255),
+            greenyellow,
+            rgb(0, 255, 255),
+            greenyellow,
+            rgb(0, 255, 255),
+            greenyellow,
+            rgb(0, 255, 255),
+            greenyellow,
+            rgb(0, 255, 255),
+            greenyellow,
+            rgb(0, 255, 255),
+            greenyellow,
+            greenyellow,
+            rgb(0, 255, 255),
+            greenyellow,
+            greenyellow,
+            rgb(0, 255, 255),
+            greenyellow,
+            greenyellow,
+            rgb(0, 255, 255),
+            greenyellow,
+            greenyellow,
+            rgb(0, 255, 255),
+            greenyellow,
+            greenyellow,
+            greenyellow,
+            rgb(0, 255, 255),
+            greenyellow,
+            greenyellow,
+            greenyellow,
+            rgb(0, 255, 255),
+            greenyellow,
+            greenyellow,
+            greenyellow
+            );
+}
+
+#armyGuideSelectionButtonHolder {
+    border-top: 4px solid greenyellow;
+    border-bottom: 4px solid greenyellow;
+    border-radius: 16px;
+    padding: 8px;
+}
+#saveBrowseArmyConfigPopup {
+    position: fixed;
+    width: 50%;
+    top:25%;
+    left: 25%;
+    border-radius: 16px;
+    border: 4px solid greenyellow;
+    background-color: var(--ActionBackground);
+    display: none;
+    z-index: 15;
+}
+#saveBrowseArmyConfigPopupInput {
+    text-align: center;
+    padding: 20px;
+    font-weight: 600;
+    margin-top: 5%;
+    margin-left: 5%;
+    width: 90%;
+    white-space: wrap;
+}
+#saveBrowseArmyConfigPopupDesc {
+    text-align: center;
+    padding-left: 5px;
+    padding-right: 5px;
+    font-weight: 600;
+    margin-top: 5%;
+    margin-left: 5%;
+    width: 90%;
+    white-space: wrap;
+}
+#saveBrowseArmyConfigPopupTitle {
+    font-size: 24px;
+    line-height: 30px;
+    text-align: center;
+    font-weight: 600;
+    color: white;
+}
+#saveBrowseArmyConfigPopupSubmit {
+    width: 90%;
+    margin: 5%;
+}
+.armyGuideResultCard {
+    border: 4px solid red;
+    border-radius: 8px;
+    padding: 4px;
+}
+.FullAuto {
+    color: green;
+}
+.ModifiedDrop {
+    color: yellow;
+}
+.ContinuousControl {
+    color: red;
+}
+#armyGuideSelectionButtonHolder > div > div > select {
+    min-width: 100px;
+}
+#bigParrot {
+    margin-top: -55px;
+    z-index: -5;
+    width: 100%;
+    height: 400px;
+    background-image: url('./Images/parrot-right-light-small.png');
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: contain;
+}
+#parrot6ad {
+    overflow: hidden; 
+    background-color: rgb(24, 24, 24);
+    border-top: 4px solid rgb(255, 255, 255);
+    border-bottom: 4px solid rgb(255, 255, 255);
+    margin-top: 6px;
+    margin-bottom: 20px;
+    border-radius: 32px;
+    width: 80%;
+    max-width: 600px;
+    margin-left: auto;
+    margin-right: auto;
+}
+#parrot6adImage {
+    border-left: 1px solid transparent;
+    border-right: 1px solid transparent;
+}
+#parrot6adTitle {
+    cursor: pointer;
+}
+#parrot6adImage:hover {
+    border-left: 1px solid greenyellow;
+    border-right: 1px solid greenyellow;
+}
+#rollParrotAd {
+    border: 2px solid transparent;
+    cursor: pointer;
+    border-radius: 20px;
+    z-index: 50px;
+}
+#rollParrotAd:hover {
+    border: 2px solid greenyellow;
+}
+.toolsUserInputs {
+    width: auto;
+    max-width: 250px !important;
+}
+.toolsUserInputs .col-auto {
+    padding-right: 0px;
+}
+.toolsUserInputs input {
+    text-align: center;
+    border-radius: 16px 16px 16px 16px !important;
+    background-image: linear-gradient(rgb(0, 255, 255), rgba(0, 0, 0, 1), rgba(0, 0, 0, 1), rgba(0, 0, 0, 1), rgb(0, 255, 255));
+    color: white  !important;
+    font-size: 20px;
+    height: 30px;
+    padding-left: 4px;
+    font-weight: 700;
+    letter-spacing: 1px; 
+    width: 100%;
+}
+.toolsUserInputs label {
+    font-weight: 500;
+}
+.settingsGearHover {
+    position: absolute;
+    height: 22px;
+    width: 22px;
+    top: 2;
+    right: 2;
+    z-index: 10;
+}
+.settingsGearHoverHolder {
+    position: relative;
+}
+#showUserDataButton:hover {
+    background-image: linear-gradient(rgb(0, 255, 255), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), rgb(0, 255, 255)) !important;
+}
+#rainbowTitle {
+    background: red;
+    background: -webkit-linear-gradient(left, orange , yellow, green, cyan, blue, violet, orange , yellow, green, cyan, blue, violet, orange , yellow, green, cyan, blue, violet);
+    background: -o-linear-gradient(right, orange, yellow, green, cyan, blue, violet, orange , yellow, green, cyan, blue, violet, orange , yellow, green, cyan, blue, violet);
+    background: -moz-linear-gradient(right, orange, yellow, green, cyan, blue, violet, orange , yellow, green, cyan, blue, violet, orange , yellow, green, cyan, blue, violet);
+    background: linear-gradient(to right, orange , yellow, green, cyan, blue, violet, orange , yellow, green, cyan, blue, violet, orange , yellow, green, cyan, blue, violet);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+#keywordList {
+    border: 4px inset white;
+    border-radius: 16px;
+    font-weight: 600;
+    font-size: 18px;
+    background-color: var(--ActionBackground);
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+#keywordList > span {
+    border: 2px outset white;
+    border-radius: 16px;
+    margin: 2px;
+    background-color: white;
+}
+.form-control[readonly].no-gray {
+    background-color:white;
+  }
+
+#knownShardsSelect {
+    background-color: transparent;
+    color:aqua;
+    border-radius: 16px;
+    padding: 0px 4px;
+    border-width: 2px;
+    border-color: var(--ActionBackground);
+    background-image: linear-gradient(rgb(0, 255, 255), rgba(0, 0, 0, 1), rgba(0, 0, 0, 1), rgba(0, 0, 0, 1), rgb(0, 255, 255));
+}
+#knownShardsSelect > option {
+    background-color: var(--NobleBackground);
+}
+
+#errorLogHolder {
+    width: 80%;
+    margin-left: 10%;
+    margin-right: 10%;
+    display: none;
+}
+#errorLog {
+    margin-top: 6px;
+    border: 2px solid gray;
+    border-radius: 16px;
+    min-height: 150px;
+    background: black;
+    color: red;
+}
+
+#errorLogShare {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+}
