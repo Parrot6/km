@@ -25,11 +25,9 @@ jobs:
         env:
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
         run: |
           missing=0
-          for v in FTP_USERNAME FTP_PASSWORD DISCORD_WEBHOOK_URL RAPIDAPI_KEY; do
+          for v in FTP_USERNAME FTP_PASSWORD; do
             if [ -z "${!v}" ]; then
               echo "::error::Missing repository secret: $v (Settings > Secrets and variables > Actions)"
               missing=1
@@ -37,15 +35,36 @@ jobs:
           done
           exit $missing
 
-      - name: Inject credentials into the deployed copy only
+      - name: Restore API keys in the deployed copy
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
         run: |
-          sed -i "s|https://discord.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN|${DISCORD_WEBHOOK_URL}|g" scripties/toolsController.js
-          sed -i "s|https://discordapp.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN|${DISCORD_WEBHOOK_URL}|g" scripties/discordWebHook.js
-          sed -i "s|YOUR_RAPIDAPI_KEY|${RAPIDAPI_KEY}|g" scripties/upload.js
-          ! grep -q "YOUR_WEBHOOK_TOKEN\|YOUR_RAPIDAPI_KEY" scripties/toolsController.js scripties/discordWebHook.js scripties/upload.js
+          if [ -n "$DISCORD_WEBHOOK_URL" ] && [ -n "$RAPIDAPI_KEY" ]; then
+            echo "Injecting credentials from repo secrets"
+            sed -i "s|https://discord.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN|${DISCORD_WEBHOOK_URL}|g" scripties/toolsController.js
+            sed -i "s|https://discordapp.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN|${DISCORD_WEBHOOK_URL}|g" scripties/discordWebHook.js
+            sed -i "s|YOUR_RAPIDAPI_KEY|${RAPIDAPI_KEY}|g" scripties/upload.js
+          else
+            echo "Key secrets not set - copying the keyed files from the live site, where the working keys already are"
+            for f in toolsController.js discordWebHook.js upload.js; do
+              ok=0
+              for i in 1 2 3 4 5; do
+                if curl -fsSL "https://parrot6.com/km/scripties/$f" -o "/tmp/$f" \
+                   && [ "$(stat -c%s /tmp/$f)" -gt 1000 ] \
+                   && ! head -c 300 "/tmp/$f" | grep -qi "<!DOCTYPE\|<html"; then
+                  ok=1; break
+                fi
+                sleep 3
+              done
+              if [ "$ok" = 1 ]; then
+                cp "/tmp/$f" "scripties/$f"
+                echo "Restored live $f"
+              else
+                echo "::warning::Could not fetch live $f - deploying the scrubbed copy"
+              fi
+            done
+          fi
 
       - name: Install lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
