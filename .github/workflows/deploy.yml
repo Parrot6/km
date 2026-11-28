@@ -76,10 +76,13 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
           FTP_SERVER="${FTP_SERVER:-23.239.211.131}"
-          lftp -u "$FTP_USERNAME","$FTP_PASSWORD" -e "
+          lftp -e "
             set ftp:ssl-force true;
             set ssl:verify-certificate no;
             set ftp:passive-mode true;
+            set net:timeout 30;
+            set net:max-retries 2;
+            open -u $FTP_USERNAME,$FTP_PASSWORD $FTP_SERVER;
             mkdir -p -f $REMOTE_DIR;
             mirror -R --delete --exclude .github/ --exclude .git/ ./ $REMOTE_DIR;
-            bye" "$FTP_SERVER"
+            bye"
