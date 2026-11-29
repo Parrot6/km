@@ -1373,6 +1373,7 @@
             html += '<div class="kmAccountText">Sign in to back up your nobles and settings, and sync them across devices.</div>';
             html += '<div id="kmGoogleBtnHost" class="kmGoogleBtnHost"></div>';
             if (statusText) html += '<div class="kmAccountStatus">' + esc(statusText) + '</div>';
+            html += '<div class="kmAccountStatus">sync build 46</div>';
             panel.innerHTML = html;
             var host = document.getElementById('kmGoogleBtnHost');
             if (host && window.kmAuth) {
@@ -1399,6 +1400,7 @@
             html += '<button onclick="kmSync.syncNow()">Sync now</button>';
         }
         html += '<button class="kmSignOutBtn" onclick="kmAuth.signOut()">Sign out</button>';
+        html += '<div class="kmAccountStatus">sync build 46</div>';
         panel.innerHTML = html;
     }
 
