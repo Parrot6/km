@@ -8,6 +8,7 @@ function initializeNoblesScreen() {
         if (search) {
             search.addEventListener('input', (e) => {
                 nobleView.search = e.target.value;
+                syncNobleSearchChrome();
                 drawNobles();
             });
         }
@@ -46,6 +47,23 @@ const ResultsFilterOptions = {
     Mythic: "Mythic Total"
 }
 
+// Search box chrome: magnifier shows while the box is empty, the (x)
+// clear button shows once there is text.
+function syncNobleSearchChrome() {
+    var has = nobleView.search.trim() != "";
+    var icon = document.getElementById('nobleSearchIcon');
+    var clear = document.getElementById('nobleSearchClear');
+    if (icon) icon.style.display = has ? 'none' : '';
+    if (clear) clear.style.display = has ? '' : 'none';
+}
+function clearNobleSearch() {
+    nobleView.search = "";
+    var search = document.getElementById('nobleSearchInput');
+    if (search) { search.value = ""; search.focus(); }
+    syncNobleSearchChrome();
+    drawNobles();
+}
+
 function nobleSearchMatches(name) {
     var q = nobleView.search.trim().toLowerCase();
     return q == "" || name.toLowerCase().includes(q);
@@ -72,6 +90,7 @@ function resetNobleView() {
     SelectedSuitor = null;
     var search = document.getElementById('nobleSearchInput');
     if (search) search.value = "";
+    syncNobleSearchChrome();
     drawNobles();
 }
 
@@ -99,6 +118,18 @@ function updateNobleBarStates() {
     if (filterDot) filterDot.style.display = (nobleView.sort != "newest" || nobleView.gender != "all") ? '' : 'none';
     var rankDot = document.getElementById('nobleRankDot');
     if (rankDot) rankDot.style.display = (nobleView.rankCategory != null || nobleView.compareAll) ? '' : 'none';
+    // While ranking is active the Filter button greys out, disabled-style:
+    // sort order is meaningless under a ranking and the list is rank-driven.
+    var filterBtn = document.getElementById('nobleFilterBtn');
+    if (filterBtn) {
+        var rankActive = nobleView.rankCategory != null;
+        filterBtn.disabled = rankActive;
+        filterBtn.classList.toggle('nobleBtnDisabled', rankActive);
+        if (rankActive) {
+            var pop = document.getElementById('nobleFilterPop');
+            if (pop) pop.style.display = 'none';
+        }
+    }
 }
 
 function toggleNobleFilterPop() {
@@ -899,15 +930,24 @@ function rankNobles() {
                         ratio: null
                     }
                 }
-                scoreCatagories[noble1.Name + " Upgrades"] = {
-                    html: createUpgradeSkillHtml(markDuplicateValues(noble1ScoreUpgrades, otherNobleUpgrades)),
-                    score: Object.values(markDuplicateValues(noble1ScoreUpgrades, otherNobleUpgrades)).join(' & '),
-                    ratio: null
+                // Only list a noble's upgrades when it actually has some:
+                // an all-Mythical noble has nothing to upgrade to, and an
+                // empty "X Upgrades" line just looks broken.
+                var noble1UpgradesMarked = markDuplicateValues(noble1ScoreUpgrades, otherNobleUpgrades);
+                if (Object.keys(noble1UpgradesMarked).length) {
+                    scoreCatagories[noble1.Name + " Upgrades"] = {
+                        html: createUpgradeSkillHtml(noble1UpgradesMarked),
+                        score: Object.values(noble1UpgradesMarked).join(' & '),
+                        ratio: null
+                    }
                 }
-                scoreCatagories[otherNoble.Name + " Upgrades"] = {
-                    html: createUpgradeSkillHtml(markDuplicateValues(otherNobleUpgrades, noble1ScoreUpgrades)),
-                    score: Object.values(markDuplicateValues(otherNobleUpgrades, noble1ScoreUpgrades)).join(' & '),
-                    ratio: null
+                var otherUpgradesMarked = markDuplicateValues(otherNobleUpgrades, noble1ScoreUpgrades);
+                if (Object.keys(otherUpgradesMarked).length) {
+                    scoreCatagories[otherNoble.Name + " Upgrades"] = {
+                        html: createUpgradeSkillHtml(otherUpgradesMarked),
+                        score: Object.values(otherUpgradesMarked).join(' & '),
+                        ratio: null
+                    }
                 }
 
                 // Scoring formula

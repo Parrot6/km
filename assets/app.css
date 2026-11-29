@@ -238,19 +238,53 @@ input {
     top: 0;
     z-index: 12;
     background-color: var(--ActionBackground);
-    padding: 6px 0;
-    margin-bottom: 4px;
+    padding: 2px 0;
+    margin-bottom: 2px;
     border-bottom: 2px solid rgba(0, 0, 0, 0.35);
+}
+.nobleSearchWrap {
+    position: relative;
+    flex: 1 1 auto;
+    display: flex;
 }
 #nobleSearchInput {
     width: 100%;
+    height: 100%;
     border-radius: 12px;
-    padding: 7px 10px;
+    padding: 7px 32px;
     border: 2px solid #1e80be;
+}
+.nobleSearchIcon {
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    pointer-events: none;
+}
+.nobleSearchClear {
+    position: absolute;
+    right: 5px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 24px;
+    border-radius: 50% !important;
+    border-width: 2px !important;
+    padding: 0 !important;
+    line-height: 1;
+    font-size: 16px;
 }
 .nobleBarIcon {
     vertical-align: -5px;
     margin-right: 5px;
+}
+.nobleBarIconOnly {
+    margin-right: 0;
+}
+.nobleBtnDisabled {
+    opacity: 0.45;
+    filter: grayscale(1);
 }
 .nobleActiveDot {
     display: inline-block;

@@ -12,7 +12,7 @@
     <link rel="manifest" href="manifest.json?v=4">
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
-    <link rel="stylesheet" href="assets/app.css?v=50">
+    <link rel="stylesheet" href="assets/app.css?v=51">
     <link rel="stylesheet" href="assets/tools.css">
     <link rel="stylesheet" href="assets/nursery.css">
     <link rel="stylesheet" href="assets/noblesOnline.css">
@@ -563,14 +563,18 @@
     </div>
     <div class="sheet container-fluid" id="noblesSheet">
         <div class="row nobleTopBar" id="nobleTopBar">
-            <div class="col pe-1 my-auto">
-                <input type="text" id="nobleSearchInput" placeholder="Search nobles…" autocomplete="off">
+            <div class="col pe-1 d-flex">
+                <div class="nobleSearchWrap">
+                    <span class="nobleSearchIcon" id="nobleSearchIcon">🔎</span>
+                    <input type="text" id="nobleSearchInput" placeholder="Search nobles…" autocomplete="off">
+                    <button type="button" id="nobleSearchClear" class="nobleSearchClear" style="display:none" onclick="clearNobleSearch()" aria-label="Clear search">&times;</button>
+                </div>
             </div>
             <div class="col-auto px-1 my-auto">
-                <button type="button" id="nobleFilterBtn" onclick="toggleNobleFilterPop()"><svg class="nobleBarIcon" viewBox="0 0 32 32" width="20" height="20" fill="none" aria-hidden="true"><rect x="4" y="8" width="24" height="3" rx="1.5" fill="#334155"/><circle cx="12" cy="9.5" r="3.5" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/><rect x="4" y="20" width="24" height="3" rx="1.5" fill="#334155"/><circle cx="20" cy="21.5" r="3.5" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/></svg>Filter<span id="nobleFilterDot" class="nobleActiveDot" style="display:none"></span></button>
+                <button type="button" id="nobleFilterBtn" onclick="toggleNobleFilterPop()" title="Filter nobles" aria-label="Filter nobles"><svg class="nobleBarIcon nobleBarIconOnly" viewBox="0 0 32 32" width="20" height="20" fill="none" aria-hidden="true"><rect x="4" y="8" width="24" height="3" rx="1.5" fill="#334155"/><circle cx="12" cy="9.5" r="3.5" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/><rect x="4" y="20" width="24" height="3" rx="1.5" fill="#334155"/><circle cx="20" cy="21.5" r="3.5" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/></svg><span id="nobleFilterDot" class="nobleActiveDot" style="display:none"></span></button>
             </div>
             <div class="col-auto px-1 my-auto">
-                <button type="button" id="nobleRankBtn" onclick="toggleNobleRankPop()"><svg class="nobleBarIcon" viewBox="0 0 32 32" width="20" height="20" fill="none" aria-hidden="true"><rect x="4" y="18" width="5" height="10" rx="1" fill="#3B82F6"/><rect x="12" y="12" width="5" height="16" rx="1" fill="#2563EB"/><rect x="20" y="6" width="5" height="22" rx="1" fill="#1E40AF"/><path d="M22.5 2.5 L23.3 5.2 L26.2 5.2 L23.9 6.8 L24.7 9.5 L22.5 7.8 L20.3 9.5 L21.1 6.8 L18.8 5.2 L21.7 5.2 Z" fill="#FACC15"/></svg>Rank<span id="nobleRankDot" class="nobleActiveDot" style="display:none"></span></button>
+                <button type="button" id="nobleRankBtn" onclick="toggleNobleRankPop()"><svg class="nobleBarIcon" viewBox="0 0 32 32" width="20" height="20" fill="none" aria-hidden="true"><rect x="4" y="18" width="5" height="10" rx="1" fill="#FFFFFF"/><rect x="12" y="12" width="5" height="16" rx="1" fill="#F0F0F0"/><rect x="20" y="6" width="5" height="22" rx="1" fill="#FFFFFF"/><path d="M22.5 2.5 L23.3 5.2 L26.2 5.2 L23.9 6.8 L24.7 9.5 L22.5 7.8 L20.3 9.5 L21.1 6.8 L18.8 5.2 L21.7 5.2 Z" fill="#FACC15"/></svg>Rank<span id="nobleRankDot" class="nobleActiveDot" style="display:none"></span></button>
             </div>
             <div class="col-auto px-1 my-auto">
                 <button type="button" class="deleteBtn resetIconBtn" title="Reset view" onclick="resetNobleView()"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg></button>
@@ -585,7 +589,7 @@
         </div>
         <div id="nobleFilterPop" class="nobleViewPop">
             <div class="nobleViewPopClose" onclick="toggleNobleFilterPop()">X</div>
-            <h3 class="mb-2">Filter</h3>
+            <h3 class="mb-2">Filter Nobles</h3>
             <div class="noblePopLabel">Sort</div>
             <div class="nobleChipRow" id="nobleSortChips"></div>
             <div class="noblePopLabel">Gender</div>
@@ -2154,7 +2158,7 @@
 
 <script src="scripties/data.js?v=49"></script>
 <script src="scripties/buildingData.js"></script>
-<script src="scripties/mainController.js?v=53"></script>
+<script src="scripties/mainController.js?v=54"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
 <script src="scripties/tradingPostController.js"></script>
@@ -2169,7 +2173,7 @@
 <script src="scripties/kmSync.js?v=50"></script>
 <script src="scripties/navigationLogic.js"></script>
 <script src="scripties/mapController.js"></script>
-<script src="scripties/noblesController.js?v=51"></script>
+<script src="scripties/noblesController.js?v=52"></script>
 <script src="scripties/uploadScreenshot.js"></script>
 <script src="scripties/noblesOnlineController.js"></script>
 <script src="scripties/uploadProfile.js"></script>
