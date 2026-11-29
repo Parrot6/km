@@ -91,6 +91,20 @@
     padding: 2px 7px;
     line-height: 1;
 }
+.babySummaryClose {
+    position: absolute;
+    top: 6px;
+    right: 12px;
+    cursor: pointer;
+    font-weight: 700;
+    color: white;
+}
+.babyCopyHint {
+    font-size: 10px;
+    color: lightgray;
+    text-align: center;
+    margin-top: 6px;
+}
 #babySummaryChart {
     display: flex;
     align-items: flex-end;

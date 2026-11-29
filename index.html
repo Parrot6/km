@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
     <link rel="stylesheet" href="assets/app.css?v=58">
     <link rel="stylesheet" href="assets/tools.css">
-    <link rel="stylesheet" href="assets/nursery.css?v=4">
+    <link rel="stylesheet" href="assets/nursery.css?v=5">
     <link rel="stylesheet" href="assets/noblesOnline.css">
     <link rel="stylesheet" href="assets/army.css">
     <link rel="stylesheet" href="assets/contactMe.css">
@@ -724,8 +724,10 @@
             </div>
         </div>
         <div id="babySummaryHolder" class="col-12" style="display: none;">
+            <div class="babySummaryClose" onclick="toggleBabySummary()" title="Close">X</div>
             <div id="babySummaryText"></div>
             <div id="babySummaryChart"></div>
+            <div class="babyCopyHint">click stats button again to copy stats</div>
         </div>
         <div id="recordBabyPopup">
             <div id="recordBabyPopupHolder">
@@ -2169,7 +2171,7 @@
 
 <script src="scripties/data.js?v=49"></script>
 <script src="scripties/buildingData.js"></script>
-<script src="scripties/mainController.js?v=71"></script>
+<script src="scripties/mainController.js?v=72"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
 <script src="scripties/tradingPostController.js"></script>
