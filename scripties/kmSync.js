@@ -1034,12 +1034,13 @@
                         blobTimes: blobTimes,
                         syncCounter: finalCloud.sync_counter || 0,
                         lastSyncAt: Date.now(),
+                        lastChangeAt: Date.now(),
                         claimedIdentity: null,
                         lastSummary: null
                     };
                     summaryText = 'Uploaded ' + counts.uploaded + ' · already there ' + counts.already +
                         ' · downloaded ' + counts.downloaded + ' · conflicts kept as copies ' + counts.conflicts +
-                        ' · re-minted uuids ' + counts.reminted;
+                        ' · re-minted ' + counts.reminted;
                     marker.lastSummary = summaryText;
                     saveMarker();
                     clearProgress();
@@ -1078,6 +1079,8 @@
         if (flushing) { flushQueued = true; return Promise.resolve(); }
         flushing = true;
         var fpAtStart = localFingerprint();
+        var summaryAtStart = summaryText;
+        var changedThisFlush = lastSyncedFingerprint !== null && fpAtStart !== lastSyncedFingerprint;
         mode = 'syncing';
         statusText = 'Syncing…';
         renderPanel();
@@ -1163,7 +1166,7 @@
                         applied.blobs++;
                     });
                     if (res.json.sync_counter != null) marker.syncCounter = res.json.sync_counter;
-                    if (applied.nobles || applied.blobs) persistLocal();
+                    if (applied.nobles || applied.blobs) { changedThisFlush = true; persistLocal(); }
                     saveMarker();
                 });
             });
@@ -1179,10 +1182,12 @@
                 var dirty = local.nobles.filter(function (n) {
                     return marker.nobleHashes[n.uuid] !== n.hash;
                 }).map(function (n) {
+                    changedThisFlush = true;
                     return { uuid: n.uuid, json: n.json, hash: n.hash, baseVersion: marker.nobleVersions[n.uuid] || 0, name: n.name };
                 });
 
                 var chain = Promise.resolve();
+                if (tombstones.length) changedThisFlush = true;
                 if (tombstones.length) {
                     chain = chain.then(function () {
                         return postTombstones(tombstones).then(function (ok) {
@@ -1245,6 +1250,7 @@
                 local.blobs.forEach(function (b) {
                     chain = chain.then(function () {
                         if (marker.blobHashes[b.key] === b.hash) return;
+                        changedThisFlush = true;
                         var stamp = marker.blobTimes[b.key] || Date.now();
                         if (marker.blobHashes[b.key] === undefined) stamp = Date.now();
                         marker.blobTimes[b.key] = stamp;
@@ -1287,6 +1293,14 @@
             // the next one via notifyDirty.
             if (fpAtStart !== null) lastSyncedFingerprint = fpAtStart;
             marker.lastSyncAt = Date.now();
+            if (changedThisFlush) marker.lastChangeAt = marker.lastSyncAt;
+            // The stored summary refreshes on every sync (it used to freeze
+            // at the first sync's text forever). A note raised during this
+            // flush (a conflict copy, a re-mint) is kept instead.
+            if (summaryText === summaryAtStart) {
+                summaryText = compactSummary();
+                marker.lastSummary = summaryText;
+            }
             saveMarker();
             mode = 'idle';
             statusText = 'Synced · ' + new Date(marker.lastSyncAt).toLocaleTimeString();
@@ -1445,6 +1459,21 @@
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
+    }
+
+    // The standing sync summary: totals + when the data last changed.
+    // No internal ids — just what a player would want to see.
+    function compactSummary() {
+        if (!marker) return '';
+        var nobles = Object.keys(marker.nobleVersions || {}).length;
+        var when = marker.lastChangeAt || marker.lastSyncAt;
+        var text = nobles + (nobles === 1 ? ' noble' : ' nobles') + ' · settings backed up';
+        if (when) {
+            var d = new Date(when);
+            text += ' · last changed ' + d.toLocaleDateString() + ' ' +
+                d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        }
+        return text;
     }
 
     function renderPanel() {
