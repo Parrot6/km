@@ -654,6 +654,13 @@ function renderBreederPickerList() {
             holder.appendChild(badge);
         }
         n.copy().DrawNoble(holder, true);
+        // No trait tooltips in the picker — a tap anywhere on the card
+        // just picks the noble, so strip the icons' hover/click previews.
+        holder.querySelectorAll('.traitIconHolder').forEach(function (el) {
+            el.onmouseenter = null;
+            el.onmouseleave = null;
+            el.onclick = null;
+        });
         list.appendChild(holder);
     });
     if (!shown) list.innerHTML = '<div class="breederPickEmpty">No nobles match.</div>';
