@@ -279,15 +279,21 @@ function RefreshTraits() {
                 break;
         }
     }
-    // In split mode an empty rarity box (either section) hides, and the
-    // divider hides when the whole all-class section is empty. In classic
-    // mode the five boxes always show and the second section never does.
+    // Pool-section visibility lives here alone (drawNextBestSkills used to
+    // also show/hide the parents and fought this). Rank By Score mode hides
+    // both sections and the divider — the ranked strip replaces them. In
+    // split mode an empty rarity box (either section) hides, and the
+    // divider hides when the whole common section is empty. In classic mode
+    // the five boxes always show and the second section never does.
     var anyGeneral = false;
     tierNames.forEach(function (tier) {
         var classParent = document.getElementById('TraitPool' + tier + 'Parent');
         var generalParent = document.getElementById('TraitPool' + tier + 'GeneralParent');
         if (generalCounts[tier] > 0) anyGeneral = true;
-        if (split) {
+        if (showAllBest) {
+            classParent.style.display = 'none';
+            generalParent.style.display = 'none';
+        } else if (split) {
             classParent.style.display = classCounts[tier] > 0 ? '' : 'none';
             generalParent.style.display = generalCounts[tier] > 0 ? '' : 'none';
         } else {
@@ -296,7 +302,7 @@ function RefreshTraits() {
         }
     });
     var divider = document.getElementById('allClassDivider');
-    if (divider) divider.style.display = split && anyGeneral ? '' : 'none';
+    if (divider) divider.style.display = split && anyGeneral && !showAllBest ? '' : 'none';
     updateStatsPanel();
     drawNextBestSkills();
 }
@@ -515,24 +521,10 @@ function drawNextBestSkills() {
     if(showAllBest){
         holder.style.paddingLeft = "0px";
         holder.classList.remove("flex-nowrap");
-        $("#TraitPoolMythicalParent").hide();
-        $("#TraitPoolLegendaryParent").hide();
-        $("#TraitPoolExceptionalParent").hide();
-        $("#TraitPoolImpressiveParent").hide();
-        $("#TraitPoolNormalParent").hide();
         $(".verticalBestUpgradeLabel ").hide();
     } else {
         holder.style.paddingLeft = "12px";
         holder.classList.add("flex-nowrap");
-        if($("#TraitPoolMythical").children().length > 0){
-            $("#TraitPoolMythicalParent").show();
-        } else {
-            $("#TraitPoolMythicalParent").hide();
-        }
-        $("#TraitPoolLegendaryParent").show();
-        $("#TraitPoolExceptionalParent").show();
-        $("#TraitPoolImpressiveParent").show();
-        $("#TraitPoolNormalParent").show();
         $(".verticalBestUpgradeLabel ").show();
     }
 }

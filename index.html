@@ -12,7 +12,7 @@
     <link rel="manifest" href="manifest.json?v=3">
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
-    <link rel="stylesheet" href="assets/app.css?v=49">
+    <link rel="stylesheet" href="assets/app.css?v=50">
     <link rel="stylesheet" href="assets/tools.css">
     <link rel="stylesheet" href="assets/nursery.css">
     <link rel="stylesheet" href="assets/noblesOnline.css">
@@ -405,12 +405,6 @@
                         <button onclick="initializeTraitScreen()" class="deleteBtn">Reset</button>
                     </div>
                 </div>
-                <div id="builderSettingsPop" class="builderSettingsPop" style="display:none">
-                    <label class="builderSettingsRow">
-                        <input type="checkbox" id="classSplitSwitch" onchange="setClassSplitEnabled(this.checked)">
-                        Separate class traits
-                    </label>
-                </div>
             </div>
             <div class="col-12 g-0">
                 <div class="nextBestContainer" class="row g-0" style="position: relative;">
@@ -482,7 +476,7 @@
 
                 <div class="row g-0 allClassDivider" id="allClassDivider" style="display:none">
                     <div class="col my-auto"><hr></div>
-                    <div class="col-auto allClassDividerLabel">ALL-CLASS TRAITS</div>
+                    <div class="col-auto allClassDividerLabel">Common Traits</div>
                     <div class="col my-auto"><hr></div>
                 </div>
 
@@ -531,13 +525,22 @@
                 <div class="row g-0 TraitPoolWithLabel" id="TraitPoolNormalGeneralParent" style="display:none">
                     <div class="col g-0">
                         <div class="row g-0" id="TraitPoolNormalGeneral">
-                            <!-- ALL-CLASS TRAITS GO IN HERE -->
+                            <!-- COMMON TRAITS GO IN HERE -->
                         </div>
                     </div>
                     <div class="verticalTraitPoolLabel normal col-auto d-sm-block d-lg-none">
                         N<br>O<br>R<br>M<br>A<br>L<br></div>
                     <div class="horizontalTraitPoolLabel normal col-auto d-none d-lg-block">NORMAL</div>
                 </div>
+            </div>
+            <div id="builderSettingsPop">
+                <div id="closeBuilderSettings" onclick="toggleBuilderSettings()">X</div>
+                <h3 class="mb-2">Builder Settings</h3>
+                <label class="builderSettingsRow">
+                    <input type="checkbox" id="classSplitSwitch" onchange="setClassSplitEnabled(this.checked)">
+                    Separate class traits
+                </label>
+                <p class="builderSettingsHint">On: class traits in the rarity boxes, common traits below the divider. Off: one mixed list.</p>
             </div>
 
         </div>
@@ -2101,7 +2104,7 @@
 <script src="scripties/data.js"></script>
 <script src="scripties/buildingData.js"></script>
 <script src="scripties/mainController.js?v=48"></script>
-<script src="scripties/traitBuilderController.js?v=49"></script>
+<script src="scripties/traitBuilderController.js?v=50"></script>
 <script src="scripties/dataTableController.js"></script>
 <script src="scripties/tradingPostController.js"></script>
 <script src="scripties/allianceController.js"></script>
@@ -2112,7 +2115,7 @@
 <script src="scripties/upload.js"></script>
 <script src="scripties/toolsController.js"></script>
 <script src="scripties/kmAuth.js?v=43"></script>
-<script src="scripties/kmSync.js?v=49"></script>
+<script src="scripties/kmSync.js?v=50"></script>
 <script src="scripties/navigationLogic.js"></script>
 <script src="scripties/mapController.js"></script>
 <script src="scripties/noblesController.js?v=48"></script>

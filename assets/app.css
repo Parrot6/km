@@ -370,6 +370,26 @@ input {
     border: 4px solid var(--Normal);
 }
 
+#TraitPoolMythicalGeneral {
+    border: 4px solid var(--Mythic);
+}
+
+#TraitPoolLegendaryGeneral {
+    border: 4px solid var(--Legendary);
+}
+
+#TraitPoolExceptionalGeneral {
+    border: 4px solid var(--Exceptional);
+}
+
+#TraitPoolImpressiveGeneral {
+    border: 4px solid var(--Impressive);
+}
+
+#TraitPoolNormalGeneral {
+    border: 4px solid var(--Normal);
+}
+
 .TraitPoolWithLabel {
     position: relative;
 }
@@ -1412,9 +1432,40 @@ input[type=number]::-webkit-outer-spin-button {
 .builderSettingsBtn svg {
     display: block;
 }
-.builderSettingsPop {
+#builderSettingsPop {
     text-align: center;
-    padding: 6px 0 2px;
+    color: white;
+    position: fixed;
+    width: 90%;
+    top: 30%;
+    left: 5%;
+    border-radius: 16px;
+    border: 4px solid greenyellow;
+    background-color: var(--ActionBackground);
+    display: none;
+    z-index: 15;
+    padding: 18px 10px 14px;
+}
+#closeBuilderSettings {
+    margin-top: 1% !important;
+    right: 10px;
+    font-weight: 600;
+    border: 4px outset black;
+    position: absolute;
+    width: 40px !important;
+    min-width: 40px !important;
+    border-radius: 16px;
+    cursor: pointer;
+    background-color: var(--ActionBackground);
+}
+#closeBuilderSettings:hover {
+    border: 4px outset greenyellow;
+}
+.builderSettingsHint {
+    margin-top: 10px;
+    margin-bottom: 0;
+    font-size: 13px;
+    color: lightgray;
 }
 .builderSettingsRow {
     font-weight: 600;
