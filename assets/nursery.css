@@ -150,32 +150,31 @@
     height: calc(100% - 118px);
     padding: 6px 10px 20px;
 }
-.breederPickRow {
-    background: rgba(0, 0, 0, .25);
-    border: 2px solid rgba(255, 255, 255, .25);
-    border-radius: 10px;
-    padding: 6px 10px;
-    margin-bottom: 6px;
-    color: white;
+.breederPickCard {
+    margin-bottom: 10px;
     cursor: pointer;
-    text-align: left;
+    border-radius: 12px;
 }
-.breederPickRow.current {
-    border-color: yellowgreen;
+.breederPickCard.current {
+    box-shadow: 0 0 0 3px yellowgreen;
 }
-.breederPickName {
-    font-weight: 700;
-    font-size: 16px;
+#breederPickerList .traitIcon {
+    height: 30px;
+    width: 30px;
 }
-.breederPickSub {
-    font-size: 12px;
-    opacity: .85;
+#breederPickerList .mythic-badge {
+    width: 16px;
+    height: 16px;
+    font-size: 8px;
+    line-height: 16px;
+    border-width: 1px;
 }
 .breederPickBadge {
-    float: right;
+    text-align: right;
     font-size: 11px;
     font-weight: 700;
     color: yellowgreen;
+    padding-right: 4px;
 }
 .breederPickEmpty {
     color: white;

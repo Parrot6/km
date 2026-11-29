@@ -622,7 +622,7 @@ function openBreederPicker(slot) {
         breederPickerWired = true;
         search.addEventListener('input', renderBreederPickerList);
         document.getElementById('breederPickerList').addEventListener('click', function (e) {
-            var row = e.target.closest('.breederPickRow');
+            var row = e.target.closest('.breederPickCard');
             if (row) pickBreeder(row.getAttribute('data-name'));
         });
     }
@@ -638,20 +638,25 @@ function renderBreederPickerList() {
     var q = (document.getElementById('breederPickerSearch').value || '').toLowerCase();
     var current = breederPickSlot == 'XX' ? SelectedXX : SelectedXY;
     var other = breederPickSlot == 'XX' ? SelectedXY : SelectedXX;
-    var html = '';
+    list.innerHTML = '';
+    var shown = 0;
     Object.keys(Nobles).reverse().forEach(function (name) {
         var n = Nobles[name];
         if (q && name.toLowerCase().indexOf(q) == -1) return;
-        var badge = '';
-        if (n == current) badge = '<span class="breederPickBadge">Selected</span>';
-        else if (n == other) badge = '<span class="breederPickBadge">' + (breederPickSlot == 'XX' ? 'Breeder 2' : 'Breeder 1') + '</span>';
-        var gender = n.Gender ? ' · ' + n.Gender : '';
-        html += '<div class="breederPickRow' + (n == current ? ' current' : '') + '" data-name="' + name.replace(/"/g, '&quot;') + '">'
-            + '<div class="breederPickName">' + name + badge + '</div>'
-            + '<div class="breederPickSub">Level ' + n.Level + ' - ' + n.Role + ' · ' + n.Tier + gender + ' · '
-            + Object.keys(n.InheretedTraits).length + ' inherited · ' + Object.keys(n.InnateTraits).length + ' innate</div></div>';
+        shown++;
+        var holder = document.createElement('div');
+        holder.className = 'breederPickCard' + (n == current ? ' current' : '');
+        holder.setAttribute('data-name', name);
+        if (n == current || n == other) {
+            var badge = document.createElement('div');
+            badge.className = 'breederPickBadge';
+            badge.innerText = n == current ? 'Selected' : (breederPickSlot == 'XX' ? 'Breeder 2' : 'Breeder 1');
+            holder.appendChild(badge);
+        }
+        n.copy().DrawNoble(holder, true);
+        list.appendChild(holder);
     });
-    list.innerHTML = html || '<div class="breederPickEmpty">No nobles match.</div>';
+    if (!shown) list.innerHTML = '<div class="breederPickEmpty">No nobles match.</div>';
 }
 function pickBreeder(name) {
     var noble = Nobles[name];
