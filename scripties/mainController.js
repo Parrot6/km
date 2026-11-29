@@ -54,6 +54,8 @@ function mainControllerEngage() {
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {
                 console.log('Service Worker Registered', reg);
+                // Actively check for a newer worker on every load (updates first).
+                if (reg.update) { try { reg.update(); } catch (e) { /* noop */ } }
 
                 // Handle updates
                 reg.addEventListener('updatefound', () => {

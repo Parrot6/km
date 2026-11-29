@@ -1,4 +1,4 @@
-const dynamicCache = "km-optimizer-v1.42";
+const dynamicCache = "km-optimizer-v1.43";
 
 // URL path fragments that must never be cached (backend API + save/load-style endpoints)
 const NO_CACHE_PATH = /(\/KM\/|save|load|delist|browse|record|upload)/i;
@@ -38,9 +38,15 @@ self.addEventListener('activate', function(event) {
 
 // Network-first: always try the network so online users get updates immediately.
 // The cache is only a last resort, served when the network request fails.
+// GETs are fetched with cache:'no-store' so the browser HTTP cache can never
+// silently serve a stale CSS/JS file the host marked cacheable — that once
+// pinned old assets for days while the HTML updated normally.
 self.addEventListener('fetch', (e) => {
+  const netRequest = e.request.method === 'GET'
+    ? new Request(e.request, { cache: 'no-store' })
+    : e.request;
   e.respondWith(
-    fetch(e.request)
+    fetch(netRequest)
       .then((fetchRes) => {
         if (isCacheable(e.request, fetchRes)) {
           const copy = fetchRes.clone();
