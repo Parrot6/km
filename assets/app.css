@@ -255,6 +255,7 @@ input {
     border: 2px solid #1e80be;
 }
 .nobleSearchWrap.hasText #nobleSearchInput {
+    padding-left: 10px;
     padding-right: 32px;
 }
 .nobleSearchIcon {
