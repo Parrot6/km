@@ -6,26 +6,9 @@ function initializeNurseryScreen() {
     SelectedXX?.DrawNoble(xx, true);
     SelectedXY?.DrawNoble(xy, true);
 
-    var filterSelect = document.getElementById('filterBabiesBy');
-    var temp = document.createDocumentFragment();
-    for (var key of Object.keys(fliterBabyBy)) {
-        var opt = document.createElement('option');
-        opt.value = fliterBabyBy[key];
-        opt.innerHTML = key;
-        temp.appendChild(opt);
-    }
-    filterSelect.innerHTML = '';
-    filterSelect.appendChild(temp);
-    filterSelect.value = selectedFilterBabyBy;
-    filterSelect.onchange = function () {
-        selectedFilterBabyBy = this.value;
-        DoNotDisplayAnyBabies = this.value == -2;
-        if(DoNotDisplayAnyBabies){
-            deleteBabies();
-        }
-        drawBabies();
-    }
-    
+    renderNurseryFilterPop();
+    updateNurseryBarStates();
+
     /* var parentSelect = document.getElementById('selectedParents');
     parentSelect.innerHTML = "";
     var parentSelectOptions = document.createDocumentFragment();
@@ -76,12 +59,70 @@ var fliterBabyBy = {
     "10+ Inherited": 10,
     "Stats Only (Fast)": -2
 }
-var selectedFilterBabyBy = -1;
+var selectedFilterBabyBy = -2;
 var Babies = {};
 var BabyCount = {};
 var TotalBabies = 0;
 const TraitInheretChance = 7.5;
-var DoNotDisplayAnyBabies = false;
+var DoNotDisplayAnyBabies = true;
+
+// Nursery filter popup (sticky bar): single-select chips mirroring the
+// old combo box values. Default is Stats Only (Fast) — tally only, no
+// baby cards are built or drawn until a display filter is picked.
+var nurseryFilterOptions = [
+    { label: 'All', value: -1 },
+    { label: '1', value: 1 },
+    { label: '2', value: 2 },
+    { label: '3', value: 3 },
+    { label: '4', value: 4 },
+    { label: '5', value: 5 },
+    { label: '6', value: 6 },
+    { label: '7', value: 7 },
+    { label: '8', value: 8 },
+    { label: '9', value: 9 },
+    { label: '10+', value: 10 },
+    { label: 'Stats Only (Fast)', value: -2 }
+];
+function renderNurseryFilterPop() {
+    var row = document.getElementById('nurseryFilterChips');
+    if (!row) return;
+    row.innerHTML = '';
+    nurseryFilterOptions.forEach(function (opt) {
+        row.appendChild(makeNobleChip(opt.label, selectedFilterBabyBy == opt.value, function () { setNurseryFilter(opt.value); }));
+    });
+    setResetBtnState('nurseryFilterResetBtn', selectedFilterBabyBy == -2);
+}
+function setNurseryFilter(value) {
+    var wasStatsOnly = DoNotDisplayAnyBabies;
+    selectedFilterBabyBy = value;
+    DoNotDisplayAnyBabies = value == -2;
+    if (DoNotDisplayAnyBabies && !wasStatsOnly) {
+        // Entering Stats Only clears the drawn babies (the tally and the
+        // baby objects are separate data; nothing converts between them).
+        deleteBabies();
+    } else {
+        drawBabies();
+    }
+    renderNurseryFilterPop();
+    updateNurseryBarStates();
+}
+function resetNurseryFilter() {
+    setNurseryFilter(-2);
+}
+function toggleNurseryFilterPop() {
+    var pop = document.getElementById('nurseryFilterPop');
+    if (!pop) return;
+    var opening = pop.style.display == 'none' || pop.style.display == '';
+    if (opening) {
+        renderNurseryFilterPop();
+        hideBabySummaryPop();
+    }
+    pop.style.display = opening ? '' : 'none';
+}
+function updateNurseryBarStates() {
+    var filterBtn = document.getElementById('nurseryFilterBtn');
+    if (filterBtn) filterBtn.classList.toggle('nobleBtnActive', selectedFilterBabyBy != -2);
+}
 
 var babyNumberInput = document.getElementById('makeBabyInput');
 function makeBaby() {
@@ -355,7 +396,10 @@ function drawBabies() {
 
     function printBaby(babyName) {
         var length = Object.keys(Babies[babyName].InheretedTraits)?.length ?? 0;
-        if(length != selectedFilterBabyBy && selectedFilterBabyBy != -1 && !(length > 8 && length > selectedFilterBabyBy)) return; //Anything past 8 shows when 8 selected as well
+        if (selectedFilterBabyBy != -1) {
+            if (selectedFilterBabyBy == 10) { if (length < 10) return; }
+            else if (length != selectedFilterBabyBy) return;
+        }
         var row = document.createElement('div');
         row.classList = "row babyNobleRow my-auto";
         var colLeft = document.createElement('div');
@@ -472,14 +516,60 @@ function summarizeBabies() {
     for (var key in SelectedXX.InnateTraits) {
         if (SelectedXY.InnateTraits[key] != undefined) matching++;
     }
-    var summaryHolder = document.getElementById('babySummaryHolder');
-    summaryHolder.innerHTML = "Summary of " + TotalBabies + " babies<br>";
-    summaryHolder.innerHTML += SelectedXX.Name + "(" + Object.keys(SelectedXX.InheretedTraits).length + "/" + Object.keys(SelectedXX.InnateTraits).length + ")  " + SelectedXY.Name + "(" + Object.keys(SelectedXY.InheretedTraits).length + "/" + Object.keys(SelectedXY.InnateTraits).length + ")<br>";
-    summaryHolder.innerHTML += "Matching Traits: " + matching + "<br>";
-    var uniques = (totalTraits - matching);
-    summaryHolder.innerHTML += "Unique Traits: " + uniques + "<br>";
-    for (quants in inhereted) {
-        summaryHolder.innerHTML += quants + ": x(" + inhereted[quants] + ") (" + ((inhereted[quants]/TotalBabies)*100).toFixed(3) + "%)<Br>";
+    var summaryText = document.getElementById('babySummaryText');
+    if (summaryText) {
+        var text = "Summary of " + TotalBabies + " babies<br>";
+        text += SelectedXX.Name + "(" + Object.keys(SelectedXX.InheretedTraits).length + "/" + Object.keys(SelectedXX.InnateTraits).length + ")  " + SelectedXY.Name + "(" + Object.keys(SelectedXY.InheretedTraits).length + "/" + Object.keys(SelectedXY.InnateTraits).length + ")<br>";
+        text += "Matching Traits: " + matching + "<br>";
+        var uniques = (totalTraits - matching);
+        text += "Unique Traits: " + uniques + "<br>";
+        for (quants in inhereted) {
+            text += quants + ": x(" + inhereted[quants] + ") (" + ((inhereted[quants]/TotalBabies)*100).toFixed(3) + "%)<Br>";
+        }
+        summaryText.innerHTML = text;
+    }
+    renderBabyChart(inhereted, TotalBabies);
+}
+
+// Vertical bar chart of the inherited-count distribution — the same
+// numbers the text summary lists. Keys of `dist` are "N Inherited"
+// (drawn babies) or plain "N" (Stats Only tally); both parse to N.
+function renderBabyChart(dist, total) {
+    var holder = document.getElementById('babySummaryChart');
+    if (!holder) return;
+    holder.innerHTML = '';
+    if (!total) return;
+    var byCount = {};
+    Object.keys(dist || {}).forEach(function (k) {
+        var n = parseInt(k, 10);
+        if (!isNaN(n)) byCount[n] = (byCount[n] || 0) + (dist[k] || 0);
+    });
+    var present = Object.keys(byCount).map(Number);
+    if (!present.length) return;
+    var maxCount = Math.max.apply(null, present.concat([6]));
+    var maxVal = 0, modal = -1;
+    for (var i = 0; i <= maxCount; i++) {
+        var v = byCount[i] || 0;
+        if (v > maxVal) { maxVal = v; modal = i; }
+    }
+    if (!maxVal) return;
+    for (var c = 0; c <= maxCount; c++) {
+        var val = byCount[c] || 0;
+        var col = document.createElement('div');
+        col.className = 'babyChartCol' + (c == modal ? ' modal' : '');
+        var valEl = document.createElement('div');
+        valEl.className = 'babyChartVal';
+        valEl.innerHTML = val + '<br>' + ((val / total) * 100).toFixed(1) + '%';
+        var bar = document.createElement('div');
+        bar.className = 'babyChartBar';
+        bar.style.height = Math.max(2, Math.round((val / maxVal) * 64)) + 'px';
+        var lab = document.createElement('div');
+        lab.className = 'babyChartLab';
+        lab.innerText = c;
+        col.appendChild(valEl);
+        col.appendChild(bar);
+        col.appendChild(lab);
+        holder.appendChild(col);
     }
 }
 function deleteBabies() {
@@ -514,23 +604,30 @@ function compareInheretedCount(Noble1, Noble2) {
     return 0;
 }
 
-function showBabySummary(anchor){
-    $(anchor).text("2x Click To Copy");
-    positionPopupContainer('babySummaryHolder', anchor);
-    $('#babySummaryHolder').show();
+function toggleBabySummary(){
+    var holder = document.getElementById('babySummaryHolder');
+    var btn = document.getElementById('showBabySummaryButton');
+    if (holder.style.display != 'none') {
+        hideBabySummaryPop();
+        return;
+    }
+    var pop = document.getElementById('nurseryFilterPop');
+    if (pop) pop.style.display = 'none';
+    positionPopupContainer('babySummaryHolder', btn);
+    holder.style.display = '';
+    if (btn) btn.classList.add('nobleBtnActive');
 }
 
-function hideBabySummary(anchor){
-    var $anchor = $(anchor);
-    document.getElementById('babySummaryHolder').style.display = "none";
-    anchor.innerText = "Summary Stats";
-    $anchor.removeClass("active");
+function hideBabySummaryPop(){
+    var holder = document.getElementById('babySummaryHolder');
+    if (holder) holder.style.display = "none";
+    var btn = document.getElementById('showBabySummaryButton');
+    if (btn) btn.classList.remove('nobleBtnActive');
 }
 function copyBabySummary(){
-    // Get the text field
-    var copyText = document.getElementById("babySummaryHolder");
+    // Copy the text summary only — the chart below it is not part of it.
+    var copyText = document.getElementById("babySummaryText");
 
-    // Copy the text inside the text field
     copyTextToClipboard(copyText.innerText);
 }
 

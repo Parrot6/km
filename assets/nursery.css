@@ -67,7 +67,7 @@
 #nurserySheet{
     background: linear-gradient(to right, var(--NobleBackground) 0%,greenyellow 40%, greenyellow 50%, greenyellow 60%, var(--NobleBackground) 100%);
 }
-#nurseryButtons, #babyNobleHolder, #babyParentHolder {
+#nurseryTopBar, #babyNobleHolder, #babyParentHolder {
     background-color: var(--NobleBackground);
 
 }
@@ -75,16 +75,44 @@
     margin-bottom: -10px !important;
 }
 #showBabySummaryButton {
+    padding: 2px 7px;
+    line-height: 1;
+}
+#babySummaryChart {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    margin-top: 10px;
+    padding: 0 6px 4px 6px;
+}
+.babyChartCol {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+}
+.babyChartVal {
+    font-size: 9px;
+    line-height: 1.15;
+    color: white;
     text-align: center;
-    vertical-align: middle;
-    font-size: 20;
-    margin-left: 4px;
-    margin-right: 4px;
-    min-width: 150px;
-    border: 1px solid lightblue;
-    border-radius: 16px;
-    white-space: nowrap;
-    overflow: hidden;
-    padding-left: 6px;
-    padding-right: 6px;
+}
+.babyChartBar {
+    width: 70%;
+    min-height: 2px;
+    background-color: #1e73be;
+    border: 1px solid #1e80be;
+    border-radius: 3px 3px 0 0;
+    margin-top: 2px;
+}
+.babyChartCol.modal .babyChartBar {
+    background-color: yellowgreen;
+    border-color: yellowgreen;
+}
+.babyChartLab {
+    font-size: 9px;
+    color: white;
+    margin-top: 2px;
 }
