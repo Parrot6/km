@@ -135,6 +135,11 @@ function initializeTraitScreen(selectedRole = Roles.Captain) {
     document.getElementById('TraitPoolExceptional').innerHTML = "";
     document.getElementById('TraitPoolImpressive').innerHTML = "";
     document.getElementById('TraitPoolNormal').innerHTML = "";
+    document.getElementById('TraitPoolMythicalGeneral').innerHTML = "";
+    document.getElementById('TraitPoolLegendaryGeneral').innerHTML = "";
+    document.getElementById('TraitPoolExceptionalGeneral').innerHTML = "";
+    document.getElementById('TraitPoolImpressiveGeneral').innerHTML = "";
+    document.getElementById('TraitPoolNormalGeneral').innerHTML = "";
     document.getElementById('inheretedContainer').innerHTML = "";
     document.getElementById('innateContainer').innerHTML = "";
     document.getElementById('defaultContainer').onclick();
@@ -147,10 +152,54 @@ function initializeTraitScreen(selectedRole = Roles.Captain) {
     populateRoleType();
 }
 
+//#region CLASS / ALL-CLASS SPLIT (builder setting)
+// The role's class category: the data.js list whose traits are specific to
+// the role. Every other visible trait (Interaction / Other lists) is
+// all-class. Same partition the screenshot importer uses by list.
+function classCategoryForRole(role) {
+    switch (role) {
+        case Roles.Captain:
+        case Roles.Knight:
+        case Roles.Subjugator:
+            return TraitCatagories.Combat;
+        case Roles.Explorer:
+            return TraitCatagories.Exploration;
+        case Roles.Merchant:
+            return TraitCatagories.Trading;
+        case Roles.Collier:
+            return TraitCatagories.Mining;
+        default:
+            return null;
+    }
+}
+
+const CLASS_SPLIT_KEY = 'BuilderSeparateClassTraits';
+function classSplitEnabled() {
+    try { return localStorage.getItem(CLASS_SPLIT_KEY) !== '0'; } catch (e) { return true; }
+}
+function setClassSplitEnabled(on) {
+    try { localStorage.setItem(CLASS_SPLIT_KEY, on ? '1' : '0'); } catch (e) { /* ignore */ }
+    if (window.kmSync && kmSync.notifyDirty) kmSync.notifyDirty();
+    RefreshTraits();
+}
+function toggleBuilderSettings() {
+    var pop = document.getElementById('builderSettingsPop');
+    if (!pop) return;
+    var opening = pop.style.display !== 'block';
+    pop.style.display = opening ? 'block' : 'none';
+    if (opening) {
+        var sw = document.getElementById('classSplitSwitch');
+        if (sw) sw.checked = classSplitEnabled();
+    }
+}
+//#endregion
+
 function buildTraitPoolByRole(Role) {
+    var classCatagory = classCategoryForRole(Role);
     //Change Trait Pool Based On Role
     for (key in TraitList) {
         TraitList[key].Visible = false;
+        TraitList[key].ClassSpecific = classCatagory != null && TraitList[key].Catagory.includes(classCatagory);
         TraitList[key].Catagory.forEach((catagory) => {
             switch (catagory) {
                 case TraitCatagories.Combat:
@@ -188,36 +237,39 @@ function buildTraitPoolByRole(Role) {
 }
 
 function RefreshTraits() {
+    var split = classSplitEnabled();
+    var tierNames = ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'];
     document.getElementById('TraitPoolMythical').innerHTML = "";
     document.getElementById('TraitPoolLegendary').innerHTML = "";
     document.getElementById('TraitPoolExceptional').innerHTML = "";
     document.getElementById('TraitPoolImpressive').innerHTML = "";
     document.getElementById('TraitPoolNormal').innerHTML = "";
+    document.getElementById('TraitPoolMythicalGeneral').innerHTML = "";
+    document.getElementById('TraitPoolLegendaryGeneral').innerHTML = "";
+    document.getElementById('TraitPoolExceptionalGeneral').innerHTML = "";
+    document.getElementById('TraitPoolImpressiveGeneral').innerHTML = "";
+    document.getElementById('TraitPoolNormalGeneral').innerHTML = "";
     document.getElementById('inheretedContainer').innerHTML = "";
     document.getElementById('innateContainer').innerHTML = "";
+    var classCounts = { Mythical: 0, Legendary: 0, Exceptional: 0, Impressive: 0, Normal: 0 };
+    var generalCounts = { Mythical: 0, Legendary: 0, Exceptional: 0, Impressive: 0, Normal: 0 };
     for (key in TraitList) {
         var trait = TraitList[key];
         var owner = trait.Owner;
         switch (owner) {
             case TraitPoolsType.Mythical:
-                if (!trait.Visible) continue;
-                trait.DrawTrait(document.getElementById('TraitPoolMythical'));
-                break;
             case TraitPoolsType.Legendary:
-                if (!trait.Visible) continue;
-                trait.DrawTrait(document.getElementById('TraitPoolLegendary'));
-                break;
             case TraitPoolsType.Exceptional:
-                if (!trait.Visible) continue;
-                trait.DrawTrait(document.getElementById('TraitPoolExceptional'));
-                break;
             case TraitPoolsType.Impressive:
-                if (!trait.Visible) continue;
-                trait.DrawTrait(document.getElementById('TraitPoolImpressive'));
-                break;
             case TraitPoolsType.Normal:
                 if (!trait.Visible) continue;
-                trait.DrawTrait(document.getElementById('TraitPoolNormal'));
+                if (split && !trait.ClassSpecific) {
+                    trait.DrawTrait(document.getElementById('TraitPool' + owner + 'General'));
+                    generalCounts[owner]++;
+                } else {
+                    trait.DrawTrait(document.getElementById('TraitPool' + owner));
+                    classCounts[owner]++;
+                }
                 break;
             case TraitPoolsType.Innate:
                 trait.DrawTrait(document.getElementById('innateContainer'));
@@ -227,6 +279,24 @@ function RefreshTraits() {
                 break;
         }
     }
+    // In split mode an empty rarity box (either section) hides, and the
+    // divider hides when the whole all-class section is empty. In classic
+    // mode the five boxes always show and the second section never does.
+    var anyGeneral = false;
+    tierNames.forEach(function (tier) {
+        var classParent = document.getElementById('TraitPool' + tier + 'Parent');
+        var generalParent = document.getElementById('TraitPool' + tier + 'GeneralParent');
+        if (generalCounts[tier] > 0) anyGeneral = true;
+        if (split) {
+            classParent.style.display = classCounts[tier] > 0 ? '' : 'none';
+            generalParent.style.display = generalCounts[tier] > 0 ? '' : 'none';
+        } else {
+            classParent.style.display = '';
+            generalParent.style.display = 'none';
+        }
+    });
+    var divider = document.getElementById('allClassDivider');
+    if (divider) divider.style.display = split && anyGeneral ? '' : 'none';
     updateStatsPanel();
     drawNextBestSkills();
 }

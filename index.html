@@ -12,7 +12,7 @@
     <link rel="manifest" href="manifest.json?v=2">
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=2">
-    <link rel="stylesheet" href="assets/app.css?v=43">
+    <link rel="stylesheet" href="assets/app.css?v=49">
     <link rel="stylesheet" href="assets/tools.css">
     <link rel="stylesheet" href="assets/nursery.css">
     <link rel="stylesheet" href="assets/noblesOnline.css">
@@ -390,6 +390,9 @@
                     <div class="col-auto mr-2 mx-0 my-auto g-0">
                         <input class="text-center" type="text" id="SaveNobleName" value="Android1"></input>
                     </div>
+                    <div class="col-auto my-auto ps-0 pe-1">
+                        <button type="button" class="builderSettingsBtn" title="Builder settings" onclick="toggleBuilderSettings()"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
+                    </div>
                     <div class="col" id="statsbutton" class="spacer" onclick="" onmouseenter="displayStats(this)"
                         onmouseleave="hideStats(this)">STATS</div>
                     <div class="col-auto g-0 mx-auto ps-1 pe-0">
@@ -401,6 +404,12 @@
                     <div class="col-auto g-0 mx-auto ps-1 pe-1">
                         <button onclick="initializeTraitScreen()" class="deleteBtn">Reset</button>
                     </div>
+                </div>
+                <div id="builderSettingsPop" class="builderSettingsPop" style="display:none">
+                    <label class="builderSettingsRow">
+                        <input type="checkbox" id="classSplitSwitch" onchange="setClassSplitEnabled(this.checked)">
+                        Separate class traits
+                    </label>
                 </div>
             </div>
             <div class="col-12 g-0">
@@ -464,6 +473,65 @@
                     <div class="col g-0">
                         <div class="row g-0" id="TraitPoolNormal">
                             <!-- AVAILABLE TRAITS GO IN HERE -->
+                        </div>
+                    </div>
+                    <div class="verticalTraitPoolLabel normal col-auto d-sm-block d-lg-none">
+                        N<br>O<br>R<br>M<br>A<br>L<br></div>
+                    <div class="horizontalTraitPoolLabel normal col-auto d-none d-lg-block">NORMAL</div>
+                </div>
+
+                <div class="row g-0 allClassDivider" id="allClassDivider" style="display:none">
+                    <div class="col my-auto"><hr></div>
+                    <div class="col-auto allClassDividerLabel">ALL-CLASS TRAITS</div>
+                    <div class="col my-auto"><hr></div>
+                </div>
+
+                <div class="row g-0 TraitPoolWithLabel" id="TraitPoolMythicalGeneralParent" style="display:none">
+                    <div class="col g-0">
+                        <div class="row g-0" id="TraitPoolMythicalGeneral">
+                            <!-- ALL-CLASS TRAITS GO IN HERE -->
+                        </div>
+                    </div>
+                    <div class="fixedHorizontalTraitPoolLabel mythical col-auto d-lg-block">MYTHICAL</div>
+                </div>
+
+                <div class="row g-0 TraitPoolWithLabel" id="TraitPoolLegendaryGeneralParent" style="display:none">
+                    <div class="col g-0">
+                        <div class="row g-0" id="TraitPoolLegendaryGeneral">
+                            <!-- ALL-CLASS TRAITS GO IN HERE -->
+                        </div>
+                    </div>
+                    <div class="verticalTraitPoolLabel legendary col-auto d-sm-block d-lg-none">
+                        L<br>E<br>G<br>E<br>N<br>D<br>A<br>R<br>Y</div>
+                    <div class="horizontalTraitPoolLabel legendary col-auto d-none d-lg-block">LEGENDARY</div>
+                </div>
+
+                <div class="row g-0 TraitPoolWithLabel" id="TraitPoolExceptionalGeneralParent" style="display:none">
+                    <div class="col g-0">
+                        <div class="row g-0" id="TraitPoolExceptionalGeneral">
+                            <!-- ALL-CLASS TRAITS GO IN HERE -->
+                        </div>
+                    </div>
+                    <div class="verticalTraitPoolLabel exceptional col-auto d-sm-block d-lg-none">
+                        E<br>X<br>C<br>E<br>P<br>T<br>I<br>O<br>N<br>A<br>L</div>
+                    <div class="horizontalTraitPoolLabel exceptional col-auto d-none d-lg-block">EXCPETIONAL</div>
+                </div>
+
+                <div class="row g-0 TraitPoolWithLabel" id="TraitPoolImpressiveGeneralParent" style="display:none">
+                    <div class="col g-0">
+                        <div class="row g-0" id="TraitPoolImpressiveGeneral">
+                            <!-- ALL-CLASS TRAITS GO IN HERE -->
+                        </div>
+                    </div>
+                    <div class="verticalTraitPoolLabel impressive col-auto d-sm-block d-lg-none">
+                        I<br>M<br>P<br>R<br>E<br>S<br>S<br>I<br>V<br>E</div>
+                    <div class="horizontalTraitPoolLabel impressive col-auto d-none d-lg-block">IMPRESSIVE</div>
+                </div>
+
+                <div class="row g-0 TraitPoolWithLabel" id="TraitPoolNormalGeneralParent" style="display:none">
+                    <div class="col g-0">
+                        <div class="row g-0" id="TraitPoolNormalGeneral">
+                            <!-- ALL-CLASS TRAITS GO IN HERE -->
                         </div>
                     </div>
                     <div class="verticalTraitPoolLabel normal col-auto d-sm-block d-lg-none">
@@ -2033,7 +2101,7 @@
 <script src="scripties/data.js"></script>
 <script src="scripties/buildingData.js"></script>
 <script src="scripties/mainController.js?v=48"></script>
-<script src="scripties/traitBuilderController.js"></script>
+<script src="scripties/traitBuilderController.js?v=49"></script>
 <script src="scripties/dataTableController.js"></script>
 <script src="scripties/tradingPostController.js"></script>
 <script src="scripties/allianceController.js"></script>
@@ -2044,7 +2112,7 @@
 <script src="scripties/upload.js"></script>
 <script src="scripties/toolsController.js"></script>
 <script src="scripties/kmAuth.js?v=43"></script>
-<script src="scripties/kmSync.js?v=48"></script>
+<script src="scripties/kmSync.js?v=49"></script>
 <script src="scripties/navigationLogic.js"></script>
 <script src="scripties/mapController.js"></script>
 <script src="scripties/noblesController.js?v=48"></script>
