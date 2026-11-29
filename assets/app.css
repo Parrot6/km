@@ -1391,13 +1391,10 @@ input[type=number]::-webkit-outer-spin-button {
     opacity: 0.85;
 }
 #kmAccountPanel .kmGoogleBtnHost {
-    display: flex;
-    justify-content: center;
-    width: 100%;
-    margin: 6px 0px;
-}
-#kmAccountPanel .kmGoogleBtnHost > div {
-    margin: 0 auto;
+    display: block;
+    width: 300px;
+    max-width: calc(100% - 32px);
+    margin: 6px auto;
 }
 #kmAccountPanel .kmGoogleBtnHost iframe {
     display: block;

@@ -156,13 +156,12 @@
         return gsiLoadPromise;
     }
 
-    // GIS `width` is in px; cap so the button fits mobile account panel (360-412).
-    function googleSignInButtonWidth(host) {
-        var panel = host.closest ? host.closest('.account-panel') : null;
-        var base = (panel && panel.clientWidth) || host.clientWidth || 320;
-        var inner = base - 32;
-        return Math.min(400, Math.max(200, Math.floor(inner)));
-    }
+    // Fixed button width: the host element is sized to match and centered
+    // with auto margins (see app.css), so alignment never depends on GIS
+    // measuring a possibly-hidden container.
+    var BUTTON_WIDTH = 300;
+    var gsiInitialized = false;
+    var pendingCallbacks = null;
 
     function mountButton(host, onSignedIn, onError) {
         return loadGoogleIdentityScript().then(function () {
@@ -171,26 +170,30 @@
                 return;
             }
             host.innerHTML = '';
-            window.google.accounts.id.initialize({
-                client_id: GOOGLE_CLIENT_ID,
-                callback: function (response) {
-                    exchangeIdToken(response.credential).then(function (token) {
-                        return verifySession(token);
-                    }).then(function (p) {
-                        if (!p) {
-                            onError('Could not verify session');
-                            return;
-                        }
-                        storeProfile(p);
-                        fireChange();
-                        onSignedIn(p);
-                    }).catch(function () {
-                        onError('Sign-in failed');
-                    });
-                }
-            });
-            var width = googleSignInButtonWidth(host);
-            window.google.accounts.id.renderButton(host, { theme: 'outline', size: 'large', width: width });
+            pendingCallbacks = { onSignedIn: onSignedIn, onError: onError };
+            if (!gsiInitialized) {
+                gsiInitialized = true;
+                window.google.accounts.id.initialize({
+                    client_id: GOOGLE_CLIENT_ID,
+                    callback: function (response) {
+                        var cb = pendingCallbacks || {};
+                        exchangeIdToken(response.credential).then(function (token) {
+                            return verifySession(token);
+                        }).then(function (p) {
+                            if (!p) {
+                                if (cb.onError) cb.onError('Could not verify session');
+                                return;
+                            }
+                            storeProfile(p);
+                            fireChange();
+                            if (cb.onSignedIn) cb.onSignedIn(p);
+                        }).catch(function () {
+                            if (cb.onError) cb.onError('Sign-in failed');
+                        });
+                    }
+                });
+            }
+            window.google.accounts.id.renderButton(host, { theme: 'outline', size: 'large', width: BUTTON_WIDTH });
         }).catch(function () {
             onError('Google Sign-In unavailable');
         });
