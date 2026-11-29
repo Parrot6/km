@@ -86,6 +86,8 @@ function mainControllerEngage() {
             });
         }
     }
+
+    if (window.kmSync) kmSync.init();
 }
 
 //#region GLOBALS
@@ -601,6 +603,7 @@ function saveState() {
     localStorage['mapHomeY'] = MapHome.Y;
 
     localStorage['quickbarLinks'] = JSON.stringify(quickbarLinks);
+    if (window.kmSync) kmSync.notifyDirty();
 }
 
 

@@ -1372,3 +1372,38 @@ input[type=number]::-webkit-outer-spin-button {
     padding: 2px 0px;
     cursor: pointer;
 }
+
+/* KM Cloud account panel (menu) */
+.kmAccountLi {
+    list-style: none;
+    background: var(--NobleBackground);
+    border-radius: 16px;
+    border-left: 4px solid white;
+    border-right: 4px solid white;
+    padding: 10px 12px;
+    margin: 0px !important;
+}
+#kmAccountPanel {
+    color: white;
+    font-size: 0.9rem;
+}
+#kmAccountPanel .kmAccountText {
+    margin-bottom: 6px;
+}
+#kmAccountPanel .kmAccountStatus {
+    margin-bottom: 6px;
+    font-weight: 600;
+}
+#kmAccountPanel .kmAccountSummary {
+    margin-bottom: 6px;
+    font-size: 0.8rem;
+    opacity: 0.85;
+}
+#kmAccountPanel .kmGoogleBtnHost {
+    display: flex;
+    justify-content: center;
+    margin: 6px 0px;
+}
+#kmAccountPanel .kmSignOutBtn {
+    margin-left: 8px;
+}

@@ -1,0 +1,1420 @@
+// KM Cloud Sync — client engine for the KM Cloud Storage design (v1).
+// Local storage stays the working copy; the server is the durable mirror.
+// Nothing in this file ever deletes local data as part of signing in, and an
+// empty/partial cloud state never overwrites local data.
+//
+// The pure section (manifest build inputs, diff classification, merge
+// decisions) is free of browser globals so it can be unit-tested in node;
+// it is exported as window.kmSyncPure (and module.exports under node).
+(function () {
+    'use strict';
+
+    // ------------------------------------------------------------------
+    // Pure logic
+    // ------------------------------------------------------------------
+
+    // Key groups synced as whole-doc blobs (design section 3.2). Doc shape is
+    // {localStorageKey: rawStoredString} so a restore is byte-exact. The
+    // 'base' group is special: its keys are dynamic (baseDesignState:<name>),
+    // collected by prefix, and its doc shape is {keys: {fullKey: value}}.
+    var BLOB_GROUPS = {
+        settings: {
+            keys: ['SelectedXX', 'SelectedXY', 'playerNameInput', 'allianceCodeInput',
+                'loadShardInput', 'NobleFilterEfficiencies', 'quickbarLinks',
+                'IsHelpShown', 'mapHomeX', 'mapHomeY', 'keywordColoringDic',
+                'SavedDiscordWebHooks']
+        },
+        army: { keys: ['SavedArmyConfigs'] },
+        trading: {
+            keys: ['CurrentTradePayout', 'CurrentTradeCosts', 'CurrentXPBonus',
+                'CurrentTradeSpeed', 'NoblePayouts', 'Events', 'Resources']
+        },
+        base: { prefix: 'baseDesignState:', extraKeys: ['baseDesignSaveNames'] },
+        nursery: { keys: ['RecordedBabyCouples', 'currentUploadBabyConfig'] }
+    };
+    var BLOB_GROUP_NAMES = Object.keys(BLOB_GROUPS);
+
+    function dateStamp(d) {
+        // "28 Nov 2026" — used in conflict copy names (design section 4.3).
+        return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    function isoDate(d) {
+        // "2026-11-28" — used in conflict blob doc keys.
+        var m = String(d.getMonth() + 1).padStart(2, '0');
+        var day = String(d.getDate()).padStart(2, '0');
+        return d.getFullYear() + '-' + m + '-' + day;
+    }
+
+    function suffixedCopyName(name, d) {
+        return name + ' (from this device, ' + dateStamp(d) + ')';
+    }
+
+    function conflictDocKey(stateKey, d) {
+        return stateKey + '.conflict-' + isoDate(d);
+    }
+
+    // Stable stringify (object keys sorted recursively) for deep-equality.
+    function stableStringify(value) {
+        if (value === null || typeof value !== 'object') return JSON.stringify(value);
+        if (Array.isArray(value)) {
+            return '[' + value.map(stableStringify).join(',') + ']';
+        }
+        var keys = Object.keys(value).sort();
+        var parts = [];
+        for (var i = 0; i < keys.length; i++) {
+            parts.push(JSON.stringify(keys[i]) + ':' + stableStringify(value[keys[i]]));
+        }
+        return '{' + parts.join(',') + '}';
+    }
+
+    // True when two serialized noble JSON strings describe the same noble,
+    // even if key order differs (serialization-noise guard for section 4.3).
+    function nobleJsonEqual(a, b) {
+        if (a === b) return true;
+        try {
+            return stableStringify(JSON.parse(a)) === stableStringify(JSON.parse(b));
+        } catch (e) {
+            return false;
+        }
+    }
+
+    // A blob doc counts as "empty" when it has no keys, or every value is an
+    // empty/absent placeholder ('' / 'null' / '{}' / '[]'). Used by the
+    // settings default-vs-real rule in section 4.3.
+    function isEmptyBlobDoc(docObj) {
+        if (!docObj || typeof docObj !== 'object') return true;
+        var keys = Object.keys(docObj);
+        // The base group's doc wraps its entries in {keys: {...}}.
+        if (keys.length === 1 && keys[0] === 'keys' && docObj.keys && typeof docObj.keys === 'object') {
+            return isEmptyBlobDoc(docObj.keys);
+        }
+        if (keys.length === 0) return true;
+        for (var i = 0; i < keys.length; i++) {
+            var v = docObj[keys[i]];
+            if (v === null || v === undefined) continue;
+            if (typeof v === 'object') {
+                if (!isEmptyBlobDoc(v)) return false;
+                continue;
+            }
+            var s = String(v).trim();
+            if (s === '' || s === 'null' || s === '{}' || s === '[]' || s === 'undefined') continue;
+            return false;
+        }
+        return true;
+    }
+
+    function indexBy(list, field) {
+        var out = {};
+        (list || []).forEach(function (item) { out[item[field]] = item; });
+        return out;
+    }
+
+    // Classify nobles by uuid + content hash (design section 4.2 step 3).
+    // localList / cloudList: [{uuid, hash}]. Returns uuid arrays.
+    function classifyNobles(localList, cloudList) {
+        var local = indexBy(localList, 'uuid');
+        var cloud = indexBy(cloudList, 'uuid');
+        var plan = { upload: [], skip: [], conflicts: [], download: [] };
+        Object.keys(local).forEach(function (uuid) {
+            if (!cloud[uuid]) plan.upload.push(uuid);
+            else if (cloud[uuid].hash === local[uuid].hash) plan.skip.push(uuid);
+            else plan.conflicts.push(uuid);
+        });
+        Object.keys(cloud).forEach(function (uuid) {
+            if (!local[uuid]) plan.download.push(uuid);
+        });
+        return plan;
+    }
+
+    // Classify blob groups by state_key + content hash.
+    // localList / cloudList: [{key, hash}]. Returns state_key arrays.
+    function classifyBlobs(localList, cloudList) {
+        var local = indexBy(localList, 'key');
+        var cloud = indexBy(cloudList, 'key');
+        var plan = { upload: [], skip: [], conflicts: [], download: [] };
+        Object.keys(local).forEach(function (key) {
+            if (!cloud[key]) plan.upload.push(key);
+            else if (cloud[key].hash === local[key].hash) plan.skip.push(key);
+            else plan.conflicts.push(key);
+        });
+        Object.keys(cloud).forEach(function (key) {
+            if (!local[key]) plan.download.push(key);
+        });
+        return plan;
+    }
+
+    // Blob conflict resolution (design section 4.3): later updated_at wins,
+    // loser preserved as a conflict doc — except settings, where an untouched
+    // empty cloud default loses cleanly to real local data (no artifact).
+    // Times are epoch ms; returns {winner: 'local'|'cloud', preserveLoser: bool}.
+    function planBlobResolution(stateKey, localDocObj, cloudDocObj, localUpdatedAt, cloudUpdatedAt) {
+        if (stateKey === 'settings' && isEmptyBlobDoc(cloudDocObj) && !isEmptyBlobDoc(localDocObj)) {
+            return { winner: 'local', preserveLoser: false };
+        }
+        if (stateKey === 'settings' && isEmptyBlobDoc(localDocObj) && !isEmptyBlobDoc(cloudDocObj)) {
+            return { winner: 'cloud', preserveLoser: false };
+        }
+        if ((localUpdatedAt || 0) > (cloudUpdatedAt || 0)) {
+            return { winner: 'local', preserveLoser: true };
+        }
+        return { winner: 'cloud', preserveLoser: true };
+    }
+
+    // Decide what a per-item syncNobles result means (design sections 4.3/5).
+    // result: {status, reason?}. Returns 'accepted' | 'remint' | 'conflict' | 'failed'.
+    function resolveUploadResult(result) {
+        if (!result) return 'failed';
+        if (result.status === 'accepted' || result.status === 'ok') return 'accepted';
+        if (result.status === 'foreign' || result.status === 'foreign-owner' ||
+            result.reason === 'foreign' || result.reason === 'foreign-owner' ||
+            result.reason === 'owned-by-other') return 'remint';
+        if (result.status === 'conflict') return 'conflict';
+        return 'failed';
+    }
+
+    // Split noble upload items into requests of at most maxCount nobles and
+    // roughly maxBytes of payload (design section 4.2 step 4: 25 / 512 KB).
+    // items: [{uuid, noble_json}].
+    function chunkNobles(items, maxCount, maxBytes) {
+        maxCount = maxCount || 25;
+        maxBytes = maxBytes || 512 * 1024;
+        var chunks = [];
+        var current = [];
+        var currentBytes = 0;
+        (items || []).forEach(function (item) {
+            var size = (item.noble_json ? item.noble_json.length : 0) + (item.uuid ? item.uuid.length : 0) + 96;
+            if (current.length > 0 && (current.length >= maxCount || currentBytes + size > maxBytes)) {
+                chunks.push(current);
+                current = [];
+                currentBytes = 0;
+            }
+            current.push(item);
+            currentBytes += size;
+        });
+        if (current.length > 0) chunks.push(current);
+        return chunks;
+    }
+
+    // Tombstones (ongoing sync only, design section 5): uuids that were
+    // synced before (in the marker) but are no longer present locally.
+    // Absence at first sign-in is never passed through here.
+    function deriveTombstones(syncedUuids, localUuids) {
+        var local = {};
+        (localUuids || []).forEach(function (u) { local[u] = true; });
+        return (syncedUuids || []).filter(function (u) { return !local[u]; });
+    }
+
+    // Build the serialized doc string for one blob group from raw stored
+    // strings. entries: {localStorageKey: rawString}. Base group wraps.
+    function buildBlobDocString(stateKey, entries) {
+        if (stateKey === 'base') return JSON.stringify({ keys: entries || {} });
+        return JSON.stringify(entries || {});
+    }
+
+    function parseBlobDoc(docString) {
+        if (docString == null) return null;
+        if (typeof docString === 'object') return docString;
+        try { return JSON.parse(docString); } catch (e) { return null; }
+    }
+
+    var Pure = {
+        BLOB_GROUPS: BLOB_GROUPS,
+        BLOB_GROUP_NAMES: BLOB_GROUP_NAMES,
+        dateStamp: dateStamp,
+        isoDate: isoDate,
+        suffixedCopyName: suffixedCopyName,
+        conflictDocKey: conflictDocKey,
+        stableStringify: stableStringify,
+        nobleJsonEqual: nobleJsonEqual,
+        isEmptyBlobDoc: isEmptyBlobDoc,
+        classifyNobles: classifyNobles,
+        classifyBlobs: classifyBlobs,
+        planBlobResolution: planBlobResolution,
+        resolveUploadResult: resolveUploadResult,
+        chunkNobles: chunkNobles,
+        deriveTombstones: deriveTombstones,
+        buildBlobDocString: buildBlobDocString,
+        parseBlobDoc: parseBlobDoc,
+        sha256Hex: null // attached below (needs crypto.subtle at call time)
+    };
+
+    // SHA-256 hex of the exact string given (design: hash what is sent/stored).
+    function sha256Hex(str) {
+        var subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
+        if (!subtle) return Promise.reject(new Error('crypto.subtle unavailable'));
+        var bytes = new TextEncoder().encode(str);
+        return subtle.digest('SHA-256', bytes).then(function (buf) {
+            var out = '';
+            var view = new Uint8Array(buf);
+            for (var i = 0; i < view.length; i++) {
+                out += view[i].toString(16).padStart(2, '0');
+            }
+            return out;
+        });
+    }
+    Pure.sha256Hex = sha256Hex;
+
+    if (typeof window !== 'undefined') window.kmSyncPure = Pure;
+    if (typeof module !== 'undefined' && module.exports) module.exports = Pure;
+
+    // ------------------------------------------------------------------
+    // Browser engine (not loaded under node)
+    // ------------------------------------------------------------------
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+    var MARKER_KEY = 'km_sync';
+    var PROGRESS_KEY = 'km_sync_progress';
+
+    var marker = null;        // km_sync record (ongoing-sync mode) or null
+    var progress = null;      // km_sync_progress record during first sign-in
+    var mode = 'signed-out';  // signed-out|cloud-off|checking|awaiting-confirm|declined|first-sync|idle|syncing|offline|error
+    var statusText = '';
+    var summaryText = '';
+    var claimNote = '';
+    var pendingPlan = null;   // first-sign-in plan awaiting confirmation
+    var pendingManifests = null;
+    var flushing = false;
+    var flushQueued = false;
+    var debounceTimer = null;
+    var failStreak = 0;
+    var retryTimer = null;
+    var initialized = false;
+
+    function storageGet(key) {
+        try {
+            var raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+    }
+    function storageSet(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* quota etc. */ }
+    }
+    function storageRemove(key) {
+        try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
+    }
+
+    function loadMarker() { marker = storageGet(MARKER_KEY); }
+    function saveMarker() { if (marker) storageSet(MARKER_KEY, marker); }
+    function loadProgress() { progress = storageGet(PROGRESS_KEY); }
+    function saveProgress() { if (progress) storageSet(PROGRESS_KEY, progress); }
+    function clearProgress() { progress = null; storageRemove(PROGRESS_KEY); }
+
+    function authToken() {
+        return window.kmAuth ? window.kmAuth.getToken() : null;
+    }
+
+    // One KM cloud call. Resolves {ok, status, json, html} — html=true when
+    // the host's bot check answered with a page instead of JSON (section 5:
+    // back off, never treat as data). Never rejects.
+    function kmApi(path, options) {
+        options = options || {};
+        var token = authToken();
+        var headers = { 'Authorization': 'Bearer ' + token, 'X-Arcade-Token': token };
+        var fetchOpts = { method: options.method || 'GET', headers: headers };
+        if (options.body !== undefined) {
+            headers['Content-Type'] = 'application/json';
+            fetchOpts.body = JSON.stringify(options.body);
+        }
+        return fetch(ApiUrl(path), fetchOpts).then(function (res) {
+            return res.text().then(function (text) {
+                var trimmed = (text || '').trim();
+                var looksHtml = trimmed.charAt(0) === '<' ||
+                    (res.headers.get('content-type') || '').indexOf('text/html') >= 0;
+                var json = null;
+                if (!looksHtml && trimmed) {
+                    try { json = JSON.parse(trimmed); } catch (e) { looksHtml = true; }
+                }
+                return { ok: res.ok, status: res.status, json: json, html: looksHtml };
+            });
+        }).catch(function () {
+            return { ok: false, status: 0, json: null, html: false, networkError: true };
+        });
+    }
+
+    function noteFailure() {
+        failStreak++;
+        return Math.min(30000, 1000 * Math.pow(2, failStreak));
+    }
+    function noteSuccess() { failStreak = 0; }
+
+    // ---------------- local inventory ----------------
+
+    function newUuid() {
+        return Date.now().toString(36) + Math.random().toString(36).slice(2);
+    }
+
+    // The roster as sync sees it: [{uuid, name, json, hash}]. Serialization
+    // is JSON.stringify of the noble object — the exact string localStorage
+    // holds per noble and the exact string sent as noble_json.
+    function localNobles() {
+        var out = [];
+        if (typeof Nobles === 'undefined' || !Nobles) return Promise.resolve(out);
+        var names = Object.keys(Nobles);
+        var chain = Promise.resolve();
+        var mintedAny = false;
+        names.forEach(function (key) {
+            chain = chain.then(function () {
+                var noble = Nobles[key];
+                if (!noble || !noble.Name) return;
+                if (!noble.UUID) { noble.UUID = newUuid(); mintedAny = true; }
+                var json = JSON.stringify(noble);
+                return sha256Hex(json).then(function (hash) {
+                    out.push({ uuid: noble.UUID, name: noble.Name, json: json, hash: hash });
+                });
+            });
+        });
+        return chain.then(function () {
+            if (mintedAny && typeof saveState === 'function') saveState();
+            return out;
+        });
+    }
+
+    function groupStorageKeys(stateKey) {
+        var group = Pure.BLOB_GROUPS[stateKey];
+        if (!group) return [];
+        var keys = [];
+        if (group.keys) keys = keys.concat(group.keys);
+        if (group.extraKeys) keys = keys.concat(group.extraKeys);
+        if (group.prefix) {
+            for (var i = 0; i < localStorage.length; i++) {
+                var k = localStorage.key(i);
+                if (k && k.indexOf(group.prefix) === 0) keys.push(k);
+            }
+        }
+        return keys;
+    }
+
+    // One blob group as {key, doc, hash, entries} (doc = serialized string).
+    function localBlob(stateKey) {
+        var entries = {};
+        groupStorageKeys(stateKey).forEach(function (k) {
+            var v = null;
+            try { v = localStorage.getItem(k); } catch (e) { /* ignore */ }
+            if (v !== null && v !== undefined) entries[k] = v;
+        });
+        var doc = Pure.buildBlobDocString(stateKey, entries);
+        return sha256Hex(doc).then(function (hash) {
+            return { key: stateKey, doc: doc, hash: hash, entries: entries };
+        });
+    }
+
+    function localBlobs() {
+        var out = [];
+        var chain = Promise.resolve();
+        Pure.BLOB_GROUP_NAMES.forEach(function (stateKey) {
+            chain = chain.then(function () {
+                return localBlob(stateKey).then(function (b) { out.push(b); });
+            });
+        });
+        return chain.then(function () { return out; });
+    }
+
+    function buildLocalManifest() {
+        return Promise.all([localNobles(), localBlobs()]).then(function (parts) {
+            return { nobles: parts[0], blobs: parts[1] };
+        });
+    }
+
+    // ---------------- cloud manifest / content ----------------
+
+    function cloudManifestFrom(json) {
+        json = json || {};
+        return {
+            account_id: json.account_id != null ? json.account_id : null,
+            sync_counter: json.sync_counter || 0,
+            nobles: (json.nobles || []).map(function (n) {
+                return { uuid: n.uuid, version: n.version || 0, hash: n.hash || '', updated_at: n.updated_at || null };
+            }),
+            blobs: (json.blobs || []).map(function (b) {
+                return { key: b.state_key || b.key, version: b.version || 0, hash: b.hash || '', updated_at: b.updated_at || null };
+            })
+        };
+    }
+
+    // Full content read (design section 5: since=0 is the recovery/full
+    // form). Returns {noblesByUuid: {uuid: {noble_json, version, hash,
+    // deleted_at}}, blobsByKey: {key: {doc, version, hash, deleted_at}},
+    // sync_counter} or null when content is unavailable.
+    function fetchCloudContent() {
+        return kmApi('syncState?since=0').then(function (res) {
+            if (!res.ok || !res.json) return null;
+            var out = { noblesByUuid: {}, blobsByKey: {}, sync_counter: res.json.sync_counter || 0 };
+            (res.json.nobles || []).forEach(function (n) {
+                out.noblesByUuid[n.uuid] = n;
+            });
+            (res.json.blobs || []).forEach(function (b) {
+                out.blobsByKey[b.state_key || b.key] = b;
+            });
+            return out;
+        });
+    }
+
+    // ---------------- applying cloud data locally ----------------
+
+    function rehydrate(jsonString) {
+        try {
+            var parsed = JSON.parse(jsonString);
+            if (typeof reloadTraits === 'function') reloadTraits(parsed);
+            if (typeof rehydrateNobleJson === 'function') return rehydrateNobleJson(parsed);
+            return parsed;
+        } catch (e) { return null; }
+    }
+
+    // Insert/replace a noble in the local roster from its cloud JSON.
+    function installCloudNoble(jsonString) {
+        var noble = rehydrate(jsonString);
+        if (!noble || !noble.Name) return null;
+        Nobles[noble.Name] = noble;
+        return noble;
+    }
+
+    function persistLocal() {
+        if (typeof saveState === 'function') saveState();
+        if (typeof refreshNobles === 'function') {
+            try { refreshNobles(); } catch (e) { /* screen may not be built yet */ }
+        }
+    }
+
+    // Write a blob doc's entries back into localStorage (+ live globals for
+    // the keys other screens hold in memory).
+    function applyBlobDoc(stateKey, docObj) {
+        if (!docObj) return;
+        var entries = stateKey === 'base' ? (docObj.keys || {}) : docObj;
+        var groupKeys = {};
+        groupStorageKeys(stateKey).forEach(function (k) { groupKeys[k] = true; });
+        Object.keys(entries).forEach(function (k) { groupKeys[k] = true; });
+        Object.keys(groupKeys).forEach(function (k) {
+            try {
+                if (entries[k] === undefined || entries[k] === null) localStorage.removeItem(k);
+                else localStorage.setItem(k, entries[k]);
+            } catch (e) { /* ignore */ }
+        });
+        // Refresh in-memory copies where the app keeps them.
+        try {
+            if (stateKey === 'settings') {
+                if (entries.quickbarLinks !== undefined && typeof quickbarLinks !== 'undefined') {
+                    quickbarLinks = JSON.parse(entries.quickbarLinks || '{}');
+                    if (typeof refreshQuickBar === 'function') refreshQuickBar();
+                }
+                if (entries.SavedDiscordWebHooks !== undefined && typeof SavedDiscordWebHooks !== 'undefined') {
+                    SavedDiscordWebHooks = JSON.parse(entries.SavedDiscordWebHooks || '{}');
+                }
+                if (entries.keywordColoringDic !== undefined && typeof keywordColoringDic !== 'undefined') {
+                    keywordColoringDic = JSON.parse(entries.keywordColoringDic || '{}');
+                }
+                ['playerNameInput', 'allianceCodeInput', 'loadShardInput'].forEach(function (id) {
+                    var el = document.getElementById(id);
+                    if (el && entries[id] !== undefined) el.value = entries[id];
+                });
+                if (entries.mapHomeX !== undefined && typeof MapHome !== 'undefined') {
+                    MapHome.X = entries.mapHomeX;
+                    MapHome.Y = entries.mapHomeY;
+                }
+            }
+            if (stateKey === 'army' && entries.SavedArmyConfigs !== undefined && typeof SavedArmyConfigs !== 'undefined') {
+                SavedArmyConfigs = JSON.parse(entries.SavedArmyConfigs || '{}');
+            }
+            if (stateKey === 'nursery') {
+                if (entries.RecordedBabyCouples !== undefined && typeof RecordedBabyCouples !== 'undefined') {
+                    RecordedBabyCouples = JSON.parse(entries.RecordedBabyCouples || '{}');
+                }
+                if (entries.currentUploadBabyConfig !== undefined && typeof currentUploadBabyConfig !== 'undefined') {
+                    currentUploadBabyConfig = JSON.parse(entries.currentUploadBabyConfig);
+                }
+            }
+        } catch (e) { /* globals refresh is best-effort; storage is authoritative */ }
+    }
+
+    // ---------------- shared upload helpers ----------------
+
+    // Upload one chunk of nobles. items: [{uuid, json, hash, baseVersion}].
+    // Returns per-item results array (aligned by uuid) or null on transport
+    // failure (HTML/network/5xx) — caller keeps the items unconfirmed.
+    function postNobleChunk(items) {
+        var body = {
+            nobles: items.map(function (it) {
+                return { uuid: it.uuid, noble_json: it.json, hash: it.hash, base_version: it.baseVersion || 0 };
+            })
+        };
+        return kmApi('syncNobles', { method: 'POST', body: body }).then(function (res) {
+            if (res.status === 503) { mode = 'cloud-off'; return null; }
+            if (res.status === 401) { onUnauthorized(); return null; }
+            if (!res.ok || !res.json) return null;
+            var results = res.json.results || res.json.nobles || [];
+            var byUuid = {};
+            results.forEach(function (r) { if (r && r.uuid) byUuid[r.uuid] = r; });
+            return byUuid;
+        });
+    }
+
+    function postTombstones(tombstones) {
+        if (!tombstones.length) return Promise.resolve(true);
+        var body = {
+            nobles: [],
+            tombstones: tombstones.map(function (t) {
+                return { uuid: t.uuid, base_version: t.baseVersion || 0 };
+            })
+        };
+        return kmApi('syncNobles', { method: 'POST', body: body }).then(function (res) {
+            if (res.status === 503) { mode = 'cloud-off'; return false; }
+            if (res.status === 401) { onUnauthorized(); return false; }
+            return res.ok;
+        });
+    }
+
+    // PUT one blob doc. Returns {outcome:'accepted', version} |
+    // {outcome:'conflict', current} | {outcome:'failed'}.
+    function putBlob(stateKey, doc, hash, baseVersion, updatedAtIso) {
+        var body = { state_key: stateKey, doc: doc, hash: hash, base_version: baseVersion || 0, updated_at: updatedAtIso };
+        return kmApi('putState', { method: 'POST', body: body }).then(function (res) {
+            if (res.status === 503) { mode = 'cloud-off'; return { outcome: 'failed' }; }
+            if (res.status === 401) { onUnauthorized(); return { outcome: 'failed' }; }
+            if (res.status === 409) {
+                var cur = (res.json && (res.json.current || res.json)) || {};
+                return {
+                    outcome: 'conflict',
+                    current: {
+                        doc: cur.doc != null ? cur.doc : null,
+                        version: cur.version || 0,
+                        hash: cur.hash || '',
+                        updated_at: cur.updated_at || null
+                    }
+                };
+            }
+            if (!res.ok || !res.json) return { outcome: 'failed' };
+            return { outcome: 'accepted', version: res.json.version || (baseVersion || 0) + 1 };
+        });
+    }
+
+    // Resolve a blob conflict per section 4.3 and finish the write.
+    // ctx: {localDoc, localHash, localUpdatedAt(ms), current:{doc,version,updated_at}}
+    // Returns {applied:'local'|'cloud', version} or null on failure.
+    function resolveBlobConflict(stateKey, ctx) {
+        var cloudDocObj = Pure.parseBlobDoc(ctx.current.doc);
+        var localDocObj = Pure.parseBlobDoc(ctx.localDoc);
+        var cloudMs = ctx.current.updated_at ? Date.parse(ctx.current.updated_at) : 0;
+        var plan = Pure.planBlobResolution(stateKey, localDocObj, cloudDocObj, ctx.localUpdatedAt || 0, isNaN(cloudMs) ? 0 : cloudMs);
+        var conflictKey = Pure.conflictDocKey(stateKey, new Date());
+        var preserve = function (loserDoc) {
+            if (!plan.preserveLoser || loserDoc == null) return Promise.resolve();
+            return sha256Hex(typeof loserDoc === 'string' ? loserDoc : JSON.stringify(loserDoc)).then(function (h) {
+                return putBlob(conflictKey, typeof loserDoc === 'string' ? loserDoc : JSON.stringify(loserDoc), h, 0, new Date().toISOString());
+            }).then(function () { /* artifact is best-effort */ });
+        };
+        if (plan.winner === 'local') {
+            return preserve(ctx.current.doc).then(function () {
+                return putBlob(stateKey, ctx.localDoc, ctx.localHash, ctx.current.version, new Date(ctx.localUpdatedAt || Date.now()).toISOString());
+            }).then(function (res) {
+                if (res.outcome === 'accepted') return { applied: 'local', version: res.version };
+                return null;
+            });
+        }
+        return preserve(ctx.localDoc).then(function () {
+            applyBlobDoc(stateKey, cloudDocObj);
+            return { applied: 'cloud', version: ctx.current.version };
+        });
+    }
+
+    function onUnauthorized() {
+        mode = 'error';
+        statusText = 'Problem: session expired — sign in again to sync. Your data is safe on this device.';
+        if (window.kmAuth) window.kmAuth.refreshProfile();
+        renderPanel();
+    }
+
+    // ---------------- first sign-in (design section 4.2) ----------------
+
+    function markerMatchesAccount(manifest, email) {
+        if (!marker) return false;
+        if (manifest && manifest.account_id != null && marker.account_id != null) {
+            return String(marker.account_id) === String(manifest.account_id);
+        }
+        return marker.email === email;
+    }
+
+    function prepareFirstSync(manifest) {
+        mode = 'checking';
+        statusText = 'Checking what needs to sync…';
+        renderPanel();
+        return buildLocalManifest().then(function (local) {
+            var noblePlan = Pure.classifyNobles(local.nobles, manifest.nobles);
+            var blobPlan = Pure.classifyBlobs(local.blobs, manifest.blobs);
+            pendingManifests = { local: local, cloud: manifest };
+            pendingPlan = { nobles: noblePlan, blobs: blobPlan };
+            var uploadCount = noblePlan.upload.length + blobPlan.upload.length;
+            var conflictCount = noblePlan.conflicts.length + blobPlan.conflicts.length;
+            if (uploadCount === 0 && conflictCount === 0) {
+                // Nothing to upload: pure download/restore path (step 6).
+                return runFirstSync();
+            }
+            mode = 'awaiting-confirm';
+            statusText = 'Upload ' + noblePlan.upload.length + ' nobles and ' + blobPlan.upload.length +
+                ' setting groups to account ' + (window.kmAuth ? window.kmAuth.getEmail() : '') + '?' +
+                (conflictCount ? ' ' + conflictCount + ' item(s) differ from the cloud copy — both versions will be kept.' : '') +
+                (noblePlan.download.length ? ' ' + noblePlan.download.length + ' nobles from your account will be added to this device.' : '');
+            renderPanel();
+            return null;
+        }).catch(function () {
+            mode = 'error';
+            statusText = 'Problem: could not prepare sync. Your data is safe on this device.';
+            renderPanel();
+        });
+    }
+
+    function freshProgress(email) {
+        return {
+            email: email,
+            startedAt: Date.now(),
+            confirmedNobles: {},   // uuid -> server version
+            adoptedHashes: {},     // uuid -> cloud hash adopted as synced
+            confirmedBlobs: {},    // state_key -> server version
+            reminted: {},          // old uuid -> new uuid
+            failures: []           // {kind, id, reason}
+        };
+    }
+
+    function runFirstSync() {
+        if (!pendingPlan || !pendingManifests) return Promise.resolve();
+        var local = pendingManifests.local;
+        var cloud = pendingManifests.cloud;
+        var plan = pendingPlan;
+        var email = window.kmAuth ? window.kmAuth.getEmail() : null;
+        loadProgress();
+        if (!progress || progress.email !== email) {
+            progress = freshProgress(email);
+            saveProgress();
+        }
+        mode = 'first-sync';
+        statusText = 'Syncing…';
+        renderPanel();
+
+        var counts = { uploaded: 0, already: 0, downloaded: 0, conflicts: 0, reminted: 0, failed: 0 };
+        counts.already = plan.nobles.skip.length + plan.blobs.skip.length;
+        var localNobleByUuid = {};
+        local.nobles.forEach(function (n) { localNobleByUuid[n.uuid] = n; });
+        var localBlobByKey = {};
+        local.blobs.forEach(function (b) { localBlobByKey[b.key] = b; });
+        var cloudNobleByUuid = {};
+        cloud.nobles.forEach(function (n) { cloudNobleByUuid[n.uuid] = n; });
+        var cloudBlobByKey = {};
+        cloud.blobs.forEach(function (b) { cloudBlobByKey[b.key] = b; });
+
+        // Content for downloads/conflicts is fetched lazily, once.
+        var contentPromise = null;
+        function cloudContent() {
+            if (!contentPromise) contentPromise = fetchCloudContent();
+            return contentPromise;
+        }
+
+        // --- upload local-only nobles (chunked, resumable) ---
+        var uploadItems = plan.nobles.upload
+            .filter(function (uuid) { return !progress.confirmedNobles[uuid]; })
+            .map(function (uuid) {
+                var n = localNobleByUuid[uuid];
+                return { uuid: uuid, json: n.json, hash: n.hash, baseVersion: 0 };
+            });
+        var chain = Promise.resolve();
+        Pure.chunkNobles(uploadItems).forEach(function (chunk) {
+            chain = chain.then(function () {
+                return postNobleChunk(chunk).then(function (results) {
+                    if (!results) { counts.failed += chunk.length; return; }
+                    var remints = [];
+                    chunk.forEach(function (item) {
+                        var r = results[item.uuid];
+                        var action = Pure.resolveUploadResult(r);
+                        if (action === 'accepted') {
+                            progress.confirmedNobles[item.uuid] = r.version || 1;
+                            counts.uploaded++;
+                        } else if (action === 'remint') {
+                            remints.push(item);
+                        } else if (action === 'conflict' && r.current && r.current.noble_json) {
+                            // Server already has a version of this uuid: treat
+                            // through the conflict path below.
+                            plan.nobles.conflicts.push(item.uuid);
+                            cloudNobleByUuid[item.uuid] = { uuid: item.uuid, version: r.version || 0, hash: r.current.hash || '' };
+                        } else {
+                            counts.failed++;
+                            progress.failures.push({ kind: 'noble', id: item.uuid, reason: (r && (r.reason || r.status)) || 'rejected' });
+                        }
+                    });
+                    saveProgress();
+                    // Foreign-owned uuids: mint a fresh uuid locally, re-upload.
+                    remints.forEach(function (item) {
+                        var noble = Nobles[localNobleByUuid[item.uuid].name];
+                        if (!noble) return;
+                        var oldUuid = item.uuid;
+                        noble.UUID = newUuid();
+                        progress.reminted[oldUuid] = noble.UUID;
+                        counts.reminted++;
+                        delete progress.confirmedNobles[oldUuid];
+                    });
+                    if (remints.length) {
+                        persistLocal();
+                        return localNobles().then(function (fresh) {
+                            var freshByUuid = {};
+                            fresh.forEach(function (n) { freshByUuid[n.uuid] = n; });
+                            var retry = remints.map(function (item) {
+                                var n = freshByUuid[progress.reminted[item.uuid]];
+                                return n ? { uuid: n.uuid, json: n.json, hash: n.hash, baseVersion: 0 } : null;
+                            }).filter(Boolean);
+                            return postNobleChunk(retry).then(function (retryResults) {
+                                if (!retryResults) { counts.failed += retry.length; return; }
+                                retry.forEach(function (item) {
+                                    var r = retryResults[item.uuid];
+                                    if (Pure.resolveUploadResult(r) === 'accepted') {
+                                        progress.confirmedNobles[item.uuid] = r.version || 1;
+                                        counts.uploaded++;
+                                    } else {
+                                        counts.failed++;
+                                        progress.failures.push({ kind: 'noble', id: item.uuid, reason: 'rejected after re-mint' });
+                                    }
+                                });
+                                saveProgress();
+                            });
+                        });
+                    }
+                });
+            });
+        });
+
+        // --- noble conflicts: cloud keeps the uuid, local kept as a copy ---
+        chain = chain.then(function () {
+            var conflictChain = Promise.resolve();
+            plan.nobles.conflicts.forEach(function (uuid) {
+                conflictChain = conflictChain.then(function () {
+                    var localNoble = localNobleByUuid[uuid];
+                    if (!localNoble) return;
+                    if (progress.confirmedNobles[uuid] && progress.adoptedHashes[uuid]) return;
+                    return cloudContent().then(function (content) {
+                        var cloudRow = content && content.noblesByUuid[uuid];
+                        if (!cloudRow || !cloudRow.noble_json) {
+                            counts.failed++;
+                            progress.failures.push({ kind: 'noble', id: uuid, reason: 'cloud content unavailable' });
+                            saveProgress();
+                            return;
+                        }
+                        if (Pure.nobleJsonEqual(localNoble.json, cloudRow.noble_json)) {
+                            // Same noble, serialization noise only: adopt.
+                            progress.confirmedNobles[uuid] = cloudRow.version || cloudNobleByUuid[uuid].version || 1;
+                            progress.adoptedHashes[uuid] = cloudRow.hash || cloudNobleByUuid[uuid].hash;
+                            saveProgress();
+                            return;
+                        }
+                        // Build the local copy under a fresh uuid + suffix.
+                        var copyName = Pure.suffixedCopyName(localNoble.name, new Date());
+                        var taken = {};
+                        Object.keys(Nobles).forEach(function (k) { taken[k] = true; });
+                        var finalName = copyName;
+                        var i = 2;
+                        while (taken[finalName]) { finalName = copyName + ' (' + i + ')'; i++; }
+                        var copyObj = JSON.parse(localNoble.json);
+                        copyObj.Name = finalName;
+                        copyObj.UUID = newUuid();
+                        var copyJson = JSON.stringify(copyObj);
+                        return sha256Hex(copyJson).then(function (copyHash) {
+                            return postNobleChunk([{ uuid: copyObj.UUID, json: copyJson, hash: copyHash, baseVersion: 0 }]).then(function (results) {
+                                var r = results && results[copyObj.UUID];
+                                if (Pure.resolveUploadResult(r) !== 'accepted') {
+                                    counts.failed++;
+                                    progress.failures.push({ kind: 'noble', id: uuid, reason: 'conflict copy rejected' });
+                                    saveProgress();
+                                    return;
+                                }
+                                progress.confirmedNobles[copyObj.UUID] = r.version || 1;
+                                // Install both versions locally: the copy
+                                // preserves the local version, the cloud
+                                // version takes the uuid (and its name key).
+                                var copyNoble = rehydrate(copyJson);
+                                if (copyNoble) Nobles[finalName] = copyNoble;
+                                delete Nobles[localNoble.name];
+                                installCloudNoble(cloudRow.noble_json);
+                                progress.confirmedNobles[uuid] = cloudRow.version || cloudNobleByUuid[uuid].version || 1;
+                                progress.adoptedHashes[uuid] = cloudRow.hash || cloudNobleByUuid[uuid].hash;
+                                counts.conflicts++;
+                                counts.uploaded++;
+                                saveProgress();
+                            });
+                        });
+                    });
+                });
+            });
+            return conflictChain;
+        });
+
+        // --- downloads: cloud-only nobles ---
+        chain = chain.then(function () {
+            if (!plan.nobles.download.length) return;
+            return cloudContent().then(function (content) {
+                plan.nobles.download.forEach(function (uuid) {
+                    var row = content && content.noblesByUuid[uuid];
+                    if (!row || !row.noble_json) {
+                        counts.failed++;
+                        progress.failures.push({ kind: 'noble', id: uuid, reason: 'cloud content unavailable' });
+                        return;
+                    }
+                    if (installCloudNoble(row.noble_json)) {
+                        progress.confirmedNobles[uuid] = row.version || cloudNobleByUuid[uuid].version || 1;
+                        progress.adoptedHashes[uuid] = row.hash || cloudNobleByUuid[uuid].hash;
+                        counts.downloaded++;
+                    }
+                });
+                saveProgress();
+            });
+        });
+
+        // --- blobs: uploads, conflicts, downloads ---
+        chain = chain.then(function () {
+            var blobChain = Promise.resolve();
+            var doPut = function (stateKey) {
+                var b = localBlobByKey[stateKey];
+                if (!b || progress.confirmedBlobs[stateKey]) return Promise.resolve();
+                var baseVersion = cloudBlobByKey[stateKey] ? cloudBlobByKey[stateKey].version : 0;
+                var localTime = Date.now();
+                return putBlob(stateKey, b.doc, b.hash, baseVersion, new Date(localTime).toISOString()).then(function (res) {
+                    if (res.outcome === 'accepted') {
+                        progress.confirmedBlobs[stateKey] = res.version;
+                        counts.uploaded++;
+                        saveProgress();
+                        return;
+                    }
+                    if (res.outcome === 'conflict') {
+                        return resolveBlobConflict(stateKey, {
+                            localDoc: b.doc, localHash: b.hash, localUpdatedAt: localTime,
+                            current: res.current
+                        }).then(function (resolved) {
+                            if (resolved) {
+                                progress.confirmedBlobs[stateKey] = resolved.version;
+                                counts.uploaded++;
+                                if (resolved.applied === 'cloud') counts.downloaded++;
+                            } else {
+                                counts.failed++;
+                                progress.failures.push({ kind: 'blob', id: stateKey, reason: 'conflict unresolved' });
+                            }
+                            saveProgress();
+                        });
+                    }
+                    counts.failed++;
+                    progress.failures.push({ kind: 'blob', id: stateKey, reason: 'rejected' });
+                    saveProgress();
+                });
+            };
+            plan.blobs.upload.forEach(function (stateKey) {
+                blobChain = blobChain.then(function () { return doPut(stateKey); });
+            });
+            plan.blobs.conflicts.forEach(function (stateKey) {
+                blobChain = blobChain.then(function () { return doPut(stateKey); });
+            });
+            plan.blobs.download.forEach(function (stateKey) {
+                blobChain = blobChain.then(function () {
+                    if (progress.confirmedBlobs[stateKey]) return;
+                    return cloudContent().then(function (content) {
+                        var row = content && content.blobsByKey[stateKey];
+                        var docObj = row && Pure.parseBlobDoc(row.doc);
+                        if (!docObj) {
+                            counts.failed++;
+                            progress.failures.push({ kind: 'blob', id: stateKey, reason: 'cloud content unavailable' });
+                            return;
+                        }
+                        applyBlobDoc(stateKey, docObj);
+                        progress.confirmedBlobs[stateKey] = row.version || (cloudBlobByKey[stateKey] && cloudBlobByKey[stateKey].version) || 1;
+                        counts.downloaded++;
+                        saveProgress();
+                    });
+                });
+            });
+            return blobChain;
+        });
+
+        // --- verify, then (and only then) write the marker ---
+        chain = chain.then(function () {
+            persistLocal();
+            return kmApi('syncState').then(function (res) {
+                if (!res.ok || !res.json) throw new Error('verify fetch failed');
+                var finalCloud = cloudManifestFrom(res.json);
+                return buildLocalManifest().then(function (finalLocal) {
+                    var cloudHashes = {};
+                    finalCloud.nobles.forEach(function (n) { cloudHashes[n.uuid] = n.hash; });
+                    var ok = counts.failed === 0;
+                    finalLocal.nobles.forEach(function (n) {
+                        if (cloudHashes[n.uuid] === undefined) ok = false;
+                        else if (cloudHashes[n.uuid] !== n.hash && progress.adoptedHashes[n.uuid] !== cloudHashes[n.uuid]) ok = false;
+                    });
+                    var cloudBlobHashes = {};
+                    finalCloud.blobs.forEach(function (b) { cloudBlobHashes[b.key] = b.hash; });
+                    finalLocal.blobs.forEach(function (b) {
+                        if (cloudBlobHashes[b.key] !== undefined) {
+                            if (cloudBlobHashes[b.key] !== b.hash) ok = false;
+                        } else if (!Pure.isEmptyBlobDoc(Pure.parseBlobDoc(b.doc))) {
+                            // Cloud does not hold this group at all, but local
+                            // has real data in it: the upload did not land.
+                            ok = false;
+                        }
+                    });
+                    if (!ok) throw new Error('verify mismatch');
+                    var nobleVersions = {}, nobleHashes = {}, blobVersions = {}, blobHashes = {}, blobTimes = {};
+                    finalCloud.nobles.forEach(function (n) { nobleVersions[n.uuid] = n.version; nobleHashes[n.uuid] = n.hash; });
+                    finalLocal.nobles.forEach(function (n) { if (nobleHashes[n.uuid] === undefined) { nobleHashes[n.uuid] = n.hash; } });
+                    finalCloud.blobs.forEach(function (b) { blobVersions[b.key] = b.version; blobHashes[b.key] = b.hash; });
+                    finalLocal.blobs.forEach(function (b) {
+                        blobTimes[b.key] = Date.now();
+                        if (blobHashes[b.key] === undefined) blobHashes[b.key] = b.hash;
+                        if (blobVersions[b.key] === undefined) blobVersions[b.key] = progress.confirmedBlobs[b.key] || 0;
+                    });
+                    marker = {
+                        account_id: finalCloud.account_id != null ? finalCloud.account_id : cloud.account_id,
+                        email: email,
+                        nobleVersions: nobleVersions,
+                        nobleHashes: nobleHashes,
+                        blobVersions: blobVersions,
+                        blobHashes: blobHashes,
+                        blobTimes: blobTimes,
+                        syncCounter: finalCloud.sync_counter || 0,
+                        lastSyncAt: Date.now(),
+                        claimedIdentity: null,
+                        lastSummary: null
+                    };
+                    summaryText = 'Uploaded ' + counts.uploaded + ' · already there ' + counts.already +
+                        ' · downloaded ' + counts.downloaded + ' · conflicts kept as copies ' + counts.conflicts +
+                        ' · re-minted uuids ' + counts.reminted;
+                    marker.lastSummary = summaryText;
+                    saveMarker();
+                    clearProgress();
+                    pendingPlan = null;
+                    pendingManifests = null;
+                    mode = 'idle';
+                    statusText = 'Synced · ' + new Date(marker.lastSyncAt).toLocaleTimeString();
+                    noteSuccess();
+                    renderPanel();
+                    claimIdentity();
+                });
+            });
+        });
+
+        return chain.catch(function () {
+            // Local data is untouched; progress marker resumes next attempt.
+            mode = 'error';
+            statusText = "Sync didn't finish — your data is safe on this device; we'll retry.";
+            summaryText = 'Uploaded so far are confirmed on the server; nothing was lost.';
+            renderPanel();
+        });
+    }
+
+    // ---------------- ongoing sync (design section 5) ----------------
+
+    function flush() {
+        if (!authToken() || !marker) return Promise.resolve();
+        if (mode === 'cloud-off') return Promise.resolve();
+        if (flushing) { flushQueued = true; return Promise.resolve(); }
+        flushing = true;
+        mode = 'syncing';
+        statusText = 'Syncing…';
+        renderPanel();
+
+        var work = Promise.resolve();
+
+        // 1) Pull the delta since our last confirmed counter; apply as
+        // additions/updates/tombstones only.
+        work = work.then(function () {
+            return kmApi('syncState?since=' + encodeURIComponent(marker.syncCounter || 0)).then(function (res) {
+                if (res.status === 503) { mode = 'cloud-off'; throw new Error('cloud-off'); }
+                if (res.status === 401) { onUnauthorized(); throw new Error('unauthorized'); }
+                if (!res.ok || !res.json) throw new Error('delta fetch failed');
+                noteSuccess();
+                var applied = { nobles: 0, blobs: 0 };
+                var deltaNobles = res.json.nobles || [];
+                var deltaBlobs = res.json.blobs || [];
+                return localNobles().then(function (currentLocal) {
+                    var localHashByUuid = {};
+                    currentLocal.forEach(function (n) { localHashByUuid[n.uuid] = n.hash; });
+                    deltaNobles.forEach(function (row) {
+                        var syncedHash = marker.nobleHashes[row.uuid];
+                        var localHash = localHashByUuid[row.uuid];
+                        var locallyDirty = localHash !== undefined && syncedHash !== undefined && localHash !== syncedHash;
+                        if (row.deleted_at) {
+                            if (locallyDirty) {
+                                // Deleted in the cloud but edited here: keep
+                                // the local noble; it re-uploads below.
+                                delete marker.nobleVersions[row.uuid];
+                                delete marker.nobleHashes[row.uuid];
+                            } else if (localHash !== undefined) {
+                                var name = null;
+                                Object.keys(Nobles).forEach(function (k) { if (Nobles[k].UUID === row.uuid) name = k; });
+                                if (name) delete Nobles[name];
+                                delete marker.nobleVersions[row.uuid];
+                                delete marker.nobleHashes[row.uuid];
+                                applied.nobles++;
+                            }
+                            return;
+                        }
+                        if (!row.noble_json) return;
+                        if (localHash === row.hash) {
+                            marker.nobleVersions[row.uuid] = row.version || marker.nobleVersions[row.uuid] || 1;
+                            marker.nobleHashes[row.uuid] = row.hash;
+                            return;
+                        }
+                        if (locallyDirty) {
+                            // Both sides moved: cloud keeps the uuid, local
+                            // version is kept as a suffixed copy (section 4.3).
+                            var localName = null;
+                            Object.keys(Nobles).forEach(function (k) { if (Nobles[k].UUID === row.uuid) localName = k; });
+                            if (localName) {
+                                var copyObj = JSON.parse(JSON.stringify(Nobles[localName]));
+                                var copyName = Pure.suffixedCopyName(localName, new Date());
+                                var taken = {};
+                                Object.keys(Nobles).forEach(function (k) { taken[k] = true; });
+                                var finalName = copyName, i = 2;
+                                while (taken[finalName]) { finalName = copyName + ' (' + i + ')'; i++; }
+                                copyObj.Name = finalName;
+                                copyObj.UUID = newUuid();
+                                var copyNoble = rehydrate(JSON.stringify(copyObj));
+                                if (copyNoble) Nobles[finalName] = copyNoble;
+                                delete Nobles[localName];
+                            }
+                        }
+                        if (installCloudNoble(row.noble_json)) applied.nobles++;
+                        marker.nobleVersions[row.uuid] = row.version || 1;
+                        marker.nobleHashes[row.uuid] = row.hash;
+                    });
+                    deltaBlobs.forEach(function (row) {
+                        var key = row.state_key || row.key;
+                        if (row.deleted_at) {
+                            delete marker.blobVersions[key];
+                            delete marker.blobHashes[key];
+                            return;
+                        }
+                        if (row.doc == null) return;
+                        var docObj = Pure.parseBlobDoc(row.doc);
+                        if (!docObj) return;
+                        applyBlobDoc(key, docObj);
+                        marker.blobVersions[key] = row.version || 1;
+                        marker.blobHashes[key] = row.hash;
+                        applied.blobs++;
+                    });
+                    if (res.json.sync_counter != null) marker.syncCounter = res.json.sync_counter;
+                    if (applied.nobles || applied.blobs) persistLocal();
+                    saveMarker();
+                });
+            });
+        });
+
+        // 2) Push local changes detected by hash-diff against the marker,
+        // plus tombstones for previously-synced nobles deleted locally.
+        work = work.then(function () {
+            return buildLocalManifest().then(function (local) {
+                var localUuids = local.nobles.map(function (n) { return n.uuid; });
+                var tombstones = Pure.deriveTombstones(Object.keys(marker.nobleVersions), localUuids)
+                    .map(function (uuid) { return { uuid: uuid, baseVersion: marker.nobleVersions[uuid] || 0 }; });
+                var dirty = local.nobles.filter(function (n) {
+                    return marker.nobleHashes[n.uuid] !== n.hash;
+                }).map(function (n) {
+                    return { uuid: n.uuid, json: n.json, hash: n.hash, baseVersion: marker.nobleVersions[n.uuid] || 0, name: n.name };
+                });
+
+                var chain = Promise.resolve();
+                if (tombstones.length) {
+                    chain = chain.then(function () {
+                        return postTombstones(tombstones).then(function (ok) {
+                            if (ok) {
+                                tombstones.forEach(function (t) {
+                                    delete marker.nobleVersions[t.uuid];
+                                    delete marker.nobleHashes[t.uuid];
+                                });
+                                saveMarker();
+                            }
+                        });
+                    });
+                }
+                Pure.chunkNobles(dirty).forEach(function (chunk) {
+                    chain = chain.then(function () {
+                        return postNobleChunk(chunk).then(function (results) {
+                            if (!results) throw new Error('upload failed');
+                            var remints = [];
+                            chunk.forEach(function (item) {
+                                var r = results[item.uuid];
+                                var action = Pure.resolveUploadResult(r);
+                                if (action === 'accepted') {
+                                    marker.nobleVersions[item.uuid] = r.version || (item.baseVersion + 1);
+                                    marker.nobleHashes[item.uuid] = item.hash;
+                                } else if (action === 'remint') {
+                                    remints.push(item);
+                                } else if (action === 'conflict' && r.current && r.current.noble_json) {
+                                    // Cloud keeps the uuid; local becomes a copy.
+                                    var copyObj = JSON.parse(item.json);
+                                    var copyName = Pure.suffixedCopyName(item.name, new Date());
+                                    var taken = {};
+                                    Object.keys(Nobles).forEach(function (k) { taken[k] = true; });
+                                    var finalName = copyName, i = 2;
+                                    while (taken[finalName]) { finalName = copyName + ' (' + i + ')'; i++; }
+                                    copyObj.Name = finalName;
+                                    copyObj.UUID = newUuid();
+                                    var copyNoble = rehydrate(JSON.stringify(copyObj));
+                                    if (copyNoble) Nobles[finalName] = copyNoble;
+                                    delete Nobles[item.name];
+                                    installCloudNoble(r.current.noble_json);
+                                    marker.nobleVersions[item.uuid] = r.version || r.current.version || 1;
+                                    marker.nobleHashes[item.uuid] = r.current.hash || item.hash;
+                                    summaryText = 'A noble edited in two places was kept as a copy: ' + finalName;
+                                }
+                                // rejected: stays dirty, retried next flush.
+                            });
+                            saveMarker();
+                            if (remints.length) {
+                                remints.forEach(function (item) {
+                                    if (Nobles[item.name]) Nobles[item.name].UUID = newUuid();
+                                });
+                                persistLocal();
+                            }
+                            if (remints.length) summaryText = 'Some imported nobles were re-minted fresh ids for your account.';
+                        });
+                    });
+                });
+
+                // Blobs: dirty = hash differs from the marker's synced hash.
+                local.blobs.forEach(function (b) {
+                    chain = chain.then(function () {
+                        if (marker.blobHashes[b.key] === b.hash) return;
+                        var stamp = marker.blobTimes[b.key] || Date.now();
+                        if (marker.blobHashes[b.key] === undefined) stamp = Date.now();
+                        marker.blobTimes[b.key] = stamp;
+                        return putBlob(b.key, b.doc, b.hash, marker.blobVersions[b.key] || 0, new Date(stamp).toISOString()).then(function (res) {
+                            if (res.outcome === 'accepted') {
+                                marker.blobVersions[b.key] = res.version;
+                                marker.blobHashes[b.key] = b.hash;
+                                saveMarker();
+                                return;
+                            }
+                            if (res.outcome === 'conflict') {
+                                return resolveBlobConflict(b.key, {
+                                    localDoc: b.doc, localHash: b.hash, localUpdatedAt: stamp,
+                                    current: res.current
+                                }).then(function (resolved) {
+                                    if (resolved) {
+                                        marker.blobVersions[b.key] = resolved.version;
+                                        if (resolved.applied === 'cloud') {
+                                            return localBlob(b.key).then(function (nb) {
+                                                marker.blobHashes[b.key] = nb.hash;
+                                                saveMarker();
+                                            });
+                                        }
+                                        marker.blobHashes[b.key] = b.hash;
+                                        saveMarker();
+                                    }
+                                });
+                            }
+                        });
+                    });
+                });
+
+                return chain.then(function () { persistLocal(); });
+            });
+        });
+
+        return work.then(function () {
+            marker.lastSyncAt = Date.now();
+            saveMarker();
+            mode = 'idle';
+            statusText = 'Synced · ' + new Date(marker.lastSyncAt).toLocaleTimeString();
+            renderPanel();
+        }).catch(function (err) {
+            if ((err && err.message === 'cloud-off') || mode === 'cloud-off') {
+                mode = 'cloud-off';
+                statusText = "Cloud sync isn't enabled yet";
+            } else if (mode !== 'error') {
+                var delay = noteFailure();
+                mode = 'offline';
+                statusText = 'Offline — changes kept on this device';
+                clearTimeout(retryTimer);
+                retryTimer = setTimeout(function () { flush(); }, delay);
+            }
+            renderPanel();
+        }).then(function () {
+            flushing = false;
+            if (flushQueued) { flushQueued = false; flush(); }
+        });
+    }
+
+    // ---------------- identity claim (design section 2.2) ----------------
+
+    function claimIdentity() {
+        if (!authToken() || !marker) return;
+        var name = null, shard = null;
+        try {
+            name = localStorage.getItem('playerNameInput');
+            shard = localStorage.getItem('loadShardInput');
+        } catch (e) { /* ignore */ }
+        if (!name || !shard) return;
+        var pair = name + '|' + shard;
+        if (marker.claimedIdentity === pair) return;
+        kmApi('claimIdentity', { method: 'POST', body: { player_name: name, shard_code: shard } }).then(function (res) {
+            if (!res.ok || !res.json) return;
+            var status = res.json.status || res.json.claim || '';
+            marker.claimedIdentity = pair;
+            if (status === 'claimed-by-other') {
+                claimNote = 'Note: the name "' + name + '" on shard ' + shard +
+                    ' was already claimed by another account — if this is you on another Google account, your listings live under that account.';
+                marker.claimNote = claimNote;
+            }
+            saveMarker();
+            renderPanel();
+        });
+    }
+
+    // ---------------- auth / lifecycle ----------------
+
+    function onAuthChanged() {
+        if (!authToken()) {
+            mode = 'signed-out';
+            statusText = '';
+            summaryText = '';
+            pendingPlan = null;
+            renderPanel();
+            return;
+        }
+        if (mode === 'first-sync' || mode === 'syncing') return;
+        mode = 'checking';
+        statusText = 'Checking your account…';
+        renderPanel();
+        kmApi('syncState').then(function (res) {
+            if (res.status === 503) {
+                mode = 'cloud-off';
+                statusText = "Cloud sync isn't enabled yet";
+                renderPanel();
+                return;
+            }
+            if (res.status === 401) { onUnauthorized(); return; }
+            if (!res.ok || !res.json) {
+                mode = 'offline';
+                statusText = 'Offline — changes kept on this device';
+                renderPanel();
+                return;
+            }
+            noteSuccess();
+            var manifest = cloudManifestFrom(res.json);
+            var email = window.kmAuth ? window.kmAuth.getEmail() : null;
+            loadMarker();
+            if (markerMatchesAccount(manifest, email)) {
+                marker.account_id = manifest.account_id != null ? manifest.account_id : marker.account_id;
+                mode = 'idle';
+                if (marker.lastSummary) summaryText = marker.lastSummary;
+                if (marker.claimNote) claimNote = marker.claimNote;
+                renderPanel();
+                claimIdentity();
+                flush();
+            } else {
+                loadProgress();
+                prepareFirstSync(manifest);
+            }
+        });
+    }
+
+    function notifyDirty() {
+        if (!authToken() || !marker) return;
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(function () { flush(); }, 2500);
+    }
+
+    function syncNow() {
+        if (!authToken()) return;
+        if (marker) { mode = 'idle'; flush(); }
+        else onAuthChanged();
+    }
+
+    function confirmFirstSync() {
+        if (mode !== 'awaiting-confirm') return;
+        runFirstSync();
+    }
+
+    function declineFirstSync() {
+        mode = 'declined';
+        statusText = 'Sync not set up — your data stays on this device only.';
+        pendingPlan = null;
+        pendingManifests = null;
+        renderPanel();
+    }
+
+    function setupSync() {
+        pendingPlan = null;
+        onAuthChanged();
+    }
+
+    // ---------------- account panel UI ----------------
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function renderPanel() {
+        var panel = document.getElementById('kmAccountPanel');
+        if (!panel) return;
+        var email = window.kmAuth ? window.kmAuth.getEmail() : null;
+        var signedIn = !!authToken();
+        var html = '';
+        if (!signedIn) {
+            html += '<div class="kmAccountText">Sign in to back up your nobles and settings, and sync them across devices.</div>';
+            html += '<div id="kmGoogleBtnHost" class="kmGoogleBtnHost"></div>';
+            if (statusText) html += '<div class="kmAccountStatus">' + esc(statusText) + '</div>';
+            panel.innerHTML = html;
+            var host = document.getElementById('kmGoogleBtnHost');
+            if (host && window.kmAuth) {
+                window.kmAuth.mountButton(host, function () { onAuthChanged(); }, function (msg) {
+                    statusText = 'Problem: ' + msg;
+                    var st = panel.querySelector('.kmAccountStatus');
+                    if (st) st.textContent = statusText;
+                    else renderPanel();
+                });
+            }
+            return;
+        }
+        html += '<div class="kmAccountText">Signed in as <b>' + esc(email || '…') + '</b></div>';
+        html += '<div class="kmAccountStatus">' + esc(statusText) + '</div>';
+        if (summaryText) html += '<div class="kmAccountSummary">' + esc(summaryText) + '</div>';
+        if (claimNote) html += '<div class="kmAccountSummary">' + esc(claimNote) + '</div>';
+        if (mode === 'awaiting-confirm') {
+            html += '<div class="row g-0 justify-content-center">' +
+                '<button class="editBtn col-auto me-2" onclick="kmSync.confirmFirstSync()">Upload</button>' +
+                '<button class="editBtn col-auto" onclick="kmSync.declineFirstSync()">Not now</button></div>';
+        } else if (mode === 'declined') {
+            html += '<button class="editBtn" onclick="kmSync.setupSync()">Set up cloud sync</button>';
+        } else if (mode !== 'cloud-off') {
+            html += '<button class="editBtn" onclick="kmSync.syncNow()">Sync now</button>';
+        }
+        html += '<button class="editBtn kmSignOutBtn" onclick="kmAuth.signOut()">Sign out</button>';
+        panel.innerHTML = html;
+    }
+
+    function init() {
+        if (initialized) return;
+        initialized = true;
+        loadMarker();
+        loadProgress();
+        if (window.kmAuth) {
+            window.kmAuth.onChange(onAuthChanged);
+            if (authToken()) window.kmAuth.refreshProfile();
+        }
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'hidden') flush();
+        });
+        renderPanel();
+        if (authToken()) onAuthChanged();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+
+    window.kmSync = {
+        init: init,
+        notifyDirty: notifyDirty,
+        syncNow: syncNow,
+        confirmFirstSync: confirmFirstSync,
+        declineFirstSync: declineFirstSync,
+        setupSync: setupSync,
+        flush: flush,
+        _getState: function () { return { mode: mode, marker: marker, statusText: statusText }; }
+    };
+})();
