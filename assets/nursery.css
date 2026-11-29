@@ -67,9 +67,18 @@
 #nurserySheet{
     background: linear-gradient(to right, var(--NobleBackground) 0%,greenyellow 40%, greenyellow 50%, greenyellow 60%, var(--NobleBackground) 100%);
 }
-#nurseryTopBar, #babyNobleHolder, #babyParentHolder {
+#babyNobleHolder, #babyParentHolder {
     background-color: var(--NobleBackground);
 
+}
+#nurseryTopBar {
+    flex-wrap: nowrap;
+}
+#nurseryTopBar button {
+    white-space: nowrap;
+}
+#nurseryTopBar #makeBabyInput {
+    width: 70px;
 }
 #SelectedXXPreview {
     margin-bottom: -10px !important;

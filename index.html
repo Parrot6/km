@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
     <link rel="stylesheet" href="assets/app.css?v=58">
     <link rel="stylesheet" href="assets/tools.css">
-    <link rel="stylesheet" href="assets/nursery.css?v=1">
+    <link rel="stylesheet" href="assets/nursery.css?v=2">
     <link rel="stylesheet" href="assets/noblesOnline.css">
     <link rel="stylesheet" href="assets/army.css">
     <link rel="stylesheet" href="assets/contactMe.css">
@@ -689,15 +689,14 @@
         </div>
     </div>
     <div class="sheet container-fluid" id="nurserySheet">
-        <div id="nurseryTopBar" class="row nobleTopBar px-4">
+        <div id="nurseryTopBar" class="row nobleTopBar px-2">
             <button class="col-auto" id="makeBabyButton" onclick="makeBaby()">Make X Babies</button>
             <input class="col-auto ms-1" id="makeBabyInput" placeholder="X" type="number" min="0" max="1000"></input>
             <button type="button" id="nurseryFilterBtn" class="col-auto ms-2" onclick="toggleNurseryFilterPop()" title="Filter babies" aria-label="Filter babies"><svg class="nobleBarIcon nobleBarIconOnly" viewBox="0 0 32 32" width="20" height="20" fill="none" aria-hidden="true"><rect x="4" y="8" width="24" height="3" rx="1.5" fill="#334155"/><circle cx="12" cy="9.5" r="3.5" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/><rect x="4" y="20" width="24" height="3" rx="1.5" fill="#334155"/><circle cx="20" cy="21.5" r="3.5" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/></svg></button>
             <button type="button" id="showBabySummaryButton" class="col-auto ms-1" onclick="toggleBabySummary()" title="Summary stats" aria-label="Summary stats"><img src="assets/Icons/stats.png?v=2" alt="Summary stats" width="16" height="16" style="width:16px;height:16px;display:block"></button>
-            <button id="nobleRecordBaby" class="ms-2 col-auto" onclick="recordBaby()">Record Baby</button>
+            <button id="nobleRecordBaby" class="ms-2 col-auto d-none" onclick="recordBaby()">Record Baby</button>
             <div class="col"></div>
-            <button class="col-auto deleteBtn ms-1" id="deleteBabyButton" onclick="deleteBabies()">Delete
-                Babies</button>
+            <button type="button" class="col-auto deleteBtn resetIconBtn ms-1" id="deleteBabyButton" onclick="confirmDeleteBabies()" title="Delete all babies" aria-label="Delete all babies"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg></button>
         </div>
         <div id="nurseryFilterPop" class="nobleViewPop" style="display:none">
             <div class="nobleViewPopClose" onclick="toggleNurseryFilterPop()">X</div>
@@ -2170,12 +2169,12 @@
 
 <script src="scripties/data.js?v=49"></script>
 <script src="scripties/buildingData.js"></script>
-<script src="scripties/mainController.js?v=66"></script>
+<script src="scripties/mainController.js?v=67"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
 <script src="scripties/tradingPostController.js"></script>
 <script src="scripties/allianceController.js"></script>
-<script src="scripties/nurseryController.js?v=51"></script>
+<script src="scripties/nurseryController.js?v=52"></script>
 <script src="scripties/baseDesignController.js"></script>
 <script src="scripties/armyController.js"></script>
 <script src="scripties/discordWebHook.js"></script>

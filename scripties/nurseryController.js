@@ -572,6 +572,11 @@ function renderBabyChart(dist, total) {
         holder.appendChild(col);
     }
 }
+function confirmDeleteBabies() {
+    if (confirm('Delete all babies? This clears every simulated baby and the current counts.')) {
+        deleteBabies();
+    }
+}
 function deleteBabies() {
     Babies = {};
     BabyCount = {};
