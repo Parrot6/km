@@ -46,8 +46,10 @@
     min-height: 100px;
 }
 #babySummaryHolder {
-    position: absolute;
-    left: 0 !important;
+    position: fixed;
+    left: 5%;
+    width: 90%;
+    top: 22%;
     border-top: 3px solid greenyellow;
     border-bottom: 2px solid rgb(0, 0, 0);
     color: white;
@@ -79,6 +81,8 @@
 }
 #nurseryTopBar #makeBabyInput {
     width: 70px;
+    height: auto;
+    align-self: stretch;
 }
 #SelectedXXPreview {
     margin-bottom: -10px !important;

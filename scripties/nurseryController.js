@@ -112,12 +112,12 @@ function resetNurseryFilter() {
 function toggleNurseryFilterPop() {
     var pop = document.getElementById('nurseryFilterPop');
     if (!pop) return;
-    var opening = pop.style.display == 'none' || pop.style.display == '';
+    var opening = pop.style.display != 'block';
     if (opening) {
         renderNurseryFilterPop();
         hideBabySummaryPop();
     }
-    pop.style.display = opening ? '' : 'none';
+    pop.style.display = opening ? 'block' : 'none';
 }
 function updateNurseryBarStates() {
     var filterBtn = document.getElementById('nurseryFilterBtn');
@@ -544,17 +544,17 @@ function renderBabyChart(dist, total) {
         var n = parseInt(k, 10);
         if (!isNaN(n)) byCount[n] = (byCount[n] || 0) + (dist[k] || 0);
     });
-    var present = Object.keys(byCount).map(Number);
-    if (!present.length) return;
-    var maxCount = Math.max.apply(null, present.concat([6]));
+    // Only counts that actually occurred get a bar — the chart matches
+    // the displayed stats, no zero columns.
+    var entries = Object.keys(byCount).map(Number)
+        .filter(function (n) { return byCount[n] > 0; })
+        .sort(function (a, b) { return a - b; });
+    if (!entries.length) return;
     var maxVal = 0, modal = -1;
-    for (var i = 0; i <= maxCount; i++) {
-        var v = byCount[i] || 0;
-        if (v > maxVal) { maxVal = v; modal = i; }
-    }
-    if (!maxVal) return;
-    for (var c = 0; c <= maxCount; c++) {
-        var val = byCount[c] || 0;
+    entries.forEach(function (n) { if (byCount[n] > maxVal) { maxVal = byCount[n]; modal = n; } });
+    for (var ci = 0; ci < entries.length; ci++) {
+        var c = entries[ci];
+        var val = byCount[c];
         var col = document.createElement('div');
         col.className = 'babyChartCol' + (c == modal ? ' modal' : '');
         var valEl = document.createElement('div');
@@ -618,7 +618,6 @@ function toggleBabySummary(){
     }
     var pop = document.getElementById('nurseryFilterPop');
     if (pop) pop.style.display = 'none';
-    positionPopupContainer('babySummaryHolder', btn);
     holder.style.display = '';
     if (btn) btn.classList.add('nobleBtnActive');
 }
