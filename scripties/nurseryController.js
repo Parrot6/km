@@ -544,17 +544,19 @@ function renderBabyChart(dist, total) {
         var n = parseInt(k, 10);
         if (!isNaN(n)) byCount[n] = (byCount[n] || 0) + (dist[k] || 0);
     });
-    // Only counts that actually occurred get a bar — the chart matches
-    // the displayed stats, no zero columns.
-    var entries = Object.keys(byCount).map(Number)
-        .filter(function (n) { return byCount[n] > 0; })
-        .sort(function (a, b) { return a - b; });
-    if (!entries.length) return;
+    // The 0 IT column is always shown; other counts only when they
+    // actually occurred — no zero columns, matching the displayed stats.
+    var entries = [0];
+    Object.keys(byCount).forEach(function (k) {
+        var n = Number(k);
+        if (n > 0 && byCount[k] > 0) entries.push(n);
+    });
+    entries.sort(function (a, b) { return a - b; });
     var maxVal = 0, modal = -1;
     entries.forEach(function (n) { if (byCount[n] > maxVal) { maxVal = byCount[n]; modal = n; } });
     for (var ci = 0; ci < entries.length; ci++) {
         var c = entries[ci];
-        var val = byCount[c];
+        var val = byCount[c] || 0;
         var col = document.createElement('div');
         col.className = 'babyChartCol' + (c == modal ? ' modal' : '');
         var valEl = document.createElement('div');
@@ -562,10 +564,10 @@ function renderBabyChart(dist, total) {
         valEl.innerHTML = val + '<br>' + ((val / total) * 100).toFixed(1) + '%';
         var bar = document.createElement('div');
         bar.className = 'babyChartBar';
-        bar.style.height = Math.max(2, Math.round((val / maxVal) * 64)) + 'px';
+        bar.style.height = (maxVal ? Math.max(2, Math.round((val / maxVal) * 64)) : 2) + 'px';
         var lab = document.createElement('div');
         lab.className = 'babyChartLab';
-        lab.innerText = c;
+        lab.innerText = c + ' IT';
         col.appendChild(valEl);
         col.appendChild(bar);
         col.appendChild(lab);
