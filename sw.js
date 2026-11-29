@@ -1,4 +1,4 @@
-const dynamicCache = "km-optimizer-v1.43";
+const dynamicCache = "km-optimizer-v1.44";
 
 // URL path fragments that must never be cached (backend API + save/load-style endpoints)
 const NO_CACHE_PATH = /(\/KM\/|save|load|delist|browse|record|upload)/i;
@@ -36,19 +36,49 @@ self.addEventListener('activate', function(event) {
   self.clients.claim();
 });
 
+// The host's bot check (Imunify WebShield) intermittently answers a static
+// asset request with an HTML splash page (HTTP 200, text/html). A splash
+// served as the web manifest makes Chrome judge the app "not installable",
+// and one served as JS/CSS breaks the page — so detect that mismatch and
+// retry with a cache-buster instead of serving or caching the splash.
+function looksLikeSplash(request, response) {
+  if (!response || !response.ok) return false;
+  if (request.mode === 'navigate') return false;
+  const url = new URL(request.url);
+  if (url.pathname.endsWith('/') || url.pathname.endsWith('.html')) return false;
+  if (!STATIC_EXT.test(url.pathname)) return false;
+  const ct = response.headers.get('content-type') || '';
+  return ct.indexOf('text/html') !== -1;
+}
+
+function bustedRequest(request, n) {
+  const url = new URL(request.url);
+  url.searchParams.set('swretry', String(n));
+  return new Request(url.toString(), { cache: 'no-store' });
+}
+
+async function fetchWithSplashRetry(request) {
+  let res = await fetch(new Request(request, { cache: 'no-store' }));
+  for (let i = 1; i <= 3 && looksLikeSplash(request, res); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 400 * i));
+    res = await fetch(bustedRequest(request, i));
+  }
+  return res;
+}
+
 // Network-first: always try the network so online users get updates immediately.
 // The cache is only a last resort, served when the network request fails.
 // GETs are fetched with cache:'no-store' so the browser HTTP cache can never
 // silently serve a stale CSS/JS file the host marked cacheable — that once
 // pinned old assets for days while the HTML updated normally.
 self.addEventListener('fetch', (e) => {
-  const netRequest = e.request.method === 'GET'
-    ? new Request(e.request, { cache: 'no-store' })
-    : e.request;
+  const attempt = e.request.method === 'GET'
+    ? fetchWithSplashRetry(e.request)
+    : fetch(e.request);
   e.respondWith(
-    fetch(netRequest)
+    attempt
       .then((fetchRes) => {
-        if (isCacheable(e.request, fetchRes)) {
+        if (isCacheable(e.request, fetchRes) && !looksLikeSplash(e.request, fetchRes)) {
           const copy = fetchRes.clone();
           caches.open(dynamicCache).then((cache) => {
             cache.put(e.request, copy);
