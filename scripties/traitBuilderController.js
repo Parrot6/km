@@ -91,13 +91,13 @@ $("#statsbutton").on("click", function () {
     }
 });
 function displayStats(anchor) {
-    $(anchor).text("2x Click To Copy");
+    // The stats control is an icon button now — don't swap its content for
+    // the old "2x Click To Copy" text (that would erase the icon).
     positionPopupContainer('statsPreviewBox', anchor);
 }
 function hideStats(anchor) {
     var $anchor = $(anchor);
     document.getElementById('statsPreviewBox').style.display = "none";
-    anchor.innerText = "STATS";
     $anchor.removeClass("active");
 }
 function displayHelp(anchor) {
