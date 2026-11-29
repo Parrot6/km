@@ -1499,3 +1499,25 @@ input[type=number]::-webkit-outer-spin-button {
 #statsbutton {
     min-width: 0;
 }
+.statsIconBtn {
+    background: none;
+    border: none;
+    padding: 0;
+    min-width: 0;
+}
+.statsIconBtn img {
+    width: 28px;
+    height: 28px;
+    display: block;
+    border-radius: 7px;
+}
+.statsCopyHint {
+    font-size: 10px;
+    color: lightgray;
+    text-align: center;
+    margin-top: 6px;
+}
+#statsbutton {
+    border: none;
+    border-radius: 0;
+}

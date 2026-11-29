@@ -107,8 +107,9 @@ function hideHelp(anchor) {
     document.getElementById('helpBox').style.display = "none";
 }
 function copyStats() {
-    // Get the text field
-    var copyText = document.getElementById("statsPreviewBox");
+    // Copy only the stats list — the popup's hint line lives outside
+    // statsPreviewContent so it never lands on the clipboard.
+    var copyText = document.getElementById("statsPreviewContent");
 
     // Copy the text inside the text field
     copyTextToClipboard(copyText.innerText);
@@ -376,7 +377,7 @@ function updateStatsPanel(specificNoble = null) {
     if(specificNoble){
         return stringSoFar;
     }
-    document.getElementById('statsPreviewBox').innerHTML = stringSoFar;
+    document.getElementById('statsPreviewContent').innerHTML = stringSoFar;
 }
 //#endregion STATS SUMMARY PANEL
 

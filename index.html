@@ -352,7 +352,8 @@
     </div>
     <div class="sheet active container-fluid" id="iconsSheet">
         <div id="statsPreviewBox" class="col-12 col-md-6 px-auto">
-
+            <div id="statsPreviewContent"></div>
+            <div class="statsCopyHint">click stats button again to copy stats</div>
         </div>
         <div class="row">
             <div class="col-12">
@@ -397,7 +398,7 @@
                 <div class="row mb-1">
                     <div class="col-auto my-auto ps-1 pe-0">
                         <button type="button" id="statsbutton" class="statsIconBtn" title="Stats (double-click to copy)" onmouseenter="displayStats(this)"
-                            onmouseleave="hideStats(this)"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M2 4h9v2.6H2zM2 10.7h9v2.6H2zM2 17.4h9V20H2z"/><path d="M13.2 10.9h5.6l-2.1-2.1 1.5-1.5 4 4-4 4-1.5-1.5 2.1-2.1h-5.6z"/></svg></button>
+                            onmouseleave="hideStats(this)"><img src="assets/Icons/stats.jpg" alt="Stats"></button>
                     </div>
                     <div class="col-auto my-auto ps-1 pe-0">
                         <button onclick="toggleTraitRanking(this)">Rank By Score</button>
