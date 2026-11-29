@@ -232,6 +232,101 @@ input {
     border: 4px outset greenyellow;
 }
 
+/* Saved Nobles top bar (v1.52): search / filter / rank / reset / settings */
+.nobleTopBar {
+    position: sticky;
+    top: 0;
+    z-index: 12;
+    background-color: var(--ActionBackground);
+    padding: 6px 0;
+    margin-bottom: 4px;
+    border-bottom: 2px solid rgba(0, 0, 0, 0.35);
+}
+#nobleSearchInput {
+    width: 100%;
+    border-radius: 12px;
+    padding: 7px 10px;
+    border: 2px solid #1e80be;
+}
+.nobleActiveDot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background-color: yellowgreen;
+    margin-left: 6px;
+    vertical-align: middle;
+}
+#suitorBanner {
+    text-align: center;
+    color: white;
+    border: 3px solid yellowgreen;
+    border-radius: 12px;
+    padding: 4px 10px;
+    margin-bottom: 6px;
+    background-color: rgba(0, 0, 0, 0.35);
+}
+#suitorBannerClose {
+    float: right;
+    cursor: pointer;
+    font-weight: 700;
+    padding: 0 6px;
+}
+.nobleViewPop {
+    text-align: center;
+    color: white;
+    position: fixed;
+    width: 90%;
+    top: 22%;
+    left: 5%;
+    border-radius: 16px;
+    border: 4px solid greenyellow;
+    background-color: var(--ActionBackground);
+    display: none;
+    z-index: 15;
+    padding: 18px 10px 14px;
+}
+.nobleViewPopClose {
+    margin-top: 1% !important;
+    right: 10px;
+    top: 8px;
+    font-weight: 600;
+    border: 4px outset black;
+    position: absolute;
+    width: 40px !important;
+    min-width: 40px !important;
+    border-radius: 16px;
+    cursor: pointer;
+    background-color: var(--ActionBackground);
+}
+.nobleViewPopClose:hover {
+    border: 4px outset greenyellow;
+}
+.noblePopLabel {
+    font-weight: 600;
+    margin-top: 10px;
+    margin-bottom: 4px;
+    text-align: left;
+}
+.nobleChipRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: flex-start;
+}
+.nobleChip {
+    border-radius: 12px !important;
+    padding: 4px 10px;
+}
+.nobleChip.selected {
+    background-color: yellowgreen;
+    color: black;
+    border-color: greenyellow;
+}
+.nobleChip:disabled {
+    opacity: 0.45;
+}
+
 .nobleHolderEmpty {
     padding: 40px 0px 0px 8px !important;
     vertical-align: middle;

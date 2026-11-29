@@ -3,46 +3,34 @@ function initializeNoblesScreen() {
     drawNobles();
     initializeEfficiencySettings();
 
-    createFitlerOptions();
     if (!nobleScreenInitialized) {
-        var select = document.getElementById('nobleFilterSelect');
-        select.oninput = (e) => {
-            currentFilter = e.target.value;
-            currentSubFilter = "None";
-            currentRankingFilter = "Breeding Score";
-            createFitlerOptions();
-            drawNobles();
+        var search = document.getElementById('nobleSearchInput');
+        if (search) {
+            search.addEventListener('input', (e) => {
+                nobleView.search = e.target.value;
+                drawNobles();
+            });
         }
-        var selectSubCatagory = document.getElementById('nobleSubFilterSelect');
-        selectSubCatagory.oninput = (e) => {
-            currentSubFilter = e.target.value;
-            createFitlerOptions();
-            drawNobles();
-        }
-        var rankingSubCatagory = document.getElementById('rankingResultsSelect');
-        rankingSubCatagory.oninput = (e) => {
-            currentRankingFilter = e.target.value;
-            createFitlerOptions();
-            drawNobles();
-        }
-
-        $('#nobleFilterRankAll').hide();
-        $('#backIcon').hide();
     }
-    $('#rankingResultsSelect').hide();
 
     setAvailableNobleName();
     nobleScreenInitialized = true;
 }
 var nobleScreenInitialized = false;
-var currentFilter = "No Ranking";
-var currentSubFilter = "None";
-var currentRankingFilter = "Breeding Score"
+
+// Saved Nobles view state (v1.52 top bar). The scoring engine below reads
+// this object; the old selects + globals (currentFilter etc.) are gone.
+var nobleView = {
+    search: "",
+    sort: "newest",            // "newest" | "oldest"
+    gender: "all",             // "all" | "Male" | "Female"
+    rankCategory: null,        // null | "Combat" | "Exploring" | "Trading" | "Mining"
+    rankSub: "None",
+    rankMetric: "Breeding Score",
+    compareAll: false
+};
 var SelectedBreedingScore = false;
-function resetFilters() {
-    SetSelectedSuitor(null);
-    nobleFilterSelect.oninput({ target: { value: 'No Ranking Desc' } });
-}
+
 const NobleFilterOptions = {
     Combat: "Rank Combat",
     Exploring: "Rank Exploring",
@@ -57,84 +45,149 @@ const ResultsFilterOptions = {
     Uniques: "Unique Traits",
     Mythic: "Mythic Total"
 }
-function createFitlerOptions() {
+
+function nobleSearchMatches(name) {
+    var q = nobleView.search.trim().toLowerCase();
+    return q == "" || name.toLowerCase().includes(q);
+}
+// Search + gender gate for the plain list and ranked singles. Gender: a
+// noble with no gender set stays visible under Male and Female.
+function nobleListVisible(name) {
+    if (!nobleSearchMatches(name)) return false;
+    if (nobleView.gender != "all") {
+        var g = Nobles[name].Gender;
+        if (g && g != nobleView.gender) return false;
+    }
+    return true;
+}
+
+function resetNobleView() {
+    nobleView.search = "";
+    nobleView.sort = "newest";
+    nobleView.gender = "all";
+    nobleView.rankCategory = null;
+    nobleView.rankSub = "None";
+    nobleView.rankMetric = "Breeding Score";
+    nobleView.compareAll = false;
+    SelectedSuitor = null;
+    var search = document.getElementById('nobleSearchInput');
+    if (search) search.value = "";
+    drawNobles();
+}
+
+function setCompareAll(on) {
+    if (SelectedSuitor) on = false;
+    nobleView.compareAll = on;
+    if (on && !nobleView.rankCategory) nobleView.rankCategory = "Combat";
+    drawNobles();
+    renderNobleRankPop();
+}
+
+function syncSuitorBanner() {
+    var banner = document.getElementById('suitorBanner');
+    if (!banner) return;
     if (SelectedSuitor) {
-        $('#suitorToggleHeader').show();
-        $('#nobleFilterRankAll').hide();
+        document.getElementById('suitorBannerName').innerText = SelectedSuitor.Name;
+        banner.style.display = '';
     } else {
-        $('#suitorToggleHeader').hide();
-        $('#nobleFilterRankAll').show();
+        banner.style.display = 'none';
     }
-    var select = document.getElementById('nobleFilterSelect');
-    var temp2 = document.createDocumentFragment();
+}
 
+function updateNobleBarStates() {
+    var filterDot = document.getElementById('nobleFilterDot');
+    if (filterDot) filterDot.style.display = (nobleView.sort != "newest" || nobleView.gender != "all") ? '' : 'none';
+    var rankDot = document.getElementById('nobleRankDot');
+    if (rankDot) rankDot.style.display = (nobleView.rankCategory != null || nobleView.compareAll) ? '' : 'none';
+}
+
+function toggleNobleFilterPop() {
+    var pop = document.getElementById('nobleFilterPop');
+    if (!pop) return;
+    var opening = pop.style.display !== 'block';
+    pop.style.display = opening ? 'block' : 'none';
+    var other = document.getElementById('nobleRankPop');
+    if (other) other.style.display = 'none';
+    if (opening) renderNobleFilterPop();
+}
+function toggleNobleRankPop() {
+    var pop = document.getElementById('nobleRankPop');
+    if (!pop) return;
+    var opening = pop.style.display !== 'block';
+    pop.style.display = opening ? 'block' : 'none';
+    var other = document.getElementById('nobleFilterPop');
+    if (other) other.style.display = 'none';
+    if (opening) renderNobleRankPop();
+}
+
+function makeNobleChip(label, selected, onclick, disabled) {
+    var chip = document.createElement('button');
+    chip.type = 'button';
+    chip.innerText = label;
+    chip.classList = 'nobleChip' + (selected ? ' selected' : '');
+    if (disabled) chip.disabled = true;
+    chip.onclick = onclick;
+    return chip;
+}
+
+function renderNobleFilterPop() {
+    var sortRow = document.getElementById('nobleSortChips');
+    if (!sortRow) return;
+    sortRow.innerHTML = '';
+    sortRow.appendChild(makeNobleChip('Newest first', nobleView.sort == "newest", () => { nobleView.sort = "newest"; drawNobles(); renderNobleFilterPop(); }));
+    sortRow.appendChild(makeNobleChip('Oldest first', nobleView.sort == "oldest", () => { nobleView.sort = "oldest"; drawNobles(); renderNobleFilterPop(); }));
+    var genderRow = document.getElementById('nobleGenderChips');
+    genderRow.innerHTML = '';
+    genderRow.appendChild(makeNobleChip('All', nobleView.gender == "all", () => { nobleView.gender = "all"; drawNobles(); renderNobleFilterPop(); }));
+    genderRow.appendChild(makeNobleChip('Male', nobleView.gender == "Male", () => { nobleView.gender = "Male"; drawNobles(); renderNobleFilterPop(); }));
+    genderRow.appendChild(makeNobleChip('Female', nobleView.gender == "Female", () => { nobleView.gender = "Female"; drawNobles(); renderNobleFilterPop(); }));
+}
+
+function renderNobleRankPop() {
+    var catRow = document.getElementById('nobleRankCatChips');
+    if (!catRow) return;
+    catRow.innerHTML = '';
+    catRow.appendChild(makeNobleChip('Off', nobleView.rankCategory == null, () => { nobleView.rankCategory = null; nobleView.rankSub = "None"; nobleView.compareAll = false; drawNobles(); renderNobleRankPop(); }));
     for (var key of Object.keys(NobleFilterOptions)) {
-        var opt = document.createElement('option');
-        opt.value = key;
-        opt.innerHTML = NobleFilterOptions[key];
-        temp2.appendChild(opt);
+        (function (cat) {
+            catRow.appendChild(makeNobleChip(cat, nobleView.rankCategory == cat, () => { nobleView.rankCategory = cat; nobleView.rankSub = "None"; drawNobles(); renderNobleRankPop(); }));
+        })(key);
     }
-    select.innerHTML = '';
-    var opt = document.createElement('option');
-    opt.value = "No Ranking Desc";
-    opt.innerHTML = 'Oldest First';
-    temp2.prepend(opt);
-
-    var opt = document.createElement('option');
-    opt.value = "No Ranking";
-    opt.innerHTML = 'Newest First';
-    temp2.prepend(opt);
-
-    select.appendChild(temp2);
-    select.value = currentFilter
-    if (currentFilter != "No Ranking" && currentFilter != "No Ranking Desc") {
-        if (SelectedSuitor) $('#nobleFilterRankAll').hide();
-        $('#backIcon').show();
-    } else {
-        $('#nobleFilterRankAll').hide();
-        $('#backIcon').hide();
-    }
-    if (RankedAllActive) {
-        $('#rankingResultsSelect').show();
-    } else {
-        $('#rankingResultsSelect').hide();
-    }
-    //*** Sub Catagory only show if exists *****/
-    var selectSubCatagory = document.getElementById('nobleSubFilterSelect');
-    selectSubCatagory.innerHTML = "";
-    var val = select.value;
-    var source = NobleFilterEfficiencies[val]?.Specialty;
-    if (source != null) {
-        $(selectSubCatagory).show();
-        for (key in source) {
-            var opt = document.createElement('option');
-            opt.value = key;
-            opt.innerHTML = key;
-            selectSubCatagory.appendChild(opt);
-        }
-        if (currentSubFilter != "None") {
-            selectSubCatagory.value = currentSubFilter;
-        } else {
-            currentSubFilter = selectSubCatagory.value;
+    // Sub-filter chips: only when the category has specialties
+    var subBlock = document.getElementById('nobleRankSubBlock');
+    var source = nobleView.rankCategory ? NobleFilterEfficiencies[nobleView.rankCategory]?.Specialty : null;
+    if (source) {
+        subBlock.style.display = '';
+        var subRow = document.getElementById('nobleRankSubChips');
+        subRow.innerHTML = '';
+        subRow.appendChild(makeNobleChip('None', nobleView.rankSub == "None", () => { nobleView.rankSub = "None"; drawNobles(); renderNobleRankPop(); }));
+        for (var sub in source) {
+            (function (subName) {
+                subRow.appendChild(makeNobleChip(subName, nobleView.rankSub == subName, () => { nobleView.rankSub = subName; drawNobles(); renderNobleRankPop(); }));
+            })(sub);
         }
     } else {
-        $(selectSubCatagory).hide();
+        subBlock.style.display = 'none';
     }
-
-    //*** Results filter  *****/
-    var resultsSubCatagory = document.getElementById('rankingResultsSelect');
-    resultsSubCatagory.innerHTML = "";
-    var val = select.value;
-    for (var key in ResultsFilterOptions) {
-        var opt = document.createElement('option');
-        opt.value = ResultsFilterOptions[key];
-        opt.innerHTML = ResultsFilterOptions[key] + (key == "Score" ? "" : " (Top 10%)");
-        resultsSubCatagory.appendChild(opt);
-    }
-    if (currentRankingFilter != "Breeding Score") {
-        resultsSubCatagory.value = currentRankingFilter;
+    // Compare All toggle (disabled in suitor mode, as before)
+    var cmpRow = document.getElementById('nobleCompareChips');
+    cmpRow.innerHTML = '';
+    cmpRow.appendChild(makeNobleChip('Off', !nobleView.compareAll, () => setCompareAll(false), !!SelectedSuitor));
+    cmpRow.appendChild(makeNobleChip('On', nobleView.compareAll, () => setCompareAll(true), !!SelectedSuitor));
+    // Pair metric chips: only while Compare All is on
+    var metricBlock = document.getElementById('nobleRankMetricBlock');
+    if (nobleView.compareAll) {
+        metricBlock.style.display = '';
+        var metricRow = document.getElementById('nobleRankMetricChips');
+        metricRow.innerHTML = '';
+        for (var mkey in ResultsFilterOptions) {
+            (function (metric) {
+                metricRow.appendChild(makeNobleChip(metric, nobleView.rankMetric == metric, () => { nobleView.rankMetric = metric; drawNobles(); renderNobleRankPop(); }));
+            })(ResultsFilterOptions[mkey]);
+        }
+        document.getElementById('nobleMetricNote').style.display = nobleView.rankMetric != "Breeding Score" ? '' : 'none';
     } else {
-        currentRankingFilter = resultsSubCatagory.value;
+        metricBlock.style.display = 'none';
     }
 }
 
@@ -465,7 +518,7 @@ function mergeDeep(target, source) {
 }
 
 function rankNobles() {
-    switch (currentFilter) {
+    switch (nobleView.rankCategory) {
         case "Combat": {
             getScoreAndSort(NobleFilterEfficiencies.Combat)
             break;
@@ -486,6 +539,7 @@ function rankNobles() {
         default: {
             NoblesByRank = [];
             for (key in Nobles) {
+                if (!nobleListVisible(key)) continue;
                 var thisGuy = {
                     name: key,
                     score: 0
@@ -496,7 +550,7 @@ function rankNobles() {
     }
     function getScoreAndSort(source) {
         NoblesByRank = new Array();
-        if (RankedAllActive) {
+        if (nobleView.compareAll) {
             return compareAllRankedMates(source);
         }
         if (SelectedSuitor) {
@@ -504,14 +558,15 @@ function rankNobles() {
         }
         // Just plain ranking
         for (var index in Nobles) {
+            if (!nobleListVisible(index)) continue;
             var thisScore = 0;
             var thisNoble = Nobles[index];
             var scoreCatagories = {};
             for (key in source) {
                 if (key == "Specialty") {
-                    if (currentSubFilter == "None") continue;
+                    if (nobleView.rankSub == "None") continue;
                     //apply current sub filter 
-                    var thisSpecialty = source.Specialty[currentSubFilter];
+                    var thisSpecialty = source.Specialty[nobleView.rankSub];
                     for (var item in thisSpecialty) {
                         var score = thisNoble.GetStatTotal(item) * thisSpecialty[item];
                         if (score > 0) {
@@ -552,6 +607,7 @@ function rankNobles() {
         NoblesByRank.push(thisGuy);
 
         for (var index in Nobles) {
+            if (!nobleSearchMatches(index)) continue; // search filters candidates; gender is handled by the suitor logic itself
             var totalSoFar = 0;
             var otherNoble = Nobles[index];
             var scoreCatagories = {};
@@ -634,8 +690,8 @@ function rankNobles() {
                     var efficiency = source[thisAbilityEFfectType] * (isMatching ? .5 : 1);
                     var thisScore = parseInt(ability.EffectMultiplier) * efficiency;
                     thisTotalSoFar += thisScore;
-                } else if (currentSubFilter != "None" && source["Specialty"][currentSubFilter][thisAbilityEFfectType]) {
-                    var efficiency = source["Specialty"][currentSubFilter][thisAbilityEFfectType] * (isMatching ? .5 : 1);
+                } else if (nobleView.rankSub != "None" && source["Specialty"][nobleView.rankSub][thisAbilityEFfectType]) {
+                    var efficiency = source["Specialty"][nobleView.rankSub][thisAbilityEFfectType] * (isMatching ? .5 : 1);
                     var thisScore = parseInt(ability.EffectMultiplier) * efficiency;
                     thisTotalSoFar += thisScore;
                 }
@@ -884,8 +940,8 @@ function rankNobles() {
                         var efficiency = source[thisAbilityEFfectType] * (isMatching ? .5 : 1);
                         var thisScore = parseInt(ability.EffectMultiplier) * efficiency;
                         thisTotalSoFar += thisScore;
-                    } else if (currentSubFilter != "None" && source["Specialty"][currentSubFilter][thisAbilityEFfectType]) {
-                        var efficiency = source["Specialty"][currentSubFilter][thisAbilityEFfectType] * (isMatching ? .5 : 1);
+                    } else if (nobleView.rankSub != "None" && source["Specialty"][nobleView.rankSub][thisAbilityEFfectType]) {
+                        var efficiency = source["Specialty"][nobleView.rankSub][thisAbilityEFfectType] * (isMatching ? .5 : 1);
                         var thisScore = parseInt(ability.EffectMultiplier) * efficiency;
                         thisTotalSoFar += thisScore;
                     }
@@ -1066,50 +1122,40 @@ function rankNobles() {
 }
 
 
-var RankedAllActive = false;
-function StartCompareAllRankedMates() {
-    RankedAllActive = !RankedAllActive;
-    if (RankedAllActive) {
-        document.getElementById('nobleFilterRankAll').innerText = "Exit Compare All";
-        document.getElementById('nobleFilterRankAll').classList.add('rankedAllActive');
-        $('#rankingResultsSelect').show();
-    } else {
-        document.getElementById('nobleFilterRankAll').innerText = "Compare All Mates";
-        document.getElementById('nobleFilterRankAll').classList.remove('rankedAllActive');
-        $('#rankingResultsSelect').hide();
-    }
-    drawNobles();
-}
 function compareNobles(a, b) {
-    switch (currentRankingFilter) {
+    switch (nobleView.rankMetric) {
         case "Breeding Score":
             return b.score - a.score;
         default:
-            if (!b.breakdown[currentRankingFilter]) return b.score - a.score;
-            return b.breakdown[currentRankingFilter].score - a.breakdown[currentRankingFilter].score;
+            if (!b.breakdown[nobleView.rankMetric]) return b.score - a.score;
+            return b.breakdown[nobleView.rankMetric].score - a.breakdown[nobleView.rankMetric].score;
     }
 }
 function drawNobles() {
     rankNobles();
+    syncSuitorBanner();
+    updateNobleBarStates();
+    var ranked = nobleView.rankCategory != null;
     var nobleHolder = document.getElementById('NobleHolder');
     nobleHolder.innerHTML = '';
-    if (currentFilter != "No Ranking" && currentFilter != "No Ranking Desc") {
+    if (ranked) {
         var row = document.createElement('div');
         row.classList = "row gx-1 my-0 py-0"
         row.style.color = "greenyellow";
         row.style.justifyContent = "center";
         row.style.fontSize = "small";
-        row.innerHTML = 'Showing (best "' + currentFilter + '" partner) ' + currentRankingFilter + (currentRankingFilter != "Breeding Score" ? " ranked - (Only top 10% of scored pairs considered)" : " [avg of max roll and avg min roll]") + (currentFilter != "No Ranking" && currentFilter != "No Ranking Desc" && NoblesByRank.length > 49 ? " - showing 50 results of" : "") + " " + NoblesByRank.length + " matches";
+        row.innerHTML = 'Showing (best "' + nobleView.rankCategory + '" partner) ' + nobleView.rankMetric + (nobleView.rankMetric != "Breeding Score" ? " ranked - (Only top 10% of scored pairs considered)" : " [avg of max roll and avg min roll]") + (NoblesByRank.length > 49 ? " - showing 50 results of" : "") + " " + NoblesByRank.length + " matches";
         nobleHolder.append(row);
     }
     var count = 0;
 
-    if (currentFilter != "No Ranking" && currentFilter != "No Ranking Desc") {
+    if (ranked) {
         for (var i = 0; i < NoblesByRank.length; i++) { // Only show top 50
             if (NoblesByRank[i] == undefined) continue;
             if (count >= 50) continue;
             if (NoblesByRank[i].name2) { //SECOND NAME EXISTS ON SET
-                if (currentRankingFilter != "Breeding Score") {
+                if (!nobleSearchMatches(NoblesByRank[i].name) && !nobleSearchMatches(NoblesByRank[i].name2)) continue;
+                if (nobleView.rankMetric != "Breeding Score") {
                     if (NoblesByRank.length > 10 && NoblesByRank[i].rank > (NoblesByRank.length / 10)) {
                         continue;
                     }
@@ -1166,16 +1212,17 @@ function drawNobles() {
             }
             count++;
         }
+        if (count == 0 && Object.keys(Nobles).length > 0) {
+            nobleHolder.innerHTML += '<div class="row my-5"><h1 class="text-center my-5">No nobles match.</h1></div>';
+        }
     } else {
-        if (currentFilter == "No Ranking Desc") {
-            for (var item in Nobles) {
-                Nobles[item].DrawNoble(nobleHolder);
-            }
-        } else {
-            var keys = Object.keys(Nobles);
-            for (var i = keys.length - 1; i >= 0; i--) {
-                Nobles[keys[i]].DrawNoble(nobleHolder);
-            }
+        var keys = Object.keys(Nobles).filter(nobleListVisible);
+        if (nobleView.sort != "oldest") keys.reverse();
+        for (var i = 0; i < keys.length; i++) {
+            Nobles[keys[i]].DrawNoble(nobleHolder);
+        }
+        if (keys.length == 0 && Object.keys(Nobles).length > 0) {
+            nobleHolder.innerHTML = '<div class="row my-5"><h1 class="text-center my-5">No nobles match.</h1></div>';
         }
     }
     if (Object.keys(Nobles).length == 0) {
@@ -2403,19 +2450,17 @@ class Noble {
     }
 }
 function SetSelectedSuitor(noble) {
+    SelectedSuitor = noble;
     if (noble) {
-        currentFilter = "Combat";
-        currentSubFilter = "None";
-        SelectedSuitor = noble;
-        createFitlerOptions();
-        drawNobles();
+        if (!nobleView.rankCategory) nobleView.rankCategory = "Combat";
+        nobleView.rankSub = "None";
+        nobleView.compareAll = false;
     } else {
-        currentFilter = "No Ranking";
-        currentSubFilter = "None";
-        SelectedSuitor = null;
-        createFitlerOptions();
-        drawNobles();
+        nobleView.rankCategory = null;
+        nobleView.rankSub = "None";
+        nobleView.compareAll = false;
     }
+    drawNobles();
 }
 
 function createButtonHolder(label, selected = false) {
