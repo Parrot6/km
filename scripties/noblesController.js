@@ -2452,12 +2452,18 @@ function saveNoble() {
     }
 
     Nobles[name] = new Noble(name, document.getElementById('nobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('statsPreviewBox').innerHTML, document.getElementById('roleTypeSelector').value, 1, false, Nobles[name]?.UUID ?? null, Nobles[name]?.OnlineTags ?? {}, Nobles[name]?.ArmyComposition ?? null, Nobles[name]?.Gender ?? null)
+    editingNobleName = null;
     setAvailableNobleName();
     saveState();
     initializeTraitScreen();
 }
 
 function setAvailableNobleName() {
+    // While a noble is loaded in the builder for editing, never stomp the
+    // name field with a fresh suggestion — screen refreshes (including
+    // cloud-sync refreshes) run this and silently renamed the noble being
+    // edited to the next free Android<N>.
+    if (editingNobleName) return;
     for (var i = 1; i < 100; i++) {
         var name = 'Android' + i;
         if (Nobles[name] == null) {
@@ -2478,6 +2484,7 @@ function reloadTraits(thisNoble) {
 }
 
 var SelectedNoble = null;
+var editingNobleName = null;
 function select(obc) {
     for (key in Nobles) {
         Nobles[key].SetSelected(false);
@@ -2493,6 +2500,7 @@ function selectSuitor(obc) {
 
 function editNoble(obc) {
     initializeTraitScreen(obc.Role);
+    editingNobleName = obc.Name;
 
     document.getElementById('innateContainer').parentElement.onclick();
     for (key in obc.InnateTraits) {
