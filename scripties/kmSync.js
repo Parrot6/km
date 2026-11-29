@@ -79,6 +79,50 @@
         }
     }
 
+    // The meaningful content of a noble: the fields that define the noble
+    // itself, as opposed to the runtime/display state that rides along in
+    // the serialized record (StatSummaryHTML, Selected, NobleHTML, and each
+    // trait's card/runtime fields — a trait's identity is its ID, its only
+    // per-noble state is its MythicTier). Two records with equal
+    // projections are the same noble even when their raw JSON differs
+    // byte-for-byte. Works on live Noble instances and parsed JSON alike
+    // (same field names).
+    function nobleProjection(noble) {
+        function traits(list) {
+            var out = [];
+            (list || []).forEach(function (t) {
+                if (!t) return;
+                out.push({
+                    id: t.ID || (t.Name && t.Tier ? t.Name + t.Tier : null),
+                    mythic: t.MythicTier || null
+                });
+            });
+            return out;
+        }
+        if (!noble || typeof noble !== 'object') return {};
+        return {
+            name: noble.Name == null ? null : noble.Name,
+            tier: noble.Tier == null ? null : noble.Tier,
+            level: noble.Level == null ? null : noble.Level,
+            role: noble.Role == null ? null : noble.Role,
+            gender: noble.Gender == null ? null : noble.Gender,
+            talentRank: noble.TalentRank == null ? null : noble.TalentRank,
+            talentsUpgraded: noble.TalentsUpraded || {},
+            inherited: traits(noble.InheretedTraits),
+            innate: traits(noble.InnateTraits),
+            tags: noble.OnlineTags || {},
+            army: noble.ArmyComposition == null ? null : noble.ArmyComposition
+        };
+    }
+
+    // The canonical string a noble's content tag is computed over: the
+    // tag is sha256 of this string (see localNobles). Since the
+    // 2026-11-29 contract change the server stores and returns this
+    // tag verbatim instead of deriving a hash from the raw record.
+    function nobleProjectionString(noble) {
+        return stableStringify(nobleProjection(noble));
+    }
+
     // A blob doc counts as "empty" when it has no keys, or every value is an
     // empty/absent placeholder ('' / 'null' / '{}' / '[]'). Used by the
     // settings default-vs-real rule in section 4.3.
@@ -118,7 +162,11 @@
         var plan = { upload: [], skip: [], conflicts: [], download: [] };
         Object.keys(local).forEach(function (uuid) {
             if (!cloud[uuid]) plan.upload.push(uuid);
+            // Skip when the content tags match, or when the cloud still
+            // reports the legacy raw-record hash and the local record is
+            // byte-identical to it (pre-tag rows not yet re-uploaded).
             else if (cloud[uuid].hash === local[uuid].hash) plan.skip.push(uuid);
+            else if (local[uuid].legacyHash && cloud[uuid].hash === local[uuid].legacyHash) plan.skip.push(uuid);
             else plan.conflicts.push(uuid);
         });
         Object.keys(cloud).forEach(function (uuid) {
@@ -229,6 +277,8 @@
         conflictDocKey: conflictDocKey,
         stableStringify: stableStringify,
         nobleJsonEqual: nobleJsonEqual,
+        nobleProjection: nobleProjection,
+        nobleProjectionString: nobleProjectionString,
         isEmptyBlobDoc: isEmptyBlobDoc,
         classifyNobles: classifyNobles,
         classifyBlobs: classifyBlobs,
@@ -348,9 +398,15 @@
         return Date.now().toString(36) + Math.random().toString(36).slice(2);
     }
 
-    // The roster as sync sees it: [{uuid, name, json, hash}]. Serialization
-    // is JSON.stringify of the noble object — the exact string localStorage
-    // holds per noble and the exact string sent as noble_json.
+    // The roster as sync sees it: [{uuid, name, json, hash, legacyHash}].
+    // Serialization is JSON.stringify of the noble object — the exact
+    // string localStorage holds per noble and the exact string sent as
+    // noble_json. `hash` is the content tag: sha256 over the noble's
+    // canonical projection (meaningful fields only), so records that
+    // differ only in runtime/display state tag identically on every
+    // device. `legacyHash` is the pre-tag sha256 of the raw record,
+    // kept so rows/markers written before content tags still compare
+    // correctly during the transition.
     function localNobles() {
         var out = [];
         if (typeof Nobles === 'undefined' || !Nobles) return Promise.resolve(out);
@@ -363,8 +419,10 @@
                 if (!noble || !noble.Name) return;
                 if (!noble.UUID) { noble.UUID = newUuid(); mintedAny = true; }
                 var json = JSON.stringify(noble);
-                return sha256Hex(json).then(function (hash) {
-                    out.push({ uuid: noble.UUID, name: noble.Name, json: json, hash: hash });
+                return sha256Hex(json).then(function (legacyHash) {
+                    return sha256Hex(Pure.nobleProjectionString(noble)).then(function (tag) {
+                        out.push({ uuid: noble.UUID, name: noble.Name, json: json, hash: tag, legacyHash: legacyHash });
+                    });
                 });
             });
         });
@@ -1100,56 +1158,18 @@
                 var deltaBlobs = res.json.blobs || [];
                 return localNobles().then(function (currentLocal) {
                     var localHashByUuid = {};
-                    currentLocal.forEach(function (n) { localHashByUuid[n.uuid] = n.hash; });
-                    deltaNobles.forEach(function (row) {
-                        var syncedHash = marker.nobleHashes[row.uuid];
-                        var localHash = localHashByUuid[row.uuid];
-                        var locallyDirty = localHash !== undefined && syncedHash !== undefined && localHash !== syncedHash;
-                        if (row.deleted || row.deleted_at) {
-                            if (locallyDirty) {
-                                // Deleted in the cloud but edited here: keep
-                                // the local noble; it re-uploads below.
-                                delete marker.nobleVersions[row.uuid];
-                                delete marker.nobleHashes[row.uuid];
-                            } else if (localHash !== undefined) {
-                                var name = null;
-                                Object.keys(Nobles).forEach(function (k) { if (Nobles[k].UUID === row.uuid) name = k; });
-                                if (name) delete Nobles[name];
-                                delete marker.nobleVersions[row.uuid];
-                                delete marker.nobleHashes[row.uuid];
-                                applied.nobles++;
-                            }
-                            return;
-                        }
-                        if (!row.noble_json) return;
-                        if (localHash === row.hash) {
-                            marker.nobleVersions[row.uuid] = row.version || marker.nobleVersions[row.uuid] || 1;
-                            marker.nobleHashes[row.uuid] = row.hash;
-                            return;
-                        }
-                        if (locallyDirty) {
-                            // Both sides moved: cloud keeps the uuid, local
-                            // version is kept as a suffixed copy (section 4.3).
-                            var localName = null;
-                            Object.keys(Nobles).forEach(function (k) { if (Nobles[k].UUID === row.uuid) localName = k; });
-                            if (localName) {
-                                var copyObj = JSON.parse(JSON.stringify(Nobles[localName]));
-                                var copyName = Pure.suffixedCopyName(localName, new Date());
-                                var taken = {};
-                                Object.keys(Nobles).forEach(function (k) { taken[k] = true; });
-                                var finalName = copyName, i = 2;
-                                while (taken[finalName]) { finalName = copyName + ' (' + i + ')'; i++; }
-                                copyObj.Name = finalName;
-                                copyObj.UUID = newUuid();
-                                var copyNoble = rehydrate(JSON.stringify(copyObj));
-                                if (copyNoble) Nobles[finalName] = copyNoble;
-                                delete Nobles[localName];
-                            }
-                        }
-                        if (installCloudNoble(row.noble_json)) applied.nobles++;
-                        marker.nobleVersions[row.uuid] = row.version || 1;
-                        marker.nobleHashes[row.uuid] = row.hash;
+                    var localLegacyByUuid = {};
+                    currentLocal.forEach(function (n) {
+                        localHashByUuid[n.uuid] = n.hash;
+                        localLegacyByUuid[n.uuid] = n.legacyHash;
                     });
+                    // Rows apply in order; the projection check below is
+                    // async (sha256), so the row handlers are chained.
+                    var chain = Promise.resolve();
+                    deltaNobles.forEach(function (row) {
+                        chain = chain.then(function () { return applyDeltaNoble(row); });
+                    });
+                    return chain.then(function () {
                     deltaBlobs.forEach(function (row) {
                         var key = row.state_key || row.key;
                         if (row.deleted || row.deleted_at) {
@@ -1168,6 +1188,83 @@
                     if (res.json.sync_counter != null) marker.syncCounter = res.json.sync_counter;
                     if (applied.nobles || applied.blobs) { changedThisFlush = true; persistLocal(); }
                     saveMarker();
+                    });
+
+                    function applyDeltaNoble(row) {
+                        var syncedHash = marker.nobleHashes[row.uuid];
+                        var localHash = localHashByUuid[row.uuid];
+                        var localLegacy = localLegacyByUuid[row.uuid];
+                        // Dirty means the meaningful content moved since
+                        // the last confirmed sync. A marker still holding
+                        // a legacy raw-record hash counts as matched when
+                        // the current record is byte-identical to it.
+                        var locallyDirty = localHash !== undefined && syncedHash !== undefined
+                            && localHash !== syncedHash && localLegacy !== syncedHash;
+                        if (row.deleted || row.deleted_at) {
+                            if (locallyDirty) {
+                                // Deleted in the cloud but edited here: keep
+                                // the local noble; it re-uploads below.
+                                delete marker.nobleVersions[row.uuid];
+                                delete marker.nobleHashes[row.uuid];
+                            } else if (localHash !== undefined) {
+                                var name = null;
+                                Object.keys(Nobles).forEach(function (k) { if (Nobles[k].UUID === row.uuid) name = k; });
+                                if (name) delete Nobles[name];
+                                delete marker.nobleVersions[row.uuid];
+                                delete marker.nobleHashes[row.uuid];
+                                applied.nobles++;
+                            }
+                            return Promise.resolve();
+                        }
+                        if (!row.noble_json) return Promise.resolve();
+                        if (localHash === row.hash || (localLegacy !== undefined && localLegacy === row.hash)) {
+                            marker.nobleVersions[row.uuid] = row.version || marker.nobleVersions[row.uuid] || 1;
+                            marker.nobleHashes[row.uuid] = row.hash;
+                            return Promise.resolve();
+                        }
+                        var cloudObj = null;
+                        try { cloudObj = JSON.parse(row.noble_json); } catch (e) { cloudObj = null; }
+                        if (!cloudObj) {
+                            if (installCloudNoble(row.noble_json)) applied.nobles++;
+                            marker.nobleVersions[row.uuid] = row.version || 1;
+                            marker.nobleHashes[row.uuid] = row.hash;
+                            return Promise.resolve();
+                        }
+                        return sha256Hex(Pure.nobleProjectionString(cloudObj)).then(function (cloudTag) {
+                            if (localHash !== undefined && cloudTag === localHash) {
+                                // Same noble in substance — only runtime/
+                                // display state differs between the two
+                                // records. Take the cloud record so both
+                                // sides converge; never a conflict copy.
+                                if (installCloudNoble(row.noble_json)) applied.nobles++;
+                                marker.nobleVersions[row.uuid] = row.version || 1;
+                                marker.nobleHashes[row.uuid] = row.hash;
+                                return;
+                            }
+                            if (locallyDirty) {
+                                // Both sides moved: cloud keeps the uuid, local
+                                // version is kept as a suffixed copy (section 4.3).
+                                var localName = null;
+                                Object.keys(Nobles).forEach(function (k) { if (Nobles[k].UUID === row.uuid) localName = k; });
+                                if (localName) {
+                                    var copyObj = JSON.parse(JSON.stringify(Nobles[localName]));
+                                    var copyName = Pure.suffixedCopyName(localName, new Date());
+                                    var taken = {};
+                                    Object.keys(Nobles).forEach(function (k) { taken[k] = true; });
+                                    var finalName = copyName, i = 2;
+                                    while (taken[finalName]) { finalName = copyName + ' (' + i + ')'; i++; }
+                                    copyObj.Name = finalName;
+                                    copyObj.UUID = newUuid();
+                                    var copyNoble = rehydrate(JSON.stringify(copyObj));
+                                    if (copyNoble) Nobles[finalName] = copyNoble;
+                                    delete Nobles[localName];
+                                }
+                            }
+                            if (installCloudNoble(row.noble_json)) applied.nobles++;
+                            marker.nobleVersions[row.uuid] = row.version || 1;
+                            marker.nobleHashes[row.uuid] = row.hash;
+                        });
+                    }
                 });
             });
         });
