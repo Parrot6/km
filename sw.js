@@ -1,4 +1,4 @@
-const dynamicCache = "km-optimizer-v1.57";
+const dynamicCache = "km-optimizer-v1.58";
 
 // URL path fragments that must never be cached (backend API + save/load-style endpoints)
 const NO_CACHE_PATH = /(\/KM\/|save|load|delist|browse|record|upload)/i;
@@ -17,6 +17,10 @@ function isCacheable(request, response) {
 }
 
 self.addEventListener('install', function(event) {
+  // Activate immediately: the app is network-first and must always run the
+  // newest build as one consistent set (Matthew's rule). Waiting workers
+  // left the page running mixed old/new files after a deploy.
+  self.skipWaiting();
   event.waitUntil(
     caches.open(dynamicCache)
   );
