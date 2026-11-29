@@ -1147,46 +1147,49 @@
                         style="background: transparent;"><img style="height: 40px !important;"
                             src="assets/Images/cloud-storage.png" /></button>
                 </div>
-                <div class="col-12 p-0 g-0 toolsUserInputs mt-1 mx-auto">
-                    <div class="row g-0">
-                        <div class="col-auto">
-                            <label for="playerNameInput">Name: </label>
-                        </div>
-                        <div class="col g-0 me-1">
-                            <input id="playerNameInput" type="text" oninput="saveState()" />
-                        </div>
-                    </div>
-                    <div class="row g-0">
-                        <div class="col-auto">
-                            <label for="loadShardInput">Shard: </label>
-                        </div>
-                        <div class="col g-0">
-                            <input id="loadShardInput" name="loadShardInput" type="text"
-                                oninput="saveState(); knownShardsSelect.value = this.value" placeholder="X" />
-                        </div>
-                        <div class="col ms-3">
-                            <label for="knownShardsSelect">Known: </label>
-                        </div>
-                        <div class="col-auto">
-                            <select id="knownShardsSelect" name="knownShardsSelect"
-                                oninput="loadShardInput.value = this.value; saveState();"></select>
-                        </div>
-                    </div>
-                    <div class="row g-0">
-                        <div class="col-auto">
-                            <label for="allianceCodeInput">Alliance Code: </label>
-                        </div>
-                        <div class="col g-0 me-1">
-                            <input id="allianceCodeInput" type="text" />
-                        </div>
-                    </div>
-                </div>
+                
             </div>
             <div class="col-12 text-center">
                 <h6 class="mb-0 mt-3">Account</h6>
             </div>
             <div class="col-12 account-panel text-center mt-2">
                 <div id="kmAccountPanel"></div>
+            </div>
+            <div class="row g-0">
+                <div class="col-12 p-0 g-0 toolsUserInputs mt-1 mx-auto">
+                                    <div class="row g-0">
+                                        <div class="col-auto">
+                                            <label for="playerNameInput">Name: </label>
+                                        </div>
+                                        <div class="col g-0 me-1">
+                                            <input id="playerNameInput" type="text" oninput="saveState()" />
+                                        </div>
+                                    </div>
+                                    <div class="row g-0">
+                                        <div class="col-auto">
+                                            <label for="loadShardInput">Shard: </label>
+                                        </div>
+                                        <div class="col g-0">
+                                            <input id="loadShardInput" name="loadShardInput" type="text"
+                                                oninput="saveState(); knownShardsSelect.value = this.value" placeholder="X" />
+                                        </div>
+                                        <div class="col ms-3">
+                                            <label for="knownShardsSelect">Known: </label>
+                                        </div>
+                                        <div class="col-auto">
+                                            <select id="knownShardsSelect" name="knownShardsSelect"
+                                                oninput="loadShardInput.value = this.value; saveState();"></select>
+                                        </div>
+                                    </div>
+                                    <div class="row g-0">
+                                        <div class="col-auto">
+                                            <label for="allianceCodeInput">Alliance Code: </label>
+                                        </div>
+                                        <div class="col g-0 me-1">
+                                            <input id="allianceCodeInput" type="text" />
+                                        </div>
+                                    </div>
+                                </div>
             </div>
             <div class="col-12 text-center mt-3">
                 <h6 class="mb-0">Version</h6>

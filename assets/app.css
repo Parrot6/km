@@ -1393,7 +1393,11 @@ input[type=number]::-webkit-outer-spin-button {
 #kmAccountPanel .kmGoogleBtnHost {
     display: flex;
     justify-content: center;
+    width: 100%;
     margin: 6px 0px;
+}
+#kmAccountPanel .kmGoogleBtnHost > div {
+    margin: 0 auto;
 }
 #kmAccountPanel .kmSignOutBtn {
     margin-left: 8px;
