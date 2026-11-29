@@ -293,6 +293,11 @@ input {
     background: linear-gradient(180deg, #a4d65e, #6db33f);
     border-color: #5da332;
 }
+.noblePopFooter {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 10px;
+}
 #suitorBanner {
     text-align: center;
     color: white;

@@ -96,6 +96,22 @@ function resetNobleView() {
     drawNobles();
 }
 
+// Per-popup resets: each restores only its own controls to defaults.
+function resetNobleFilter() {
+    nobleView.sort = "newest";
+    nobleView.gender = "all";
+    drawNobles();
+    renderNobleFilterPop();
+}
+function resetNobleRank() {
+    nobleView.rankCategory = SelectedSuitor ? "Combat" : null;
+    nobleView.rankSub = "None";
+    nobleView.rankMetric = "Breeding Score";
+    nobleView.compareAll = false;
+    drawNobles();
+    renderNobleRankPop();
+}
+
 function setCompareAll(on) {
     if (SelectedSuitor) on = false;
     nobleView.compareAll = on;
