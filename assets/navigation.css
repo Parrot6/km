@@ -37,7 +37,8 @@
     padding-top: 4rem;
     padding-left: 0px;
     margin-bottom: 0px;
-    overflow-y: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
   .showMenu {
     transform: translateY(0);
