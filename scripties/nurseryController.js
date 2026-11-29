@@ -524,11 +524,24 @@ function summarizeBabies() {
         var uniques = (totalTraits - matching);
         text += "Unique Traits: " + uniques + "<br>";
         for (quants in inhereted) {
-            text += quants + ": x(" + inhereted[quants] + ") (" + ((inhereted[quants]/TotalBabies)*100).toFixed(3) + "%)<Br>";
+            var lineCount = parseInt(quants, 10);
+            var line = quants + ": x(" + inhereted[quants] + ") (" + ((inhereted[quants]/TotalBabies)*100).toFixed(3) + "%)";
+            text += isNaN(lineCount) ? line + "<Br>" : "<span style=\"color:" + babyCountColor(lineCount, true) + "\">" + line + "</span><Br>";
         }
         summaryText.innerHTML = text;
     }
     renderBabyChart(inhereted, TotalBabies);
+}
+
+// Fixed colour per inherited count — the summary line and the chart
+// bar for a count always share it (0 is red, rising counts step
+// through the spectrum). Counts past the table get a deterministic
+// hue so they are stable too.
+var babyCountBarColors = ['#d9534f', '#e8862e', '#e3c341', '#7cb342', '#3fa34d', '#2ea39a', '#4aa3e8', '#6a6fd0', '#9b59c9', '#d1549e'];
+var babyCountTextColors = ['#f2a49f', '#f7bd8a', '#f2dd8f', '#bcd99a', '#93cf9f', '#8fd0ca', '#9cc8ef', '#b3b6ea', '#cfa9e8', '#efa9cd'];
+function babyCountColor(count, lighter) {
+    if (count < babyCountBarColors.length) return lighter ? babyCountTextColors[count] : babyCountBarColors[count];
+    return 'hsl(' + ((count * 47) % 360) + ', 65%, ' + (lighter ? 78 : 55) + '%)';
 }
 
 // Vertical bar chart of the inherited-count distribution — the same
@@ -561,12 +574,15 @@ function renderBabyChart(dist, total) {
         col.className = 'babyChartCol' + (c == modal ? ' modal' : '');
         var valEl = document.createElement('div');
         valEl.className = 'babyChartVal';
+        valEl.style.color = babyCountColor(c, true);
         valEl.innerHTML = val + '<br>' + ((val / total) * 100).toFixed(3) + '%';
         var bar = document.createElement('div');
         bar.className = 'babyChartBar';
+        bar.style.backgroundColor = babyCountColor(c, false);
         bar.style.height = (maxVal ? Math.max(2, Math.round((val / maxVal) * 64)) : 2) + 'px';
         var lab = document.createElement('div');
         lab.className = 'babyChartLab';
+        lab.style.color = babyCountColor(c, true);
         lab.innerText = c + ' IT';
         col.appendChild(valEl);
         col.appendChild(bar);

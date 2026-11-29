@@ -121,8 +121,10 @@
     margin-top: 2px;
 }
 .babyChartCol.modal .babyChartBar {
-    background-color: yellowgreen;
-    border-color: yellowgreen;
+    box-shadow: 0 0 0 2px yellowgreen;
+}
+.babyChartCol.modal .babyChartVal {
+    font-weight: 700;
 }
 .babyChartLab {
     font-size: 9px;
