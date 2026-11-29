@@ -353,7 +353,7 @@
     <div class="sheet active container-fluid" id="iconsSheet">
         <div id="statsPreviewBox" class="col-12 col-md-6 px-auto">
             <div id="statsPreviewContent"></div>
-            <div class="statsCopyHint">click stats button again to copy stats</div>
+            <div class="statsCopyHint" style="font-size:10px;color:lightgray;text-align:center;margin-top:6px">click stats button again to copy stats</div>
         </div>
         <div class="row">
             <div class="col-12">
@@ -397,8 +397,8 @@
                 </div>
                 <div class="row mb-1">
                     <div class="col-auto my-auto ps-1 pe-0">
-                        <button type="button" id="statsbutton" class="statsIconBtn" title="Stats (double-click to copy)" onmouseenter="displayStats(this)"
-                            onmouseleave="hideStats(this)"><img src="assets/Icons/stats.png" alt="Stats"></button>
+                        <button type="button" id="statsbutton" class="statsIconBtn" style="padding:2px 7px;line-height:1" title="Stats (double-click to copy)" onmouseenter="displayStats(this)"
+                            onmouseleave="hideStats(this)"><img src="assets/Icons/stats.png" alt="Stats" width="16" height="16" style="width:16px;height:16px;display:block"></button>
                     </div>
                     <div class="col-auto my-auto ps-1 pe-0">
                         <button onclick="toggleTraitRanking(this)">Rank By Score</button>
