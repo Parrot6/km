@@ -723,7 +723,7 @@
         Pure.chunkNobles(uploadItems).forEach(function (chunk) {
             chain = chain.then(function () {
                 return postNobleChunk(chunk).then(function (results) {
-                    if (!results) { counts.failed += chunk.length; return; }
+                    if (!results) { counts.failed += chunk.length; progress.failures.push({ kind: 'noble-chunk', id: String(chunk.length ? chunk[0].uuid : '?').slice(0, 8), reason: 'no response from server' }); return; }
                     var remints = [];
                     chunk.forEach(function (item) {
                         var r = results[item.uuid];
@@ -944,22 +944,24 @@
                     var cloudHashes = {};
                     finalCloud.nobles.forEach(function (n) { cloudHashes[n.uuid] = n.hash; });
                     var ok = counts.failed === 0;
+                    var problems = [];
+                    if (counts.failed > 0) problems.push(counts.failed + ' item(s) failed during sync');
                     finalLocal.nobles.forEach(function (n) {
-                        if (cloudHashes[n.uuid] === undefined) ok = false;
-                        else if (cloudHashes[n.uuid] !== n.hash && progress.adoptedHashes[n.uuid] !== cloudHashes[n.uuid]) ok = false;
+                        if (cloudHashes[n.uuid] === undefined) { ok = false; problems.push('noble ' + String(n.uuid).slice(0, 8) + ' not on server'); }
+                        else if (cloudHashes[n.uuid] !== n.hash && progress.adoptedHashes[n.uuid] !== cloudHashes[n.uuid]) { ok = false; problems.push('noble ' + String(n.uuid).slice(0, 8) + ' hash differs'); }
                     });
                     var cloudBlobHashes = {};
                     finalCloud.blobs.forEach(function (b) { cloudBlobHashes[b.key] = b.hash; });
                     finalLocal.blobs.forEach(function (b) {
                         if (cloudBlobHashes[b.key] !== undefined) {
-                            if (cloudBlobHashes[b.key] !== b.hash) ok = false;
+                            if (cloudBlobHashes[b.key] !== b.hash) { ok = false; problems.push('group ' + b.key + ' hash differs'); }
                         } else if (!Pure.isEmptyBlobDoc(Pure.parseBlobDoc(b.doc))) {
                             // Cloud does not hold this group at all, but local
                             // has real data in it: the upload did not land.
-                            ok = false;
+                            ok = false; problems.push('group ' + b.key + ' not on server');
                         }
                     });
-                    if (!ok) throw new Error('verify mismatch');
+                    if (!ok) throw new Error('verify mismatch [' + problems.slice(0, 4).join('; ') + (problems.length > 4 ? '; +' + (problems.length - 4) + ' more' : '') + '] of ' + finalLocal.nobles.length + ' nobles/' + finalLocal.blobs.length + ' groups, server lists ' + finalCloud.nobles.length + '/' + finalCloud.blobs.length);
                     var nobleVersions = {}, nobleHashes = {}, blobVersions = {}, blobHashes = {}, blobTimes = {};
                     finalCloud.nobles.forEach(function (n) { nobleVersions[n.uuid] = n.version; nobleHashes[n.uuid] = n.hash; });
                     finalLocal.nobles.forEach(function (n) { if (nobleHashes[n.uuid] === undefined) { nobleHashes[n.uuid] = n.hash; } });
