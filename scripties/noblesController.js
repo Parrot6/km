@@ -2707,6 +2707,11 @@ function toggleNoblesSettings() {
     if (!holder) return;
     holder.addEventListener('click', function (e) {
         if (!noblesCompactEnabled()) return;
+        // Compact tap-to-select belongs to the plain list only: ranked
+        // displays (singles, pairs, suitor, compare all) render noble rows
+        // too, and selecting there showed a stray green border, swallowed
+        // the tap, and leaked the selection back into the plain list.
+        if (nobleView.rankCategory != null) return;
         var row = e.target.closest('.nobleRow');
         if (!row || !holder.contains(row)) return;
         if (!row.classList.contains('selected')) {
