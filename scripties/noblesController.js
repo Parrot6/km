@@ -1267,7 +1267,7 @@ class Noble {
         rightCard.style.overflowY = "auto";
 
         var statsRow = document.createElement('div');
-        statsRow.classList = "row g-0";
+        statsRow.classList = "row g-0 nobleStatsRow";
         statsRow.style.maxHeight = "200px";
 
 
@@ -1335,18 +1335,18 @@ class Noble {
 
         //BUTTON ROW
         var buttonRow = document.createElement('div');
-        buttonRow.classList = "row g-0 mt-1 mb-1"
+        buttonRow.classList = "row g-0 mt-1 mb-1 nobleButtonRow"
         rightCard.appendChild(statsRow);
         row.appendChild(mainCard);
         row.appendChild(rightCard);
 
         //RIGHT CARD COL
-        //stats panel
-        statsRow.innerHTML = this.StatSummaryHTML;
+        //stats panel (strip the builder's copy hint out of summaries saved while it leaked in)
+        statsRow.innerHTML = (this.StatSummaryHTML || '').replace(/<div class="statsCopyHint"[^>]*>[\s\S]*?<\/div>/, '');
 
         //HR
         var hr = document.createElement('div');
-        hr.classList = "row g-0 mb-2 " + this.Tier + "Divider";;
+        hr.classList = "row g-0 mb-2 nobleDividerRow " + this.Tier + "Divider";;
         hr.style.height = "3px";
 
         if (OnlineNobleMarketplaceEnabled == true) {
@@ -1543,6 +1543,10 @@ class Noble {
             statsRow.innerHTML = "";
             //return noble copy and do not overwrite nobles
             return row;
+        }
+
+        if (!copy && noblesCompactEnabled() && compactSelectedNobleName === this.Name) {
+            row.classList.add('selected');
         }
 
         this.NobleHTML = row;
@@ -2452,7 +2456,7 @@ function saveNoble() {
         innateCopy[copy.ID] = copy;
     }
 
-    Nobles[name] = new Noble(name, document.getElementById('nobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('statsPreviewBox').innerHTML, document.getElementById('roleTypeSelector').value, 1, false, Nobles[name]?.UUID ?? null, Nobles[name]?.OnlineTags ?? {}, Nobles[name]?.ArmyComposition ?? null, Nobles[name]?.Gender ?? null)
+    Nobles[name] = new Noble(name, document.getElementById('nobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('statsPreviewContent').innerHTML, document.getElementById('roleTypeSelector').value, 1, false, Nobles[name]?.UUID ?? null, Nobles[name]?.OnlineTags ?? {}, Nobles[name]?.ArmyComposition ?? null, Nobles[name]?.Gender ?? null)
     editingNobleName = null;
     setAvailableNobleName();
     saveState();
@@ -2569,11 +2573,58 @@ function selectGender(noble) {
     saveState();
     refreshNobles();
 }
+var compactSelectedNobleName = null;
+function noblesCompactEnabled() {
+    return localStorage.getItem('NoblesCompactView') !== 'false';
+}
+function setNoblesCompactEnabled(on) {
+    localStorage.setItem('NoblesCompactView', on ? 'true' : 'false');
+    if (!on) compactSelectedNobleName = null;
+    applyNoblesCompact();
+    if (window.kmSync && kmSync.notifyDirty) kmSync.notifyDirty();
+}
+function applyNoblesCompact() {
+    var holder = document.getElementById('NobleHolder');
+    if (holder) holder.classList.toggle('noblesCompact', noblesCompactEnabled());
+}
+function toggleNoblesSettings() {
+    var pop = document.getElementById('noblesSettingsPop');
+    if (!pop) return;
+    var opening = pop.style.display !== 'block';
+    pop.style.display = opening ? 'block' : 'none';
+    if (opening) {
+        var sw = document.getElementById('noblesCompactSwitch');
+        if (sw) sw.checked = noblesCompactEnabled();
+    }
+}
+(function () {
+    var holder = document.getElementById('NobleHolder');
+    if (!holder) return;
+    holder.addEventListener('click', function (e) {
+        if (!noblesCompactEnabled()) return;
+        var row = e.target.closest('.nobleRow');
+        if (!row || !holder.contains(row)) return;
+        if (!row.classList.contains('selected')) {
+            holder.querySelectorAll('.nobleRow.selected').forEach(r => r.classList.remove('selected'));
+            row.classList.add('selected');
+            compactSelectedNobleName = row.id.replace(/NobleRow$/, '');
+            e.stopPropagation();
+            e.preventDefault();
+        } else if (!e.target.closest('button, a, select, input, textarea, label, .traitIconHolder')) {
+            row.classList.remove('selected');
+            compactSelectedNobleName = null;
+            e.stopPropagation();
+            e.preventDefault();
+        }
+    }, true);
+})();
+
 function refreshNobles() {
     for (key in Nobles) {
         Nobles[key].nobleHtmlBuilder();
     }
     initializeNoblesScreen();
+    applyNoblesCompact();
 }
 
 function showShareNobleDiscord(targetNoble) {

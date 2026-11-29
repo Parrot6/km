@@ -22,7 +22,7 @@
             keys: ['SelectedXX', 'SelectedXY', 'playerNameInput', 'allianceCodeInput',
                 'loadShardInput', 'NobleFilterEfficiencies', 'quickbarLinks',
                 'IsHelpShown', 'mapHomeX', 'mapHomeY', 'keywordColoringDic',
-                'SavedDiscordWebHooks', 'BuilderSeparateClassTraits']
+                'SavedDiscordWebHooks', 'BuilderSeparateClassTraits', 'NoblesCompactView']
         },
         army: { keys: ['SavedArmyConfigs'] },
         trading: {
