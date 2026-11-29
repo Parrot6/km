@@ -873,7 +873,8 @@ function rankNobles() {
 
             function getScoreFromTrait(thisTrait, isMatching) {
                 if (thisTrait.MythicTier) {
-                    thisTrait.SetMythicTier(MythicalTiers[8]);
+                    var maxTierIndex = Math.max(0, ultraTierCount(thisTrait.Name) - 1);
+                    thisTrait.SetMythicTier(MythicalTiers[maxTierIndex]);
                 }
                 var thisTotalSoFar = 0;
                 var thisTraitAbilityList = thisTrait.TraitAbilityList;

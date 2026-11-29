@@ -68,7 +68,7 @@ function mainControllerEngage() {
         // server cache pins fixed URLs so hard that update checks kept
         // receiving the ancient script and the worker never updated.
         // Bump the query together with the cache name inside sw.js.
-        const swUrl = new URL('sw.js?v=49', window.location.href);
+        const swUrl = new URL('sw.js?v=50', window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {
@@ -143,6 +143,12 @@ const MythicalTiers = {
     6: "3-1",
     7: "3-2",
     8: "3-3",
+    9: "4-1",
+    10: "4-2",
+    11: "4-3",
+    12: "5-1",
+    13: "5-2",
+    14: "5-3",
 }
 const TraitPoolsType = {
     Mythical: "Mythical",
@@ -266,8 +272,10 @@ class Trait {
                 dropdown.style.right = '0';
                 dropdown.style.zIndex = '20';
 
-                // Populate dropdown
+                // Populate dropdown (only tiers this trait actually has ultra data for)
+                var tierCount = ultraTierCount(this.Name);
                 Object.entries(MythicalTiers).forEach(([key, value]) => {
+                    if (tierCount > 0 && parseInt(key) >= tierCount) return;
                     const option = document.createElement('option');
                     option.value = value;
                     option.textContent = value;
@@ -481,6 +489,17 @@ function traitAbilityListFactory(rowString) {
         effectList.push(traitAbilityList);
     }
     return { effectList, name };
+}
+
+function ultraTierCount(traitname){
+    var count = 0;
+    Ultras.forEach(row => {
+        var rowPieces = row.split(',');
+        if (rowPieces[0] === traitname){
+            count = traitAbilityListFactory(row).effectList.length;
+        }
+    });
+    return count;
 }
 
 function getUltraTraitAbilityList(traitname, traitcatagory, index){
