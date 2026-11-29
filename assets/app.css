@@ -1373,16 +1373,7 @@ input[type=number]::-webkit-outer-spin-button {
     cursor: pointer;
 }
 
-/* KM Cloud account panel (menu) */
-.kmAccountLi {
-    list-style: none;
-    background: var(--NobleBackground);
-    border-radius: 16px;
-    border-left: 4px solid white;
-    border-right: 4px solid white;
-    padding: 10px 12px;
-    margin: 0px !important;
-}
+/* KM Cloud account panel (tools page, settings section) */
 #kmAccountPanel {
     color: white;
     font-size: 0.9rem;

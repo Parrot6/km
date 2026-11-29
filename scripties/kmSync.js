@@ -1376,14 +1376,14 @@
         if (claimNote) html += '<div class="kmAccountSummary">' + esc(claimNote) + '</div>';
         if (mode === 'awaiting-confirm') {
             html += '<div class="row g-0 justify-content-center">' +
-                '<button class="editBtn col-auto me-2" onclick="kmSync.confirmFirstSync()">Upload</button>' +
-                '<button class="editBtn col-auto" onclick="kmSync.declineFirstSync()">Not now</button></div>';
+                '<button class="col-auto me-2" onclick="kmSync.confirmFirstSync()">Upload</button>' +
+                '<button class="col-auto" onclick="kmSync.declineFirstSync()">Not now</button></div>';
         } else if (mode === 'declined') {
-            html += '<button class="editBtn" onclick="kmSync.setupSync()">Set up cloud sync</button>';
+            html += '<button onclick="kmSync.setupSync()">Set up cloud sync</button>';
         } else if (mode !== 'cloud-off') {
-            html += '<button class="editBtn" onclick="kmSync.syncNow()">Sync now</button>';
+            html += '<button onclick="kmSync.syncNow()">Sync now</button>';
         }
-        html += '<button class="editBtn kmSignOutBtn" onclick="kmAuth.signOut()">Sign out</button>';
+        html += '<button class="kmSignOutBtn" onclick="kmAuth.signOut()">Sign out</button>';
         panel.innerHTML = html;
     }
 
