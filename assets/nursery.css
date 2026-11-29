@@ -134,7 +134,7 @@
     top: 0;
     width: 100%;
     height: 100%;
-    z-index: 60;
+    z-index: 200;
     background-color: var(--ActionBackground);
 }
 .breederPickerHead {
@@ -161,6 +161,16 @@
 #breederPickerList .traitIcon {
     height: 30px;
     width: 30px;
+}
+#breederPickerList .traitIcon.TraitTier0,
+#breederPickerList .traitIcon.TraitTier1,
+#breederPickerList .traitIcon.TraitTier2,
+#breederPickerList .traitIcon.TraitTier3,
+#breederPickerList .traitIcon.TraitTier4 {
+    border-width: 2px;
+}
+#breederPickerList .traitIconHolder {
+    border-width: 2px;
 }
 #breederPickerList .mythic-badge {
     width: 16px;
