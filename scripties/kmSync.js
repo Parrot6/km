@@ -167,7 +167,9 @@
         if (!result) return 'failed';
         if (result.status === 'accepted' || result.status === 'ok') return 'accepted';
         if (result.status === 'foreign' || result.status === 'foreign-owner' ||
+            result.status === 'foreign_uuid' ||
             result.reason === 'foreign' || result.reason === 'foreign-owner' ||
+            result.reason === 'foreign_uuid' ||
             result.reason === 'owned-by-other') return 'remint';
         if (result.status === 'conflict') return 'conflict';
         return 'failed';
@@ -1031,7 +1033,7 @@
                         var syncedHash = marker.nobleHashes[row.uuid];
                         var localHash = localHashByUuid[row.uuid];
                         var locallyDirty = localHash !== undefined && syncedHash !== undefined && localHash !== syncedHash;
-                        if (row.deleted_at) {
+                        if (row.deleted || row.deleted_at) {
                             if (locallyDirty) {
                                 // Deleted in the cloud but edited here: keep
                                 // the local noble; it re-uploads below.
@@ -1078,7 +1080,7 @@
                     });
                     deltaBlobs.forEach(function (row) {
                         var key = row.state_key || row.key;
-                        if (row.deleted_at) {
+                        if (row.deleted || row.deleted_at) {
                             delete marker.blobVersions[key];
                             delete marker.blobHashes[key];
                             return;
