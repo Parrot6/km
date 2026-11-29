@@ -286,14 +286,9 @@ input {
     opacity: 0.45;
     filter: grayscale(1);
 }
-.nobleActiveDot {
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background-color: yellowgreen;
-    margin-left: 6px;
-    vertical-align: middle;
+.nobleBtnActive {
+    background: linear-gradient(180deg, #a4d65e, #6db33f);
+    border-color: #5da332;
 }
 #suitorBanner {
     text-align: center;

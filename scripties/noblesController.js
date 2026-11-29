@@ -114,10 +114,11 @@ function syncSuitorBanner() {
 }
 
 function updateNobleBarStates() {
-    var filterDot = document.getElementById('nobleFilterDot');
-    if (filterDot) filterDot.style.display = (nobleView.sort != "newest" || nobleView.gender != "all") ? '' : 'none';
-    var rankDot = document.getElementById('nobleRankDot');
-    if (rankDot) rankDot.style.display = (nobleView.rankCategory != null || nobleView.compareAll) ? '' : 'none';
+    // Active state is a green gradient on the button itself (no dots).
+    var filterBtnEl = document.getElementById('nobleFilterBtn');
+    if (filterBtnEl) filterBtnEl.classList.toggle('nobleBtnActive', nobleView.sort != "newest" || nobleView.gender != "all");
+    var rankBtnEl = document.getElementById('nobleRankBtn');
+    if (rankBtnEl) rankBtnEl.classList.toggle('nobleBtnActive', nobleView.rankCategory != null || nobleView.compareAll);
     // While ranking is active the Filter button greys out, disabled-style:
     // sort order is meaningless under a ranking and the list is rank-driven.
     var filterBtn = document.getElementById('nobleFilterBtn');
