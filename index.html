@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="assets/app.css?v=58">
     <link rel="stylesheet" href="assets/tools.css">
     <link rel="stylesheet" href="assets/nursery.css?v=10">
+    <link rel="stylesheet" href="assets/multiSim.css?v=1">
     <link rel="stylesheet" href="assets/noblesOnline.css">
     <link rel="stylesheet" href="assets/army.css">
     <link rel="stylesheet" href="assets/contactMe.css">
@@ -65,6 +66,11 @@
                 <img id="sexIcon" src="assets/Images/sex.png" />
                 Nursery
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#nursery" />
+            </a></li>
+        <li><a class="fullscreenMenuItem" href="#multiSim">
+                <img src="assets/Icons/stats.png?v=2" />
+                Multi-Simulator
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#multiSim" />
             </a></li>
         <li><a class="fullscreenMenuItem" href="#noblesOnline">
                 <img id="armyIcon" src="assets/Icons/marketplace.png">
@@ -161,6 +167,9 @@
                     href="#noblesOnline"><img id="groupIcon" src="assets/Icons/marketplace.png"></a></div>
             <div id="nursery" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#nursery"><img
                         id="sexIcon" src="assets/Images/sex.png"></a>
+            </div>
+            <div id="multiSim" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#multiSim"><img
+                        src="assets/Icons/stats.png?v=2"></a>
             </div>
             <div id="base" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#base">
                     <img id="armyIcon" src="assets/Icons/icon_lg_traits_wallhpbuff_mRes.png"></a>
@@ -607,16 +616,17 @@
                 <div class="noblePopLabel">Sub-filter</div>
                 <div class="nobleChipRow" id="nobleRankSubChips"></div>
             </div>
-            <div class="noblePopLabel">Compare All Mates</div>
+            <div class="noblePopLabel">Compare All Breeding Combinations</div>
             <div class="nobleChipRow" id="nobleCompareChips"></div>
             <div id="nobleRankMetricBlock">
-                <div class="noblePopLabel">Rank pairs by</div>
+                <div class="noblePopLabel">Rank Breeding Pairs By</div>
                 <div class="nobleChipRow" id="nobleRankMetricChips"></div>
                 <p class="builderSettingsHint" id="nobleMetricNote" style="display:none">Only the top 10% of scored pairs are considered.</p>
             </div>
             <div class="noblePopFooter">
                 <button type="button" id="nobleRankResetBtn" class="deleteBtn resetIconBtn" title="Reset rank to defaults" onclick="resetNobleRank()"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg></button>
             </div>
+            <button type="button" class="w-100 mt-2" onclick="openMultiSimFromRank()">Multi-Simulator</button>
         </div>
         <div id="noblesSettingsPop">
             <div id="closeNoblesSettings" onclick="toggleNoblesSettings()">X</div>
@@ -818,6 +828,41 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+    <div class="sheet container-fluid" id="multiSimSheet">
+        <div id="multiSimMain">
+            <div id="multiSimTopBar" class="row nobleTopBar px-2">
+                <span class="col-auto multiSimTitle">Multi-Simulator</span>
+                <div class="col"></div>
+                <a href="#nobles" class="col-auto"><button type="button">Change ranking settings</button></a>
+            </div>
+            <div id="multiSimSource"></div>
+            <div class="multiSimBulkRow">
+                <button type="button" onclick="multiSimSelectAll(true)">Select All</button>
+                <button type="button" onclick="multiSimSelectAll(false)">Deselect All</button>
+            </div>
+            <div class="multiSimBulkRow">
+                <span>Min Unique Traits</span>
+                <input type="number" id="multiSimMinUnique" min="0" placeholder="0">
+                <span>Max Matching Traits</span>
+                <input type="number" id="multiSimMaxMatching" min="0" placeholder="Any">
+                <button type="button" onclick="multiSimApplyBulkFilters()">Apply</button>
+            </div>
+            <div id="multiSimPairList"></div>
+            <div id="multiSimRunBar">
+                <span id="multiSimSelectedCount">Selected: 0 / 0</span>
+                <button type="button" id="multiSimRunBtn" onclick="multiSimShowResults()">Run Multi-Simulation (0)</button>
+            </div>
+        </div>
+        <div id="multiSimResults" style="display:none">
+            <div class="row nobleTopBar px-2">
+                <button type="button" class="col-auto" onclick="multiSimBackToPairs()">← Pairs</button>
+                <span class="col-auto ms-2 multiSimTitle">Summary of Combinations</span>
+                <div class="col"></div>
+                <a href="#nobles" class="col-auto"><button type="button">Change ranking settings</button></a>
+            </div>
+            <div id="multiSimResultsBody"></div>
         </div>
     </div>
     <div class="sheet container-fluid" id="tradingSheet">
@@ -2179,7 +2224,7 @@
 
 <script src="scripties/data.js?v=49"></script>
 <script src="scripties/buildingData.js"></script>
-<script src="scripties/mainController.js?v=81"></script>
+<script src="scripties/mainController.js?v=82"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
 <script src="scripties/tradingPostController.js"></script>
@@ -2192,9 +2237,10 @@
 <script src="scripties/toolsController.js"></script>
 <script src="scripties/kmAuth.js?v=43"></script>
 <script src="scripties/kmSync.js?v=75"></script>
-<script src="scripties/navigationLogic.js"></script>
+<script src="scripties/navigationLogic.js?v=1"></script>
 <script src="scripties/mapController.js"></script>
 <script src="scripties/noblesController.js?v=57"></script>
+<script src="scripties/multiSimController.js?v=1"></script>
 <script src="scripties/uploadScreenshot.js"></script>
 <script src="scripties/noblesOnlineController.js"></script>
 <script src="scripties/uploadProfile.js"></script>

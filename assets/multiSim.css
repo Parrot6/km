@@ -1,0 +1,167 @@
+/* Multi-Simulator sheet */
+#multiSimSheet {
+    background-color: var(--NobleBackground);
+}
+#multiSimTopBar {
+    flex-wrap: nowrap;
+}
+.multiSimTitle {
+    color: white;
+    font-weight: 700;
+    font-size: 18px;
+    white-space: nowrap;
+    align-self: center;
+}
+#multiSimSource {
+    color: white;
+    font-size: 13px;
+    padding: 6px 4px 2px 4px;
+}
+.multiSimPairRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0, 0, 0, .25);
+    border: 2px solid rgba(255, 255, 255, .25);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    color: white;
+    cursor: pointer;
+    text-align: left;
+}
+.multiSimPairCheck {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 auto;
+}
+.multiSimPairNames {
+    font-weight: 700;
+    font-size: 15px;
+    flex: 1 1 auto;
+}
+.multiSimPairMeta {
+    font-size: 11px;
+    opacity: .85;
+    text-align: right;
+}
+.multiSimBulkRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 4px;
+    color: white;
+    font-size: 13px;
+}
+.multiSimBulkRow input[type="number"] {
+    width: 64px;
+}
+#multiSimRunBar {
+    position: sticky;
+    bottom: 0;
+    background: var(--ActionBackground);
+    padding: 8px 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: white;
+    z-index: 5;
+}
+#multiSimSelectedCount {
+    font-size: 13px;
+    white-space: nowrap;
+}
+#multiSimRunBtn {
+    flex: 1 1 auto;
+}
+.multiSimInlineLabel {
+    align-self: center;
+    margin-right: 2px;
+}
+.multiSimCountRow {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 4px;
+}
+.multiSimProgress {
+    color: yellowgreen;
+    font-size: 13px;
+    min-height: 18px;
+    padding: 2px 4px;
+}
+.multiSimChart {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 10px 4px 44px 4px;
+    margin-top: 6px;
+}
+.multiSimChartCol {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 52px;
+    cursor: pointer;
+    position: relative;
+}
+.multiSimChartVal {
+    font-size: 11px;
+    font-weight: 700;
+    color: white;
+    margin-bottom: 3px;
+    white-space: nowrap;
+}
+.multiSimChartBar {
+    width: 30px;
+    background: linear-gradient(180deg, #a4d65e, #1e73be);
+    border-radius: 4px 4px 0 0;
+}
+.multiSimChartLab {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: rotate(-30deg);
+    transform-origin: top left;
+    font-size: 10px;
+    color: white;
+    white-space: nowrap;
+    margin-top: 4px;
+}
+.multiSimRankTitle {
+    color: white;
+    margin: 8px 4px 4px 4px;
+}
+.multiSimRankList {
+    padding: 0 4px;
+}
+.multiSimRankRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0, 0, 0, .25);
+    border: 2px solid rgba(255, 255, 255, .25);
+    border-radius: 10px;
+    padding: 7px 10px;
+    margin-bottom: 5px;
+    color: white;
+    cursor: pointer;
+}
+.multiSimRankNum {
+    font-weight: 700;
+    color: yellowgreen;
+    min-width: 22px;
+}
+.multiSimRankNames {
+    flex: 1 1 auto;
+    font-weight: 600;
+    font-size: 14px;
+}
+.multiSimRankVal {
+    font-weight: 700;
+}
+.multiSimEmpty {
+    color: white;
+    padding: 8px 4px;
+}

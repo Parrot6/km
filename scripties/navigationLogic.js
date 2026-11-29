@@ -10,6 +10,7 @@ var TabRouter = Backbone.Router.extend({
         "alliance": "alliance",
         "tools": "tools",
         "nursery": "nursery",
+        "multiSim": "multiSim",
         "army": "army",
         "base": "base",
         "map": "map",
@@ -122,6 +123,14 @@ var TabRouter = Backbone.Router.extend({
         document.getElementById('nursery').classList.add("active");
         document.getElementById('nurserySheet').style.display = "block";
         document.getElementById('nurserySheet').classList.add("active");
+    },
+    multiSim: function(){
+        resetButtons();
+        initializeMultiSimScreen();
+
+        document.getElementById('multiSim').classList.add("active");
+        document.getElementById('multiSimSheet').style.display = "block";
+        document.getElementById('multiSimSheet').classList.add("active");
     },
     noblesOnline: function(){
         resetButtons();
