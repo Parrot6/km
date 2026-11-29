@@ -1511,7 +1511,6 @@ input[type=number]::-webkit-outer-spin-button {
     margin-top: 6px;
 }
 #statsbutton {
-    border: 1px solid lightblue;
-    border-radius: 10px;
+    border: 4px inset #1e80be;
     padding: 3px 8px;
 }
