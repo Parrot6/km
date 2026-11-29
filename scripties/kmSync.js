@@ -1399,6 +1399,12 @@
         document.addEventListener('visibilitychange', function () {
             if (document.visibilityState === 'hidden') flush();
         });
+        // The panel lives on the tools sheet, which is display:none until
+        // navigated to; the Google button measures its (hidden) container
+        // at render time and comes out misplaced. Re-render on arrival.
+        window.addEventListener('hashchange', function () {
+            if (location.hash === '#tools') renderPanel();
+        });
         renderPanel();
         if (authToken()) onAuthChanged();
     }
