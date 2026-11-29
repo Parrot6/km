@@ -47,6 +47,21 @@ function mainControllerEngage() {
     //Trading Post
     //initializeTradingScreen();
 
+    // The version label reflects the actually-running service worker cache
+    // (km-optimizer-vX.Y), so it can never drift from the real build again.
+    if ('caches' in window) {
+        caches.keys().then((keys) => {
+            const versions = keys
+                .map((k) => { const m = k.match(/^km-optimizer-v(.+)$/); return m ? m[1] : null; })
+                .filter(Boolean)
+                .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+            const label = document.getElementById('kmVersionLabel');
+            if (label && versions.length) {
+                label.textContent = 'v' + versions[versions.length - 1] + ' - Click To Clear Cache';
+            }
+        }).catch(() => { /* keep the static label */ });
+    }
+
     if ('serviceWorker' in navigator) {
         if (window.location.hostname != 'localhost') {
         const swUrl = new URL('sw.js', window.location.href);

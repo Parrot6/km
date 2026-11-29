@@ -672,6 +672,7 @@
             confirmedNobles: {},   // uuid -> server version
             adoptedHashes: {},     // uuid -> cloud hash adopted as synced
             confirmedBlobs: {},    // state_key -> server version
+            appliedCloud: {},      // state_key -> true when the cloud doc was applied locally this run
             reminted: {},          // old uuid -> new uuid
             failures: []           // {kind, id, reason}
         };
@@ -893,7 +894,7 @@
                             if (resolved) {
                                 progress.confirmedBlobs[stateKey] = resolved.version;
                                 counts.uploaded++;
-                                if (resolved.applied === 'cloud') counts.downloaded++;
+                                if (resolved.applied === 'cloud') { counts.downloaded++; progress.appliedCloud[stateKey] = true; }
                             } else {
                                 counts.failed++;
                                 progress.failures.push({ kind: 'blob', id: stateKey, reason: 'conflict unresolved' });
@@ -925,6 +926,7 @@
                         }
                         applyBlobDoc(stateKey, docObj);
                         progress.confirmedBlobs[stateKey] = row.version || (cloudBlobByKey[stateKey] && cloudBlobByKey[stateKey].version) || 1;
+                        progress.appliedCloud[stateKey] = true;
                         counts.downloaded++;
                         saveProgress();
                     });
@@ -946,15 +948,40 @@
                     var ok = counts.failed === 0;
                     var problems = [];
                     if (counts.failed > 0) problems.push(counts.failed + ' item(s) failed during sync');
+                    // Verify checks that the server holds what this run SENT
+                    // (the plan-time snapshot), not that local data stood
+                    // still during the sync — the app keeps writing settings
+                    // (e.g. while the user navigates), and a mid-sync local
+                    // edit is the next sync's business, not a failure.
+                    var planNobleHash = {};
+                    local.nobles.forEach(function (n) { planNobleHash[n.uuid] = n.hash; });
                     finalLocal.nobles.forEach(function (n) {
+                        var expect = planNobleHash[n.uuid] !== undefined ? planNobleHash[n.uuid] : n.hash;
                         if (cloudHashes[n.uuid] === undefined) { ok = false; problems.push('noble ' + String(n.uuid).slice(0, 8) + ' not on server'); }
-                        else if (cloudHashes[n.uuid] !== n.hash && progress.adoptedHashes[n.uuid] !== cloudHashes[n.uuid]) { ok = false; problems.push('noble ' + String(n.uuid).slice(0, 8) + ' hash differs'); }
+                        else if (cloudHashes[n.uuid] !== expect && progress.adoptedHashes[n.uuid] !== cloudHashes[n.uuid]) { ok = false; problems.push('noble ' + String(n.uuid).slice(0, 8) + ' hash differs'); }
                     });
                     var cloudBlobHashes = {};
                     finalCloud.blobs.forEach(function (b) { cloudBlobHashes[b.key] = b.hash; });
+                    var planBlobByKey = {};
+                    local.blobs.forEach(function (b) { planBlobByKey[b.key] = b; });
                     finalLocal.blobs.forEach(function (b) {
+                        var planB = planBlobByKey[b.key];
+                        var expectHash = planB ? planB.hash : b.hash;
+                        if (progress.appliedCloud && progress.appliedCloud[b.key]) expectHash = cloudBlobHashes[b.key];
                         if (cloudBlobHashes[b.key] !== undefined) {
-                            if (cloudBlobHashes[b.key] !== b.hash) { ok = false; problems.push('group ' + b.key + ' hash differs'); }
+                            if (cloudBlobHashes[b.key] !== expectHash) {
+                                ok = false;
+                                var diffKey = '';
+                                if (planB && planB.entries && b.entries) {
+                                    var allKeys = {};
+                                    Object.keys(planB.entries).forEach(function (k) { allKeys[k] = 1; });
+                                    Object.keys(b.entries).forEach(function (k) { allKeys[k] = 1; });
+                                    Object.keys(allKeys).forEach(function (k) {
+                                        if (!diffKey && planB.entries[k] !== b.entries[k]) diffKey = k;
+                                    });
+                                }
+                                problems.push('group ' + b.key + ' hash differs' + (diffKey ? ' (local key ' + diffKey + ' changed)' : ''));
+                            }
                         } else if (!Pure.isEmptyBlobDoc(Pure.parseBlobDoc(b.doc))) {
                             // Cloud does not hold this group at all, but local
                             // has real data in it: the upload did not land.
@@ -1373,7 +1400,7 @@
             html += '<div class="kmAccountText">Sign in to back up your nobles and settings, and sync them across devices.</div>';
             html += '<div id="kmGoogleBtnHost" class="kmGoogleBtnHost"></div>';
             if (statusText) html += '<div class="kmAccountStatus">' + esc(statusText) + '</div>';
-            html += '<div class="kmAccountStatus">sync build 46</div>';
+            html += '<div class="kmAccountStatus">sync build 47</div>';
             panel.innerHTML = html;
             var host = document.getElementById('kmGoogleBtnHost');
             if (host && window.kmAuth) {
@@ -1400,7 +1427,7 @@
             html += '<button onclick="kmSync.syncNow()">Sync now</button>';
         }
         html += '<button class="kmSignOutBtn" onclick="kmAuth.signOut()">Sign out</button>';
-        html += '<div class="kmAccountStatus">sync build 46</div>';
+        html += '<div class="kmAccountStatus">sync build 47</div>';
         panel.innerHTML = html;
     }
 
