@@ -1,4 +1,20 @@
-const dynamicCache = "km-optimizer-v1.41";
+const dynamicCache = "km-optimizer-v1.42";
+
+// URL path fragments that must never be cached (backend API + save/load-style endpoints)
+const NO_CACHE_PATH = /(\/KM\/|save|load|delist|browse|record|upload)/i;
+// Static file extensions eligible for cache-as-last-resort fallback
+const STATIC_EXT = /\.(js|css|png|jpe?g|webp|svg|ico|csv|txt|json|webmanifest)$/i;
+
+function isCacheable(request, response) {
+  if (request.method !== 'GET') return false;
+  if (!response || response.status !== 200) return false;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return false;
+  if (NO_CACHE_PATH.test(url.pathname)) return false;
+  // The app document itself (navigation requests / directory root / index.html)
+  if (request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html')) return true;
+  return STATIC_EXT.test(url.pathname);
+}
 
 self.addEventListener('install', function(event) {
   event.waitUntil(
@@ -20,16 +36,17 @@ self.addEventListener('activate', function(event) {
   self.clients.claim();
 });
 
+// Network-first: always try the network so online users get updates immediately.
+// The cache is only a last resort, served when the network request fails.
 self.addEventListener('fetch', (e) => {
   e.respondWith(
     fetch(e.request)
       .then((fetchRes) => {
-        if (fetchRes.status === 200 && !e.request.url.endsWith("save") && !e.request.url.endsWith("load") && !e.request.url.startsWith('http')) {
+        if (isCacheable(e.request, fetchRes)) {
+          const copy = fetchRes.clone();
           caches.open(dynamicCache).then((cache) => {
-            cache.put(e.request.url, fetchRes.clone());
+            cache.put(e.request, copy);
           });
-        } else if (e.request.url.endsWith("save") || e.request.url.endsWith("load")) {
-          console.log("not caching a db call");
         }
         return fetchRes;
       })

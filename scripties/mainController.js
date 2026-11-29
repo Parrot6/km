@@ -49,7 +49,9 @@ function mainControllerEngage() {
 
     if ('serviceWorker' in navigator) {
         if (window.location.hostname != 'localhost') {
-        navigator.serviceWorker.register('/km/sw.js', { scope: '/km/' })
+        const swUrl = new URL('sw.js', window.location.href);
+        const swScope = new URL('./', window.location.href).href;
+        navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {
                 console.log('Service Worker Registered', reg);
 

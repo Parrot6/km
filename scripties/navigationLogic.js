@@ -6,8 +6,6 @@ var TabRouter = Backbone.Router.extend({
         "nobles": "nobles",
         "nobles/:compareID": "nobles",  // localhost:8080/#search/kiwis/p7
         "uploadScreenshot": "uploadScreenshot",
-        "saveload": "saveload",
-        "profile/:userId": "profile", // localhost:8080/#profile/92
         "trading": "trading",
         "alliance": "alliance",
         "tools": "tools",
