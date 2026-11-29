@@ -1368,6 +1368,35 @@
                     else renderPanel();
                 });
             }
+            // TEMP DEBUG (remove after alignment diagnosis): print live layout facts in the panel.
+            setTimeout(function () {
+                try {
+                    var h2 = document.getElementById('kmGoogleBtnHost');
+                    if (!h2 || !document.getElementById('kmAccountPanel')) return;
+                    var fr = h2.querySelector('iframe');
+                    var cs = getComputedStyle(h2);
+                    var hr = h2.getBoundingClientRect();
+                    var rule = 'NOT-FOUND';
+                    for (var i = 0; i < document.styleSheets.length; i++) {
+                        try {
+                            var rs = document.styleSheets[i].cssRules;
+                            for (var j = 0; j < rs.length; j++) {
+                                if (rs[j].selectorText && rs[j].selectorText.indexOf('kmGoogleBtnHost') > -1) rule = rs[j].cssText;
+                            }
+                        } catch (e) { /* cross-origin sheet */ }
+                    }
+                    var all = Array.prototype.map.call(document.querySelectorAll('iframe'), function (f) {
+                        var r = f.getBoundingClientRect();
+                        return (f.src || '').slice(0, 44) + ' @' + Math.round(r.x) + ',' + Math.round(r.y) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' p=' + (f.parentElement.id || f.parentElement.className || f.parentElement.nodeName);
+                    }).join(' ; ');
+                    var dbg = document.createElement('div');
+                    dbg.style.cssText = 'font:10px monospace;color:#0f0;text-align:left;white-space:pre-wrap;word-break:break-all;';
+                    dbg.textContent = 'DBG hostRect=' + Math.round(hr.x) + ',' + Math.round(hr.y) + ' ' + Math.round(hr.width) + 'x' + Math.round(hr.height)
+                        + ' disp=' + cs.display + ' w=' + cs.width + ' ml=' + cs.marginLeft + ' pos=' + cs.position
+                        + ' iframeInHost=' + !!fr + ' rule=[' + rule + '] ALLIFRAMES: ' + all;
+                    document.getElementById('kmAccountPanel').appendChild(dbg);
+                } catch (e) { /* debug only */ }
+            }, 3000);
             return;
         }
         html += '<div class="kmAccountText">Signed in as <b>' + esc(email || '…') + '</b></div>';
