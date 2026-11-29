@@ -96,6 +96,20 @@ function resetNobleView() {
     drawNobles();
 }
 
+// A reset button greys out (disabled-style) while its scope is already
+// at defaults — nothing to reset.
+function setResetBtnState(id, atDefaults) {
+    var btn = document.getElementById(id);
+    if (!btn) return;
+    btn.disabled = atDefaults;
+    btn.classList.toggle('nobleBtnDisabled', atDefaults);
+}
+function nobleViewIsDefault() {
+    return nobleView.search == "" && nobleView.sort == "newest" && nobleView.gender == "all"
+        && nobleView.rankCategory == null && nobleView.rankSub == "None"
+        && nobleView.rankMetric == "Breeding Score" && !nobleView.compareAll && !SelectedSuitor;
+}
+
 // Per-popup resets: each restores only its own controls to defaults.
 function resetNobleFilter() {
     nobleView.sort = "newest";
@@ -149,6 +163,7 @@ function updateNobleBarStates() {
             if (pop) pop.style.display = 'none';
         }
     }
+    setResetBtnState('nobleResetBtn', nobleViewIsDefault());
 }
 
 function toggleNobleFilterPop() {
@@ -191,6 +206,7 @@ function renderNobleFilterPop() {
     genderRow.appendChild(makeNobleChip('All', nobleView.gender == "all", () => { nobleView.gender = "all"; drawNobles(); renderNobleFilterPop(); }));
     genderRow.appendChild(makeNobleChip('Male', nobleView.gender == "Male", () => { nobleView.gender = "Male"; drawNobles(); renderNobleFilterPop(); }));
     genderRow.appendChild(makeNobleChip('Female', nobleView.gender == "Female", () => { nobleView.gender = "Female"; drawNobles(); renderNobleFilterPop(); }));
+    setResetBtnState('nobleFilterResetBtn', nobleView.sort == "newest" && nobleView.gender == "all");
 }
 
 function renderNobleRankPop() {
@@ -239,6 +255,11 @@ function renderNobleRankPop() {
     } else {
         metricBlock.style.display = 'none';
     }
+    setResetBtnState('nobleRankResetBtn',
+        nobleView.rankCategory == (SelectedSuitor ? "Combat" : null)
+        && nobleView.rankSub == "None"
+        && nobleView.rankMetric == "Breeding Score"
+        && !nobleView.compareAll);
 }
 
 var NoblesByRank = new Array();
