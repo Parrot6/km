@@ -9,6 +9,18 @@ function initializeNurseryScreen() {
     if (!SelectedXY) xy.innerHTML = '<div class="breederPlaceholder"><div class="breederPlaceholderTitle">Breeder 2</div><div>Tap to select a breeder</div></div>';
     xx.onclick = function () { openBreederPicker('XX'); };
     xy.onclick = function () { openBreederPicker('XY'); };
+    // One swap button floating over each breeder card (and each
+    // placeholder). Its click must not also open the picker.
+    [xx, xy].forEach(function (holder) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'breederSwapBtn';
+        btn.title = 'Swap breeders';
+        btn.setAttribute('aria-label', 'Swap breeders');
+        btn.innerHTML = '<img src="assets/Icons/swap.png?v=1" alt="Swap breeders">';
+        btn.onclick = function (e) { e.stopPropagation(); swapBreeders(); };
+        holder.appendChild(btn);
+    });
 
     renderNurseryFilterPop();
     updateNurseryBarStates();

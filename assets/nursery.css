@@ -97,25 +97,23 @@
     text-align: center;
     margin-top: 6px;
 }
-#babyParentHolder {
-    position: relative;
-}
-#breederSwapBtn {
-    position: absolute;
-    top: 2px;
-    right: 6px;
-    z-index: 6;
-    width: auto;
-    padding: 2px 7px;
-    line-height: 1;
-}
-#breederSwapBtn img {
-    width: 20px;
-    height: 20px;
-    display: block;
-}
 #SelectedXXPreview, #SelectedXYPreview {
     cursor: pointer;
+    position: relative;
+}
+.breederSwapBtn {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 20;
+    width: auto;
+    padding: 4px 10px;
+    line-height: 1;
+}
+.breederSwapBtn img {
+    width: 30px;
+    height: 30px;
+    display: block;
 }
 .breederPlaceholder {
     border: 2px dashed rgba(255, 255, 255, .45);
