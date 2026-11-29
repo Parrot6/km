@@ -13,10 +13,13 @@ name: Promote KM to live (/km)
 #   4. Verify parrot6.com/km (app loads, version label = promoted build).
 #
 # Rules that keep this safe:
-#   - Parrot6Site's km/ folder is FROZEN: never edit it again. The site
-#     deploy only uploads files changed in its own commits, so it never
-#     touches /km unless someone edits that folder; if that ever
-#     happens, just re-run this promotion to restore live.
+#   - Parrot6Site's km/ folder is kept IN SYNC with this repo: every
+#     promotion is paired with a sync PR there carrying the same
+#     content, so the original repo always has the full client too
+#     (first sync: PR #619). The only intentional difference between
+#     the two copies is the credential values — Parrot6Site (private)
+#     keeps the real webhook/RapidAPI values, this public repo keeps
+#     placeholders; the three credential files are excluded from syncs.
 #   - The KM backend (/KM PHP app in Parrot6Site) is not part of this:
 #     promotions are client-only.
 #   - The repo stays scrubbed; credentials are injected from repo
