@@ -281,6 +281,8 @@
     var debounceTimer = null;
     var failStreak = 0;
     var retryTimer = null;
+    var lastSyncedFingerprint = null;
+    var suppressDirty = false;
     var initialized = false;
 
     function storageGet(key) {
@@ -472,10 +474,16 @@
     }
 
     function persistLocal() {
-        if (typeof saveState === 'function') saveState();
-        if (typeof refreshNobles === 'function') {
-            try { refreshNobles(); } catch (e) { /* screen may not be built yet */ }
-        }
+        // saveState() calls kmSync.notifyDirty() — sync's own write-back
+        // must not re-trigger a flush, or every flush schedules the next
+        // one ~2.5s later forever.
+        suppressDirty = true;
+        try {
+            if (typeof saveState === 'function') saveState();
+            if (typeof refreshNobles === 'function') {
+                try { refreshNobles(); } catch (e) { /* screen may not be built yet */ }
+            }
+        } finally { suppressDirty = false; }
     }
 
     // Write a blob doc's entries back into localStorage (+ live globals for
@@ -1069,6 +1077,7 @@
         if (mode === 'cloud-off') return Promise.resolve();
         if (flushing) { flushQueued = true; return Promise.resolve(); }
         flushing = true;
+        var fpAtStart = localFingerprint();
         mode = 'syncing';
         statusText = 'Syncing…';
         renderPanel();
@@ -1273,6 +1282,10 @@
         });
 
         return work.then(function () {
+            // Captured at this flush's start: edits made DURING the flush
+            // leave the live fingerprint different, so they still trigger
+            // the next one via notifyDirty.
+            if (fpAtStart !== null) lastSyncedFingerprint = fpAtStart;
             marker.lastSyncAt = Date.now();
             saveMarker();
             mode = 'idle';
@@ -1370,8 +1383,34 @@
         });
     }
 
+    // Everything sync reads, as raw localStorage strings (roster + every
+    // blob group's keys). Sync should only run when something actually
+    // changed — a settings edit, a noble added/edited, and so on.
+    function localFingerprint() {
+        try {
+            var parts = ['Nobles=' + (localStorage.getItem('Nobles') || '')];
+            var seen = {};
+            Pure.BLOB_GROUP_NAMES.forEach(function (stateKey) {
+                groupStorageKeys(stateKey).forEach(function (k) {
+                    if (seen[k]) return;
+                    seen[k] = true;
+                    parts.push(k + '=' + (localStorage.getItem(k) || ''));
+                });
+            });
+            return parts.join('\x00');
+        } catch (e) { return null; }
+    }
+
+    function localChanged() {
+        if (lastSyncedFingerprint === null) return true;
+        var fp = localFingerprint();
+        return fp === null || fp !== lastSyncedFingerprint;
+    }
+
     function notifyDirty() {
+        if (suppressDirty) return;
         if (!authToken() || !marker) return;
+        if (!localChanged()) return;
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(function () { flush(); }, 2500);
     }
@@ -1418,7 +1457,7 @@
             html += '<div class="kmAccountText">Sign in to back up your nobles and settings, and sync them across devices.</div>';
             html += '<div id="kmGoogleBtnHost" class="kmGoogleBtnHost"></div>';
             if (statusText) html += '<div class="kmAccountStatus">' + esc(statusText) + '</div>';
-            html += '<div class="kmAccountStatus">sync build 52</div>';
+            html += '<div class="kmAccountStatus">sync build 53</div>';
             panel.innerHTML = html;
             var host = document.getElementById('kmGoogleBtnHost');
             if (host && window.kmAuth) {
@@ -1445,7 +1484,7 @@
             html += '<button onclick="kmSync.syncNow()">Sync now</button>';
         }
         html += '<button class="kmSignOutBtn" onclick="kmAuth.signOut()">Sign out</button>';
-        html += '<div class="kmAccountStatus">sync build 52</div>';
+        html += '<div class="kmAccountStatus">sync build 53</div>';
         panel.innerHTML = html;
     }
 
@@ -1459,7 +1498,7 @@
             if (authToken()) window.kmAuth.refreshProfile();
         }
         document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'hidden') flush();
+            if (document.visibilityState === 'hidden' && localChanged()) flush();
         });
         // The panel lives on the tools sheet, which is display:none until
         // navigated to; the Google button measures its (hidden) container
