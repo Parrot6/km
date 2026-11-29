@@ -248,6 +248,10 @@ input {
     padding: 7px 10px;
     border: 2px solid #1e80be;
 }
+.nobleBarIcon {
+    vertical-align: -5px;
+    margin-right: 5px;
+}
 .nobleActiveDot {
     display: inline-block;
     width: 9px;
