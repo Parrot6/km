@@ -10,16 +10,18 @@ function initializeNurseryScreen() {
     xx.onclick = function () { openBreederPicker('XX'); };
     xy.onclick = function () { openBreederPicker('XY'); };
     // One swap button floating over each breeder card (and each
-    // placeholder). Its click must not also open the picker.
-    [xx, xy].forEach(function (holder) {
+    // placeholder): it opens the full-screen picker for THAT slot so a
+    // different noble can be swapped in. Its click must not also
+    // trigger the card's own picker handler.
+    [[xx, 'XX'], [xy, 'XY']].forEach(function (pair) {
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'breederSwapBtn';
-        btn.title = 'Swap breeders';
-        btn.setAttribute('aria-label', 'Swap breeders');
-        btn.innerHTML = '<img src="assets/Icons/swap.png?v=1" alt="Swap breeders">';
-        btn.onclick = function (e) { e.stopPropagation(); swapBreeders(); };
-        holder.appendChild(btn);
+        btn.title = 'Swap breeder';
+        btn.setAttribute('aria-label', 'Swap breeder');
+        btn.innerHTML = '<img src="assets/Icons/swap.png?v=1" alt="Swap breeder">';
+        btn.onclick = function (e) { e.stopPropagation(); openBreederPicker(pair[1]); };
+        pair[0].appendChild(btn);
     });
 
     renderNurseryFilterPop();
@@ -668,14 +670,6 @@ function pickBreeder(name) {
     // A new pairing invalidates the old babies and stats — clear them.
     deleteBabies();
 }
-function swapBreeders() {
-    var t = SelectedXX;
-    SelectedXX = SelectedXY;
-    SelectedXY = t;
-    saveState();
-    initializeNurseryScreen();
-}
-
 function confirmDeleteBabies() {
     if (confirm('Delete all babies? This clears every simulated baby and the current counts.')) {
         deleteBabies();
