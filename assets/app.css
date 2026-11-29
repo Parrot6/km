@@ -620,10 +620,13 @@ input {
     margin-top: 6px !important;
     color: black;
     background-color: #e5d9b3;
-    height: 30px;
+    min-height: 30px;
     line-height: 100%;
     box-shadow: 3px 5px 3px 0px rgba(0, 0, 0, 0.75);
     margin-bottom: 2px;
+}
+.nobleRowTitle {
+    overflow-wrap: anywhere;
 }
 
 .nobleRowTier {
