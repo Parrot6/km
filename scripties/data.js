@@ -48,7 +48,7 @@ const Trading = [
     "Charismatic,+5% Charm Success,+5% Charm Success & +5% Trading Costs,+10% Charm Success & +5% Trading Costs,+10% Charm Success & +10% Trading Costs",
     "Engaging,+5% Charm Success,+10% Charm Success,+10% Charm Success & +5% Trading Costs,+10% Charm Success & +10% Trading Costs",
     "Engrossing,+5% Charm Success & +5% Trading Costs,+10% Charm Success & +5% Trading Costs,+20% Charm Success & +10% Trading Costs &+5% Steal Identity Success,+20% Charm Success & +10% Trading Costs &+10% Steal Identity Success",
-    "Likeable,+5% Charm Success,+5% Charm Success & +5% Trading Costs,+10% Charm Success & +5% Trading Costs &+5% Trade Payout,+20% Charm Success & +10% Trading Costs &+10% Trade Payout & +20% Boink Success",
+    "Likeable,+5% Charm Success,+5% Charm Success & +5% Trading Costs,+10% Charm Success & +5% Trading Costs &+5% Trade Payout,+20% Charm Success & +10% Trading Costs &+10% Trade Payout & +20% Boink Success,+21% Charm Success & +11% Trading Costs &+11% Trade Payout & +21% Boink Success",
     "Persuasive,+10% Charm Success,+10% Charm Success & +5% Trading Costs,+20% Charm Success & +10% Trading Costs &+5% Trade Payout,+20% Charm Success & +20% Trading Costs &+10% Trade Payout & +10% Bribe Success,+21% Charm Success & +21% Trading Costs &+11% Trade Payout & +11% Bribe Success",
     "Shrewd,+5% Trading Costs & +5% Trade Payout,+10% Trading Costs & +5% Trade Payout,+10% Trading Costs & +10% Trade Payout,+20% Trading Costs & +20% Trade Payout,+21% Trading Costs & +21% Trade Payout",
     "Silver-tongued,+10% Charm Success & +5% Trading Speed,+10% Charm Success & +10% Trading Speed,+20% Charm Success & +10% Trading Speed,+20% Charm Success & +20% Trading Speed",
@@ -393,7 +393,17 @@ const Ultras = [
     +22% Trade Payout & +22% Dungeon Payout &+22% Trading Speed & +22% Dungeon Speed,
     +24% Trade Payout & +24% Dungeon Payout &+24% Trading Speed & +24% Dungeon Speed,
     +27% Trade Payout & +27% Dungeon Payout &+27% Trading Speed & +27% Dungeon Speed,
-    +30% Trade Payout & +30% Dungeon Payout &+30% Trading Speed & +30% Dungeon Speed`
+    +30% Trade Payout & +30% Dungeon Payout &+30% Trading Speed & +30% Dungeon Speed`,
+    `Likeable,
+    +21% Charm Success & +11% Trading Costs &+11% Trade Payout & +21% Boink Success,
+    +22% Charm Success & +12% Trading Costs &+12% Trade Payout & +22% Boink Success,
+    +23% Charm Success & +13% Trading Costs &+13% Trade Payout & +23% Boink Success,
+    +24% Charm Success & +14% Trading Costs &+14% Trade Payout & +24% Boink Success,
+    +25% Charm Success & +15% Trading Costs &+15% Trade Payout & +25% Boink Success,
+    +26% Charm Success & +16% Trading Costs &+16% Trade Payout & +26% Boink Success,
+    +28% Charm Success & +18% Trading Costs &+18% Trade Payout & +28% Boink Success,
+    +28% Charm Success & +19% Trading Costs &+19% Trade Payout & +28% Boink Success,
+    +30% Charm Success & +20% Trading Costs &+20% Trade Payout & +30% Boink Success`
 ]
 
 // Run on the Wiki Traits Page Console
