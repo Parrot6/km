@@ -5,6 +5,10 @@ function initializeNurseryScreen() {
     xy.innerHTML = "";
     SelectedXX?.DrawNoble(xx, true);
     SelectedXY?.DrawNoble(xy, true);
+    if (!SelectedXX) xx.innerHTML = '<div class="breederPlaceholder"><div class="breederPlaceholderTitle">Breeder 1</div><div>Tap to select a breeder</div></div>';
+    if (!SelectedXY) xy.innerHTML = '<div class="breederPlaceholder"><div class="breederPlaceholderTitle">Breeder 2</div><div>Tap to select a breeder</div></div>';
+    xx.onclick = function () { openBreederPicker('XX'); };
+    xy.onclick = function () { openBreederPicker('XY'); };
 
     renderNurseryFilterPop();
     updateNurseryBarStates();
@@ -590,6 +594,76 @@ function renderBabyChart(dist, total) {
         holder.appendChild(col);
     }
 }
+// ---- Breeder picker ----
+// Full-screen popup listing very condensed noble cards; tapping one
+// makes it the breeder for the slot the picker was opened from.
+var breederPickSlot = 'XX';
+var breederPickerWired = false;
+function openBreederPicker(slot) {
+    breederPickSlot = slot;
+    document.getElementById('breederPickerTitle').innerText = slot == 'XX' ? 'Select Breeder 1' : 'Select Breeder 2';
+    var search = document.getElementById('breederPickerSearch');
+    if (search) search.value = '';
+    if (!breederPickerWired) {
+        breederPickerWired = true;
+        search.addEventListener('input', renderBreederPickerList);
+        document.getElementById('breederPickerList').addEventListener('click', function (e) {
+            var row = e.target.closest('.breederPickRow');
+            if (row) pickBreeder(row.getAttribute('data-name'));
+        });
+    }
+    renderBreederPickerList();
+    document.getElementById('breederPicker').style.display = 'block';
+}
+function closeBreederPicker() {
+    document.getElementById('breederPicker').style.display = 'none';
+}
+function renderBreederPickerList() {
+    var list = document.getElementById('breederPickerList');
+    if (!list) return;
+    var q = (document.getElementById('breederPickerSearch').value || '').toLowerCase();
+    var current = breederPickSlot == 'XX' ? SelectedXX : SelectedXY;
+    var other = breederPickSlot == 'XX' ? SelectedXY : SelectedXX;
+    var html = '';
+    Object.keys(Nobles).reverse().forEach(function (name) {
+        var n = Nobles[name];
+        if (q && name.toLowerCase().indexOf(q) == -1) return;
+        var badge = '';
+        if (n == current) badge = '<span class="breederPickBadge">Selected</span>';
+        else if (n == other) badge = '<span class="breederPickBadge">' + (breederPickSlot == 'XX' ? 'Breeder 2' : 'Breeder 1') + '</span>';
+        var gender = n.Gender ? ' · ' + n.Gender : '';
+        html += '<div class="breederPickRow' + (n == current ? ' current' : '') + '" data-name="' + name.replace(/"/g, '&quot;') + '">'
+            + '<div class="breederPickName">' + name + badge + '</div>'
+            + '<div class="breederPickSub">Level ' + n.Level + ' - ' + n.Role + ' · ' + n.Tier + gender + ' · '
+            + Object.keys(n.InheretedTraits).length + ' inherited · ' + Object.keys(n.InnateTraits).length + ' innate</div></div>';
+    });
+    list.innerHTML = html || '<div class="breederPickEmpty">No nobles match.</div>';
+}
+function pickBreeder(name) {
+    var noble = Nobles[name];
+    if (!noble) { closeBreederPicker(); return; }
+    var current = breederPickSlot == 'XX' ? SelectedXX : SelectedXY;
+    if (noble == current) { closeBreederPicker(); return; }
+    var other = breederPickSlot == 'XX' ? SelectedXY : SelectedXX;
+    if (breederPickSlot == 'XX') SelectedXX = noble; else SelectedXY = noble;
+    if (noble == other) {
+        // Picked the other breeder — the two swap slots.
+        if (breederPickSlot == 'XX') SelectedXY = current; else SelectedXX = current;
+    }
+    saveState();
+    closeBreederPicker();
+    refreshNobles();
+    // A new pairing invalidates the old babies and stats — clear them.
+    deleteBabies();
+}
+function swapBreeders() {
+    var t = SelectedXX;
+    SelectedXX = SelectedXY;
+    SelectedXY = t;
+    saveState();
+    initializeNurseryScreen();
+}
+
 function confirmDeleteBabies() {
     if (confirm('Delete all babies? This clears every simulated baby and the current counts.')) {
         deleteBabies();
