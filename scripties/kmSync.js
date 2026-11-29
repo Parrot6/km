@@ -657,9 +657,10 @@
                 (noblePlan.download.length ? ' ' + noblePlan.download.length + ' nobles from your account will be added to this device.' : '');
             renderPanel();
             return null;
-        }).catch(function () {
+        }).catch(function (err) {
+            if (window.console && console.error) console.error('[kmSync] prepare failed', err);
             mode = 'error';
-            statusText = 'Problem: could not prepare sync. Your data is safe on this device.';
+            statusText = 'Problem: could not prepare sync' + (err && err.message ? ' (' + err.message + ')' : '') + '. Your data is safe on this device.';
             renderPanel();
         });
     }
@@ -690,6 +691,7 @@
         mode = 'first-sync';
         statusText = 'Syncing…';
         renderPanel();
+        var phase = 'starting';
 
         var counts = { uploaded: 0, already: 0, downloaded: 0, conflicts: 0, reminted: 0, failed: 0 };
         counts.already = plan.nobles.skip.length + plan.blobs.skip.length;
@@ -710,6 +712,7 @@
         }
 
         // --- upload local-only nobles (chunked, resumable) ---
+        phase = 'uploading nobles';
         var uploadItems = plan.nobles.upload
             .filter(function (uuid) { return !progress.confirmedNobles[uuid]; })
             .map(function (uuid) {
@@ -846,6 +849,7 @@
 
         // --- downloads: cloud-only nobles ---
         chain = chain.then(function () {
+            phase = 'downloading';
             if (!plan.nobles.download.length) return;
             return cloudContent().then(function (content) {
                 plan.nobles.download.forEach(function (uuid) {
@@ -867,6 +871,7 @@
 
         // --- blobs: uploads, conflicts, downloads ---
         chain = chain.then(function () {
+            phase = 'syncing data groups';
             var blobChain = Promise.resolve();
             var doPut = function (stateKey) {
                 var b = localBlobByKey[stateKey];
@@ -930,6 +935,7 @@
 
         // --- verify, then (and only then) write the marker ---
         chain = chain.then(function () {
+            phase = 'verifying';
             persistLocal();
             return kmApi('syncState').then(function (res) {
                 if (!res.ok || !res.json) throw new Error('verify fetch failed');
@@ -993,11 +999,18 @@
             });
         });
 
-        return chain.catch(function () {
+        return chain.catch(function (err) {
             // Local data is untouched; progress marker resumes next attempt.
+            // Surface the failing step + reason in the panel so a screenshot
+            // of the Account section is enough to diagnose any stop.
+            if (window.console && console.error) console.error('[kmSync] first sync stopped at', phase, err);
             mode = 'error';
             statusText = "Sync didn't finish — your data is safe on this device; we'll retry.";
-            summaryText = 'Uploaded so far are confirmed on the server; nothing was lost.';
+            summaryText = 'Stopped while ' + phase + (err && err.message ? ': ' + err.message : '') +
+                (progress && progress.failures && progress.failures.length
+                    ? ' First problem: ' + progress.failures[0].kind + ' ' + progress.failures[0].id + ' — ' + progress.failures[0].reason + '.'
+                    : '') +
+                ' Uploaded so far are confirmed on the server; nothing was lost.';
             renderPanel();
         });
     }
