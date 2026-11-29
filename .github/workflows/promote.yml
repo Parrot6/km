@@ -1,0 +1,126 @@
+name: Promote KM to live (/km)
+
+# THE kmtest -> live promotion process (repeatable):
+#   1. All KM changes land in this repo and auto-deploy to /kmtest
+#      (deploy.yml). Verify the change on kmtest first.
+#   2. Run this workflow in "inventory" mode: it lists every file
+#      currently on live /km so any live-only files (which a promotion
+#      would delete) are visible before anything is touched.
+#   3. Run it in "promote" mode with confirm=PROMOTE: mirrors the exact
+#      repo content (same credential injection as the kmtest deploy)
+#      to /public_html/parrot6.com/km with --delete, so live becomes
+#      byte-identical to what was verified on kmtest.
+#   4. Verify parrot6.com/km (app loads, version label = promoted build).
+#
+# Rules that keep this safe:
+#   - Parrot6Site's km/ folder is FROZEN: never edit it again. The site
+#     deploy only uploads files changed in its own commits, so it never
+#     touches /km unless someone edits that folder; if that ever
+#     happens, just re-run this promotion to restore live.
+#   - The KM backend (/KM PHP app in Parrot6Site) is not part of this:
+#     promotions are client-only.
+#   - The repo stays scrubbed; credentials are injected from repo
+#     secrets into the deployed copy only, exactly like kmtest.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "inventory = list live /km files only; promote = mirror the repo to live /km"
+        type: choice
+        options: [inventory, promote]
+        default: inventory
+      confirm:
+        description: 'Promote mode only: type PROMOTE to confirm overwriting live /km'
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  REMOTE_DIR: /public_html/parrot6.com/km
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Guard the promote mode
+        if: inputs.mode == 'promote'
+        run: |
+          if [ "${{ inputs.confirm }}" != "PROMOTE" ]; then
+            echo "::error::Promote mode requires the confirm input to be exactly PROMOTE"
+            exit 1
+          fi
+
+      - name: Inventory of live /km
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          FTP_SERVER="${FTP_SERVER:-23.239.211.131}"
+          lftp -e "
+            set cmd:fail-exit no;
+            set ftp:ssl-force true;
+            set ssl:verify-certificate no;
+            set ftp:passive-mode true;
+            set net:timeout 30;
+            open -u $FTP_USERNAME,$FTP_PASSWORD $FTP_SERVER;
+            echo === LIVE /km INVENTORY ===;
+            find $REMOTE_DIR;
+            echo === END INVENTORY ===;
+            bye"
+
+      - name: Check required secrets
+        if: inputs.mode == 'promote'
+        env:
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
+        run: |
+          missing=0
+          for v in FTP_USERNAME FTP_PASSWORD DISCORD_WEBHOOK_URL RAPIDAPI_KEY; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Missing repository secret: $v (Settings > Secrets and variables > Actions)"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Inject credentials into the deployed copy only
+        if: inputs.mode == 'promote'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
+        run: |
+          sed -i "s|https://discord.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN|${DISCORD_WEBHOOK_URL}|g" scripties/toolsController.js
+          sed -i "s|https://discordapp.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN|${DISCORD_WEBHOOK_URL}|g" scripties/discordWebHook.js
+          sed -i "s|YOUR_RAPIDAPI_KEY|${RAPIDAPI_KEY}|g" scripties/upload.js
+          ! grep -q "YOUR_WEBHOOK_TOKEN\|YOUR_RAPIDAPI_KEY" scripties/toolsController.js scripties/discordWebHook.js scripties/upload.js
+
+      - name: Mirror to live /km over FTPS
+        if: inputs.mode == 'promote'
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          FTP_SERVER="${FTP_SERVER:-23.239.211.131}"
+          lftp -e "
+            set ftp:ssl-force true;
+            set ssl:verify-certificate no;
+            set ftp:passive-mode true;
+            set net:timeout 30;
+            set net:max-retries 2;
+            open -u $FTP_USERNAME,$FTP_PASSWORD $FTP_SERVER;
+            mkdir -p -f $REMOTE_DIR;
+            mirror -R --delete --no-perms --exclude .github/ --exclude .git/ ./ $REMOTE_DIR;
+            chmod 755 $REMOTE_DIR;
+            bye"
