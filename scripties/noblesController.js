@@ -55,6 +55,8 @@ function syncNobleSearchChrome() {
     var clear = document.getElementById('nobleSearchClear');
     if (icon) icon.style.display = has ? 'none' : '';
     if (clear) clear.style.display = has ? '' : 'none';
+    var wrap = document.querySelector('.nobleSearchWrap');
+    if (wrap) wrap.classList.toggle('hasText', has);
 }
 function clearNobleSearch() {
     nobleView.search = "";
@@ -1176,6 +1178,7 @@ function drawNobles() {
     rankNobles();
     syncSuitorBanner();
     updateNobleBarStates();
+    syncNobleSearchChrome();
     var ranked = nobleView.rankCategory != null;
     var nobleHolder = document.getElementById('NobleHolder');
     nobleHolder.innerHTML = '';
