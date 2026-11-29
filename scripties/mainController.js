@@ -47,28 +47,13 @@ function mainControllerEngage() {
     //Trading Post
     //initializeTradingScreen();
 
-    // The version label reflects the actually-running service worker cache
-    // (km-optimizer-vX.Y), so it can never drift from the real build again.
-    if ('caches' in window) {
-        caches.keys().then((keys) => {
-            const versions = keys
-                .map((k) => { const m = k.match(/^km-optimizer-v(.+)$/); return m ? m[1] : null; })
-                .filter(Boolean)
-                .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-            const label = document.getElementById('kmVersionLabel');
-            if (label && versions.length) {
-                label.textContent = 'v' + versions[versions.length - 1] + ' - Click To Clear Cache';
-            }
-        }).catch(() => { /* keep the static label */ });
-    }
-
     if ('serviceWorker' in navigator) {
         if (window.location.hostname != 'localhost') {
         // The worker script is registered under a versioned URL: this host's
         // server cache pins fixed URLs so hard that update checks kept
         // receiving the ancient script and the worker never updated.
         // Bump the query together with the cache name inside sw.js.
-        const swUrl = new URL('sw.js?v=73', window.location.href);
+        const swUrl = new URL('sw.js?v=74', window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {
