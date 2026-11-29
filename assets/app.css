@@ -1608,6 +1608,8 @@ input[type=number]::-webkit-outer-spin-button {
 .builderSettingsBtn {
     padding: 2px 7px;
     line-height: 1;
+    background: linear-gradient(180deg, #4b5563, #343a44);
+    border-color: #2b3038;
 }
 .builderSettingsBtn svg {
     display: block;
