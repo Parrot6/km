@@ -127,14 +127,22 @@ function multiSimBuildPairs() {
     return pairs;
 }
 
+// The nobles sheet's ranked-mode summary line, verbatim (text + colour),
+// shown at the top of the Multi-Simulator whenever ranking is active.
+function multiSimSummaryText() {
+    if (nobleView.rankCategory == null) return '';
+    return 'Showing (best "' + nobleView.rankCategory + '" partner) ' + nobleView.rankMetric
+        + (nobleView.rankMetric != "Breeding Score" ? " ranked - (Only top 10% of scored pairs considered)" : " [avg of max roll and avg min roll]")
+        + (NoblesByRank.length > 49 ? " - showing 50 results of" : "") + " " + NoblesByRank.length + " matches";
+}
+
 function initializeMultiSimScreen() {
     multiSimMcRunId++; // cancel any Monte Carlo run in flight
     multiSimPairs = multiSimBuildPairs();
     document.getElementById('multiSimResults').style.display = 'none';
     document.getElementById('multiSimMain').style.display = 'block';
-    document.getElementById('multiSimSource').innerText = multiSimPairs.length
-        ? multiSimSource + ' · ' + multiSimPairs.length + ' pair' + (multiSimPairs.length == 1 ? '' : 's')
-        : 'No breedable pairs under the current nobles settings.';
+    document.getElementById('multiSimPairPreview').style.display = 'none';
+    document.getElementById('multiSimSource').innerText = multiSimSummaryText();
     renderMultiSimPairList();
 }
 
@@ -142,13 +150,14 @@ function renderMultiSimPairList() {
     var list = document.getElementById('multiSimPairList');
     list.innerHTML = '';
     multiSimPairs.forEach(function (p, idx) {
-        var row = document.createElement('label');
+        var row = document.createElement('div');
         row.className = 'multiSimPairRow';
-        var meta = 'Expected IT ' + p.expected.toFixed(2) + ' · Matching ' + p.matching + ' · Unique ' + p.unique;
+        var meta = 'Average IT ' + p.expected.toFixed(2) + ' · Matching ' + p.matching + ' · Unique ' + p.unique;
         if (p.score != null && !isNaN(p.score)) meta = 'Score ' + p.score.toFixed(1) + ' · ' + meta;
         row.innerHTML = '<input type="checkbox" class="multiSimPairCheck" data-idx="' + idx + '"' + (p.selected ? ' checked' : '') + '>'
             + '<span class="multiSimPairNames">' + p.a + ' × ' + p.b + '</span>'
-            + '<span class="multiSimPairMeta">' + meta + '</span>';
+            + '<span class="multiSimPairMeta">' + meta + '</span>'
+            + '<button type="button" class="multiSimEyeBtn" data-idx="' + idx + '" title="Preview this pair" aria-label="Preview this pair"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button>';
         list.appendChild(row);
     });
     list.querySelectorAll('.multiSimPairCheck').forEach(function (cb) {
@@ -157,7 +166,37 @@ function renderMultiSimPairList() {
             multiSimSyncRunBar();
         });
     });
+    list.querySelectorAll('.multiSimPairNames').forEach(function (el) {
+        el.addEventListener('click', function () {
+            var cb = el.parentElement.querySelector('.multiSimPairCheck');
+            cb.checked = !cb.checked;
+            cb.dispatchEvent(new Event('change'));
+        });
+    });
+    list.querySelectorAll('.multiSimEyeBtn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var p = multiSimPairs[parseInt(btn.getAttribute('data-idx'))];
+            multiSimPreviewPair(p.a, p.b);
+        });
+    });
     multiSimSyncRunBar();
+}
+
+// Popup with the pair's two condensed noble cards — the same copy render
+// as the nursery's selected-breeder tiles.
+function multiSimPreviewPair(nameA, nameB) {
+    var body = document.getElementById('multiSimPairPreviewBody');
+    body.innerHTML = '';
+    [nameA, nameB].forEach(function (name) {
+        var holder = document.createElement('div');
+        Nobles[name].copy().DrawNoble(holder, true);
+        body.appendChild(holder);
+    });
+    document.getElementById('multiSimPairPreview').style.display = 'block';
+}
+
+function closeMultiSimPairPreview() {
+    document.getElementById('multiSimPairPreview').style.display = 'none';
 }
 
 function multiSimSyncRunBar() {
@@ -248,60 +287,76 @@ function multiSimFormatValue(v) {
     return multiSimMetric == 'expected' ? v.toFixed(2) : v.toFixed(3) + '%';
 }
 
+// Highest inherited count worth offering: one a baby could realistically
+// be born with — some selected pair must have a real chance of it
+// (Monte Carlo: it actually happened; Predictive: at least 0.01%).
+function multiSimMaxCount(selected) {
+    var threshold = multiSimEngine == 'montecarlo' ? 0 : 0.0001;
+    var maxK = 0;
+    selected.forEach(function (p) {
+        var dist = multiSimDistFor(p);
+        for (var k = 0; k < dist.length; k++) {
+            if (dist[k] > threshold && k > maxK) maxK = k;
+        }
+    });
+    return maxK;
+}
+
 function renderMultiSimResults() {
     var wrap = document.getElementById('multiSimResultsBody');
     var selected = multiSimPairs.filter(function (p) { return p.selected; });
-    var maxK = 0;
-    selected.forEach(function (p) { maxK = Math.max(maxK, p.dist.length - 1); });
+    var maxK = multiSimMaxCount(selected);
     if (multiSimCount > maxK) multiSimCount = maxK;
 
     var html = '';
-    // Engine toggle
-    html += '<div class="nobleChipRow">'
-        + '<span class="noblePopLabel multiSimInlineLabel">Engine</span>'
-        + '<button type="button" class="nobleChip' + (multiSimEngine == 'predictive' ? ' selected' : '') + '" onclick="multiSimSetEngine(\'predictive\')">Predictive</button>'
-        + '<button type="button" class="nobleChip' + (multiSimEngine == 'montecarlo' ? ' selected' : '') + '" onclick="multiSimSetEngine(\'montecarlo\')">Monte Carlo</button>'
+    // Engine switch (Predictive <-> Monte Carlo)
+    html += '<div class="multiSimControlRow">'
+        + '<span class="multiSimControlLabel">Predictive</span>'
+        + '<label class="multiSimSwitch"><input type="checkbox" id="multiSimEngineSwitch" onchange="multiSimSetEngine(this.checked ? \'montecarlo\' : \'predictive\')"' + (multiSimEngine == 'montecarlo' ? ' checked' : '') + '><span class="multiSimSlider"></span></label>'
+        + '<span class="multiSimControlLabel">Monte Carlo</span>'
         + '</div>';
     if (multiSimEngine == 'montecarlo') {
-        html += '<div class="nobleChipRow">'
-            + '<span class="noblePopLabel multiSimInlineLabel">Trials per pair</span>'
+        html += '<div class="multiSimControlRow">'
+            + '<span class="multiSimControlLabel">Trials per pair</span>'
+            + '<select id="multiSimTrialsSelect" onchange="multiSimSetTrials(parseInt(this.value))">'
             + [1000, 10000, 100000].map(function (t) {
-                return '<button type="button" class="nobleChip' + (multiSimMcTrials == t ? ' selected' : '') + '" onclick="multiSimSetTrials(' + t + ')">' + t.toLocaleString() + '</button>';
+                return '<option value="' + t + '"' + (multiSimMcTrials == t ? ' selected' : '') + '>' + t.toLocaleString() + '</option>';
             }).join('')
-            + '</div>'
+            + '</select></div>'
             + '<div id="multiSimProgress" class="multiSimProgress"></div>';
     }
-    // Metric chips
-    html += '<div class="nobleChipRow">'
-        + '<span class="noblePopLabel multiSimInlineLabel">Show</span>'
-        + '<button type="button" class="nobleChip' + (multiSimMetric == 'expected' ? ' selected' : '') + '" onclick="multiSimSetMetric(\'expected\')">Expected IT</button>'
-        + '<button type="button" class="nobleChip' + (multiSimMetric == 'exact' ? ' selected' : '') + '" onclick="multiSimSetMetric(\'exact\')">Chance of K IT</button>'
-        + '<button type="button" class="nobleChip' + (multiSimMetric == 'atleast' ? ' selected' : '') + '" onclick="multiSimSetMetric(\'atleast\')">Chance of K+ IT</button>'
-        + '</div>';
-    // Count chips
+    // Metric + count combo boxes
+    html += '<div class="multiSimControlRow">'
+        + '<span class="multiSimControlLabel">Show</span>'
+        + '<select id="multiSimMetricSelect" onchange="multiSimSetMetric(this.value)">'
+        + '<option value="expected"' + (multiSimMetric == 'expected' ? ' selected' : '') + '>Average IT</option>'
+        + '<option value="exact"' + (multiSimMetric == 'exact' ? ' selected' : '') + '>% of # IT</option>'
+        + '<option value="atleast"' + (multiSimMetric == 'atleast' ? ' selected' : '') + '>% of # IT or higher</option>'
+        + '</select>';
     if (multiSimMetric != 'expected') {
-        html += '<div class="nobleChipRow multiSimCountRow">';
+        html += '<select id="multiSimCountSelect" onchange="multiSimSetCount(parseInt(this.value))">';
         for (var k = 0; k <= maxK; k++) {
-            html += '<button type="button" class="nobleChip' + (multiSimCount == k ? ' selected' : '') + '" onclick="multiSimSetCount(' + k + ')">' + k + ' IT</button>';
+            html += '<option value="' + k + '"' + (multiSimCount == k ? ' selected' : '') + '>' + k + ' IT</option>';
         }
-        html += '</div>';
+        html += '</select>';
     }
+    html += '</div>';
     if (!selected.length) {
         html += '<p class="multiSimEmpty">No pairs selected.</p>';
         wrap.innerHTML = html;
         return;
     }
-    // Chart — selected pairs in pair order
+    // Horizontal bar chart — selected pairs in pair order, label inside
     var maxV = 0;
     selected.forEach(function (p) { maxV = Math.max(maxV, multiSimMetricValue(p)); });
-    html += '<div class="multiSimChart">';
+    html += '<div class="multiSimHChart">';
     selected.forEach(function (p) {
         var v = multiSimMetricValue(p);
-        var h = maxV > 0 ? Math.max(2, Math.round(v / maxV * 64)) : 2;
-        html += '<div class="multiSimChartCol" data-a="' + p.a + '" data-b="' + p.b + '">'
-            + '<div class="multiSimChartVal">' + multiSimFormatValue(v) + '</div>'
-            + '<div class="multiSimChartBar" style="height:' + h + 'px"></div>'
-            + '<div class="multiSimChartLab">' + p.a + ' × ' + p.b + '</div></div>';
+        var w = maxV > 0 ? Math.max(2, v / maxV * 100) : 2;
+        html += '<div class="multiSimHBar" data-a="' + p.a + '" data-b="' + p.b + '">'
+            + '<div class="multiSimHFill" style="width:' + w + '%"></div>'
+            + '<span class="multiSimHName">' + p.a + ' × ' + p.b + '</span>'
+            + '<span class="multiSimHVal">' + multiSimFormatValue(v) + '</span></div>';
     });
     html += '</div>';
     // Ranking — sorted desc by the current metric
@@ -315,7 +370,7 @@ function renderMultiSimResults() {
     });
     html += '</div><p class="builderSettingsHint">Tap a pair to load it into the Nursery.</p>';
     wrap.innerHTML = html;
-    wrap.querySelectorAll('.multiSimRankRow, .multiSimChartCol').forEach(function (el) {
+    wrap.querySelectorAll('.multiSimRankRow, .multiSimHBar').forEach(function (el) {
         el.addEventListener('click', function () {
             multiSimLoadNurseryPair(el.getAttribute('data-a'), el.getAttribute('data-b'));
         });

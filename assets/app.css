@@ -1024,6 +1024,7 @@ input[type=number]::-webkit-outer-spin-button {
 #groupIcon,
 #builderIcon,
 #parrotIcon,
+#multiSimIcon,
 #moreIcon {
     width: 30px;
     height: 30px;
