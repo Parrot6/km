@@ -64,7 +64,11 @@ function mainControllerEngage() {
 
     if ('serviceWorker' in navigator) {
         if (window.location.hostname != 'localhost') {
-        const swUrl = new URL('sw.js', window.location.href);
+        // The worker script is registered under a versioned URL: this host's
+        // server cache pins fixed URLs so hard that update checks kept
+        // receiving the ancient script and the worker never updated.
+        // Bump the query together with the cache name inside sw.js.
+        const swUrl = new URL('sw.js?v=45', window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {

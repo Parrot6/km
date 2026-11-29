@@ -670,8 +670,10 @@
             email: email,
             startedAt: Date.now(),
             confirmedNobles: {},   // uuid -> server version
+            confirmedNobleHashes: {}, // uuid -> hash of the noble_json that was confirmed
             adoptedHashes: {},     // uuid -> cloud hash adopted as synced
             confirmedBlobs: {},    // state_key -> server version
+            confirmedBlobHashes: {}, // state_key -> hash of the doc that was confirmed
             appliedCloud: {},      // state_key -> true when the cloud doc was applied locally this run
             reminted: {},          // old uuid -> new uuid
             failures: []           // {kind, id, reason}
@@ -689,6 +691,10 @@
             progress = freshProgress(email);
             saveProgress();
         }
+        // Confirmations from older builds carry no content hash; they are
+        // only honoured when the hash matches what this run is sending.
+        progress.confirmedNobleHashes = progress.confirmedNobleHashes || {};
+        progress.confirmedBlobHashes = progress.confirmedBlobHashes || {};
         mode = 'first-sync';
         statusText = 'Syncing…';
         renderPanel();
@@ -715,7 +721,11 @@
         // --- upload local-only nobles (chunked, resumable) ---
         phase = 'uploading nobles';
         var uploadItems = plan.nobles.upload
-            .filter(function (uuid) { return !progress.confirmedNobles[uuid]; })
+            .filter(function (uuid) {
+                if (!progress.confirmedNobles[uuid]) return true;
+                var n = localNobleByUuid[uuid];
+                return !n || progress.confirmedNobleHashes[uuid] !== n.hash;
+            })
             .map(function (uuid) {
                 var n = localNobleByUuid[uuid];
                 return { uuid: uuid, json: n.json, hash: n.hash, baseVersion: 0 };
@@ -731,6 +741,7 @@
                         var action = Pure.resolveUploadResult(r);
                         if (action === 'accepted') {
                             progress.confirmedNobles[item.uuid] = r.version || 1;
+                            progress.confirmedNobleHashes[item.uuid] = item.hash;
                             counts.uploaded++;
                         } else if (action === 'remint') {
                             remints.push(item);
@@ -770,6 +781,7 @@
                                     var r = retryResults[item.uuid];
                                     if (Pure.resolveUploadResult(r) === 'accepted') {
                                         progress.confirmedNobles[item.uuid] = r.version || 1;
+                                        progress.confirmedNobleHashes[item.uuid] = item.hash;
                                         counts.uploaded++;
                                     } else {
                                         counts.failed++;
@@ -876,12 +888,17 @@
             var blobChain = Promise.resolve();
             var doPut = function (stateKey) {
                 var b = localBlobByKey[stateKey];
-                if (!b || progress.confirmedBlobs[stateKey]) return Promise.resolve();
+                if (!b) return Promise.resolve();
+                // A confirmation only counts for the exact doc it confirmed:
+                // if the local doc changed since (the app writes settings as
+                // it is used), the group must be sent again.
+                if (progress.confirmedBlobs[stateKey] && progress.confirmedBlobHashes[stateKey] === b.hash) return Promise.resolve();
                 var baseVersion = cloudBlobByKey[stateKey] ? cloudBlobByKey[stateKey].version : 0;
                 var localTime = Date.now();
                 return putBlob(stateKey, b.doc, b.hash, baseVersion, new Date(localTime).toISOString()).then(function (res) {
                     if (res.outcome === 'accepted') {
                         progress.confirmedBlobs[stateKey] = res.version;
+                        progress.confirmedBlobHashes[stateKey] = b.hash;
                         counts.uploaded++;
                         saveProgress();
                         return;
@@ -893,6 +910,7 @@
                         }).then(function (resolved) {
                             if (resolved) {
                                 progress.confirmedBlobs[stateKey] = resolved.version;
+                                if (resolved.applied === 'local') progress.confirmedBlobHashes[stateKey] = b.hash;
                                 counts.uploaded++;
                                 if (resolved.applied === 'cloud') { counts.downloaded++; progress.appliedCloud[stateKey] = true; }
                             } else {
@@ -915,7 +933,7 @@
             });
             plan.blobs.download.forEach(function (stateKey) {
                 blobChain = blobChain.then(function () {
-                    if (progress.confirmedBlobs[stateKey]) return;
+                    if (progress.confirmedBlobs[stateKey] && progress.appliedCloud[stateKey]) return;
                     return cloudContent().then(function (content) {
                         var row = content && content.blobsByKey[stateKey];
                         var docObj = row && Pure.parseBlobDoc(row.doc);
@@ -1400,7 +1418,7 @@
             html += '<div class="kmAccountText">Sign in to back up your nobles and settings, and sync them across devices.</div>';
             html += '<div id="kmGoogleBtnHost" class="kmGoogleBtnHost"></div>';
             if (statusText) html += '<div class="kmAccountStatus">' + esc(statusText) + '</div>';
-            html += '<div class="kmAccountStatus">sync build 47</div>';
+            html += '<div class="kmAccountStatus">sync build 48</div>';
             panel.innerHTML = html;
             var host = document.getElementById('kmGoogleBtnHost');
             if (host && window.kmAuth) {
@@ -1427,7 +1445,7 @@
             html += '<button onclick="kmSync.syncNow()">Sync now</button>';
         }
         html += '<button class="kmSignOutBtn" onclick="kmAuth.signOut()">Sign out</button>';
-        html += '<div class="kmAccountStatus">sync build 47</div>';
+        html += '<div class="kmAccountStatus">sync build 48</div>';
         panel.innerHTML = html;
     }
 
