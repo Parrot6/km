@@ -561,7 +561,7 @@ function renderBabyChart(dist, total) {
         col.className = 'babyChartCol' + (c == modal ? ' modal' : '');
         var valEl = document.createElement('div');
         valEl.className = 'babyChartVal';
-        valEl.innerHTML = val + '<br>' + ((val / total) * 100).toFixed(1) + '%';
+        valEl.innerHTML = val + '<br>' + ((val / total) * 100).toFixed(3) + '%';
         var bar = document.createElement('div');
         bar.className = 'babyChartBar';
         bar.style.height = (maxVal ? Math.max(2, Math.round((val / maxVal) * 64)) : 2) + 'px';
