@@ -405,6 +405,7 @@ function renderMultiSimResults() {
         html += '</select>';
     }
     html += '</div>';
+    html += '<p class="builderSettingsHint">Tap a pair to load it into the Nursery.</p>';
     if (!selected.length) {
         html += '<p class="multiSimEmpty">No pairs selected.</p>';
         wrap.innerHTML = html;
@@ -432,7 +433,7 @@ function renderMultiSimResults() {
             + '<span class="multiSimRankNames">' + p.a + ' × ' + p.b + '</span>'
             + '<span class="multiSimRankVal">' + multiSimFormatPairValue(p) + '</span></div>';
     });
-    html += '</div><p class="builderSettingsHint">Tap a pair to load it into the Nursery.</p>';
+    html += '</div>';
     wrap.innerHTML = html;
     wrap.querySelectorAll('.multiSimRankRow, .multiSimHBar').forEach(function (el) {
         el.addEventListener('click', function () {
