@@ -20,3 +20,18 @@ video, canvas {
 #buttonContainer:hover {
     background-color: #45a049;
 }
+/* Screenshot noble form: keep each label with its control when the row
+   wraps on narrow screens - the Gender label used to strand at the end
+   of one line while its select wrapped to the next. */
+.labelControlPair {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+    padding: 2px 4px;
+}
+
+.labelControlPair > label {
+    white-space: nowrap;
+    margin-bottom: 0;
+}

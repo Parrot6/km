@@ -1572,11 +1572,6 @@ class Noble {
         } else {
             var buttonHolder2 = createButtonHolder("Breeding", SelectedXY == this || SelectedXX == this);
             buttonHolder2.holder.classList.add('ms-1')
-            var sim = document.createElement('button');
-            sim.innerText = "Simulate";
-            sim.onclick = () => { selectSimulate(this); };
-            sim.classList = "col-auto mt-1 selectBtn simulateBtn" + ((SelectedXY == this || SelectedXX == this) ? " selected" : "");
-
             var BestPartner = document.createElement('button');
             BestPartner.innerText = "Best";
             BestPartner.onclick = () => { showCreateBestPartner(this); };
@@ -1601,7 +1596,6 @@ class Noble {
             Suitor.onclick = () => { SetSelectedSuitor(this); };
             Suitor.classList = "col-auto ms-1 mt-1 px-1 selectBtn";
 
-            buttonHolder2.buttonHolderRow.appendChild(sim);
             buttonHolder2.buttonHolderRow.appendChild(Gender);
             buttonHolder2.buttonHolderRow.appendChild(BestPartner);
             buttonHolder2.buttonHolderRow.appendChild(Suitor);

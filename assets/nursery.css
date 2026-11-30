@@ -66,7 +66,10 @@
     background-color: var(--NobleBackground);
     text-align: center;
     font-weight: 600;
-    z-index: 15;
+    /* Above the breeder swap buttons (.breederSwapBtn, z-index 20 -
+       they floated over the popup where they overlapped it); below
+       the full-screen breeder picker (z-index 200). */
+    z-index: 60;
 }
 #makeBabyButton {
     z-index: 2;
@@ -225,10 +228,10 @@
     border-radius: 3px 3px 0 0;
     margin-top: 2px;
 }
-.babyChartCol.modal .babyChartBar {
+.babyChartCol.babyChartModal .babyChartBar {
     box-shadow: 0 0 0 2px yellowgreen;
 }
-.babyChartCol.modal .babyChartVal {
+.babyChartCol.babyChartModal .babyChartVal {
     font-weight: 700;
 }
 .babyChartLab {

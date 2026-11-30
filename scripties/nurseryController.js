@@ -594,7 +594,10 @@ function renderBabyChart(dist, total) {
         var c = entries[ci];
         var val = byCount[c] || 0;
         var col = document.createElement('div');
-        col.className = 'babyChartCol' + (c == modal ? ' modal' : '');
+        // NOT 'modal': Bootstrap's .modal class (datatableTheme.css) is
+        // position:fixed + display:none, which made the biggest bucket's
+        // column vanish entirely (Matthew's 0 IT bar, 2026-11-30).
+        col.className = 'babyChartCol' + (c == modal ? ' babyChartModal' : '');
         var valEl = document.createElement('div');
         valEl.className = 'babyChartVal';
         valEl.style.color = babyCountColor(c, true);

@@ -115,11 +115,15 @@ for (const fixture of fixtures) {
         if (sawSpinner && !present) break;
         await new Promise(r => setTimeout(r, 500));
     }
-    const got = await page.evaluate(() => ({ inherited: window.Inhereted, innate: window.Innate }));
+    const got = await page.evaluate(() => ({
+        inherited: window.Inhereted, innate: window.Innate,
+        tier: document.getElementById('screenshotNobleTierSelector').value
+    }));
     await browser.close();
 
     const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
-    const ok = sawSpinner && sameSet(got.inherited, exp.inherited) && sameSet(got.innate, exp.innate);
+    const tierOk = !exp.tier || got.tier === exp.tier;
+    const ok = sawSpinner && tierOk && sameSet(got.inherited, exp.inherited) && sameSet(got.innate, exp.innate);
     console.log((ok ? 'PASS' : 'FAIL') + '  ' + fixture);
     if (!ok) {
         failures++;
@@ -131,7 +135,76 @@ for (const fixture of fixtures) {
         };
         diff('inherited', got.inherited, exp.inherited);
         diff('innate', got.innate, exp.innate);
+        if (!tierOk) console.log('  tier: got "' + got.tier + '", expected "' + exp.tier + '"');
         if (!sawSpinner) console.log('  (pipeline never ran)');
+    }
+}
+
+// Two-parse sequences in ONE page session (regression for the v1.109
+// second-parse bugs: the template pool and the icon-scale estimate both
+// carried state from the first parse, so a second screenshot - above
+// all of a different class - found few or no traits). B-after-A must
+// equal B's fresh expected lists and tier.
+const SEQUENCES = [
+    ['loraine-surveyor.jpg', 'sheridan-ranger.jpg'],
+    ['joachim-normal.jpg', 'joachim-squished.jpg']
+];
+if (!only) {
+    for (const [fa, fb] of SEQUENCES) {
+        const browser = await chromium.launch({ executablePath: chromePath() });
+        const page = await browser.newPage({ viewport: { width: 412, height: 900 } });
+        await page.route('**/*', (route) => {
+            const url = route.request().url();
+            if (url.includes('tesseract')) return route.fulfill({ status: 200, body: TESSERACT_STUB, contentType: 'text/javascript' });
+            if (url.startsWith('http://localhost')) return route.continue();
+            for (const name of Object.keys(LIBS)) if (url.includes(name)) return route.fulfill({ path: libFiles[name], contentType: 'text/javascript' });
+            return route.fulfill({ status: 200, body: '', contentType: 'text/javascript' });
+        });
+        await page.addInitScript(() => { window.__fixtureOcr = ''; });
+        await page.goto('http://localhost:8934/index.html#uploadScreenshot', { waitUntil: 'load' });
+        await page.waitForFunction(() => typeof cv !== 'undefined' && !!cv.Mat, null, { timeout: 60000 });
+        await page.waitForTimeout(500);
+        await page.evaluate(() => {
+            document.querySelectorAll('.sheet').forEach(s => s.style.display = 'none');
+            document.getElementById('uploadScreenshotSheet').style.display = 'block';
+            initializeUploadScreenshot();
+        });
+        const waitParseDone = async () => {
+            let saw = false;
+            for (let i = 0; i < 900; i++) {
+                const present = await page.evaluate(() => !!document.querySelector('.loading-spinner'));
+                if (present) saw = true;
+                if (saw && !present) return true;
+                await new Promise(r => setTimeout(r, 400));
+            }
+            return false;
+        };
+        const parseViaFileInput = async (fixture) => {
+            await page.evaluate((ocr) => { window.__fixtureOcr = ocr; }, expected[fixture].ocr);
+            await page.setInputFiles('#fileInput2', path.join(HERE, 'fixtures', fixture));
+            const okParse = await waitParseDone();
+            const res = await page.evaluate(() => ({
+                inherited: window.Inhereted, innate: window.Innate,
+                tier: document.getElementById('screenshotNobleTierSelector').value
+            }));
+            return { okParse, ...res };
+        };
+        await parseViaFileInput(fa);
+        const rb = await parseViaFileInput(fb);
+        await browser.close();
+        const eb = expected[fb];
+        const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+        const okSeq = rb.okParse && sameSet(rb.inherited, eb.inherited) && sameSet(rb.innate, eb.innate) && (!eb.tier || rb.tier === eb.tier);
+        console.log((okSeq ? 'PASS' : 'FAIL') + '  sequence ' + fa + ' -> ' + fb);
+        if (!okSeq) {
+            failures++;
+            const missing = eb.inherited.filter(x => !rb.inherited.includes(x)).concat(eb.innate.filter(x => !rb.innate.includes(x)));
+            const extra = rb.inherited.filter(x => !eb.inherited.includes(x)).concat(rb.innate.filter(x => !eb.innate.includes(x)));
+            if (missing.length) console.log('  B-after-A missing: ' + missing.join(', '));
+            if (extra.length) console.log('  B-after-A extra:   ' + extra.join(', '));
+            if (eb.tier && rb.tier !== eb.tier) console.log('  tier: got "' + rb.tier + '", expected "' + eb.tier + '"');
+            if (!rb.okParse) console.log('  (second parse never finished)');
+        }
     }
 }
 server.close();

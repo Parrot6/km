@@ -251,42 +251,56 @@ function estimateIconScale(sourceImage, templateElements) {
     if (!anchorEls.length) return 1;
     // Build each anchor's grayscale template once; the scale loop resizes it.
     const anchors = anchorEls.map(el => buildScreenshotTemplate(el));
-    // Probe on a quarter-size copy of the search area, matching WITHOUT a
-    // mask (masked matching is drastically slower in OpenCV.js) - the
-    // probe only needs each anchor's best score per scale, not a location.
-    const small = new cv.Mat();
-    cv.resize(sourceImage, small, new cv.Size(Math.round(sourceImage.cols / 4), Math.round(sourceImage.rows / 4)), 0, 0, cv.INTER_AREA);
-    const smallGray = new cv.Mat();
-    cv.cvtColor(small, smallGray, cv.COLOR_BGR2GRAY, 0);
-    small.delete();
-    let bestScale = 1;
-    let bestScore = 0;
-    for (const s of scales) {
-        let scores = [];
-        for (const t of anchors) {
-            let tw = Math.max(8, Math.round(t.gray.cols * s / 4));
-            let th = Math.max(8, Math.round(t.gray.rows * s / 4));
-            let templ = new cv.Mat();
-            cv.resize(t.gray, templ, new cv.Size(tw, th), 0, 0, cv.INTER_AREA);
-            let dst = new cv.Mat();
-            cv.matchTemplate(smallGray, templ, dst, cv.TM_CCOEFF_NORMED);
-            let mm = cv.minMaxLoc(dst);
-            scores.push(mm.maxVal);
-            templ.delete();
-            dst.delete();
+    // Probe the anchors against a downscaled copy of the search area,
+    // matching WITHOUT a mask (masked matching is drastically slower in
+    // OpenCV.js) - the probe only needs each anchor's best score per
+    // scale, not a location. A scale's score is the mean of the top-3
+    // anchor scores.
+    function probe(divisor, scaleList) {
+        const small = new cv.Mat();
+        cv.resize(sourceImage, small, new cv.Size(Math.round(sourceImage.cols / divisor), Math.round(sourceImage.rows / divisor)), 0, 0, cv.INTER_AREA);
+        const smallGray = new cv.Mat();
+        cv.cvtColor(small, smallGray, cv.COLOR_BGR2GRAY, 0);
+        small.delete();
+        const results = [];
+        for (const s of scaleList) {
+            let scores = [];
+            for (const t of anchors) {
+                let tw = Math.max(8, Math.round(t.gray.cols * s / divisor));
+                let th = Math.max(8, Math.round(t.gray.rows * s / divisor));
+                let templ = new cv.Mat();
+                cv.resize(t.gray, templ, new cv.Size(tw, th), 0, 0, cv.INTER_AREA);
+                let dst = new cv.Mat();
+                cv.matchTemplate(smallGray, templ, dst, cv.TM_CCOEFF_NORMED);
+                let mm = cv.minMaxLoc(dst);
+                scores.push(mm.maxVal);
+                templ.delete();
+                dst.delete();
+            }
+            scores.sort((a, b) => b - a);
+            let top = scores.slice(0, 3);
+            results.push({ s: s, score: top.reduce((a, b) => a + b, 0) / top.length });
         }
-        scores.sort((a, b) => b - a);
-        let top = scores.slice(0, 3);
-        let score = top.reduce((a, b) => a + b, 0) / top.length;
-        if (score > bestScore) {
-            bestScore = score;
-            bestScale = s;
-        }
+        smallGray.delete();
+        return results;
     }
-    smallGray.delete();
+    // Two stages: the quarter-size probe over the full grid is cheap but
+    // coarse - on soft screenshots (recompressed / downscaled copies, as
+    // opposed to the phone's originals) its argmax can sit one grid step
+    // below the true scale, and a one-step error costs real traits in the
+    // main pass (Joachim's normal view: quarter probe picks 0.78 and 10
+    // traits are found; at the true 0.84 it finds 22). Re-probing the
+    // winner and its grid neighbours at half size discriminates far more
+    // sharply (0.996 vs 0.914 there), so trust the refined result.
+    const coarse = probe(4, scales);
+    const coarseBest = coarse.reduce((a, b) => b.score > a.score ? b : a);
+    const wi = scales.indexOf(coarseBest.s);
+    const refineScales = scales.slice(Math.max(0, wi - 1), Math.min(scales.length, wi + 2));
+    const refined = probe(2, refineScales);
+    const best = refined.reduce((a, b) => b.score > a.score ? b : a);
     anchors.forEach(t => { t.color.delete(); t.gray.delete(); });
-    if (bestScore < 0.55) return 1;
-    return bestScale;
+    if (best.score < 0.55) return 1;
+    return best.s;
 }
 
 function waitForTemplateImages() {
@@ -351,9 +365,11 @@ async function findText(image) {
     }
 
     if (text.indexOf("Mythic") > 0) {
-        document.getElementById('screenshotNobleTierSelector').value = "Mythic";
+        // The option value is "Mythical" (TierQuality) - setting "Mythic"
+        // matches no option and leaves the selector blank.
+        document.getElementById('screenshotNobleTierSelector').value = "Mythical";
     }
-    if (text.indexOf("Legendary") > 0 || text.indexOf("egendary")) {
+    if (text.indexOf("Legendary") > 0 || text.indexOf("egendary") > 0) {
         document.getElementById('screenshotNobleTierSelector').value = "Legendary";
     }
     if (text.indexOf("Exceptional") > 0) {
@@ -409,8 +425,9 @@ function parseImage(imgElement, additional = false) {
     cv.cvtColor(sourceImageTop, img, cv.COLOR_RGBA2GRAY, 0);
 
     cv.imshow('canvasOutputMask', img);
+    let findTextPromise = null;
     if (!additional) {
-        findText(document.getElementById('canvasOutputMask'));
+        findTextPromise = findText(document.getElementById('canvasOutputMask'));
     }
 
     let mythFrame = cv.imread("mythframe");
@@ -464,44 +481,40 @@ function parseImage(imgElement, additional = false) {
         }
     };
 
-    const waitForDOMUpdate = () => {
-        return new Promise((resolve) => {
-            // Target the parent container of .TraitTemplate elements (adjust selector as needed)
-            const targetNode = $('#hiddenIconHolder')[0]; // Or a more specific container like $('#someContainer')[0]
-            const observer = new MutationObserver((mutations) => {
-                // Check if the container has the 'updates-complete' class
-                if (targetNode.classList.contains('updates-complete')) {
-                    observer.disconnect(); // Stop observing
-                    targetNode.classList.remove('updates-complete'); // Clean up the flag class
-                    setTimeout(() => { resolve() }, 10);
-                }
-            });
-
-
-
-            // Observe changes to class attributes or subtree
-            observer.observe(targetNode, {
-                attributes: true,
-                childList: true,
-                subtree: true,
-                attributeFilter: ['class'],
-            });
-
-            // Fallback: Resolve after a timeout if no changes are detected (e.g., 2 seconds)
-            setTimeout(() => {
-                observer.disconnect();
-                resolve();
-            }, 5000);
-        });
-    };
-
-
     const outputLog = document.getElementById("uploadScreenshotOutputLog");
     outputLog.innerHTML = "";
-    waitForDOMUpdate().then(async () => {
+    // Wait for findText to finish before snapshotting the template pool:
+    // findText is what sets the role checkboxes (hence which
+    // .TraitTemplate elements are visible) and the threshold for THIS
+    // screenshot. The previous handshake - a MutationObserver watching
+    // for an 'updates-complete' class on #hiddenIconHolder - could miss
+    // the signal entirely (class already present from an earlier parse,
+    // or the observer's 5s fallback firing before OCR finished) and the
+    // parse then ran against a stale pool. Awaiting the promise is
+    // deterministic; the timeout only guards a hung OCR worker.
+    const poolReady = findTextPromise
+        ? Promise.race([findTextPromise.catch(() => { }), new Promise(resolve => setTimeout(resolve, 20000))])
+        : Promise.resolve();
+    poolReady.then(async () => {
     try {
         let allCandidates = [];
         let idlist = {};
+
+        // estimateIconScale measures scale relative to the templates'
+        // CURRENT rendered width, but its result is applied below as an
+        // absolute width derived from 136px - so the templates must sit
+        // at the 136px reference when the estimate runs. An earlier parse
+        // leaves them rebuilt at its own scale; without this reset the
+        // next parse's estimate is off by that whole factor and its
+        // templates land far from the real icon size (second parses in a
+        // session found 0 traits: Collier -> Ranger, Joachim normal ->
+        // squished). The rebuild is cheap - the browser has the icon
+        // images cached.
+        if (TemplateIconWidth !== 136) {
+            TemplateIconWidth = 136;
+            createAllIconPictures();
+            await waitForTemplateImages();
+        }
 
         // Collect all visible template elements upfront
         let elements = $('.TraitTemplate:not(.d-none)').get();
@@ -522,8 +535,15 @@ function parseImage(imgElement, additional = false) {
 
         const BATCH_SIZE = 10; // Process 10 templates at a time (fast progress), then yield for UI
 
-        for (let i = 0; i < elements.length; i += BATCH_SIZE) {
-            const batch = elements.slice(i, i + BATCH_SIZE);
+        // One matching pass over a set of template elements at a template
+        // size factor (1 = the estimated icon scale). Candidates land in
+        // the shared allCandidates list, so a second pass merges into the
+        // same global dedup + overlap rules below. When zeroCollector is
+        // given, elements that produced no match are collected into it.
+        async function matchPass(passElements, passFactor, zeroCollector) {
+        const passScale = iconScale * passFactor;
+        for (let i = 0; i < passElements.length; i += BATCH_SIZE) {
+            const batch = passElements.slice(i, i + BATCH_SIZE);
 
             for (let elem of batch) {
                 var ThisElemName = elem.dataset.name.split("Hidden")[0];
@@ -533,6 +553,12 @@ function parseImage(imgElement, additional = false) {
                 idlist[elem.id] = true;
 
                 let maskImageOriginal = cv.imread(elem.id);
+                if (passFactor !== 1) {
+                    let resizedTemplate = new cv.Mat();
+                    cv.resize(maskImageOriginal, resizedTemplate, new cv.Size(Math.max(8, Math.round(maskImageOriginal.cols * passFactor)), Math.max(8, Math.round(maskImageOriginal.rows * passFactor))), 0, 0, cv.INTER_AREA);
+                    maskImageOriginal.delete();
+                    maskImageOriginal = resizedTemplate;
+                }
                 let cropAmount = .22;
                 let rect = new cv.Rect(
                     maskImageOriginal.cols * (cropAmount + .06),
@@ -560,7 +586,7 @@ function parseImage(imgElement, additional = false) {
                 let binary8 = new cv.Mat();
                 binary.convertTo(binary8, cv.CV_8UC1, 255);
 
-                let kernelSize = Math.max(5, Math.round(21 * iconScale));
+                let kernelSize = Math.max(5, Math.round(21 * passScale));
                 let kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(kernelSize, kernelSize));
                 let dilated = new cv.Mat();
                 cv.dilate(binary8, dilated, kernel);
@@ -599,6 +625,7 @@ function parseImage(imgElement, additional = false) {
                 matches.sort((a, b) => b.score - a.score);
 
                 if (matches.length === 0) {
+                    if (zeroCollector) zeroCollector.push(elem);
                     console.log(`${ThisElemName} no match above threshold (best: ${(globalMm.maxVal * 100).toFixed(1)}%)`);
                     outputLog.innerHTML += `<div>${ThisElemName}: No match above threshold (best: ${(globalMm.maxVal * 100).toFixed(1)}%)</div>`;
                 } else {
@@ -746,6 +773,24 @@ function parseImage(imgElement, additional = false) {
             // Yield after each batch - keeps UI responsive while making good progress
             await new Promise(resolve => setTimeout(resolve, 0));
         }
+        }
+
+        const zeroCandidateElems = [];
+        await matchPass(elements, 1, zeroCandidateElems);
+
+        // Bounded second pass: templates with ZERO candidates at the
+        // estimated scale get one retry with their templates shrunk by a
+        // 0.04 scale step. The estimator's grid floor (0.72) sits above
+        // some real layouts - Joachim's squished view renders icons at
+        // ~0.68, where Bellicose scores 0.94 and Formidable 0.89, vs 0.84
+        // and 0.77 at the 0.72 build - and an undersize miss costs the
+        // whole trait. Same threshold, same dedup/overlap rules: the
+        // retry only adds candidates to the shared pool.
+        if (zeroCandidateElems.length && iconScale - 0.04 >= 0.60) {
+            zeroCandidateElems.forEach(el => delete idlist[el.id]);
+            await matchPass(zeroCandidateElems, (iconScale - 0.04) / iconScale, null);
+            outputLog.innerHTML += `<div>Second pass at scale ${(iconScale - 0.04).toFixed(2)} retried ${zeroCandidateElems.length} unmatched template(s)</div>`;
+        }
 
         // Global NMS and drawing
         allCandidates.sort((a, b) => b.score - a.score);
@@ -838,7 +883,7 @@ function parseImage(imgElement, additional = false) {
 
         if (nameshot) nameshot.delete();
     }
-}, 10);
+});
 }
 
 function clearView(removeImage = true) {

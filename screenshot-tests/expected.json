@@ -19,7 +19,8 @@
    "MartialExceptional"
   ],
   "notes": "JPEG screenshot. The doves icon (bottom right) is an Interaction trait and is intentionally not found: the OCR reads Captain, so only the Combat pool is searched.",
-  "ocr": "Etta Parrot6\nLegendary Captain\n"
+  "ocr": "Etta Parrot6\nLegendary Captain\n",
+  "tier": "Legendary"
  },
  "mithra-sentinel.jpg": {
   "inherited": [
@@ -44,7 +45,8 @@
    "BellicoseMythical"
   ],
   "notes": "JPEG screenshot. All 17 icons found, including Inbred (the blond man, bottom right).",
-  "ocr": "Mithra Sgarbossa\nSentinel, 35, Single\nMythical\n"
+  "ocr": "Mithra Sgarbossa\nSentinel, 35, Single\nMythical\n",
+  "tier": "Mythical"
  },
  "siri-sentinel.png": {
   "inherited": [
@@ -65,7 +67,8 @@
    "BellicoseMythical"
   ],
   "notes": "PNG screenshot. All 13 icons found, including Bellicose (grey helm + sword) and Formidable (gold knight bust).",
-  "ocr": "Siri ZORTGODSTAT\nMythical Sentinel\n"
+  "ocr": "Siri ZORTGODSTAT\nMythical Sentinel\n",
+  "tier": "Mythical"
  },
  "deena-normal.jpg": {
   "inherited": [
@@ -88,7 +91,8 @@
    "InbredImpressive"
   ],
   "notes": "Deena (Matthew, 2026-11-30). Labels confirmed by Matthew: fists=Staunch, hooded reader=Fanatical, sword hand=Martial. Frame colours confirmed: gold=Mythical, purple=Legendary, cyan/teal=Exceptional, green=Impressive. The staggered inherited fists have a GREEN frame = StaunchImpressive; the innate fists are cyan = StaunchExceptional. v1.107 misread the green frame as Exceptional on this view (frame-template matching); v1.108 reads rarity from the frame ring's hue. The same trait+rarity never appears twice anywhere on a noble (global duplicate rule).",
-  "ocr": "Deena Parrot6\nMythical Sentinel\n"
+  "ocr": "Deena Parrot6\nMythical Sentinel\n",
+  "tier": "Mythical"
  },
  "deena-squished.jpg": {
   "inherited": [
@@ -111,7 +115,8 @@
    "InbredImpressive"
   ],
   "notes": "Deena squished variant (Matthew, 2026-11-30): trait detail popup open, icons reflow into staggered double columns in the top ~55% of the screen at near-normal size; position-agnostic matching handles it with no special mode. Same truths as deena-normal: staggered inherited fists are GREEN = StaunchImpressive (this view's v1.107 parse actually read them correctly; the normal view was the misread), innate fists cyan = StaunchExceptional.",
-  "ocr": "Deena Parrot6\nMythical Sentinel\n"
+  "ocr": "Deena Parrot6\nMythical Sentinel\n",
+  "tier": "Mythical"
  },
  "sheridan-ranger.jpg": {
   "inherited": [
@@ -131,7 +136,8 @@
    "IntrepidExceptional"
   ],
   "notes": "Sheridan (Matthew, 2026-11-30), Mythical Ranger (Explorer pool). 13 icons visible; the doves (Interaction) are not searched for a Ranger. The top-left brain has a PURPLE frame = AstuteLegendary: v1.107's frame-template read called it Exceptional and the duplicate rule then dropped it; v1.108's hue read (purple, hue ~251) restores it. The old man (Bright) has a GREEN frame (hue ~143, same cluster as the known green Impressive frames) = BrightImpressive; v1.107 read it as Exceptional. The pot icons are contested between Observant and the four Discerning variants (near-identical art) - winners here are the parser's best scores.",
-  "ocr": "Sheridan Parrot6\nRanger, 79, Married to Justice\nMythical\n"
+  "ocr": "Sheridan Parrot6\nRanger, 79, Married to Justice\nMythical\n",
+  "tier": "Mythical"
  },
  "loraine-surveyor.jpg": {
   "inherited": [
@@ -152,25 +158,40 @@
    "GreedyLegendary"
   ],
   "notes": "Loraine (Matthew, 2026-11-30), Mythical Surveyor (Mining pool, threshold 0.85). All 13 searchable icons found; the doves (Interaction) are not searched for a Collier. Sub-type assignments (Fixated/Meticulous/Excavator variants) are the parser's best-score picks among similar arts; frame rarities line up with the screenshot (5 Mythical gold frames innate, etc.).",
-  "ocr": "Loraine Parrot6\nSurveyor, 144, Married to Levi\nMythical\n"
+  "ocr": "Loraine Parrot6\nSurveyor, 144, Married to Levi\nMythical\n",
+  "tier": "Mythical"
  },
  "joachim-normal.jpg": {
   "inherited": [
-   "InspiringLegendary",
    "FanaticalLegendary",
-   "StaunchMythical",
-   "ToughExceptional"
+   "ToughLegendary",
+   "InspiringLegendary",
+   "WiseLegendary",
+   "StaunchLegendary",
+   "MartialMythical",
+   "WiseExceptional",
+   "StaunchMythical"
   ],
   "innate": [
-   "InspiringMythical",
-   "InspiringExceptional",
    "FanaticalMythical",
+   "ToughMythical",
+   "InspiringMythical",
+   "WiseMythical",
+   "InspiringExceptional",
+   "ToughExceptional",
+   "CunningMythical",
+   "CunningLegendary",
+   "StaunchImpressive",
    "StaunchExceptional",
    "MartialExceptional",
-   "ToughMythical"
+   "MartialLegendary",
+   "BellicoseLegendary",
+   "BellicoseMythical",
+   "FormidableMythical"
   ],
-  "notes": "Joachim (Matthew, 2026-11-30), Mythical Sentinel, ~24 icons (23 searchable; doves not searched). Same noble as joachim-squished; true set = squished view's 8 inherited + 15 innate. KNOWN LIMITATIONS of the dense staggered NORMAL layout (detection recall, pre-existing): only 10 of 23 searchable icons are found - missing inherited MartialMythical, StaunchLegendary, WiseLegendary, WiseExceptional and innate WiseMythical, BellicoseMythical, CunningMythical, BellicoseLegendary, CunningLegendary, FormidableLegendary, MartialLegendary, ToughExceptional, StaunchImpressive. One rarity slip among the found: Tough reads Exceptional but its frame is purple = Legendary (verified in the screenshot; its ring-hue median lands in the inconclusive 195-235 art-glow gap and the frame-template fallback misreads it - the squished view reads the same icon correctly as ToughLegendary). Baseline v1.107 found 11 here with four rarity errors/phantoms (Inspiring+Fanatical read Exceptional, phantom StaunchExceptional inherited, Tough Exceptional); v1.108 corrects all but the Tough slip.",
-  "ocr": "Joachim Sgarbossa\nSentinel, 141, Married to Caitlyn\nMythical\n"
+  "notes": "Joachim (Matthew, 2026-11-30), Mythical Sentinel, ~24 icons (23 searchable; doves not searched). Same noble as joachim-squished. PHONE TRUTH (Matthew's on-device v1.108 test): the normal view misses only ~1 trait - the v1.108 harness measured 10/23 because estimateIconScale's quarter-size probe picks 0.78 on this soft/downscaled copy while the true icon scale is ~0.84 (the phone parses a larger, sharper original). v1.109's two-stage probe (quarter grid + half-size refine) picks 0.84 and the harness now finds all 23 searchable traits, agreeing with the phone. One rarity slip among the 23: the knight bust (Formidable, inner-right column) has a PURPLE frame = Legendary (verified in the screenshot and by ring-hue sampling at the icon's centre, median ~270), but the parser reads Mythical - it is only found by the v1.109 second pass at a 0.04-smaller scale, where the hue sampling lands on the bust's gold armour. Recorded here as read, as a known limitation. The v1.108 Tough slip is fixed at the correct scale: Tough now reads Legendary (purple frame) in both views.",
+  "ocr": "Joachim Sgarbossa\nSentinel, 141, Married to Caitlyn\nMythical\n",
+  "tier": "Mythical"
  },
  "joachim-squished.jpg": {
   "inherited": [
@@ -195,9 +216,13 @@
    "MartialLegendary",
    "WiseMythical",
    "CunningMythical",
-   "CunningLegendary"
+   "CunningLegendary",
+   "BellicoseMythical",
+   "BellicoseLegendary",
+   "FormidableMythical"
   ],
-  "notes": "Joachim squished variant (Matthew, 2026-11-30): Staunch popup open; the game itself names the top-left fists 'Mythical Staunch 3' (Inherited) and the parser agrees (StaunchMythical). Inherited 8/8 correct. Innate 12 of 15 searchable found: BellicoseMythical, BellicoseLegendary and FormidableLegendary are present in the screenshot (verified in crops) but their templates score below threshold in this dense layout - known detection-recall limitation. Baseline v1.107 found 16 across both lists with five rarity reads fallen back to Normal (including StaunchNormal for the popup-confirmed StaunchMythical); v1.108's hue read fixes all of those.",
-  "ocr": "Joachim Sgarbossa\nSentinel, 141, Married to Caitlyn\nMythical\n"
+  "notes": "Joachim squished variant (Matthew, 2026-11-30): Staunch popup open; the game itself names the top-left fists 'Mythical Staunch 3' (Inherited) and the parser agrees (StaunchMythical). Inherited 8/8 correct. v1.109: all 15 searchable innate traits are now found. BellicoseMythical (gold frame) and BellicoseLegendary (purple frame) were below threshold at the estimator's 0.72 grid floor (best scores 84.0% / shared template) - the icons render at ~0.68 - and are recovered by the bounded second pass at scale -0.04 (Bellicose best 0.94 at the true width). Formidable is also recovered by the second pass (89%) but with the same rarity slip as joachim-normal: its frame is PURPLE = Legendary (verified in crops), the parser reads Mythical. Known limitation, recorded as read. PHONE NOTE: Matthew's v1.108 phone test of this view missed ~6 traits including the two right-middle Staunch icons - that was the second-parse state bug (he had parsed the normal view first in the same session); fresh parses of this view found 20 even in v1.108, and v1.109's sequence regression (normal -> squished in one session) covers it.",
+  "ocr": "Joachim Sgarbossa\nSentinel, 141, Married to Caitlyn\nMythical\n",
+  "tier": "Mythical"
  }
 }

@@ -45,12 +45,40 @@ size, and phones render the game's icons at different sizes even when
 their screenshots have identical dimensions — the scale cannot be
 derived from the screenshot width. `parseImage` therefore estimates
 the icon scale from the screenshot itself (`estimateIconScale`: a few
-templates are matched against a quarter-size copy of the search area
-at scales 0.72–1.30, no mask — masked matching is drastically slower
-in OpenCV.js), rebuilds the templates at `136 × scale`, and only then
+templates are matched against a downscaled copy of the search area at
+scales 0.72–1.30, no mask — masked matching is drastically slower in
+OpenCV.js), rebuilds the templates at `136 × scale`, and only then
 runs the main pass. All fixtures render their icons at ~0.90×
 the old fixed template size; before this, at the fixed size, only 1
 trait per screenshot cleared the 0.88 threshold.
+
+The estimate is two-stage since v1.109: a quarter-size probe over the
+full grid, then a half-size re-probe of the winner ± one grid step.
+The quarter probe alone is biased on soft/downscaled screenshots —
+on joachim-normal it picked 0.78 while the true scale is ~0.84, and
+only 10 of 23 traits cleared threshold; the half-size probe separates
+the neighbouring scales decisively (top-3 means 0.996 vs 0.914). The
+phone parses a larger, sharper original of the same screenshot, which
+is why the phone found ~22 there while the v1.108 harness found 10.
+
+Two more v1.109 rules the suite pins:
+
+- The estimate is relative to the templates' CURRENT rendered width,
+  so `parseImage` first resets the templates to the 136px reference
+  whenever a previous parse left them rebuilt at another size, and it
+  awaits `findText`'s own promise for the role/threshold of THIS
+  screenshot instead of the old `updates-complete` class handshake.
+  Without both, a second parse in a session (Collier → Ranger, or
+  Joachim normal → squished) ran against a stale pool at a wrong size
+  and found 0 traits. The runner's two-parse sequences cover this.
+- Templates with zero candidates get ONE bounded second pass with
+  their templates shrunk by a 0.04 scale step (same threshold, same
+  global dedup/overlap pool). The estimator grid floors at 0.72 but
+  joachim-squished renders icons at ~0.68, where Bellicose scores
+  0.94 (vs 0.84 at 0.72) — the second pass recovers it and its pair.
+  The runner also asserts the noble tier dropdown ends on the
+  fixture's tier word (etta "Legendary", the rest "Mythical") —
+  v1.108 always overwrote Mythical with Legendary.
 
 `probe.mjs <fixture>` runs one fixture and prints the parser's
 per-template console lines (candidate counts, rejections) plus the
@@ -77,7 +105,9 @@ Joachim pair (~24 icons, staggered columns even in the normal view)
 pins the current detection-recall limits of that dense layout; the
 per-fixture notes in `expected.json` list exactly which icons are
 missed. `catalog-baseline-v1107.{json,md}` preserves the v1.107
-parser's output on every fixture for before/after diffs.
+parser's output on every fixture for before/after diffs, and
+`catalog-baseline-v1108.json` the v1.108 expectations (see the
+v1.109 section of the .md for what changed and why).
 
 Two gotchas the suite depends on:
 

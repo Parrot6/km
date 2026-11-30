@@ -43,9 +43,10 @@ for (const name of Object.keys(LIBS)) libFiles[name] = await ensureLib(name);
 const TESSERACT_STUB = `window.Tesseract = { createWorker: async () => ({ setParameters: async () => {}, recognize: async () => ({ data: { text: window.__fixtureOcr || '' } }), terminate: async () => {} }) };`;
 const browser = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell' });
 const page = await browser.newPage({ viewport: { width: 412, height: 900 } });
+const filter = process.argv[3] ? new RegExp(process.argv[3], 'i') : /no match above threshold|distinct candidate|Inherited:|Innate:/;
 page.on('console', m => {
     const t = m.text();
-    if (/astute|bright|observant|discerning/i.test(t)) console.log('PAGE:', t.slice(0, 200));
+    if (filter.test(t)) console.log('PAGE:', t.slice(0, 200));
 });
 await page.route('**/*', (route) => {
     const url = route.request().url();
