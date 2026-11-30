@@ -375,6 +375,18 @@ input {
     margin-bottom: 4px;
     text-align: left;
 }
+#nobleCompareBlock {
+    border-radius: 10px;
+    padding: 2px 4px;
+    margin: 0 -4px;
+    transition: background-color .3s, box-shadow .3s;
+}
+
+#nobleCompareBlock.nobleCompareHighlight {
+    background: rgba(154, 205, 50, .18);
+    box-shadow: 0 0 0 2px yellowgreen;
+}
+
 .nobleChipRow {
     display: flex;
     flex-wrap: wrap;

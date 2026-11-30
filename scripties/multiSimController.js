@@ -142,8 +142,10 @@ function initializeMultiSimScreen() {
     document.getElementById('multiSimResults').style.display = 'none';
     document.getElementById('multiSimMain').style.display = 'block';
     document.getElementById('multiSimPairPreview').style.display = 'none';
-    // No active ranking on the nobles page → nothing to simulate yet.
-    if (nobleView.rankCategory == null) {
+    // Pairs come only from a breeding-pairs ranking on the nobles page:
+    // Compare All Breeding Combinations, or a suitor's ranked candidates.
+    // A plain singles ranking (e.g. Rank by Combat) has no pairs → prompt.
+    if (nobleView.rankCategory == null || (!nobleView.compareAll && !SelectedSuitor)) {
         multiSimPairs = [];
         document.getElementById('multiSimSource').innerText = '';
         document.getElementById('multiSimControls').style.display = 'none';
@@ -289,6 +291,22 @@ function multiSimShowResults() {
     if (multiSimEngine == 'montecarlo' && multiSimPairs.some(function (p) { return p.selected && !p.mcDist; })) {
         multiSimRunMonteCarlo();
     }
+}
+
+// Modify Pairs: go to the Nobles sheet with the Rank panel open and the
+// Compare All Breeding Combinations section highlighted - that section
+// is what decides which pairs the Multi-Simulator gets.
+function multiSimModifyPairs() {
+    location.hash = '#nobles';
+    setTimeout(function () {
+        var pop = document.getElementById('nobleRankPop');
+        if (pop && pop.style.display != 'block') toggleNobleRankPop();
+        var block = document.getElementById('nobleCompareBlock');
+        if (block) {
+            block.classList.add('nobleCompareHighlight');
+            setTimeout(function () { block.classList.remove('nobleCompareHighlight'); }, 2600);
+        }
+    }, 60);
 }
 
 function multiSimBackToPairs() {
