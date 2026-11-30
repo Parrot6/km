@@ -843,6 +843,7 @@
                 <a href="#nobles"><button type="button">Modify Pairs</button></a>
             </div>
             <div id="multiSimControls">
+            <div id="multiSimPairList"></div>
             <div class="multiSimBulkRow">
                 <button type="button" onclick="multiSimSelectAll(true)">Select All</button>
                 <button type="button" onclick="multiSimSelectAll(false)">Deselect All</button>
@@ -856,7 +857,6 @@
                 <input type="number" id="multiSimMaxMatching" min="0" placeholder="Any">
                 <button type="button" onclick="multiSimApplyBulkFilters()">Apply</button>
             </div>
-            <div id="multiSimPairList"></div>
             <div id="multiSimRunBar">
                 <span id="multiSimSelectedCount">Selected: 0 / 0</span>
                 <button type="button" id="multiSimRunBtn" onclick="multiSimShowResults()">Run Multi-Simulation (0)</button>
@@ -2236,7 +2236,7 @@
 
 <script src="scripties/data.js?v=49"></script>
 <script src="scripties/buildingData.js"></script>
-<script src="scripties/mainController.js?v=92"></script>
+<script src="scripties/mainController.js?v=93"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
 <script src="scripties/tradingPostController.js"></script>
