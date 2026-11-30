@@ -402,7 +402,7 @@ function renderMultiSimResults() {
         + '</div>';
     if (multiSimEngine == 'montecarlo') {
         html += '<div class="multiSimControlRow">'
-            + '<span class="multiSimControlLabel">Trials per pair</span>'
+            + '<span class="multiSimControlLabel">Babies per breeding pair</span>'
             + '<select id="multiSimTrialsSelect" onchange="multiSimSetTrials(parseInt(this.value))">'
             + [1000, 10000, 100000, 1000000, 10000000].map(function (t) {
                 return '<option value="' + t + '"' + (multiSimMcTrials == t ? ' selected' : '') + '>' + t.toLocaleString() + '</option>';
