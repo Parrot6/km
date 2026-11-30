@@ -141,9 +141,26 @@ function toggleNurseryFilterPop() {
 function updateNurseryBarStates() {
     var filterBtn = document.getElementById('nurseryFilterBtn');
     if (filterBtn) filterBtn.classList.toggle('nobleBtnActive', selectedFilterBabyBy != -2);
+    updateNurseryResetState();
+}
+
+// The nursery Reset button restores the whole sheet to its
+// freshly-loaded state (see resetNursery), so it greys out while the
+// sheet is already in that state — nothing to reset.
+function nurseryIsDefault() {
+    return Object.keys(Babies).length === 0
+        && Object.keys(BabyCount).length === 0
+        && Object.keys(NoVisibleBabyList).length === 0
+        && SelectedXX == null && SelectedXY == null
+        && selectedFilterBabyBy == -2
+        && babyNumberInput.value === "";
+}
+function updateNurseryResetState() {
+    setResetBtnState('deleteBabyButton', nurseryIsDefault());
 }
 
 var babyNumberInput = document.getElementById('makeBabyInput');
+babyNumberInput.addEventListener('input', updateNurseryResetState);
 function makeBaby() {
     if (SelectedXX != null && SelectedXY != null) {
     } else {
@@ -690,10 +707,20 @@ function pickBreeder(name) {
     // A new pairing invalidates the old babies and stats — clear them.
     deleteBabies();
 }
-function confirmDeleteBabies() {
-    if (confirm('Delete all babies? This clears every simulated baby and the current counts.')) {
-        deleteBabies();
+function confirmResetNursery() {
+    if (confirm('Reset the nursery? This clears the selected breeders, the filter, the baby count, every simulated baby and the current counts.')) {
+        resetNursery();
     }
+}
+function resetNursery() {
+    SelectedXX = null;
+    SelectedXY = null;
+    saveState();
+    babyNumberInput.value = "";
+    selectedFilterBabyBy = -2;
+    DoNotDisplayAnyBabies = true;
+    hideBabySummaryPop();
+    deleteBabies();
 }
 function deleteBabies() {
     Babies = {};
