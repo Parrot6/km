@@ -270,3 +270,14 @@
     color: white;
     padding: 8px 4px;
 }
+
+/* Back-to-Pairs button: chevron + label vertically centred together */
+.multiSimBackBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.multiSimBackBtn svg {
+    display: block;
+}

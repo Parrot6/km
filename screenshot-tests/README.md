@@ -1,0 +1,77 @@
+# Screenshot detection tests
+
+Offline test suite for **Create Noble from Screenshot**
+(`scripties/uploadScreenshot.js`). It is **not part of the app build** —
+nothing in the app references this folder, and the kmtest deploy /
+live promote workflows exclude it. A comment at the top of
+`uploadScreenshot.js` points here.
+
+## Run it
+
+```sh
+npm i playwright-core        # once, in this folder
+node screenshot-tests/run.mjs            # all fixtures
+node screenshot-tests/run.mjs siri       # just fixtures matching "siri"
+```
+
+Needs a Chromium: set `CHROME_PATH`, or have a Playwright Chromium
+under `~/.cache/ms-playwright`. The jQuery/underscore/backbone CDN
+files are downloaded once into `.cache/` (git-ignored). Each fixture
+takes ~15–30 s of CPU (OpenCV template matching).
+
+The runner serves the repo root locally, stubs Tesseract with the
+fixture's recorded OCR text (that text is what drives the role /
+category / threshold decisions in `findText`, exactly as real OCR
+would), loads the fixture through the real upload flow, and compares
+the detected `Inhereted` / `Innate` lists against `expected.json`
+(as sets — order follows match scores and can shuffle).
+
+## Adding a fixture
+
+1. Drop the screenshot into `fixtures/`.
+2. Add an entry to `expected.json`: the OCR text the app would read
+   from the header (name line, then the class line — the class word
+   decides which trait pool gets searched), and the expected traits.
+   Trait names are recorded the way the app reports them:
+   `<Trait><Rarity>`, e.g. `StaunchLegendary`.
+3. Run the suite and eyeball the result before blessing the expected
+   lists — the annotated canvas (`#canvasOutputResult`) in a manual
+   run shows exactly which icon each detection landed on.
+
+## How detection works (and what these tests protect)
+
+Template matching only finds icons at very near the template's pixel
+size, and phones render the game's icons at different sizes even when
+their screenshots have identical dimensions — the scale cannot be
+derived from the screenshot width. `parseImage` therefore estimates
+the icon scale from the screenshot itself (`estimateIconScale`: a few
+templates are matched against a quarter-size copy of the search area
+at scales 0.72–1.30, no mask — masked matching is drastically slower
+in OpenCV.js), rebuilds the templates at `136 × scale`, and only then
+runs the main pass. All three fixtures render their icons at ~0.90×
+the old fixed template size; before this, at the fixed size, only 1
+trait per screenshot cleared the 0.88 threshold.
+
+Two gotchas the suite depends on:
+
+- **The screenshot sheet must be visible when parsing.**
+  `cv.imread` reads the template `<img>`s at their laid-out size
+  (136 px); with the sheet hidden they read at natural size (~294 px)
+  and every match fails. The runner shows the sheet first.
+- **Category gating is by OCR'd class.** A Captain/Knight screenshot
+  searches only the Combat pool (+ Inbred/Bastard). Etta's doves icon
+  is an Interaction trait and is intentionally absent from her
+  expected lists.
+
+## Asset note: Formidable
+
+`assets/Icons/icon_lg_traits_formidable_mRes.png` was replaced in
+Nov 2026. The old file (1024×1024, still in git history) showed a
+closed-helm knight bust that the game no longer renders — the current
+in-game Formidable is a gold/blue knight bust with the face visible,
+and the old template never scored above ~0.83 against it. The
+replacement was extracted from the Etta fixture (a 122 px square
+around the icon's art, upscaled to 294 px): a screenshot-derived
+template at the span the matcher expects. It detects Formidable in
+both the PNG and the JPEG fixtures. Bellicose (grey helm + sword +
+red flames) was verified correct as-is.

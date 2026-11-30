@@ -1,3 +1,9 @@
+// Create Noble from Screenshot: finds trait icons in a game screenshot by
+// template matching (OpenCV). Icon scale is estimated per screenshot - see
+// estimateIconScale() below. A small offline test suite for this lives in
+// screenshot-tests/ (fixtures + expected traits + runner); it is not part
+// of the app build and nothing in the app references it. Run it after
+// changing anything in this file.
 function initializeUploadScreenshot() {
     if (!uploadScreenshotInitialized) {
         let imgElement = document.getElementById('imageSrc');
@@ -79,9 +85,14 @@ function getCropped(img, x, y, x2, y2) {
     return img[(x, y), (x2, y2)]
 }
 
+// Pixel size the trait templates are rendered at. 136 matches screenshots
+// whose icons render at the "reference" size; parseImage re-renders the
+// templates at 136 * the estimated icon scale for other screenshots.
+var TemplateIconWidth = 136;
+
 function createAllIconPictures() {
     var holder = document.getElementById('hiddenIconHolder');
-    var iconWidth = 136; // 96 * IconRatio;
+    var iconWidth = TemplateIconWidth;
 
     $(".TraitTemplate").remove();
 
@@ -209,6 +220,84 @@ function editScreenshotNoble() {
     editNoble(new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, null, document.getElementById('screenshotRoleTypeSelector').value, null, null, null, null, null, document.getElementById('#screenshotNobleGenderSelector'.value)));
 }
 
+// Builds the cropped template mat and its grayscale copy for a template
+// <img>, exactly as the main matching loop does. Caller deletes both mats.
+function buildScreenshotTemplate(el) {
+    let templateImage = cv.imread(el.id);
+    let cropAmount = .22;
+    let roi = new cv.Rect(templateImage.cols * (cropAmount + .06), templateImage.rows * (cropAmount + .05), templateImage.cols - templateImage.cols * (cropAmount * 2), templateImage.rows - templateImage.rows * ((cropAmount + .04) * 2));
+    let cropped = templateImage.roi(roi);
+    templateImage.delete();
+    let gray = new cv.Mat();
+    cv.cvtColor(cropped, gray, cv.COLOR_BGR2GRAY, 0);
+    return { color: cropped, gray: gray };
+}
+
+// Template matching only finds icons at (very near) the template's pixel
+// size, and phones render the game's icons at different sizes even when
+// their screenshots have identical dimensions - the scale cannot be
+// derived from the screenshot width. So estimate it from the screenshot
+// itself: match a spread of the visible templates against a half-size
+// copy of the search area at several scales and keep the scale whose
+// best anchor scores are highest. Returns 1 when nothing matches well
+// enough to trust (the historical behaviour).
+function estimateIconScale(sourceImage, templateElements) {
+    const scales = [0.72, 0.78, 0.84, 0.90, 0.96, 1.02, 1.08, 1.15, 1.22, 1.30];
+    const anchorEls = [];
+    const step = Math.max(1, Math.floor(templateElements.length / 4));
+    for (let i = 0; i < templateElements.length && anchorEls.length < 4; i += step) {
+        anchorEls.push(templateElements[i]);
+    }
+    if (!anchorEls.length) return 1;
+    // Build each anchor's grayscale template once; the scale loop resizes it.
+    const anchors = anchorEls.map(el => buildScreenshotTemplate(el));
+    // Probe on a quarter-size copy of the search area, matching WITHOUT a
+    // mask (masked matching is drastically slower in OpenCV.js) - the
+    // probe only needs each anchor's best score per scale, not a location.
+    const small = new cv.Mat();
+    cv.resize(sourceImage, small, new cv.Size(Math.round(sourceImage.cols / 4), Math.round(sourceImage.rows / 4)), 0, 0, cv.INTER_AREA);
+    const smallGray = new cv.Mat();
+    cv.cvtColor(small, smallGray, cv.COLOR_BGR2GRAY, 0);
+    small.delete();
+    let bestScale = 1;
+    let bestScore = 0;
+    for (const s of scales) {
+        let scores = [];
+        for (const t of anchors) {
+            let tw = Math.max(8, Math.round(t.gray.cols * s / 4));
+            let th = Math.max(8, Math.round(t.gray.rows * s / 4));
+            let templ = new cv.Mat();
+            cv.resize(t.gray, templ, new cv.Size(tw, th), 0, 0, cv.INTER_AREA);
+            let dst = new cv.Mat();
+            cv.matchTemplate(smallGray, templ, dst, cv.TM_CCOEFF_NORMED);
+            let mm = cv.minMaxLoc(dst);
+            scores.push(mm.maxVal);
+            templ.delete();
+            dst.delete();
+        }
+        scores.sort((a, b) => b - a);
+        let top = scores.slice(0, 3);
+        let score = top.reduce((a, b) => a + b, 0) / top.length;
+        if (score > bestScore) {
+            bestScore = score;
+            bestScale = s;
+        }
+    }
+    smallGray.delete();
+    anchors.forEach(t => { t.color.delete(); t.gray.delete(); });
+    if (bestScore < 0.55) return 1;
+    return bestScale;
+}
+
+function waitForTemplateImages() {
+    const imgs = Array.from(document.querySelectorAll('.TraitTemplate'));
+    return Promise.all(imgs.map(img => (img.complete && img.naturalWidth) ? Promise.resolve() : new Promise(res => {
+        img.onload = res;
+        img.onerror = res;
+        setTimeout(res, 4000);
+    })));
+}
+
 async function findText(image) {
     const worker = await Tesseract.createWorker('eng');
     await worker.setParameters({
@@ -293,9 +382,7 @@ function parseImage(imgElement, additional = false) {
     let original = cv.imread(imgElement);
     var width = original.cols;
 
-    IconRatio = 128;
-    if (IconRatio != (width / 1080)) {
-        IconRatio = 128; // width / 1080;
+    if (!document.querySelector('.TraitTemplate')) {
         createAllIconPictures();
     }
 
@@ -419,6 +506,20 @@ function parseImage(imgElement, additional = false) {
         // Collect all visible template elements upfront
         let elements = $('.TraitTemplate:not(.d-none)').get();
 
+        // Phones render the game's icons at different pixel sizes even at
+        // the same screenshot resolution, and template matching is
+        // single-scale: estimate this screenshot's icon scale and rebuild
+        // the templates at that size before matching (see the
+        // screenshot-tests/ suite referenced at the top of this file).
+        let iconScale = estimateIconScale(sourceImage, elements);
+        if (Math.abs(iconScale - 1) > 0.02) {
+            TemplateIconWidth = Math.round(136 * iconScale);
+            createAllIconPictures();
+            await waitForTemplateImages();
+            elements = $('.TraitTemplate:not(.d-none)').get();
+            outputLog.innerHTML += `<div>Icon scale ${iconScale.toFixed(2)} - templates rebuilt at ${TemplateIconWidth}px</div>`;
+        }
+
         const BATCH_SIZE = 10; // Process 10 templates at a time (fast progress), then yield for UI
 
         for (let i = 0; i < elements.length; i += BATCH_SIZE) {
@@ -459,7 +560,7 @@ function parseImage(imgElement, additional = false) {
                 let binary8 = new cv.Mat();
                 binary.convertTo(binary8, cv.CV_8UC1, 255);
 
-                let kernelSize = 21;
+                let kernelSize = Math.max(5, Math.round(21 * iconScale));
                 let kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(kernelSize, kernelSize));
                 let dilated = new cv.Mat();
                 cv.dilate(binary8, dilated, kernel);
@@ -597,7 +698,7 @@ function parseImage(imgElement, additional = false) {
         // Global NMS and drawing
         allCandidates.sort((a, b) => b.score - a.score);
 
-        const OVERLAP_THRESHOLD = 50;
+        const OVERLAP_THRESHOLD = Math.round(50 * iconScale);
 
         let accepted = []; // {scoreLoc: {x,y}, skillName}
         let usedSkillNames = new Set();

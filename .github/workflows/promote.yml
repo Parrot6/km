@@ -124,6 +124,6 @@ jobs:
             set net:max-retries 2;
             open -u $FTP_USERNAME,$FTP_PASSWORD $FTP_SERVER;
             mkdir -p -f $REMOTE_DIR;
-            mirror -R --delete --no-perms --exclude .github/ --exclude .git/ ./ $REMOTE_DIR;
+            mirror -R --delete --no-perms --exclude .github/ --exclude .git/ --exclude screenshot-tests/ ./ $REMOTE_DIR;
             chmod 755 $REMOTE_DIR;
             bye"

@@ -5,8 +5,9 @@
 var multiSimPairs = [];
 var multiSimSource = '';
 var multiSimEngine = 'predictive'; // 'predictive' | 'montecarlo'
-var multiSimMetric = 'expected';   // 'expected' | 'exact' | 'atleast'
+var multiSimMetric = 'exact';   // 'expected' | 'exact' | 'atleast' - default "% of # IT"
 var multiSimCount = 1;
+var multiSimCountChosen = false;   // until the user picks a count, the count follows the highest IT on offer
 var multiSimMcTrials = 10000;
 var multiSimMcRunId = 0;
 
@@ -312,6 +313,7 @@ function multiSimSetMetric(metric) {
 
 function multiSimSetCount(k) {
     multiSimCount = k;
+    multiSimCountChosen = true;
     renderMultiSimResults();
 }
 
@@ -335,7 +337,7 @@ function multiSimMetricValue(p) {
     return s * 100;
 }
 
-// Monte Carlo percentage values also carry their raw tally: x50 [0.001%]
+// Monte Carlo percentage values also carry their raw tally: 1,234 [0.001%]
 function multiSimFormatPairValue(p) {
     var v = multiSimMetricValue(p);
     if (multiSimEngine == 'montecarlo' && p.mcDist && multiSimMetric != 'expected') {
@@ -370,7 +372,8 @@ function renderMultiSimResults() {
     var wrap = document.getElementById('multiSimResultsBody');
     var selected = multiSimPairs.filter(function (p) { return p.selected; });
     var maxK = multiSimMaxCount(selected);
-    if (multiSimCount > maxK) multiSimCount = maxK;
+    if (!multiSimCountChosen) multiSimCount = maxK;
+    else if (multiSimCount > maxK) multiSimCount = maxK;
 
     var html = '';
     // Engine switch (Predictive <-> Monte Carlo)
