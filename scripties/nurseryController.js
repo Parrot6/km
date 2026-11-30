@@ -60,6 +60,7 @@ function initializeNurseryScreen() {
 
     createBabyResultHeader('recordBabyHistoryTableHead', "Quality", "Legendary", "Exceptional", "Impressive", "Normal");
     populateRecordHistoryDatatable();
+    drawBabies();
 }
 var SelectedXXOverride;
 var SelectedXYOverride;
@@ -385,7 +386,11 @@ function makeBaby() {
 function drawBabies() {
     var holder = document.getElementById('babyNobleHolder');
     if (Object.keys(Babies).length === 0) {
-        holder.innerHTML = '<h6 class="text-center my-auto" style="color: lightgreen">Select nobles to breed on the Nobles Tab!<br> (Simulate Button)</h1>'
+        if (DoNotDisplayAnyBabies) {
+            holder.innerHTML = '<h6 class="text-center my-auto" style="color: lightgreen">No babies will be simulated with "Stats Only" filter turned on.</h6>'
+        } else {
+            holder.innerHTML = '<h6 class="text-center my-auto" style="color: lightgreen">Select nobles to breed on the Nobles Tab!<br> (Simulate Button)</h1>'
+        }
     } else {
         holder.innerHTML = ""
     }
