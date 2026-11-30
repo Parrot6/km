@@ -43,6 +43,15 @@
     max-width: 560px;
     margin: 0 auto;
 }
+/* Extra-condensed tiles in the pair preview: the full noble cards
+   scaled to half size so both parents fit on screen at once. */
+#multiSimPairPreviewBody > div {
+    display: flex;
+    justify-content: center;
+}
+#multiSimPairPreviewBody .nobleRow {
+    zoom: 0.5;
+}
 .multiSimNoRankingText {
     color: white;
     font-size: 16px;
