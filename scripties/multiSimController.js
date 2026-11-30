@@ -5,9 +5,9 @@
 var multiSimPairs = [];
 var multiSimSource = '';
 var multiSimEngine = 'predictive'; // 'predictive' | 'montecarlo'
-var multiSimMetric = 'exact';   // 'expected' | 'exact' | 'atleast' - default "% of # IT"
+var multiSimMetric = 'atleast';   // 'expected' | 'exact' | 'atleast' - default "% of # IT or higher"
 var multiSimCount = 1;
-var multiSimCountChosen = false;   // until the user picks a count, the count follows the highest IT on offer
+var multiSimCountChosen = false;   // until the user picks a count, the count sits at the 2nd-highest IT on offer
 var multiSimMcTrials = 10000;
 var multiSimMcRunId = 0;
 
@@ -390,7 +390,7 @@ function renderMultiSimResults() {
     var wrap = document.getElementById('multiSimResultsBody');
     var selected = multiSimPairs.filter(function (p) { return p.selected; });
     var maxK = multiSimMaxCount(selected);
-    if (!multiSimCountChosen) multiSimCount = maxK;
+    if (!multiSimCountChosen) multiSimCount = Math.max(0, maxK - 1);
     else if (multiSimCount > maxK) multiSimCount = maxK;
 
     var html = '';
@@ -432,10 +432,16 @@ function renderMultiSimResults() {
         wrap.innerHTML = html;
         return;
     }
-    // Horizontal bar chart — selected pairs in pair order, label inside
+    // Horizontal bar chart — selected pairs in pair order, label inside.
+    // Its title states what the values mean for the current metric.
+    var chartTitle = multiSimMetric == 'expected'
+        ? 'Average Number of Traits per Baby'
+        : multiSimMetric == 'exact'
+            ? 'Number of exactly ' + multiSimCount + ' IT Babies'
+            : 'Number of ' + multiSimCount + '+ IT Babies produced';
     var maxV = 0;
     selected.forEach(function (p) { maxV = Math.max(maxV, multiSimMetricValue(p)); });
-    html += '<div class="multiSimHChart">';
+    html += '<h3 class="multiSimRankTitle multiSimChartTitle">' + chartTitle + '</h3><div class="multiSimHChart">';
     selected.forEach(function (p) {
         var v = multiSimMetricValue(p);
         var w = maxV > 0 ? Math.max(2, v / maxV * 100) : 2;
