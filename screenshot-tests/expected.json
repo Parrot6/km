@@ -1,1 +1,156 @@
-{"etta-captain.jpg":{"inherited":["FormidableMythical","InspiringMythical","FanaticalExceptional","InspiringExceptional","FanaticalLegendary","ToughMythical","CunningMythical","ToughLegendary","MartialMythical","CunningLegendary","WiseLegendary"],"innate":["WiseExceptional","StaunchLegendary","MartialExceptional"],"notes":"JPEG screenshot. The doves icon (bottom right) is an Interaction trait and is intentionally not found: the OCR reads Captain, so only the Combat pool is searched.","ocr":"Etta Parrot6\nLegendary Captain\n"},"mithra-sentinel.jpg":{"inherited":["InspiringMythical","FanaticalMythical","ToughMythical","StaunchMythical","WiseMythical","InspiringLegendary","StaunchImpressive","CunningMythical","MartialMythical","CunningLegendary"],"innate":["FanaticalLegendary","WiseLegendary","InbredImpressive","StaunchLegendary","ToughLegendary","MartialLegendary","BellicoseMythical"],"notes":"JPEG screenshot. All 17 icons found, including Inbred (the blond man, bottom right).","ocr":"Mithra Sgarbossa\nSentinel, 35, Single\nMythical\n"},"siri-sentinel.png":{"inherited":["InspiringLegendary","FanaticalMythical","ToughLegendary","CunningMythical","MartialMythical","CunningLegendary"],"innate":["InspiringExceptional","WiseLegendary","MartialLegendary","StaunchExceptional","FormidableMythical","CunningExceptional","BellicoseMythical"],"notes":"PNG screenshot. All 13 icons found, including Bellicose (grey helm + sword) and Formidable (gold knight bust).","ocr":"Siri ZORTGODSTAT\nMythical Sentinel\n"}}
+{
+ "etta-captain.jpg": {
+  "inherited": [
+   "FormidableMythical",
+   "InspiringMythical",
+   "FanaticalExceptional",
+   "InspiringExceptional",
+   "FanaticalLegendary",
+   "ToughMythical",
+   "CunningMythical",
+   "ToughLegendary",
+   "MartialMythical",
+   "CunningLegendary",
+   "WiseLegendary"
+  ],
+  "innate": [
+   "WiseExceptional",
+   "StaunchLegendary",
+   "MartialExceptional"
+  ],
+  "notes": "JPEG screenshot. The doves icon (bottom right) is an Interaction trait and is intentionally not found: the OCR reads Captain, so only the Combat pool is searched.",
+  "ocr": "Etta Parrot6\nLegendary Captain\n"
+ },
+ "mithra-sentinel.jpg": {
+  "inherited": [
+   "InspiringMythical",
+   "FanaticalMythical",
+   "ToughMythical",
+   "StaunchMythical",
+   "WiseMythical",
+   "InspiringLegendary",
+   "StaunchImpressive",
+   "CunningMythical",
+   "MartialMythical",
+   "CunningLegendary"
+  ],
+  "innate": [
+   "FanaticalLegendary",
+   "WiseLegendary",
+   "InbredImpressive",
+   "StaunchLegendary",
+   "ToughLegendary",
+   "MartialLegendary",
+   "BellicoseMythical"
+  ],
+  "notes": "JPEG screenshot. All 17 icons found, including Inbred (the blond man, bottom right).",
+  "ocr": "Mithra Sgarbossa\nSentinel, 35, Single\nMythical\n"
+ },
+ "siri-sentinel.png": {
+  "inherited": [
+   "InspiringLegendary",
+   "FanaticalMythical",
+   "ToughLegendary",
+   "CunningMythical",
+   "MartialMythical",
+   "CunningLegendary"
+  ],
+  "innate": [
+   "InspiringExceptional",
+   "WiseLegendary",
+   "MartialLegendary",
+   "StaunchExceptional",
+   "FormidableMythical",
+   "CunningExceptional",
+   "BellicoseMythical"
+  ],
+  "notes": "PNG screenshot. All 13 icons found, including Bellicose (grey helm + sword) and Formidable (gold knight bust).",
+  "ocr": "Siri ZORTGODSTAT\nMythical Sentinel\n"
+ },
+ "deena-normal.jpg": {
+  "inherited": [
+   "InspiringMythical",
+   "StaunchMythical",
+   "FanaticalLegendary",
+   "StaunchLegendary",
+   "InspiringExceptional",
+   "CunningExceptional",
+   "WiseExceptional",
+   "StaunchExceptional"
+  ],
+  "innate": [
+   "CunningLegendary",
+   "WiseLegendary",
+   "ToughLegendary",
+   "StaunchExceptional",
+   "MartialExceptional",
+   "ToughExceptional",
+   "InbredImpressive"
+  ],
+  "notes": "Deena (Matthew, 2026-11-30). Labels follow the shipped icon files: fists=Staunch, hooded reader=Fanatical, sword hand=Martial (pending Matthew's confirmation of the game mapping). Same trait+rarity on BOTH sides (StaunchExceptional) is legitimate and must survive dedup.",
+  "ocr": "Deena Parrot6\nMythical Sentinel\n"
+ },
+ "deena-squished.jpg": {
+  "inherited": [
+   "InspiringMythical",
+   "StaunchMythical",
+   "FanaticalLegendary",
+   "StaunchLegendary",
+   "InspiringExceptional",
+   "CunningExceptional",
+   "WiseExceptional",
+   "StaunchImpressive"
+  ],
+  "innate": [
+   "CunningLegendary",
+   "WiseLegendary",
+   "ToughLegendary",
+   "StaunchExceptional",
+   "MartialExceptional",
+   "ToughExceptional",
+   "InbredImpressive"
+  ],
+  "notes": "Deena (Matthew, 2026-11-30). Labels follow the shipped icon files: fists=Staunch, hooded reader=Fanatical, sword hand=Martial (pending Matthew's confirmation of the game mapping). Same trait+rarity on BOTH sides (StaunchExceptional) is legitimate and must survive dedup. Squished variant: trait detail popup open, icons reflow into staggered double columns in the top ~55% of the screen at near-normal size. KNOWN LIMITATION: the inner-column teal fists' rarity reads as Impressive on this variant \u2014 its frame arc is partly covered by the neighbouring icon in the squished layout, so the Exceptional arc isn't fully in the pixels. The trait itself and the innate StaunchExceptional are correct.",
+  "ocr": "Deena Parrot6\nMythical Sentinel\n"
+ },
+ "sheridan-ranger.jpg": {
+  "inherited": [
+   "VigorousExceptional",
+   "BrightExceptional",
+   "ThrillseekingLegendary",
+   "Discerning (Sand)Exceptional",
+   "AstuteExceptional",
+   "Discerning (Sand)Impressive"
+  ],
+  "innate": [
+   "PerceptiveLegendary",
+   "VigorousLegendary",
+   "ObservantLegendary",
+   "IntrepidLegendary",
+   "IntrepidExceptional"
+  ],
+  "notes": "Sheridan (Matthew, 2026-11-30), Mythical Ranger (Explorer pool). 13 icons visible; the doves (Interaction) are not searched for a Ranger. KNOWN LIMITATIONS pinned by this fixture: the top-left brain (purple frame, white highlight glow) is a second Astute whose rarity misreads as Exceptional, so per-side dedup drops it (AstuteLegendary missing); the left flex's rarity also reads Exceptional. The pot icons are contested between Observant and the four Discerning variants (near-identical art) - winners here are the parser's best scores.",
+  "ocr": "Sheridan Parrot6\nRanger, 79, Married to Justice\nMythical\n"
+ },
+ "loraine-surveyor.jpg": {
+  "inherited": [
+   "Fixated (Mercury)Exceptional",
+   "Fixated (Ruby)Legendary",
+   "Fixated (Sapphire)Legendary",
+   "ExactingMythical",
+   "ExactingLegendary",
+   "Meticulous (Gem)Mythical",
+   "Meticulous (Metal)Legendary"
+  ],
+  "innate": [
+   "Meticulous (Mineral)Mythical",
+   "Excavator (Metal)Mythical",
+   "Excavator (Gem)Mythical",
+   "Meticulous (Metal)Mythical",
+   "Excavator (Mineral)Mythical",
+   "GreedyLegendary"
+  ],
+  "notes": "Loraine (Matthew, 2026-11-30), Mythical Surveyor (Mining pool, threshold 0.85). All 13 searchable icons found; the doves (Interaction) are not searched for a Collier. Sub-type assignments (Fixated/Meticulous/Excavator variants) are the parser's best-score picks among similar arts; frame rarities line up with the screenshot (5 Mythical gold frames innate, etc.).",
+  "ocr": "Loraine Parrot6\nSurveyor, 144, Married to Levi\nMythical\n"
+ }
+}

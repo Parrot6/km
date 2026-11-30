@@ -48,9 +48,20 @@ the icon scale from the screenshot itself (`estimateIconScale`: a few
 templates are matched against a quarter-size copy of the search area
 at scales 0.72–1.30, no mask — masked matching is drastically slower
 in OpenCV.js), rebuilds the templates at `136 × scale`, and only then
-runs the main pass. All three fixtures render their icons at ~0.90×
+runs the main pass. All fixtures render their icons at ~0.90×
 the old fixed template size; before this, at the fixed size, only 1
 trait per screenshot cleared the 0.88 threshold.
+
+`probe.mjs <fixture>` runs one fixture and prints the parser's
+per-template console lines (candidate counts, rejections) plus the
+accepted lists — the first debugging step when a fixture surprises.
+
+The Deena pair (normal + squished/popup-open) covers the game's
+compressed layout: the icons reflow into staggered double columns at
+near-normal size, and position-agnostic matching handles it without a
+special mode. The same pair also guards the per-side duplicate rule:
+the same trait at the same rarity can appear as both inherited and
+innate and both must survive.
 
 Two gotchas the suite depends on:
 

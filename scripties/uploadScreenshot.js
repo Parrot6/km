@@ -705,8 +705,12 @@ function parseImage(imgElement, additional = false) {
         let drawCandidates = [];
 
         for (let cand of allCandidates) {
-            // Duplicate skill name check
-            if (usedSkillNames.has(cand.skillName)) {
+            // Duplicate skill name check — per SIDE: the same trait at
+            // the same rarity can legitimately appear as both inherited
+            // and innate (Deena has the teal fists trait on both sides);
+            // a single global set silently dropped the second one.
+            var candKey = cand.skillName + (cand.isInherited ? '|inherited' : '|innate');
+            if (usedSkillNames.has(candKey)) {
                 console.log(`Rejected duplicate ${cand.skillName} - ${(cand.score * 100).toFixed(1)}%`);
                 outputLog.innerHTML += `<div>${cand.skillName}: Rejected duplicate - ${(cand.score * 100).toFixed(1)}%</div>`;
                 continue;
@@ -734,7 +738,7 @@ function parseImage(imgElement, additional = false) {
                 scoreLoc: cand.scoreLoc,
                 skillName: cand.skillName
             });
-            usedSkillNames.add(cand.skillName);
+            usedSkillNames.add(candKey);
             if (cand.isInherited) {
                 Inhereted.push(cand.skillName);
             } else {
