@@ -335,6 +335,18 @@ function multiSimMetricValue(p) {
     return s * 100;
 }
 
+// Monte Carlo percentage values also carry their raw tally: x50 [0.001%]
+function multiSimFormatPairValue(p) {
+    var v = multiSimMetricValue(p);
+    if (multiSimEngine == 'montecarlo' && p.mcDist && multiSimMetric != 'expected') {
+        var prob = multiSimMetric == 'exact'
+            ? (p.mcDist[multiSimCount] || 0)
+            : p.mcDist.slice(multiSimCount).reduce(function (s, x) { return s + x; }, 0);
+        return 'x' + Math.round(prob * multiSimMcTrials) + ' [' + multiSimFormatValue(v) + ']';
+    }
+    return multiSimFormatValue(v);
+}
+
 function multiSimFormatValue(v) {
     return multiSimMetric == 'expected' ? v.toFixed(2) : v.toFixed(3) + '%';
 }
@@ -371,7 +383,7 @@ function renderMultiSimResults() {
         html += '<div class="multiSimControlRow">'
             + '<span class="multiSimControlLabel">Trials per pair</span>'
             + '<select id="multiSimTrialsSelect" onchange="multiSimSetTrials(parseInt(this.value))">'
-            + [1000, 10000, 100000].map(function (t) {
+            + [1000, 10000, 100000, 1000000, 10000000].map(function (t) {
                 return '<option value="' + t + '"' + (multiSimMcTrials == t ? ' selected' : '') + '>' + t.toLocaleString() + '</option>';
             }).join('')
             + '</select></div>'
@@ -408,7 +420,7 @@ function renderMultiSimResults() {
         html += '<div class="multiSimHBar" data-a="' + p.a + '" data-b="' + p.b + '">'
             + '<div class="multiSimHFill" style="width:' + w + '%"></div>'
             + '<span class="multiSimHName">' + p.a + ' × ' + p.b + '</span>'
-            + '<span class="multiSimHVal">' + multiSimFormatValue(v) + '</span></div>';
+            + '<span class="multiSimHVal">' + multiSimFormatPairValue(p) + '</span></div>';
     });
     html += '</div>';
     // Ranking — sorted desc by the current metric
@@ -418,7 +430,7 @@ function renderMultiSimResults() {
         html += '<div class="multiSimRankRow" data-a="' + p.a + '" data-b="' + p.b + '">'
             + '<span class="multiSimRankNum">' + (i + 1) + '</span>'
             + '<span class="multiSimRankNames">' + p.a + ' × ' + p.b + '</span>'
-            + '<span class="multiSimRankVal">' + multiSimFormatValue(multiSimMetricValue(p)) + '</span></div>';
+            + '<span class="multiSimRankVal">' + multiSimFormatPairValue(p) + '</span></div>';
     });
     html += '</div><p class="builderSettingsHint">Tap a pair to load it into the Nursery.</p>';
     wrap.innerHTML = html;

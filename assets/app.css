@@ -195,7 +195,7 @@ input {
     .noblePairRow .nobleRow {
         zoom: 0.6;
     }
-    .noblePairRow .col-6 {
+    .noblePairRow > .col-6 {
         display: flex;
         justify-content: center;
     }
