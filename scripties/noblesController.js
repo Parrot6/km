@@ -1242,7 +1242,7 @@ function drawNobles() {
                     }
                 }
                 var row = document.createElement('div');
-                row.classList = "row gx-1"
+                row.classList = "row gx-1 noblePairRow"
                 var col1 = document.createElement('div');
                 var col2 = document.createElement('div');
                 var col3 = document.createElement('div');

@@ -188,6 +188,19 @@ input {
     overflow: hidden;
 }
 
+/* Compare All pair cards go ultra condensed on mobile widths only;
+   the compare stats panel under them stays full size, and desktop
+   widths keep the full-size cards. */
+@media (max-width: 768px) {
+    .noblePairRow .nobleRow {
+        zoom: 0.6;
+    }
+    .noblePairRow .col-6 {
+        display: flex;
+        justify-content: center;
+    }
+}
+
 .nobleRow.selected {
     border: 8px solid yellowgreen;
 }
