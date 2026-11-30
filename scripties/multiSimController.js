@@ -4,7 +4,7 @@
 // (count-only dice rolls, like the nursery's Stats Only mode).
 var multiSimPairs = [];
 var multiSimSource = '';
-var multiSimEngine = 'predictive'; // 'predictive' | 'montecarlo'
+var multiSimEngine = 'montecarlo'; // 'predictive' | 'montecarlo' - defaults to Monte Carlo Simulation
 var multiSimMetric = 'atleast';   // 'expected' | 'exact' | 'atleast' - default "% of # IT or higher"
 var multiSimCount = 1;
 var multiSimCountChosen = false;   // until the user picks a count, the count sits at the 2nd-highest IT on offer
@@ -398,7 +398,7 @@ function renderMultiSimResults() {
     html += '<div class="multiSimControlRow">'
         + '<span class="multiSimControlLabel">Predictive</span>'
         + '<label class="multiSimSwitch"><input type="checkbox" id="multiSimEngineSwitch" onchange="multiSimSetEngine(this.checked ? \'montecarlo\' : \'predictive\')"' + (multiSimEngine == 'montecarlo' ? ' checked' : '') + '><span class="multiSimSlider"></span></label>'
-        + '<span class="multiSimControlLabel">Monte Carlo</span>'
+        + '<span class="multiSimControlLabel">Monte Carlo Simulation</span>'
         + '</div>';
     if (multiSimEngine == 'montecarlo') {
         html += '<div class="multiSimControlRow">'
