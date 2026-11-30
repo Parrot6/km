@@ -35,6 +35,15 @@
     min-height: 100px;
     overflow: auto;
 }
+/* Empty state (the "No babies..." / "Select nobles..." note is the
+   holder's only child): centre the note in the holder instead of
+   leaving it at the top. Baby cards are divs, so :has(> h6) only
+   matches the empty state. */
+#babyNobleHolder:has(> h6) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
 #babySummaryHolder > h6, #babyNobleHolder > h6 {
     border-top: 4px solid rgb(0, 0, 0);
     border-radius: 32px 32px 32px 32px;

@@ -46,6 +46,10 @@
   .showMenu > li {
     margin: 0px;
     margin-bottom: 4px;
+    /* Inline-block items align on their baseline by default, which
+       drops text-only entries ~10px against icon+checkbox entries
+       sharing their row. Top-align so paired buttons line up. */
+    vertical-align: top;
   }
   .fullscreenMenuItem {
     background: -webkit-linear-gradient(rgb(131, 131, 194), rgb(255, 255, 255), rgb(255, 255, 255), rgb(131, 131, 194));
