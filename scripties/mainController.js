@@ -21,6 +21,13 @@ window.onerror = function (message, source, lineno, colno, error) {
 };
 
 //#region NETWORK
+// Trait icons are loaded by name convention (icon_lg_traits_<name>_mRes.png)
+// with no per-file versioning. When an icon's CONTENT is replaced under the
+// same name — e.g. the Formidable template art (2026-11-29) — bump this
+// suffix, or browsers keep serving the old art from cache and screenshot
+// detection silently matches against the wrong picture.
+var IconUrlSuffix = "_mRes.png?v=2";
+
 function BaseUrl(path) {
     if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
         return '../' + path;
@@ -68,7 +75,7 @@ function mainControllerEngage() {
         // server cache pins fixed URLs so hard that update checks kept
         // receiving the ancient script and the worker never updated.
         // Bump the query together with the cache name inside sw.js.
-        const swUrl = new URL('sw.js?v=104', window.location.href);
+        const swUrl = new URL('sw.js?v=105', window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {
@@ -207,7 +214,7 @@ class Trait {
         this.Name = name;
         this.Catagory = catagory;
         this.TraitAbilityList = trait;
-        this.ImageUrl = BaseUrl("assets/Icons/icon_lg_traits_") + name.toLowerCase().replaceAll('-', '').replaceAll(' ', '').replaceAll('(', '_').replaceAll(')', '').replaceAll('.', '') + "_mRes.png";
+        this.ImageUrl = BaseUrl("assets/Icons/icon_lg_traits_") + name.toLowerCase().replaceAll('-', '').replaceAll(' ', '').replaceAll('(', '_').replaceAll(')', '').replaceAll('.', '') + IconUrlSuffix;
         this.Tier = tier;
         this.SetMythicTier(MythicTier);
         switch (tier) {

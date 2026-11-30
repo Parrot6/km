@@ -108,7 +108,7 @@ function createAllIconPictures() {
         rawTraitList.forEach(row => {
             var cols = row.split(',');
             var name = cols[0];
-            let imageUrl = BaseUrl("assets/Icons/icon_lg_traits_") + name.toLowerCase().replaceAll('-', '').replaceAll(' ', '').replaceAll('(', '_').replaceAll(')', '').replaceAll('.', '') + "_mRes.png";
+            let imageUrl = BaseUrl("assets/Icons/icon_lg_traits_") + name.toLowerCase().replaceAll('-', '').replaceAll(' ', '').replaceAll('(', '_').replaceAll(')', '').replaceAll('.', '') + IconUrlSuffix;
             var img = document.createElement('img');
             img.id = TrimNameIconPictures(cols[0]) + "HiddenIcon";
             img.setAttribute('data-name', name);
