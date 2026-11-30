@@ -109,6 +109,24 @@ parser's output on every fixture for before/after diffs, and
 `catalog-baseline-v1108.json` the v1.108 expectations (see the
 v1.109 section of the .md for what changed and why).
 
+v1.112 pins the "parse never finishes on the phone" fix. The waits in
+the parse path are correct by construction — no timeout fallbacks:
+`findText` never rejects (every failure path settles the promise and
+still refreshes the pool in its `finally`), so `parseImage` awaits it
+directly; `waitForTemplateImages` resolves from each image's current
+state (`complete` covers loaded AND errored — an already-errored icon
+never fires its event again) and only listens for load/error on
+images still in flight. A template whose image failed to load is
+skipped by the matcher instead of throwing and aborting the parse,
+and the spinner is removed first in the parse's `finally`, before
+any result rendering; it is also a slim non-blocking top bar now, so
+the output log stays visible as progress during long parses. The
+`traitless-appshot.png` fixture (a non-game image whose garbage OCR
+text checks all four pools via findText's else branch) must complete
+with zero traits and a cleared spinner, and the sequences assert
+their FIRST parse too (fresh page, real file input, role equal to
+the pre-built pool) plus a same-role repeat (etta → mithra).
+
 Two gotchas the suite depends on:
 
 - **The screenshot sheet must be visible when parsing.**

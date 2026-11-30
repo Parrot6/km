@@ -144,10 +144,16 @@ for (const fixture of fixtures) {
 // second-parse bugs: the template pool and the icon-scale estimate both
 // carried state from the first parse, so a second screenshot - above
 // all of a different class - found few or no traits). B-after-A must
-// equal B's fresh expected lists and tier.
+// equal B's fresh expected lists and tier. The FIRST parse of each
+// sequence is asserted too: it goes through the real file input on a
+// fresh page (the v1.112 hang regression - etta's Captain pool is the
+// pool pre-built at sheet open, and etta -> mithra is a same-role
+// repeat parse; both must complete, spinner cleared, with the fresh
+// expected traits).
 const SEQUENCES = [
     ['loraine-surveyor.jpg', 'sheridan-ranger.jpg'],
-    ['joachim-normal.jpg', 'joachim-squished.jpg']
+    ['joachim-normal.jpg', 'joachim-squished.jpg'],
+    ['etta-captain.jpg', 'mithra-sentinel.jpg']
 ];
 if (!only) {
     for (const [fa, fb] of SEQUENCES) {
@@ -189,15 +195,25 @@ if (!only) {
             }));
             return { okParse, ...res };
         };
-        await parseViaFileInput(fa);
+        const ra = await parseViaFileInput(fa);
         const rb = await parseViaFileInput(fb);
         await browser.close();
+        const ea = expected[fa];
         const eb = expected[fb];
         const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
-        const okSeq = rb.okParse && sameSet(rb.inherited, eb.inherited) && sameSet(rb.innate, eb.innate) && (!eb.tier || rb.tier === eb.tier);
+        const okA = ra.okParse && sameSet(ra.inherited, ea.inherited) && sameSet(ra.innate, ea.innate) && (!ea.tier || ra.tier === ea.tier);
+        const okSeq = okA && rb.okParse && sameSet(rb.inherited, eb.inherited) && sameSet(rb.innate, eb.innate) && (!eb.tier || rb.tier === eb.tier);
         console.log((okSeq ? 'PASS' : 'FAIL') + '  sequence ' + fa + ' -> ' + fb);
         if (!okSeq) {
             failures++;
+            if (!okA) {
+                const missingA = ea.inherited.filter(x => !ra.inherited.includes(x)).concat(ea.innate.filter(x => !ra.innate.includes(x)));
+                const extraA = ra.inherited.filter(x => !ea.inherited.includes(x)).concat(ra.innate.filter(x => !ea.innate.includes(x)));
+                if (missingA.length) console.log('  A (fresh, file input) missing: ' + missingA.join(', '));
+                if (extraA.length) console.log('  A (fresh, file input) extra:   ' + extraA.join(', '));
+                if (ea.tier && ra.tier !== ea.tier) console.log('  A tier: got "' + ra.tier + '", expected "' + ea.tier + '"');
+                if (!ra.okParse) console.log('  (first parse never finished)');
+            }
             const missing = eb.inherited.filter(x => !rb.inherited.includes(x)).concat(eb.innate.filter(x => !rb.innate.includes(x)));
             const extra = rb.inherited.filter(x => !eb.inherited.includes(x)).concat(rb.innate.filter(x => !eb.innate.includes(x)));
             if (missing.length) console.log('  B-after-A missing: ' + missing.join(', '));

@@ -224,5 +224,11 @@
     "notes": "Joachim squished variant (Matthew, 2026-11-30): Staunch popup open; the game itself names the top-left fists 'Mythical Staunch 3' (Inherited) and the parser agrees (StaunchMythical). Inherited 8/8 correct. v1.109: all 15 searchable innate traits are now found. BellicoseMythical (gold frame) and BellicoseLegendary (purple frame) were below threshold at the estimator's 0.72 grid floor (best scores 84.0% / shared template) - the icons render at ~0.68 - and are recovered by the bounded second pass at scale -0.04 (Bellicose best 0.94 at the true width). v1.110: with the realigned Formidable asset, Formidable is found in the MAIN pass (91%) and its rarity now reads CORRECTLY as Legendary (its frame is PURPLE, verified in crops) - the expectation was updated from the v1.109 pinned second-pass misread (Mythical) to the verified truth. PHONE NOTE: Matthew's v1.108 phone test of this view missed ~6 traits including the two right-middle Staunch icons - that was the second-parse state bug (he had parsed the normal view first in the same session); fresh parses of this view found 20 even in v1.108, and v1.109's sequence regression (normal -> squished in one session) covers it.",
     "ocr": "Joachim Sgarbossa\nSentinel, 141, Married to Caitlyn\nMythical\n",
     "tier": "Mythical"
+  },
+  "traitless-appshot.png": {
+    "inherited": [],
+    "innate": [],
+    "ocr": "noble screensnot pegin\nto begin process",
+    "note": "Trait-less non-game image (synthetic app-like UI blocks, no trait icons). Mirrors Matthew's 2026-11-30 attempt, where a screenshot of the app itself was picked: OCR reads garbage, no class keyword matches, findText's else branch checks all four pools, and the parse must still complete gracefully with zero traits and the spinner cleared - never hang."
   }
 }

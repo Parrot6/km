@@ -15,7 +15,7 @@ function initializeUploadScreenshot() {
         }, false);
         imgElement.onload = function () {
             clearView(false);
-            parseImage(imgElement);
+            parseImageSafely(imgElement);
         };
 
         let imgElement2 = document.getElementById('imageSrc2');
@@ -24,7 +24,7 @@ function initializeUploadScreenshot() {
             imgElement2.src = URL.createObjectURL(e.target.files[0]);
         }, false);
         imgElement2.onload = function () {
-            parseImage(imgElement2, true);
+            parseImageSafely(imgElement2, true);
         };
 
 
@@ -249,8 +249,15 @@ function estimateIconScale(sourceImage, templateElements) {
         anchorEls.push(templateElements[i]);
     }
     if (!anchorEls.length) return 1;
-    // Build each anchor's grayscale template once; the scale loop resizes it.
-    const anchors = anchorEls.map(el => buildScreenshotTemplate(el));
+    // Build each anchor's grayscale template once; the scale loop resizes
+    // it. An anchor whose image failed to load is skipped, not fatal -
+    // with no usable anchors the estimate falls back to 1 as before.
+    const anchors = [];
+    for (const el of anchorEls) {
+        if (!el.naturalWidth) continue;
+        try { anchors.push(buildScreenshotTemplate(el)); } catch (ex) { /* unreadable template - not an anchor */ }
+    }
+    if (!anchors.length) return 1;
     // Probe the anchors against a downscaled copy of the search area,
     // matching WITHOUT a mask (masked matching is drastically slower in
     // OpenCV.js) - the probe only needs each anchor's best score per
@@ -304,16 +311,34 @@ function estimateIconScale(sourceImage, templateElements) {
 }
 
 function waitForTemplateImages() {
+    // Resolve from each image's CURRENT state, not only from future
+    // events. An image that already finished - loaded OR errored - has
+    // complete === true and will never fire load/error again, so waiting
+    // for its event can only resolve by timeout: the three Special
+    // dungeon-cooldown icons 404 permanently, and every template rebuild
+    // used to burn a 4-second timer on them. An image still in flight
+    // always settles with load or error while it stays in the document,
+    // so the promise below is guaranteed to settle without any timer.
+    // (An errored icon is simply an unusable template - the matcher
+    // skips elements with no naturalWidth.)
     const imgs = Array.from(document.querySelectorAll('.TraitTemplate'));
-    return Promise.all(imgs.map(img => (img.complete && img.naturalWidth) ? Promise.resolve() : new Promise(res => {
-        img.onload = res;
-        img.onerror = res;
-        setTimeout(res, 4000);
+    return Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(res => {
+        img.addEventListener('load', res, { once: true });
+        img.addEventListener('error', res, { once: true });
     })));
 }
 
 async function findText(image) {
-    const worker = await Tesseract.createWorker('eng');
+    // Never rejects: parseImage awaits this promise to learn the role /
+    // threshold for THIS screenshot, so every path through here must
+    // settle it - and must still refresh the template pool - or the
+    // parse would wait on a promise that never completes. OCR is work
+    // in a worker thread; it settles when the work settles, and any
+    // failure (worker failed to start, recognize threw) lands in the
+    // catch and still runs the finally.
+    let worker = null;
+    try {
+    worker = await Tesseract.createWorker('eng');
     await worker.setParameters({
         tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ,'
     });
@@ -381,18 +406,40 @@ async function findText(image) {
     if (text.indexOf("Normal") > 0) {
         document.getElementById('screenshotNobleTierSelector').value = "Normal";
     }
-    await worker.terminate();
+    } catch (ex) {
+        console.log('Screenshot OCR failed - parsing with the current trait pool.', ex);
+    } finally {
+        if (worker) {
+            try { await worker.terminate(); } catch (ex) { /* already gone */ }
+        }
+        updateAllIconPictures();
 
-    updateAllIconPictures();
+        // Signal completion by adding a flag class to the container
+        $('#hiddenIconHolder').addClass('updates-complete');
+    }
+}
 
-    // Signal completion by adding a flag class to the container
-    $('#hiddenIconHolder').addClass('updates-complete');
+// parseImage's synchronous prologue (cv.imread of the picked file, the
+// OCR crop, the frame reads) runs before its async phase's try/finally
+// exists - a throw there (undecodable image, OpenCV not ready) used to
+// strand the spinner on screen forever. This wrapper is the guarantee:
+// whatever the prologue does, a failure is surfaced in the output log
+// and every spinner is removed.
+function parseImageSafely(imgElement, additional = false) {
+    try {
+        parseImage(imgElement, additional);
+    } catch (ex) {
+        console.log(ex);
+        const log = document.getElementById('uploadScreenshotOutputLog');
+        if (log) log.innerHTML = `<div>Detection failed before it could start: ${ex && ex.message ? ex.message : ex}</div>`;
+        document.querySelectorAll('.loading-spinner').forEach(s => s.remove());
+    }
 }
 
 function parseImage(imgElement, additional = false) {
     const loadingSpinner = document.createElement('div');
     loadingSpinner.className = 'loading-spinner';
-    loadingSpinner.innerHTML = '<div class="spinner"></div>';
+    loadingSpinner.innerHTML = '<div class="spinner"></div><div class="loading-spinner-label">Scanning screenshot&hellip;</div>';
     document.body.appendChild(loadingSpinner);
 
     let original = cv.imread(imgElement);
@@ -450,18 +497,26 @@ function parseImage(imgElement, additional = false) {
                 top: 0;
                 left: 0;
                 width: 100%;
-                height: 100%;
-                background: rgba(0, 0, 0, 0.5);
+                padding: 6px 10px;
+                box-sizing: border-box;
+                background: rgba(0, 0, 0, 0.78);
                 display: flex;
                 justify-content: center;
                 align-items: center;
+                gap: 10px;
                 z-index: 9999;
+                pointer-events: none;
+            }
+            .loading-spinner-label {
+                color: #f3f3f3;
+                font-size: 14px;
             }
             .spinner {
-                width: 50px;
-                height: 50px;
-                border: 5px solid #f3f3f3;
-                border-top: 5px solid #3498db;
+                width: 22px;
+                height: 22px;
+                flex: none;
+                border: 3px solid #f3f3f3;
+                border-top: 3px solid #3498db;
                 border-radius: 50%;
                 animation: spin 1s linear infinite;
             }
@@ -473,12 +528,10 @@ function parseImage(imgElement, additional = false) {
         document.head.appendChild(style);
     }
 
-    // Remove spinner when processing is complete
+    // Remove the spinner when processing is complete - ALL of them, so
+    // overlapping parses can never strand one on screen.
     const removeSpinner = () => {
-        const spinner = document.querySelector('.loading-spinner');
-        if (spinner) {
-            spinner.remove();
-        }
+        document.querySelectorAll('.loading-spinner').forEach(s => s.remove());
     };
 
     const outputLog = document.getElementById("uploadScreenshotOutputLog");
@@ -490,11 +543,11 @@ function parseImage(imgElement, additional = false) {
     // for an 'updates-complete' class on #hiddenIconHolder - could miss
     // the signal entirely (class already present from an earlier parse,
     // or the observer's 5s fallback firing before OCR finished) and the
-    // parse then ran against a stale pool. Awaiting the promise is
-    // deterministic; the timeout only guards a hung OCR worker.
-    const poolReady = findTextPromise
-        ? Promise.race([findTextPromise.catch(() => { }), new Promise(resolve => setTimeout(resolve, 20000))])
-        : Promise.resolve();
+    // parse then ran against a stale pool. Awaiting the promise is the
+    // whole handshake: findText never rejects and settles on every
+    // path, so this wait completes exactly when the OCR work does -
+    // no observer, no timeout.
+    const poolReady = findTextPromise ? findTextPromise : Promise.resolve();
     poolReady.then(async () => {
     try {
         let allCandidates = [];
@@ -551,6 +604,15 @@ function parseImage(imgElement, additional = false) {
                     continue;
                 }
                 idlist[elem.id] = true;
+
+                if (!elem.naturalWidth) {
+                    // Icon failed to load (missing asset, network error):
+                    // it can never match, and cv.imread on it would throw
+                    // and abort the whole parse. Skip just this template.
+                    console.log(`${ThisElemName} template image unavailable - skipped`);
+                    outputLog.innerHTML += `<div>${ThisElemName}: Template image unavailable - skipped</div>`;
+                    continue;
+                }
 
                 let maskImageOriginal = cv.imread(elem.id);
                 if (passFactor !== 1) {
@@ -868,20 +930,26 @@ function parseImage(imgElement, additional = false) {
 
     } catch (ex) {
         console.log(ex);
+        outputLog.innerHTML += `<div>Detection failed: ${ex && ex.message ? ex.message : ex}</div>`;
     } finally {
-        let rect = new cv.Rect(original.cols * .32, original.rows * .18, original.cols * .4, original.rows * .2);
-        let nameshot = original.roi(rectTop);
-        if (additional) {
-            cv.imshow('additionalCanvasOutputResult', sourceImage);
-            $("#additionalImageResult").show();
-        } else {
-            cv.imshow('canvasNameSectionResult', nameshot);
-            cv.imshow('canvasOutputResult', sourceImage);
-            $("#additionalImageInputRow").show();
-        }
+        // The spinner comes down FIRST, unconditionally - rendering the
+        // results below is best-effort and must never be able to strand
+        // it on screen.
         removeSpinner();
-
-        if (nameshot) nameshot.delete();
+        try {
+            let nameshot = original.roi(rectTop);
+            if (additional) {
+                cv.imshow('additionalCanvasOutputResult', sourceImage);
+                $("#additionalImageResult").show();
+            } else {
+                cv.imshow('canvasNameSectionResult', nameshot);
+                cv.imshow('canvasOutputResult', sourceImage);
+                $("#additionalImageInputRow").show();
+            }
+            if (nameshot) nameshot.delete();
+        } catch (ex) {
+            console.log(ex);
+        }
     }
 });
 }
