@@ -44,9 +44,13 @@
     margin: 0 auto;
 }
 /* Ultra-condensed couple in the pair preview: the side-by-side tiles
-   plus their compare stat panel, scaled down so it all fits at once. */
-.multiSimPreviewZoom {
-    zoom: 0.6;
+   plus their compare stat panel, scaled down so it all fits at once.
+   Mobile widths only — desktop shows the couple at regular size,
+   same rule as every ultra condensed card. */
+@media (max-width: 768px) {
+    .multiSimPreviewZoom {
+        zoom: 0.6;
+    }
 }
 .multiSimNoRankingText {
     color: white;
