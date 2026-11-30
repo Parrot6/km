@@ -90,12 +90,35 @@
     function nobleProjection(noble) {
         function traits(list) {
             var out = [];
-            (list || []).forEach(function (t) {
+            if (!list) return out;
+            // A noble's trait collections exist in two shapes in the
+            // wild: arrays of trait objects (builder-made nobles) and
+            // objects keyed by trait ID (imported / older saves —
+            // reloadTraits preserves whichever shape was stored). The
+            // old code called .forEach on the value and threw for the
+            // map shape, which failed EVERY sync flush for any account
+            // holding such a noble (offline + endless retry on the
+            // Tools page). For map entries the key IS the trait ID;
+            // the value may be a bare {} with no ID of its own.
+            var entries = [];
+            if (Array.isArray(list)) {
+                list.forEach(function (t) { entries.push({ t: t, key: null }); });
+            } else if (typeof list === 'object') {
+                Object.keys(list).forEach(function (k) { entries.push({ t: list[k], key: k }); });
+            }
+            entries.forEach(function (e) {
+                var t = e.t;
                 if (!t) return;
                 out.push({
-                    id: t.ID || (t.Name && t.Tier ? t.Name + t.Tier : null),
+                    id: t.ID || e.key || (t.Name && t.Tier ? t.Name + t.Tier : null),
                     mythic: t.MythicTier || null
                 });
+            });
+            // Canonical order so the array and map shapes of the same
+            // noble produce the same content tag.
+            out.sort(function (a, b) {
+                var x = String(a.id), y = String(b.id);
+                return x < y ? -1 : x > y ? 1 : 0;
             });
             return out;
         }

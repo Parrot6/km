@@ -1309,6 +1309,11 @@ function drawNobles() {
     if (Object.keys(Nobles).length == 0) {
         nobleHolder.innerHTML = '<div class="row my-5" style="height: 50%;"><h1 class="text-center my-5">No Nobles Saved Yet!</h1></div>';
     }
+    // Every list render ends with the compact class in sync with the
+    // setting. Startup draws via initializeNoblesScreen (no
+    // refreshNobles), so without this the Compact view silently
+    // stayed off after an app restart until the switch was toggled.
+    applyNoblesCompact();
 }
 
 class Noble {
