@@ -88,7 +88,7 @@ function multiSimBuildPairs() {
         multiSimSource = 'Compare All · ' + nobleView.rankCategory + ' · Ranked by ' + nobleView.rankMetric;
         NoblesByRank.forEach(function (e) {
             if (!e.name2) return;
-            pairs.push({ a: e.name, b: e.name2, score: parseFloat(e.score) });
+            pairs.push({ a: e.name, b: e.name2, score: parseFloat(e.score), rankEntry: e });
         });
     } else {
         // All allowed pairs among the visible nobles, in the governing
@@ -185,23 +185,65 @@ function renderMultiSimPairList() {
     });
     list.querySelectorAll('.multiSimEyeBtn').forEach(function (btn) {
         btn.addEventListener('click', function () {
-            var p = multiSimPairs[parseInt(btn.getAttribute('data-idx'))];
-            multiSimPreviewPair(p.a, p.b);
+            multiSimPreviewPair(multiSimPairs[parseInt(btn.getAttribute('data-idx'))]);
         });
     });
     multiSimSyncRunBar();
 }
 
-// Popup with the pair's two condensed noble cards — the same copy render
-// as the nursery's selected-breeder tiles.
-function multiSimPreviewPair(nameA, nameB) {
+// Popup showing the couple exactly as a Compare All pair renders on the
+// nobles sheet — the two ranked tiles side by side with the compare stat
+// panel below — ultra condensed so the whole couple fits at once.
+function multiSimPreviewPair(pair) {
     var body = document.getElementById('multiSimPairPreviewBody');
     body.innerHTML = '';
-    [nameA, nameB].forEach(function (name) {
-        var holder = document.createElement('div');
-        Nobles[name].copy().DrawNoble(holder, true);
-        body.appendChild(holder);
-    });
+    var zoom = document.createElement('div');
+    zoom.className = 'multiSimPreviewZoom';
+    var row = document.createElement('div');
+    row.classList = "row gx-1";
+    var col1 = document.createElement('div');
+    var col2 = document.createElement('div');
+    var col3 = document.createElement('div');
+    col1.classList = "col-6";
+    col2.classList = "col-6";
+    col3.classList = "col-12";
+    row.appendChild(col1);
+    row.appendChild(col2);
+    row.appendChild(col3);
+    var entry = pair.rankEntry;
+    if (entry) {
+        var ul = document.createElement('ul');
+        ul.classList = "breakdownList text-center ps-0";
+        ul.style.color = "white";
+        for (var key in entry.breakdown) {
+            var thisBreakdown = entry.breakdown[key];
+            var li = document.createElement('li');
+            if (thisBreakdown.html) {
+                li.innerHTML = "<span style='font-size:10'>" + key + "</span>";
+                li.appendChild(thisBreakdown.html.cloneNode(true)); // clone: the originals stay on the nobles sheet
+                ul.appendChild(li);
+            } else {
+                li.innerHTML = key + ": " + thisBreakdown.score;
+                if (thisBreakdown.score != "") {
+                    ul.appendChild(li);
+                }
+            }
+        }
+        var liScore = document.createElement('li');
+        liScore.innerHTML = "Breeding Score" + ": " + entry.score;
+        ul.prepend(liScore);
+        var liRank = document.createElement('li');
+        liRank.innerHTML = "#" + entry.rank;
+        ul.prepend(liRank);
+        col3.appendChild(ul);
+        Nobles[entry.name].DrawRankedNoble(col1, { score: entry.nameScore }, true);
+        Nobles[entry.name2].DrawRankedNoble(col2, { score: entry.name2Score }, true);
+    } else {
+        Nobles[pair.a].copy().DrawNoble(col1, true);
+        Nobles[pair.b].copy().DrawNoble(col2, true);
+    }
+    zoom.appendChild(row);
+    body.appendChild(zoom);
     document.getElementById('multiSimPairPreview').style.display = 'block';
 }
 
