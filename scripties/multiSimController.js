@@ -138,10 +138,20 @@ function multiSimSummaryText() {
 
 function initializeMultiSimScreen() {
     multiSimMcRunId++; // cancel any Monte Carlo run in flight
-    multiSimPairs = multiSimBuildPairs();
     document.getElementById('multiSimResults').style.display = 'none';
     document.getElementById('multiSimMain').style.display = 'block';
     document.getElementById('multiSimPairPreview').style.display = 'none';
+    // No active ranking on the nobles page → nothing to simulate yet.
+    if (nobleView.rankCategory == null) {
+        multiSimPairs = [];
+        document.getElementById('multiSimSource').innerText = '';
+        document.getElementById('multiSimControls').style.display = 'none';
+        document.getElementById('multiSimNoRanking').style.display = 'block';
+        return;
+    }
+    document.getElementById('multiSimNoRanking').style.display = 'none';
+    document.getElementById('multiSimControls').style.display = 'block';
+    multiSimPairs = multiSimBuildPairs();
     document.getElementById('multiSimSource').innerText = multiSimSummaryText();
     renderMultiSimPairList();
 }
