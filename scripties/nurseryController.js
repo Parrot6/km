@@ -191,9 +191,15 @@ function makeBaby() {
                 height: 100%;
                 background: rgba(0, 0, 0, 0.5);
                 display: flex;
+                flex-direction: column;
                 justify-content: center;
                 align-items: center;
+                gap: 12px;
                 z-index: 9999;
+            }
+            .loading-spinner-label {
+                color: #f3f3f3;
+                font-size: 16px;
             }
             .spinner {
                 width: 50px;

@@ -501,26 +501,24 @@ function parseImage(imgElement, additional = false) {
                 top: 0;
                 left: 0;
                 width: 100%;
-                padding: 6px 10px;
-                box-sizing: border-box;
-                background: rgba(0, 0, 0, 0.78);
+                height: 100%;
+                background: rgba(0, 0, 0, 0.5);
                 display: flex;
+                flex-direction: column;
                 justify-content: center;
                 align-items: center;
-                gap: 10px;
+                gap: 12px;
                 z-index: 9999;
-                pointer-events: none;
             }
             .loading-spinner-label {
                 color: #f3f3f3;
-                font-size: 14px;
+                font-size: 16px;
             }
             .spinner {
-                width: 22px;
-                height: 22px;
-                flex: none;
-                border: 3px solid #f3f3f3;
-                border-top: 3px solid #3498db;
+                width: 50px;
+                height: 50px;
+                border: 5px solid #f3f3f3;
+                border-top: 5px solid #3498db;
                 border-radius: 50%;
                 animation: spin 1s linear infinite;
             }
