@@ -619,7 +619,59 @@ function parseImage(imgElement, additional = false) {
                     let resultCatagory = 1;
                     let SkillName = ThisElemName + "Normal";
 
+                    // Rarity from the frame's actual colour. Matching the
+                    // little frame-arc templates kept confusing the green
+                    // (Impressive) and teal (Exceptional) frames, so sample
+                    // the frame ring's pixels and classify by hue. Bands
+                    // measured on every screenshot-tests fixture (cleanly
+                    // separated): gold 33-41, purple 249-286 (red art can
+                    // spill to ~311), teal 178-193, green 110-145. Medians
+                    // in the 195-235 gap (art glow dragging a frame's
+                    // colour) stay inconclusive and fall back. Too few
+                    // saturated pixels — e.g. the grey/silver Impressive
+                    // frame (Inbred), whose ring is mostly desaturated —
+                    // leaves the verdict inconclusive and the frame-template
+                    // matching below decides instead.
+                    let hueRarity = null;
                     try {
+                        let iconSize = (templateCols / 0.56 + templateRows / 0.48) / 2;
+                        let ccx = maxPointX - 0.5 * templateCols + iconSize / 2;
+                        let ccy = maxPointY - (0.27 / 0.48) * templateRows + iconSize / 2;
+                        let ringHues = [];
+                        for (let rf of [0.42, 0.455, 0.49]) {
+                            for (let deg = 12; deg <= 168; deg += 4) {
+                                let ang = deg * Math.PI / 180;
+                                let px = Math.round(ccx + rf * iconSize * Math.cos(ang));
+                                let py = Math.round(ccy + rf * iconSize * Math.sin(ang));
+                                if (px < 0 || py < 0 || px >= sourceImage.cols || py >= sourceImage.rows) continue;
+                                let pix = sourceImage.ucharPtr(py, px);
+                                let r = pix[0] / 255, g = pix[1] / 255, b = pix[2] / 255;
+                                let mx = Math.max(r, g, b), mn = Math.min(r, g, b), dd = mx - mn;
+                                if (mx <= 0.22 || dd === 0 || dd / mx <= 0.30) continue;
+                                let hue;
+                                if (mx === r) hue = 60 * (((g - b) / dd) % 6);
+                                else if (mx === g) hue = 60 * ((b - r) / dd + 2);
+                                else hue = 60 * ((r - g) / dd + 4);
+                                if (hue < 0) hue += 360;
+                                ringHues.push(hue);
+                            }
+                        }
+                        if (ringHues.length >= 45) {
+                            ringHues.sort((a, b) => a - b);
+                            let medHue = ringHues[ringHues.length >> 1];
+                            if (medHue >= 25 && medHue < 60) hueRarity = "Mythical";
+                            else if (medHue >= 95 && medHue < 168) hueRarity = "Impressive";
+                            else if (medHue >= 168 && medHue < 210) hueRarity = "Exceptional";
+                            else if (medHue >= 235 && medHue < 330) hueRarity = "Legendary";
+                        }
+                    } catch (ex) {
+                        hueRarity = null;
+                    }
+
+                    if (hueRarity) {
+                        resultCatagory = { Mythical: 5, Legendary: 4, Exceptional: 3, Impressive: 2 }[hueRarity];
+                        SkillName = ThisElemName + hueRarity;
+                    } else try {
                         let frameAreaCopy = sourceImage.clone();
                         let frameArea = frameAreaCopy.roi(new cv.Rect(frameX, frameY, frameW, frameH));
 
@@ -705,11 +757,11 @@ function parseImage(imgElement, additional = false) {
         let drawCandidates = [];
 
         for (let cand of allCandidates) {
-            // Duplicate skill name check — per SIDE: the same trait at
-            // the same rarity can legitimately appear as both inherited
-            // and innate (Deena has the teal fists trait on both sides);
-            // a single global set silently dropped the second one.
-            var candKey = cand.skillName + (cand.isInherited ? '|inherited' : '|innate');
+            // Duplicate skill name check — GLOBAL: the same trait at
+            // the same rarity never appears twice anywhere on a noble
+            // (Matthew, 2026-11-30), so a second candidate with the
+            // same name is always a cross-match or a rarity misread.
+            var candKey = cand.skillName;
             if (usedSkillNames.has(candKey)) {
                 console.log(`Rejected duplicate ${cand.skillName} - ${(cand.score * 100).toFixed(1)}%`);
                 outputLog.innerHTML += `<div>${cand.skillName}: Rejected duplicate - ${(cand.score * 100).toFixed(1)}%</div>`;

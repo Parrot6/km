@@ -59,9 +59,25 @@ accepted lists — the first debugging step when a fixture surprises.
 The Deena pair (normal + squished/popup-open) covers the game's
 compressed layout: the icons reflow into staggered double columns at
 near-normal size, and position-agnostic matching handles it without a
-special mode. The same pair also guards the per-side duplicate rule:
-the same trait at the same rarity can appear as both inherited and
-innate and both must survive.
+special mode.
+
+Rarity is read from the frame ring's hue (v1.108): the parser samples
+pixels around each match's frame border and classifies the median hue
+— gold (Mythical) 33–41°, purple (Legendary) 249–286°, teal
+(Exceptional) 178–193°, green (Impressive) 110–145° measured across
+these fixtures. The old frame-arc template matching confused the
+green and teal frames (Deena's green Staunch read as Exceptional);
+it survives only as a fallback for inconclusive samples — medians in
+the 195–235° art-glow gap, or too few saturated pixels (the
+grey/silver Impressive frame, e.g. Inbred, is mostly desaturated).
+Duplicates are rejected globally: the same trait at the same rarity
+never appears twice anywhere on a noble, so a second candidate with
+the same name is always a cross-match or a rarity misread. The
+Joachim pair (~24 icons, staggered columns even in the normal view)
+pins the current detection-recall limits of that dense layout; the
+per-fixture notes in `expected.json` list exactly which icons are
+missed. `catalog-baseline-v1107.{json,md}` preserves the v1.107
+parser's output on every fixture for before/after diffs.
 
 Two gotchas the suite depends on:
 
