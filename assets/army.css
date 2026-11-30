@@ -191,6 +191,8 @@ select.armyCardBattalion.t4 {
     right: 1%;
     border: 4px outset black;
     position: absolute;
+    text-align: center;
+    line-height: 1;
     width: 40px !important;
     min-width: 40px !important;
 }

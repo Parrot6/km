@@ -222,6 +222,12 @@ input {
     font-weight: 600;
     border: 4px outset black;
     position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    line-height: 1;
+    text-align: center;
     width: 40px !important;
     min-width: 40px !important;
     border-radius: 16px;
@@ -339,6 +345,12 @@ input {
     min-width: 40px !important;
     border-radius: 16px;
     cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    line-height: 1;
+    text-align: center;
     background-color: var(--ActionBackground);
 }
 .nobleViewPopClose:hover {
@@ -1232,6 +1244,8 @@ input[type=number]::-webkit-outer-spin-button {
 }
 .closeRecordBabyPopup {
     position: absolute;
+    text-align: center;
+    line-height: 1;
     overflow-y: auto;
     width: 50px;
     right: 20;
@@ -1296,6 +1310,12 @@ input[type=number]::-webkit-outer-spin-button {
     font-weight: 600;
     border: 4px outset black;
     position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    line-height: 1;
+    text-align: center;
     width: 40px !important;
     min-width: 40px !important;
     border-radius: 16px;
@@ -1635,6 +1655,12 @@ input[type=number]::-webkit-outer-spin-button {
     font-weight: 600;
     border: 4px outset black;
     position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    line-height: 1;
+    text-align: center;
     width: 40px !important;
     min-width: 40px !important;
     border-radius: 16px;

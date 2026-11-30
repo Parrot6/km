@@ -43,14 +43,6 @@
     max-width: 560px;
     margin: 0 auto;
 }
-#multiSimPairPreview .nobleViewPopClose {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 36px;
-    line-height: 1;
-    text-align: center;
-}
 .multiSimNoRankingText {
     color: white;
     font-size: 16px;
