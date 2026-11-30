@@ -46,10 +46,22 @@
 /* Ultra-condensed couple in the pair preview: the side-by-side tiles
    plus their compare stat panel, scaled down so it all fits at once.
    Mobile widths only — desktop shows the couple at regular size,
-   same rule as every ultra condensed card. */
+   same rule as every ultra condensed card. The scale factor is a
+   parameter (--multiSimPreviewZoom) so this popup can run smaller
+   than the standard 0.6: at 0.5 the 640px-wide couple renders 320px
+   and fits a 360px phone; if it still cannot fit, the wrapper
+   scrolls horizontally instead of clipping. */
+.multiSimPreviewScroll {
+    overflow-x: auto;
+}
+
 @media (max-width: 768px) {
+    #multiSimPairPreview {
+        --multiSimPreviewZoom: 0.5;
+    }
+
     .multiSimPreviewZoom {
-        zoom: 0.6;
+        zoom: var(--multiSimPreviewZoom, 0.5);
     }
     /* The couple lays out at a fixed wide width before the zoom shrinks
        it to fit, so each card's trait sections can flow 2 icons per row
@@ -66,7 +78,6 @@
         max-width: none;
         padding-left: 4px;
         padding-right: 4px;
-        overflow-x: hidden;
     }
 }
 .multiSimNoRankingText {

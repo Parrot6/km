@@ -246,7 +246,12 @@ function multiSimPreviewPair(pair) {
         Nobles[pair.b].copy().DrawNoble(col2, true);
     }
     zoom.appendChild(row);
-    body.appendChild(zoom);
+    // The zoomed couple scrolls horizontally if it still cannot fit
+    // (very narrow screens) instead of being clipped by the card.
+    var scroll = document.createElement('div');
+    scroll.className = 'multiSimPreviewScroll';
+    scroll.appendChild(zoom);
+    body.appendChild(scroll);
     document.getElementById('multiSimPairPreview').style.display = 'block';
 }
 
