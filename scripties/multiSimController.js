@@ -342,7 +342,7 @@ function multiSimFormatPairValue(p) {
         var prob = multiSimMetric == 'exact'
             ? (p.mcDist[multiSimCount] || 0)
             : p.mcDist.slice(multiSimCount).reduce(function (s, x) { return s + x; }, 0);
-        return 'x' + Math.round(prob * multiSimMcTrials) + ' [' + multiSimFormatValue(v) + ']';
+        return Math.round(prob * multiSimMcTrials).toLocaleString('en-US') + ' [' + multiSimFormatValue(v) + ']';
     }
     return multiSimFormatValue(v);
 }

@@ -54,7 +54,7 @@
     /* The couple lays out at a fixed wide width before the zoom shrinks
        it to fit, so each card's trait sections can flow 2 icons per row
        instead of a single tall column. */
-    .multiSimPreviewZoom .row {
+    .multiSimPreviewZoom > .row {
         width: 640px;
     }
     #multiSimPairPreview {
