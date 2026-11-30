@@ -321,6 +321,7 @@
     var marker = null;        // km_sync record (ongoing-sync mode) or null
     var progress = null;      // km_sync_progress record during first sign-in
     var mode = 'signed-out';  // signed-out|cloud-off|checking|awaiting-confirm|declined|first-sync|idle|syncing|offline|error
+    var lastPanelHtml = null;  // last signed-in panel markup rendered (no-op render guard)
     var statusText = '';
     var summaryText = '';
     var claimNote = '';
@@ -1137,6 +1138,7 @@
         if (flushing) { flushQueued = true; return Promise.resolve(); }
         flushing = true;
         var fpAtStart = localFingerprint();
+        var fpAfterPull = null;
         var summaryAtStart = summaryText;
         var changedThisFlush = lastSyncedFingerprint !== null && fpAtStart !== lastSyncedFingerprint;
         mode = 'syncing';
@@ -1272,6 +1274,15 @@
         // 2) Push local changes detected by hash-diff against the marker,
         // plus tombstones for previously-synced nobles deleted locally.
         work = work.then(function () {
+            // The pull phase is done, including its write-backs into
+            // localStorage (persistLocal / applyBlobDoc). Capture the
+            // fingerprint NOW: sync's own write-backs must not count as
+            // local changes, or the post-flush fingerprint never matches
+            // and every later saveState() re-triggers a flush — the
+            // Tools page status cycled Syncing…/Synced every few
+            // seconds forever. Edits made during the push below still
+            // diverge from this capture and trigger the next flush.
+            fpAfterPull = localFingerprint();
             return buildLocalManifest().then(function (local) {
                 var localUuids = local.nobles.map(function (n) { return n.uuid; });
                 var tombstones = Pure.deriveTombstones(Object.keys(marker.nobleVersions), localUuids)
@@ -1385,10 +1396,13 @@
         });
 
         return work.then(function () {
-            // Captured at this flush's start: edits made DURING the flush
-            // leave the live fingerprint different, so they still trigger
-            // the next one via notifyDirty.
-            if (fpAtStart !== null) lastSyncedFingerprint = fpAtStart;
+            // The post-pull capture (see step 2): it includes this
+            // flush's own write-backs, so they don't read as fresh local
+            // changes afterwards. Edits made during the push still leave
+            // the live fingerprint different and trigger the next flush
+            // via notifyDirty.
+            var fpDone = fpAfterPull !== null ? fpAfterPull : fpAtStart;
+            if (fpDone !== null) lastSyncedFingerprint = fpDone;
             marker.lastSyncAt = Date.now();
             if (changedThisFlush) marker.lastChangeAt = marker.lastSyncAt;
             // The stored summary refreshes on every sync (it used to freeze
@@ -1583,6 +1597,7 @@
             html += '<div class="kmAccountText">Sign in to back up your nobles and settings, and sync them across devices.</div>';
             html += '<div id="kmGoogleBtnHost" class="kmGoogleBtnHost"></div>';
             if (statusText) html += '<div class="kmAccountStatus">' + esc(statusText) + '</div>';
+            lastPanelHtml = null;
             panel.innerHTML = html;
             var host = document.getElementById('kmGoogleBtnHost');
             if (host && window.kmAuth) {
@@ -1609,6 +1624,10 @@
             html += '<button onclick="kmSync.syncNow()">Sync now</button>';
         }
         html += '<button class="kmSignOutBtn" onclick="kmAuth.signOut()">Sign out</button>';
+        // Rewriting innerHTML with identical content still repaints the
+        // panel (a visible flicker on the Tools page). Skip no-op renders.
+        if (html === lastPanelHtml) return;
+        lastPanelHtml = html;
         panel.innerHTML = html;
     }
 
