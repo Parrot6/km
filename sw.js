@@ -1,4 +1,4 @@
-const dynamicCache = "km-optimizer-v1.112";
+const dynamicCache = "km-optimizer-v1.113";
 
 // URL path fragments that must never be cached (backend API + save/load-style endpoints)
 const NO_CACHE_PATH = /(\/KM\/|save|load|delist|browse|record|upload)/i;

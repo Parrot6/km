@@ -108,7 +108,11 @@ function createAllIconPictures() {
         rawTraitList.forEach(row => {
             var cols = row.split(',');
             var name = cols[0];
-            let imageUrl = BaseUrl("assets/Icons/icon_lg_traits_") + name.toLowerCase().replaceAll('-', '').replaceAll(' ', '').replaceAll('(', '_').replaceAll(')', '').replaceAll('.', '') + IconUrlSuffix;
+            // Formidable's display icon is full-bleed art that matches poorly;
+            // the parser uses a realigned parser-only template instead.
+            let imageUrl = name === "Formidable"
+                ? BaseUrl("assets/Templates/icon_lg_traits_formidable_template.png") + "?v=1"
+                : BaseUrl("assets/Icons/icon_lg_traits_") + name.toLowerCase().replaceAll('-', '').replaceAll(' ', '').replaceAll('(', '_').replaceAll(')', '').replaceAll('.', '') + IconUrlSuffix;
             var img = document.createElement('img');
             img.id = TrimNameIconPictures(cols[0]) + "HiddenIcon";
             img.setAttribute('data-name', name);

@@ -26,7 +26,7 @@ window.onerror = function (message, source, lineno, colno, error) {
 // same name — e.g. the Formidable template art (2026-11-29) — bump this
 // suffix, or browsers keep serving the old art from cache and screenshot
 // detection silently matches against the wrong picture.
-var IconUrlSuffix = "_mRes.png?v=4";
+var IconUrlSuffix = "_mRes.png?v=5";
 
 function BaseUrl(path) {
     if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
@@ -75,7 +75,7 @@ function mainControllerEngage() {
         // server cache pins fixed URLs so hard that update checks kept
         // receiving the ancient script and the worker never updated.
         // Bump the query together with the cache name inside sw.js.
-        const swUrl = new URL('sw.js?v=112', window.location.href);
+        const swUrl = new URL('sw.js?v=113', window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {

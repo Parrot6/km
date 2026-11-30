@@ -158,3 +158,10 @@ Formidable is found in the main pass on all four fixtures. The full
 sweep table lives outside the repo in
 `~/workspace/your_files/km-formidable-sweep.md`. Bellicose (grey
 helm + sword + red flames) was verified correct as-is.
+
+Since v1.113 the display icon and the parser template are separate
+files: `assets/Icons/icon_lg_traits_formidable_mRes.png` is the
+original full-bleed display art again (the realigned version looked
+bad at display sizes), and the parser alone loads the realigned
+artwork from `assets/Templates/icon_lg_traits_formidable_template.png`
+via an override in `createAllIconPictures`.
