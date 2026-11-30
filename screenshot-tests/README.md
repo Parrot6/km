@@ -122,13 +122,21 @@ Two gotchas the suite depends on:
 
 ## Asset note: Formidable
 
-`assets/Icons/icon_lg_traits_formidable_mRes.png` was replaced in
-Nov 2026. The old file (1024×1024, still in git history) showed a
-closed-helm knight bust that the game no longer renders — the current
-in-game Formidable is a gold/blue knight bust with the face visible,
-and the old template never scored above ~0.83 against it. The
-replacement was extracted from the Etta fixture (a 122 px square
-around the icon's art, upscaled to 294 px): a screenshot-derived
-template at the span the matcher expects. It detects Formidable in
-both the PNG and the JPEG fixtures. Bellicose (grey helm + sword +
-red flames) was verified correct as-is.
+`assets/Icons/icon_lg_traits_formidable_mRes.png` is Matthew's
+hand-made 1024×1024 asset (a gold/blue knight bust, face visible).
+A screenshot-extracted template briefly replaced it in v1.96;
+Matthew ordered the original restored in v1.109 — but as shipped it
+scored only 0.82–0.84 in the main pass (below the 0.88 threshold)
+because the artwork sits too large in its canvas and offset: a
+211-combination alignment sweep with the real matcher (translations
+dx,dy ∈ −7…+3 px at rendered template scale, diagonals included,
+plus artwork scale 0.86–1.02) found a broad plateau peaking at
+artwork scale ≈0.92–0.93 with a small left/down shift. v1.110 bakes
+the plateau-centre transform into the asset itself (artwork scaled
+0.925 about the canvas centre, translated −42/+17 px in asset
+space, edge-replicated fill): main-pass scores are now Etta 0.962,
+Siri 0.970, Joachim-normal 0.962, Joachim-squished 0.914, and
+Formidable is found in the main pass on all four fixtures. The full
+sweep table lives outside the repo in
+`~/workspace/your_files/km-formidable-sweep.md`. Bellicose (grey
+helm + sword + red flames) was verified correct as-is.
