@@ -565,6 +565,27 @@ input {
     overflow: auto;
 }
 
+/* Noble Builder: small floating "Screenshot?" shortcut overlaid on
+   the bottom-left corner INSIDE the Inherited traits box — pure
+   overlay, takes no layout space and never covers trait slots
+   beyond its own small footprint. */
+.inheretedBox {
+    position: relative;
+}
+.builderScreenshotLink {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    z-index: 5;
+    font-size: 12px;
+    line-height: 1.2;
+    color: lightblue;
+    text-decoration: underline;
+    background: rgba(0, 0, 0, 0.35);
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+
 .statSummary {
     height: 525px;
 }
