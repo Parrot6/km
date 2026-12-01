@@ -97,6 +97,21 @@ function alliancePortalEnabled() {
     return AlliancePortalState.enabled === true;
 }
 
+// Idempotent startup for surfaces that borrow portal data WITHOUT opening
+// the portal sheet (the Rank popup's Noble Pool section, the Nursery
+// breeder sources): runs the same initialization the sheet performs — the
+// flag probe, then loading my alliances when signed in. The probe and the
+// mine load are both cached/shared underneath, so calling this on every
+// Rank open costs nothing after the first time and never double-inits.
+function ensureAlliancePortalReady() {
+    var probe;
+    try { probe = allianceProbe(); } catch (e) { return Promise.resolve(false); }
+    return probe.then(function (enabled) {
+        if (!enabled || !allianceSignedIn()) return enabled;
+        return ensureAllianceMine().then(function () { return true; });
+    }).catch(function () { return false; });
+}
+
 function allianceEsc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
         return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -599,7 +614,7 @@ function renderAllianceMineList(root, mine) {
         var imgCol = allianceEl('div', 'col-auto');
         var img = document.createElement('img');
         img.className = 'allianceCardImg';
-        img.src = a.image_url || BaseUrl('assets/Icons/alliancePortal.png?v=1');
+        img.src = a.image_url || BaseUrl('assets/Icons/alliancePortal.png?v=2');
         img.alt = '';
         imgCol.appendChild(img);
         var mid = allianceEl('div', 'col ms-2');
@@ -821,7 +836,7 @@ function renderAllianceDirectoryRow(root, a) {
     var imgCol = allianceEl('div', 'col-auto');
     var img = document.createElement('img');
     img.className = 'allianceCardImg';
-    img.src = a.image_url || BaseUrl('assets/Icons/alliancePortal.png?v=1');
+    img.src = a.image_url || BaseUrl('assets/Icons/alliancePortal.png?v=2');
     img.alt = '';
     imgCol.appendChild(img);
     var mid = allianceEl('div', 'col ms-2');
@@ -933,7 +948,7 @@ function renderAllianceView(root, view) {
         banner.classList.add('allianceBannerFallback');
         var fimg = document.createElement('img');
         fimg.className = 'allianceBannerFallbackIcon';
-        fimg.src = BaseUrl('assets/Icons/alliancePortal.png?v=1');
+        fimg.src = BaseUrl('assets/Icons/alliancePortal.png?v=2');
         fimg.alt = '';
         banner.appendChild(fimg);
     }
@@ -1189,11 +1204,79 @@ function renderAlliancePooledNobles(root, view) {
 }
 
 // ---------------- Rank integration (§8.2) ----------------
+// The pool selection is a saved setting: it survives restarts, so a player
+// who picked "Mine + Alliance" finds the pool (Rank section AND the main
+// list's pooled nobles) working on a cold start — no portal visit needed.
+var RankPoolSettingKey = 'kmRankPool';
+function saveRankPoolSetting() {
+    try {
+        localStorage.setItem(RankPoolSettingKey, JSON.stringify({
+            on: !!nobleView.poolAlliance,
+            id: nobleView.poolAllianceId != null ? String(nobleView.poolAllianceId) : null
+        }));
+    } catch (e) { /* storage unavailable */ }
+}
+function clearRankPoolSetting() {
+    try { localStorage.removeItem(RankPoolSettingKey); } catch (e) { /* ignore */ }
+}
+// Restore at script load (noblesController.js loads before this file, so
+// nobleView exists; the first drawNobles happens later, in engage).
+(function restoreRankPoolSetting() {
+    try {
+        var raw = localStorage.getItem(RankPoolSettingKey);
+        if (!raw) return;
+        var saved = JSON.parse(raw);
+        if (saved && saved.on && saved.id) {
+            nobleView.poolAlliance = true;
+            nobleView.poolAllianceId = saved.id;
+        }
+    } catch (e) { /* ignore */ }
+})();
+
+// Cold-start pool load for the main noble list: the pool is switched on
+// (restored setting) but this session has not built it yet — initialize
+// the controller, build the pool, and re-draw when it lands. Guarded
+// in-flight per alliance so repeated list renders never stack fetches.
+var alliancePoolAutoLoads = {};
+function ensurePoolForNobleList() {
+    if (!nobleView.poolAlliance || !nobleView.poolAllianceId) return;
+    if (!allianceSignedIn()) return;
+    var id = nobleView.poolAllianceId;
+    if (AlliancePoolCache[id] || alliancePoolAutoLoads[id]) return;
+    // The tried-flag stays set on failure too: no retry on every list
+    // render (the Rank refresh button can still force a reload).
+    alliancePoolAutoLoads[id] = true;
+    ensureAlliancePortalReady().then(function (ready) {
+        if (!ready) return null;
+        return ensureAlliancePool(id).then(function (pool) {
+            AlliancePoolNobles = pool.byKey;
+            if (typeof drawNobles === 'function') drawNobles();
+        });
+    }).catch(function () { /* stay silent; flag remains set */ });
+}
+
 // Called from renderNobleRankPop(). Hidden entirely while the flag is off,
 // signed out, or the user belongs to no alliance — no dead UI.
 function renderRankPoolControls() {
     var block = document.getElementById('nobleRankPoolBlock');
     if (!block) return;
+    if (AlliancePortalState.enabled === null) {
+        // The portal sheet has never been opened this session, so the flag
+        // was never probed and the section would stay hidden even for a
+        // signed-in member. Fire up the controller now and re-render when
+        // ready; until then keep the section hidden (no dead UI flash).
+        // One wait per session: if the probe somehow cannot settle, stay
+        // hidden instead of re-rendering in a loop.
+        block.style.display = 'none';
+        if (AlliancePortalState.rankPoolInitWait || AlliancePortalState.rankPoolInitDone) return;
+        AlliancePortalState.rankPoolInitWait = true;
+        ensureAlliancePortalReady().then(function () {
+            AlliancePortalState.rankPoolInitWait = false;
+            AlliancePortalState.rankPoolInitDone = true;
+            renderRankPoolControls();
+        });
+        return;
+    }
     if (!alliancePortalEnabled() || !allianceSignedIn()) { block.style.display = 'none'; return; }
     ensureAllianceMine().then(function (mine) {
         if (!mine || !mine.length) { block.style.display = 'none'; return; }
@@ -1203,6 +1286,7 @@ function renderRankPoolControls() {
         chips.appendChild(makeNobleChip('Mine', !nobleView.poolAlliance, function () {
             nobleView.poolAlliance = false;
             AlliancePoolNobles = {};
+            saveRankPoolSetting();
             drawNobles(); renderNobleRankPop();
         }));
         chips.appendChild(makeNobleChip('Mine + Alliance', !!nobleView.poolAlliance, function () {
@@ -1244,6 +1328,7 @@ function updateRankPoolNotice() {
 function loadRankPoolSelection(force) {
     var sel = document.getElementById('nobleRankPoolSelect');
     if (sel && sel.value) nobleView.poolAllianceId = sel.value;
+    saveRankPoolSetting();
     if (!nobleView.poolAllianceId) { renderNobleRankPop(); return; }
     ensureAlliancePool(nobleView.poolAllianceId, force).then(function (pool) {
         AlliancePoolNobles = pool.byKey;
@@ -1345,6 +1430,7 @@ if (window.kmAuth && window.kmAuth.onChange) {
             for (var k in AlliancePoolCache) delete AlliancePoolCache[k];
             AlliancePoolNobles = {};
             if (typeof nobleView !== 'undefined') { nobleView.poolAlliance = false; nobleView.poolAllianceId = null; }
+            clearRankPoolSetting();
         }
         var root = document.getElementById('alliancePortalRoot');
         if (root && AlliancePortalState.enabled) renderAlliancePortalHome(root);
@@ -1353,6 +1439,7 @@ if (window.kmAuth && window.kmAuth.onChange) {
 
 window.AlliancePortal = {
     probe: allianceProbe,
+    ensureReady: ensureAlliancePortalReady,
     isEnabled: alliancePortalEnabled,
     ensureMine: ensureAllianceMine,
     ensurePool: ensureAlliancePool,

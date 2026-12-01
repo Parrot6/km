@@ -122,6 +122,7 @@ function resetNobleView() {
     nobleView.poolAlliance = false;
     nobleView.poolAllianceId = null;
     if (typeof AlliancePoolNobles !== 'undefined') AlliancePoolNobles = {};
+    if (typeof clearRankPoolSetting === 'function') clearRankPoolSetting();
     SelectedSuitor = null;
     var search = document.getElementById('nobleSearchInput');
     if (search) search.value = "";
@@ -158,6 +159,7 @@ function resetNobleRank() {
     nobleView.poolAlliance = false;
     nobleView.poolAllianceId = null;
     if (typeof AlliancePoolNobles !== 'undefined') AlliancePoolNobles = {};
+    if (typeof clearRankPoolSetting === 'function') clearRankPoolSetting();
     drawNobles();
     renderNobleRankPop();
 }
@@ -1289,7 +1291,12 @@ function drawAlliancePoolIntoList(nobleHolder) {
     if (!nobleView.poolAlliance || !nobleView.poolAllianceId) return 0;
     if (typeof AlliancePoolCache === 'undefined') return 0;
     var pool = AlliancePoolCache[nobleView.poolAllianceId];
-    if (!pool) return 0;
+    if (!pool) {
+        // Pool is on (e.g. the restored saved setting) but this session has
+        // not built it — kick off the cold-start load; it re-draws on arrival.
+        if (typeof ensurePoolForNobleList === 'function') ensurePoolForNobleList();
+        return 0;
+    }
     var shown = 0;
     pool.list.forEach(function (n) {
         if (!nobleSearchMatches(n.Name)) return;

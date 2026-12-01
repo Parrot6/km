@@ -1,25 +1,34 @@
 // ─── What's New ─────────────────────────────────────────────────────────────
-// HOW TO UPDATE: every release adds ONE entry below for its new version, in
-// the same commit as the version bump (see the parrot6_km_work skill's ship
-// checklist). Keys are app versions ("1.125" = the km-optimizer-v1.125 build);
-// values are player-friendly note lines — plain language, no internal jargon.
+// Patch notes are written BY HAND, only for major releases. To announce a
+// release, add ONE entry below keyed by its version ("1.126" announces the
+// km-optimizer-v1.126 build) with a short title and player-friendly lines —
+// plain language, no internal jargon. Minor patches get NO entry, and a
+// version with no entry shows nothing. That is the whole format:
 //
-// Only the CURRENT version's entry is ever shown, and only once per device:
-// on load, the running version is read from the service-worker cache name
-// (the same source as the Tools version label) and compared with the
-// localStorage marker below. A player who skipped versions sees just the
-// latest notes — never a stack of old ones. A version with no entry here
-// shows nothing. First-ever run on a device sets the marker silently, so a
-// fresh install never gets an "upgrade" popup.
+//     "1.130": {
+//         title: "Big Feature Update",
+//         lines: ["First note.", "Second note."]
+//     },
+//
+// Behaviour: on load, the running version is read from the service-worker
+// cache name (the same source as the Tools version label) and compared with
+// the localStorage marker below. The popup shows only when an entry exists
+// for the CURRENT version — a player who skipped versions sees just the
+// latest notes, never a stack. The marker is written ONLY when the popup is
+// actually displayed (plus one silent write on a device's first-ever run,
+// so a fresh install never gets an "upgrade" popup).
 var WhatsNewNotes = {
-    "1.125": [
-        "Alliance Portal: Browse Alliances and My Alliances are now proper tabs, and Browse has a new search bar.",
-        "Alliance members now show as tiles — expand one to see their nobles right inside it.",
-        "Set Noble Pool to Mine + Alliance and alliance nobles now appear in your main noble list too, even before you run a ranking.",
-        "Changing a member's role now applies the instant you pick it — no Set Role button.",
-        "The alliance Manage form is centred, and its shard box suggests the known shards with yours already filled in.",
-        "This What's New popup will now appear once after each update."
-    ]
+    "1.126": {
+        title: "Alliance Portal Improvements",
+        lines: [
+            "Browse Alliances and My Alliances are now proper tabs, with a new search bar and roomier shard picker.",
+            "Alliance members now show as tiles — expand one to see their nobles right inside it.",
+            "Set Noble Pool to Mine + Alliance and your allies' nobles appear in your main noble list too, even before you rank — and the pool now remembers your choice between visits.",
+            "The Noble Pool section shows up in the Rank popup straight away — no need to open the Alliance Portal first.",
+            "Changing a member's role applies the instant you pick it — no Set Role button.",
+            "The alliance Manage form is centred, and its shard box suggests the known shards with yours already filled in."
+        ]
+    }
 };
 
 var WhatsNewSeenKey = 'kmWhatsNewSeenVersion';
@@ -48,34 +57,38 @@ function maybeShowWhatsNew() {
     kmRunningVersion().then((version) => {
         if (!version) return;
         if (seen === null) {
-            // First-ever run on this device: remember silently, no popup.
+            // First-ever run on this device: initialize silently, no popup.
             kmSetWhatsNewSeen(version);
             return;
         }
         if (seen === version) return;
-        // A newer build is running. Move the marker first so the popup can
-        // never show twice, and so versions without notes stay silent.
+        const entry = WhatsNewNotes[version];
+        if (!entry) return; // Minor patch: no notes — marker stays untouched.
+        showWhatsNewPopup(version, entry);
+        // The marker is written only because the popup was actually shown.
         kmSetWhatsNewSeen(version);
-        const notes = WhatsNewNotes[version];
-        if (notes && notes.length) showWhatsNewPopup(version, notes);
     });
 }
 
-function showWhatsNewPopup(version, notes) {
+function showWhatsNewPopup(version, entry) {
+    const lines = Array.isArray(entry) ? entry : (entry.lines || []);
+    const entryTitle = Array.isArray(entry) ? null : entry.title;
     const title = document.getElementById('whatsNewTitle');
-    if (title) title.textContent = "What's New in Version " + version;
+    if (title) title.textContent = entryTitle || ("What's New in Version " + version);
     const list = document.getElementById('whatsNewList');
     if (list) {
         list.innerHTML = '';
-        notes.forEach((line) => {
+        lines.forEach((line) => {
             const li = document.createElement('li');
             li.textContent = line;
             list.appendChild(li);
         });
     }
-    $('#whatsNewPopup').show();
+    const popup = document.getElementById('whatsNewPopup');
+    if (popup) popup.style.display = 'block';
 }
 
 function hideWhatsNewPopup() {
-    $('#whatsNewPopup').hide();
+    const popup = document.getElementById('whatsNewPopup');
+    if (popup) popup.style.display = 'none';
 }
