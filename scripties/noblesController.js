@@ -204,6 +204,16 @@ function updateNobleBarStates() {
     setResetBtnState('nobleResetBtn', nobleViewIsDefault());
 }
 
+// Anchor a .nobleViewPop-style popup just below its button, constrained
+// to the viewport (the popup scrolls internally). Shared by the Nobles
+// Rank/Filter popups and the Nursery Stats/Filter popups.
+function anchorPopUnderButton(pop, btn) {
+    if (!pop || !btn) return;
+    var rect = btn.getBoundingClientRect();
+    pop.style.top = (rect.bottom + 6) + 'px';
+    pop.style.maxHeight = Math.max(220, window.innerHeight - rect.bottom - 16) + 'px';
+}
+
 function toggleNobleFilterPop() {
     var pop = document.getElementById('nobleFilterPop');
     if (!pop) return;
@@ -212,15 +222,7 @@ function toggleNobleFilterPop() {
     var other = document.getElementById('nobleRankPop');
     if (other) other.style.display = 'none';
     if (opening) {
-        // Sit just below the Filter button, constrained to the viewport
-        // — the same anchored treatment as the Rank popup (the popup
-        // scrolls internally; see #nobleFilterPop in app.css).
-        var btn = document.getElementById('nobleFilterBtn');
-        if (btn) {
-            var rect = btn.getBoundingClientRect();
-            pop.style.top = (rect.bottom + 6) + 'px';
-            pop.style.maxHeight = Math.max(220, window.innerHeight - rect.bottom - 16) + 'px';
-        }
+        anchorPopUnderButton(pop, document.getElementById('nobleFilterBtn'));
         renderNobleFilterPop();
     }
 }
@@ -232,17 +234,37 @@ function toggleNobleRankPop() {
     var other = document.getElementById('nobleFilterPop');
     if (other) other.style.display = 'none';
     if (opening) {
-        // Sit just below the Rank button, constrained to the viewport
-        // (the popup scrolls internally — see #nobleRankPop in app.css).
-        var btn = document.getElementById('nobleRankBtn');
-        if (btn) {
-            var rect = btn.getBoundingClientRect();
-            pop.style.top = (rect.bottom + 6) + 'px';
-            pop.style.maxHeight = Math.max(220, window.innerHeight - rect.bottom - 16) + 'px';
-        }
+        anchorPopUnderButton(pop, document.getElementById('nobleRankBtn'));
         renderNobleRankPop();
     }
 }
+
+// Outside-click dismissal for the five anchored popups (Nobles Rank,
+// Nobles Filter, Nobles Settings, Nursery Filter, Nursery Stats): one document listener
+// closes any of them that is open when a click lands outside both the
+// popup and its own button. Clicks on the button are left to the
+// button's own toggle, and clicks inside the popup do nothing. Closing
+// goes through each popup's own close path so button active-states and
+// cross-popup hiding stay exactly as the toggles leave them.
+var kmDismissiblePops = [
+    { popId: 'nobleRankPop', btnId: 'nobleRankBtn', close: function () { toggleNobleRankPop(); } },
+    { popId: 'nobleFilterPop', btnId: 'nobleFilterBtn', close: function () { toggleNobleFilterPop(); } },
+    { popId: 'noblesSettingsPop', btnId: 'nobleSettingsBtn', close: function () { toggleNoblesSettings(); } },
+    { popId: 'nurseryFilterPop', btnId: 'nurseryFilterBtn', close: function () { if (typeof toggleNurseryFilterPop === 'function') toggleNurseryFilterPop(); } },
+    { popId: 'babySummaryHolder', btnId: 'showBabySummaryButton', close: function () { if (typeof hideBabySummaryPop === 'function') hideBabySummaryPop(); } }
+];
+document.addEventListener('click', function (e) {
+    if (!e.target || !e.target.closest) return;
+    for (var i = 0; i < kmDismissiblePops.length; i++) {
+        var cfg = kmDismissiblePops[i];
+        var pop = document.getElementById(cfg.popId);
+        if (!pop || window.getComputedStyle(pop).display === 'none') continue;
+        if (pop.contains(e.target)) continue;
+        var btn = document.getElementById(cfg.btnId);
+        if (btn && btn.contains(e.target)) continue;
+        cfg.close();
+    }
+});
 
 function makeNobleChip(label, selected, onclick, disabled) {
     var chip = document.createElement('button');
@@ -2737,6 +2759,9 @@ function toggleNoblesSettings() {
     if (opening) {
         var sw = document.getElementById('noblesCompactSwitch');
         if (sw) sw.checked = noblesCompactEnabled();
+        // Sit just below the Settings button, constrained to the
+        // viewport — the same anchored treatment as the other popups.
+        anchorPopUnderButton(pop, document.getElementById('nobleSettingsBtn'));
     }
 }
 (function () {

@@ -59,7 +59,6 @@
     border-bottom: 2px solid rgb(0, 0, 0);
     color: white;
     border-radius: 32px 32px 32px 32px;
-    margin-top: 4px;
     margin-left: 0px !important;
     margin-right: 0px !important;
     min-height: 100px;
@@ -70,6 +69,9 @@
        they floated over the popup where they overlapped it); below
        the full-screen breeder picker (z-index 200). */
     z-index: 60;
+    /* top + max-height are set by showBabySummaryPop() so the popup
+       sits just below the Stats button and scrolls internally. */
+    overflow-y: auto;
 }
 #makeBabyButton {
     z-index: 2;
@@ -244,6 +246,9 @@
    it to the baby-summary level so no sheet popup renders under them. */
 #nurseryFilterPop {
     z-index: 60;
+    /* top + max-height are set by toggleNurseryFilterPop() so the
+       popup sits just below the Filter button and scrolls internally. */
+    overflow-y: auto;
 }
 
 /* Breeder picker source options match the Rank popup's toggle pills:

@@ -152,6 +152,11 @@ function toggleNurseryFilterPop() {
         hideBabySummaryPop();
     }
     pop.style.display = opening ? 'block' : 'none';
+    if (opening) {
+        // Sit just below the Filter button, constrained to the viewport
+        // — the same anchored treatment as the Nobles Rank/Filter popups.
+        anchorPopUnderButton(pop, document.getElementById('nurseryFilterBtn'));
+    }
 }
 function updateNurseryBarStates() {
     var filterBtn = document.getElementById('nurseryFilterBtn');
@@ -880,6 +885,10 @@ function showBabySummaryPop(){
     var pop = document.getElementById('nurseryFilterPop');
     if (pop) pop.style.display = 'none';
     holder.style.display = '';
+    // Sit just below the Stats button, constrained to the viewport —
+    // the same anchored treatment as the Nobles Rank/Filter popups.
+    // Runs for the auto-open on breed completion too (same entry point).
+    anchorPopUnderButton(holder, btn);
     if (btn) btn.classList.add('nobleBtnActive');
 }
 

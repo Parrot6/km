@@ -228,6 +228,9 @@ input {
     display: none;
     z-index: 15;
     padding: 18px 10px 14px;
+    /* top + max-height are set by toggleNoblesSettings() so the popup
+       sits just below the Settings button and scrolls internally. */
+    overflow-y: auto;
 }
 #closeNoblesSettings {
     margin-top: 1% !important;
