@@ -22,8 +22,11 @@ function initializeNurseryScreen() {
             slot[1].appendChild(note);
         }
     });
-    xx.onclick = function () { openBreederPicker('XX'); };
-    xy.onclick = function () { openBreederPicker('XY'); };
+    // Tapping an EMPTY slot (the "Tap to select a breeder" placeholder)
+    // opens the picker. Once a breeder is selected, tapping its card does
+    // nothing — only the swap button overlaid on the card opens the picker.
+    xx.onclick = function () { if (!SelectedXX) openBreederPicker('XX'); };
+    xy.onclick = function () { if (!SelectedXY) openBreederPicker('XY'); };
     // One swap button floating over each breeder card (and each
     // placeholder): it opens the full-screen picker for THAT slot so a
     // different noble can be swapped in. Its click must not also
