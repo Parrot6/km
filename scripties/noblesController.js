@@ -1430,7 +1430,32 @@ function drawNobles() {
                 for (var key in NoblesByRank[i].breakdown) {
                     var thisBreakdown = NoblesByRank[i].breakdown[key];
                     var li = document.createElement('li');
-                    if (thisBreakdown.html) {
+                    if (thisBreakdown.html && key.endsWith(" Upgrades")) {
+                        // "<Name> Upgrades" starts COLLAPSED behind a
+                        // tappable header (alliance tile pattern); the
+                        // upgrade rows only show once it is expanded.
+                        const upgradeHeader = document.createElement('div');
+                        upgradeHeader.classList = "upgradeExpanderHeader";
+                        const upgradeTitle = document.createElement('span');
+                        upgradeTitle.innerText = key;
+                        const upgradeChevron = document.createElement('span');
+                        upgradeChevron.classList = "upgradeExpanderChevron";
+                        upgradeChevron.innerText = "▸";
+                        upgradeHeader.appendChild(upgradeTitle);
+                        upgradeHeader.appendChild(upgradeChevron);
+                        const upgradeBody = document.createElement('div');
+                        upgradeBody.classList = "upgradeExpanderBody";
+                        upgradeBody.style.display = 'none';
+                        upgradeBody.appendChild(thisBreakdown.html);
+                        upgradeHeader.onclick = () => {
+                            var collapsed = upgradeBody.style.display === 'none';
+                            upgradeBody.style.display = collapsed ? '' : 'none';
+                            upgradeChevron.innerText = collapsed ? '▾' : '▸';
+                        };
+                        li.appendChild(upgradeHeader);
+                        li.appendChild(upgradeBody);
+                        ul.appendChild(li);
+                    } else if (thisBreakdown.html) {
                         li.innerHTML = "<span style='font-size:10'>" + key + "</span>";
                         li.appendChild(thisBreakdown.html);
                         ul.appendChild(li);
