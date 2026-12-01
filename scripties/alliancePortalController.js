@@ -1311,19 +1311,8 @@ function renderRankPoolControls() {
     ensureAllianceMine().then(function (mine) {
         if (!mine || !mine.length) { block.style.display = 'none'; return; }
         block.style.display = '';
-        var chips = document.getElementById('nobleRankPoolChips');
-        chips.innerHTML = '';
-        chips.appendChild(makeNobleChip('Mine', !nobleView.poolAlliance, function () {
-            nobleView.poolAlliance = false;
-            AlliancePoolNobles = {};
-            saveRankPoolSetting();
-            drawNobles(); renderNobleRankPop();
-        }));
-        chips.appendChild(makeNobleChip('Mine + Alliance', !!nobleView.poolAlliance, function () {
-            nobleView.poolAlliance = true;
-            if (!nobleView.poolAllianceId && mine.length) nobleView.poolAllianceId = mine[0].alliance_id;
-            loadRankPoolSelection();
-        }));
+        var poolSwitch = document.getElementById('nobleRankPoolSwitch');
+        if (poolSwitch) poolSwitch.checked = !!nobleView.poolAlliance;
         var sel = document.getElementById('nobleRankPoolSelect');
         sel.innerHTML = '';
         mine.forEach(function (a) {
@@ -1338,6 +1327,28 @@ function renderRankPoolControls() {
         refreshBtn.style.display = nobleView.poolAlliance ? '' : 'none';
         updateRankPoolNotice();
     });
+}
+
+// The "Include alliance nobles" switch drives exactly the pool state the
+// old Mine / Mine + Alliance chips did (off = Mine only, on = Mine +
+// Alliance), saved setting included.
+function setRankPoolInclude(on) {
+    if (on) {
+        nobleView.poolAlliance = true;
+        if (!nobleView.poolAllianceId) {
+            ensureAllianceMine().then(function (mine) {
+                if (!nobleView.poolAllianceId && mine && mine.length) nobleView.poolAllianceId = mine[0].alliance_id;
+                loadRankPoolSelection();
+            });
+            return;
+        }
+        loadRankPoolSelection();
+    } else {
+        nobleView.poolAlliance = false;
+        AlliancePoolNobles = {};
+        saveRankPoolSetting();
+        drawNobles(); renderNobleRankPop();
+    }
 }
 
 function updateRankPoolNotice() {

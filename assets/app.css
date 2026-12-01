@@ -424,6 +424,31 @@ input {
     padding: 5px 8px;
     max-width: 100%;
 }
+/* Rank popup: Category + Sub-filter share one row, half each */
+.noblePopSideBySide {
+    display: flex;
+    gap: 10px;
+}
+.noblePopHalf {
+    flex: 1 1 0;
+    min-width: 0;
+}
+.noblePopHalf select {
+    width: 100%;
+}
+/* Rank popup: a switch with its text label beside it */
+.nobleSwitchRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 2px 0 4px;
+}
+.nobleSwitchText {
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    margin: 0;
+}
 /* On/off switch (Rank popup's Compare All toggle) */
 .kmSwitch {
     position: relative;

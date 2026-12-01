@@ -12,7 +12,7 @@
     <link rel="manifest" href="manifest.json?v=4">
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
-    <link rel="stylesheet" href="assets/app.css?v=67">
+    <link rel="stylesheet" href="assets/app.css?v=68">
     <link rel="stylesheet" href="assets/tools.css?v=1">
     <link rel="stylesheet" href="assets/nursery.css?v=17">
     <link rel="stylesheet" href="assets/multiSim.css?v=12">
@@ -609,29 +609,36 @@
         </div>
         <div id="nobleRankPop" class="nobleViewPop">
             <div class="nobleViewPopClose" onclick="toggleNobleRankPop()">X</div>
-            <h3 class="mb-2">Rank Nobles</h3>
+            <h3 class="mb-2 hrBelow">Rank Nobles</h3>
             <div id="nobleRankPoolBlock" style="display:none">
                 <div class="noblePopLabel">Noble Pool</div>
-                <div class="nobleChipRow" id="nobleRankPoolChips"></div>
+                <div class="nobleSwitchRow">
+                    <label class="nobleSwitchText" for="nobleRankPoolSwitch">Include alliance nobles</label>
+                    <label class="kmSwitch" title="Include alliance nobles in the pool">
+                        <input type="checkbox" id="nobleRankPoolSwitch" onchange="setRankPoolInclude(this.checked)">
+                        <span class="kmSwitchTrack"><span class="kmSwitchKnob"></span></span>
+                    </label>
+                </div>
                 <div class="nobleChipRow">
                     <select id="nobleRankPoolSelect" onchange="loadRankPoolSelection()"></select>
                     <button type="button" id="nobleRankPoolRefresh" title="Refresh alliance pool" onclick="loadRankPoolSelection(true)">↻</button>
                 </div>
                 <p class="builderSettingsHint" id="nobleRankPoolNotice" style="display:none"></p>
             </div>
-            <div class="noblePopLabel">Category</div>
-            <div class="nobleChipRow">
-                <select id="nobleRankCatSelect" onchange="setRankCategory(this.value)"></select>
-            </div>
-            <div id="nobleRankSubBlock">
-                <div class="noblePopLabel">Sub-filter</div>
-                <div class="nobleChipRow">
+            <div class="noblePopSideBySide">
+                <div class="noblePopHalf">
+                    <div class="noblePopLabel">Category</div>
+                    <select id="nobleRankCatSelect" onchange="setRankCategory(this.value)"></select>
+                </div>
+                <div class="noblePopHalf" id="nobleRankSubBlock">
+                    <div class="noblePopLabel">Sub-filter</div>
                     <select id="nobleRankSubSelect" onchange="setRankSub(this.value)"></select>
                 </div>
             </div>
             <div id="nobleCompareBlock">
-                <div class="noblePopLabel">Breeding: All Noble Combinations</div>
-                <div class="nobleChipRow">
+                <div class="noblePopLabel hrBelow">Breeding</div>
+                <div class="nobleSwitchRow">
+                    <label class="nobleSwitchText" for="nobleCompareSwitch">All Breeding Combinations</label>
                     <label class="kmSwitch" title="Rank all breeding combinations">
                         <input type="checkbox" id="nobleCompareSwitch" onchange="setCompareAll(this.checked)">
                         <span class="kmSwitchTrack"><span class="kmSwitchKnob"></span></span>
@@ -639,7 +646,7 @@
                 </div>
             </div>
             <div id="nobleRankMetricBlock">
-                <div class="noblePopLabel">Rank Breeding Pairs By</div>
+                <div class="noblePopLabel">Rank Combinations By</div>
                 <div class="nobleChipRow">
                     <select id="nobleRankMetricSelect" onchange="setRankMetric(this.value)"></select>
                 </div>
@@ -862,7 +869,7 @@
             </div>
             <div id="multiSimSource"></div>
             <div id="multiSimNoRanking" style="display:none">
-                <p class="multiSimNoRankingText">You need a breeding pairs ranking from the Nobles page first — turn on Breeding: All Noble Combinations or pick a suitor there.</p>
+                <p class="multiSimNoRankingText">You need a breeding pairs ranking from the Nobles page first — turn on All Breeding Combinations or pick a suitor there.</p>
                 <button type="button" onclick="multiSimModifyPairs()">Modify Pairs</button>
             </div>
             <div id="multiSimControls">
@@ -1377,7 +1384,7 @@
             </div>
             <div class="row g-0">
                 <div class="col-12 p-0 g-0 toolsUserInputs mt-1 mx-auto">
-                                    <div class="row g-0">
+                                    <div class="row g-0 align-items-center">
                                         <div class="col-auto">
                                             <label for="playerNameInput">Name: </label>
                                         </div>
@@ -2210,7 +2217,7 @@
 
 <script src="scripties/data.js?v=50"></script>
 <script src="scripties/buildingData.js"></script>
-<script src="scripties/mainController.js?v=136"></script>
+<script src="scripties/mainController.js?v=137"></script>
 <script src="scripties/whatsNew.js?v=8"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
@@ -2230,7 +2237,7 @@
 <script src="scripties/multiSimController.js?v=14"></script>
 <script src="scripties/uploadScreenshot.js?v=108"></script>
 <script src="scripties/noblesOnlineController.js?v=3"></script>
-<script src="scripties/alliancePortalController.js?v=16"></script>
+<script src="scripties/alliancePortalController.js?v=17"></script>
 <script src="scripties/uploadProfile.js?v=1"></script>
 <script src="scripties/shardStats.js?v=1"></script>
 <script src="scripties/contactMe.js"></script>
