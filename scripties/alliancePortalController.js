@@ -1169,22 +1169,19 @@ function renderAlliancePooledNobles(root, view) {
                 holder.appendChild(allianceEl('div', '', 'No nobles synced yet'));
             }
         } else {
-            var expand = allianceEl('button', 'mt-1', 'View nobles');
-            expand.type = 'button';
-            expand.onclick = function () {
-                expand.disabled = true;
-                expand.textContent = 'Loading…';
-                allianceFetchMemberNobles(view.alliance_id, m.member_handle).then(function (docs) {
-                    holder.innerHTML = '';
-                    docs.forEach(function (doc) {
-                        var noble = buildAlliancePoolNoble(doc, m.owner_display_name, m.owner_is_self, view.alliance_id, view.name);
-                        if (!noble) return;
-                        noble.DrawNoble(holder, true);
-                    });
-                    if (!docs.length) holder.appendChild(allianceEl('div', '', 'No nobles synced yet'));
+            // No "View nobles" step: tiles are expanded by default, so the
+            // member's nobles load and render inline right away; the tile
+            // header toggle is the only interaction after that.
+            holder.appendChild(allianceEl('div', '', 'Loading…'));
+            allianceFetchMemberNobles(view.alliance_id, m.member_handle).then(function (docs) {
+                holder.innerHTML = '';
+                docs.forEach(function (doc) {
+                    var noble = buildAlliancePoolNoble(doc, m.owner_display_name, m.owner_is_self, view.alliance_id, view.name);
+                    if (!noble) return;
+                    noble.DrawNoble(holder, true);
                 });
-            };
-            holder.appendChild(expand);
+                if (!docs.length) holder.appendChild(allianceEl('div', '', 'No nobles synced yet'));
+            });
         }
         box.appendChild(group);
     });
