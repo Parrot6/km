@@ -701,7 +701,7 @@ function openBreederPicker(slot) {
     }
     if (typeof renderBreederPickerPoolControls === 'function') renderBreederPickerPoolControls();
     renderBreederPickerList();
-    document.getElementById('breederPicker').style.display = 'block';
+    document.getElementById('breederPicker').style.display = 'flex';
 }
 function closeBreederPicker() {
     document.getElementById('breederPicker').style.display = 'none';

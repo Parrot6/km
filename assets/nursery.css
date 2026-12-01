@@ -146,8 +146,10 @@
     height: 100%;
     z-index: 200;
     background-color: var(--ActionBackground);
+    flex-direction: column;
 }
 .breederPickerHead {
+    flex: 0 0 auto;
     padding: 12px;
     color: white;
 }
@@ -155,9 +157,16 @@
     width: 100%;
     margin-top: 6px;
 }
+/* The picker is a flex column: the head takes whatever height its
+   content needs (it grows when the alliance pool block expands) and
+   the list flexes into exactly the space left, so the end of the
+   list is always reachable. (A fixed calc(100% - 118px) height sized
+   for the old head left the list bottom below the viewport once the
+   pool block made the head taller.) */
 #breederPickerList {
     overflow-y: auto;
-    height: calc(100% - 118px);
+    flex: 1 1 auto;
+    min-height: 0;
     padding: 6px 10px 20px;
 }
 .breederPickCard {
