@@ -1645,7 +1645,7 @@ class Noble {
         var catagoryRow = document.createElement('div');
         catagoryRow.classList = "row nobleRowCatagory";
         var catagoryInhereted = document.createElement('div');
-        catagoryInhereted.innerText = "♕Inhereted";
+        catagoryInhereted.innerText = "♕Inherited";
         catagoryInhereted.classList = "col-6 text-left";
         var catagoryInnate = document.createElement('div');
         catagoryInnate.innerText = "Innate";

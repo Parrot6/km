@@ -78,7 +78,7 @@ function mainControllerEngage() {
         // server cache pins fixed URLs so hard that update checks kept
         // receiving the ancient script and the worker never updated.
         // Bump the query together with the cache name inside sw.js.
-        const swUrl = new URL('sw.js?v=161', window.location.href);
+        const swUrl = new URL('sw.js?v=162', window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {
@@ -698,7 +698,7 @@ Tutorials = {
         "#1": "Select a Noble role.",
         "Img1": "iconStep1",
         "hr1": "",
-        "#2": "Select Inhereted or Innate Box to add traits to it.",
+        "#2": "Select Inherited or Innate Box to add traits to it.",
         "Img2": "iconStep2",
         "hr2": "",
         "#3": "Double click traits to add or remove them from the noble.",
