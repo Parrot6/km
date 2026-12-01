@@ -418,6 +418,12 @@ function makeBaby() {
 
         initializeNurseryScreen();
         removeSpinner();
+        // Generation finished: open the baby Stats popup automatically.
+        // If it is already open, leave it exactly as it is.
+        var summaryHolder = document.getElementById('babySummaryHolder');
+        if (summaryHolder && summaryHolder.style.display == 'none') {
+            showBabySummaryPop();
+        }
     }, 10); // 10ms is enough to let the browser render the spinner
 }
 
@@ -577,22 +583,23 @@ function summarizeBabies() {
     for (var key in SelectedXX.InnateTraits) {
         if (SelectedXY.InnateTraits[key] != undefined) matching++;
     }
-    var summaryText = document.getElementById('babySummaryText');
-    if (summaryText) {
-        var text = "Summary of " + TotalBabies + " babies<br>";
-        text += SelectedXX.Name + "(" + Object.keys(SelectedXX.InheretedTraits).length + "/" + Object.keys(SelectedXX.InnateTraits).length + ")  " + SelectedXY.Name + "(" + Object.keys(SelectedXY.InheretedTraits).length + "/" + Object.keys(SelectedXY.InnateTraits).length + ")<br>";
-        text += "Matching Traits: " + matching + "<br>";
-        var uniques = (totalTraits - matching);
-        text += "Unique Traits: " + uniques + "<br>";
-        for (quants in inhereted) {
-            var lineCount = parseInt(quants, 10);
-            var line = quants + ": x(" + inhereted[quants] + ") (" + ((inhereted[quants]/TotalBabies)*100).toFixed(3) + "%)";
-            text += isNaN(lineCount) ? line + "<Br>" : "<span style=\"color:" + babyCountColor(lineCount, true) + "\">" + line + "</span><Br>";
-        }
-        summaryText.innerHTML = text;
+    // The listed-out stats text no longer renders above the chart (the
+    // chart shows the same numbers); the composed text is kept only as
+    // the double-click copy payload for the stats button.
+    var text = "Summary of " + TotalBabies + " babies<br>";
+    text += SelectedXX.Name + "(" + Object.keys(SelectedXX.InheretedTraits).length + "/" + Object.keys(SelectedXX.InnateTraits).length + ")  " + SelectedXY.Name + "(" + Object.keys(SelectedXY.InheretedTraits).length + "/" + Object.keys(SelectedXY.InnateTraits).length + ")<br>";
+    text += "Matching Traits: " + matching + "<br>";
+    var uniques = (totalTraits - matching);
+    text += "Unique Traits: " + uniques + "<br>";
+    for (quants in inhereted) {
+        var lineCount = parseInt(quants, 10);
+        var line = quants + ": x(" + inhereted[quants] + ") (" + ((inhereted[quants]/TotalBabies)*100).toFixed(3) + "%)";
+        text += isNaN(lineCount) ? line + "<Br>" : "<span style=\"color:" + babyCountColor(lineCount, true) + "\">" + line + "</span><Br>";
     }
+    BabySummaryTextHtml = text;
     renderBabyChart(inhereted, TotalBabies);
 }
+var BabySummaryTextHtml = '';
 
 // Fixed colour per inherited count — the summary line and the chart
 // bar for a count always share it (0 is red, rising counts step
@@ -605,9 +612,11 @@ function babyCountColor(count, lighter) {
     return 'hsl(' + ((count * 47) % 360) + ', 65%, ' + (lighter ? 78 : 55) + '%)';
 }
 
-// Vertical bar chart of the inherited-count distribution — the same
-// numbers the text summary lists. Keys of `dist` are "N Inherited"
-// (drawn babies) or plain "N" (Stats Only tally); both parse to N.
+// Horizontal bar chart of the inherited-count distribution — one row
+// per count: "N IT" label, a bar running horizontally (length scaled
+// to the biggest bucket), then the count and percentage. Same data and
+// colour coding as before. Keys of `dist` are "N Inherited" (drawn
+// babies) or plain "N" (Stats Only tally); both parse to N.
 function renderBabyChart(dist, total) {
     var holder = document.getElementById('babySummaryChart');
     if (!holder) return;
@@ -618,8 +627,8 @@ function renderBabyChart(dist, total) {
         var n = parseInt(k, 10);
         if (!isNaN(n)) byCount[n] = (byCount[n] || 0) + (dist[k] || 0);
     });
-    // The 0 IT column is always shown; other counts only when they
-    // actually occurred — no zero columns, matching the displayed stats.
+    // The 0 IT row is always shown; other counts only when they
+    // actually occurred — no zero rows, matching the displayed stats.
     var entries = [0];
     Object.keys(byCount).forEach(function (k) {
         var n = Number(k);
@@ -631,27 +640,30 @@ function renderBabyChart(dist, total) {
     for (var ci = 0; ci < entries.length; ci++) {
         var c = entries[ci];
         var val = byCount[c] || 0;
-        var col = document.createElement('div');
+        var row = document.createElement('div');
         // NOT 'modal': Bootstrap's .modal class (datatableTheme.css) is
-        // position:fixed + display:none, which made the biggest bucket's
-        // column vanish entirely (Matthew's 0 IT bar, 2026-11-30).
-        col.className = 'babyChartCol' + (c == modal ? ' babyChartModal' : '');
-        var valEl = document.createElement('div');
-        valEl.className = 'babyChartVal';
-        valEl.style.color = babyCountColor(c, true);
-        valEl.innerHTML = val + '<br>' + ((val / total) * 100).toFixed(3) + '%';
-        var bar = document.createElement('div');
-        bar.className = 'babyChartBar';
-        bar.style.backgroundColor = babyCountColor(c, false);
-        bar.style.height = (maxVal ? Math.max(2, Math.round((val / maxVal) * 64)) : 2) + 'px';
+        // position:fixed + display:none, which made the biggest bucket
+        // vanish entirely (Matthew's 0 IT bar, 2026-11-30).
+        row.className = 'babyChartRow' + (c == modal ? ' babyChartModal' : '');
         var lab = document.createElement('div');
         lab.className = 'babyChartLab';
         lab.style.color = babyCountColor(c, true);
         lab.innerText = c + ' IT';
-        col.appendChild(valEl);
-        col.appendChild(bar);
-        col.appendChild(lab);
-        holder.appendChild(col);
+        var barWrap = document.createElement('div');
+        barWrap.className = 'babyChartBarWrap';
+        var bar = document.createElement('div');
+        bar.className = 'babyChartBar';
+        bar.style.backgroundColor = babyCountColor(c, false);
+        bar.style.width = (maxVal ? Math.max(1, (val / maxVal) * 100) : 1) + '%';
+        barWrap.appendChild(bar);
+        var valEl = document.createElement('div');
+        valEl.className = 'babyChartVal';
+        valEl.style.color = babyCountColor(c, true);
+        valEl.innerText = val + ' (' + ((val / total) * 100).toFixed(3) + '%)';
+        row.appendChild(lab);
+        row.appendChild(barWrap);
+        row.appendChild(valEl);
+        holder.appendChild(row);
     }
 }
 // ---- Breeder picker ----
@@ -854,11 +866,17 @@ function compareInheretedCount(Noble1, Noble2) {
 
 function toggleBabySummary(){
     var holder = document.getElementById('babySummaryHolder');
-    var btn = document.getElementById('showBabySummaryButton');
     if (holder.style.display != 'none') {
         hideBabySummaryPop();
         return;
     }
+    showBabySummaryPop();
+}
+
+function showBabySummaryPop(){
+    var holder = document.getElementById('babySummaryHolder');
+    if (!holder) return;
+    var btn = document.getElementById('showBabySummaryButton');
     var pop = document.getElementById('nurseryFilterPop');
     if (pop) pop.style.display = 'none';
     holder.style.display = '';
@@ -872,10 +890,13 @@ function hideBabySummaryPop(){
     if (btn) btn.classList.remove('nobleBtnActive');
 }
 function copyBabySummary(){
-    // Copy the text summary only — the chart below it is not part of it.
-    var copyText = document.getElementById("babySummaryText");
-
-    copyTextToClipboard(copyText.innerText);
+    // Copy the text summary only — the chart is not part of it. The
+    // text no longer renders in the popup; it is composed by
+    // summarizeBabies() into BabySummaryTextHtml for this copy.
+    if (!BabySummaryTextHtml) return;
+    var tmp = document.createElement('div');
+    tmp.innerHTML = BabySummaryTextHtml;
+    copyTextToClipboard(tmp.innerText);
 }
 
 

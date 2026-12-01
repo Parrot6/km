@@ -407,6 +407,11 @@ function ensureAlliancePool(allianceId, force) {
     return allianceFetchNobleSummaries(allianceId).then(function (summary) {
         if (!summary) return { byKey: {}, list: [] };
         var members = summary.members || [];
+        // The viewer's OWN nobles never enter the pool: "Mine" already
+        // covers the local roster, and a server-only copy of an own
+        // noble (e.g. a legacy-uploaded row sync never adopted) must
+        // not surface as a phantom pool entry. Other members only.
+        members = members.filter(function (m) { return !m.owner_is_self; });
         // Alphabetical owner order makes cross-member dedupe deterministic.
         var ordered = members.slice().sort(function (a, b) {
             return String(a.owner_display_name || '').localeCompare(String(b.owner_display_name || ''));
@@ -480,19 +485,20 @@ function renderAlliancePortalHome(root) {
         AlliancePortalState.homeTab = signedIn ? 'mine' : 'browse';
     }
     if (signedIn) root.appendChild(renderAllianceDisplayNameRow(root));
-    // In-sheet tab switch, modelled on the Multi-Simulator's step panes:
-    // Browse Alliances (public directory) and My Alliances (memberships +
-    // founding) are separate panes; the alliance detail view replaces the
-    // whole home as its own screen, as before.
+    // In-sheet tab switch, styled after the Trading Post sheet's tab
+    // bar (.tradeTableTab): Browse Alliances (public directory) and My
+    // Alliances (memberships + founding) are separate panes under the
+    // tab row; the alliance detail view replaces the whole home as its
+    // own screen, as before.
     var tabs = allianceEl('div', 'alliancePortalTabs row g-0');
-    var browseBtn = allianceEl('button', 'alliancePortalTab col', 'Browse Alliances');
-    var mineBtn = allianceEl('button', 'alliancePortalTab col', 'My Alliances');
+    var browseBtn = allianceEl('button', 'alliancePortalTab col text-center', 'Browse Alliances');
+    var mineBtn = allianceEl('button', 'alliancePortalTab col text-center', 'My Alliances');
     browseBtn.type = 'button'; mineBtn.type = 'button';
     browseBtn.id = 'allianceTabBtnBrowse'; mineBtn.id = 'allianceTabBtnMine';
     tabs.appendChild(browseBtn); tabs.appendChild(mineBtn);
     root.appendChild(tabs);
-    var browsePane = allianceEl('div'); browsePane.id = 'allianceTabBrowse';
-    var minePane = allianceEl('div'); minePane.id = 'allianceTabMine';
+    var browsePane = allianceEl('div', 'alliancePortalPane'); browsePane.id = 'allianceTabBrowse';
+    var minePane = allianceEl('div', 'alliancePortalPane'); minePane.id = 'allianceTabMine';
     root.appendChild(browsePane); root.appendChild(minePane);
     var applyTab = function () {
         var mine = AlliancePortalState.homeTab === 'mine';
@@ -534,36 +540,49 @@ function renderAllianceSignInBlock() {
 }
 
 function renderAllianceDisplayNameRow(root) {
+    // Presentation mirrors the Tools sheet Name row exactly ("Name:" +
+    // input, toolsUserInputs styling) — it is the SAME field: edits
+    // write through to the shared value (localStorage + the Tools
+    // input + saveState) as you type, and commit pushes the server
+    // profile (kmProfileUpdate), exactly like the Tools field. No
+    // save button.
     var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
-    box.appendChild(allianceEl('h4', '', 'Your display name'));
-    box.appendChild(allianceEl('div', 'text-center', 'This is the only name other alliance members ever see.'));
-    var row = allianceEl('div', 'row g-0 justify-content-center mt-2');
+    var wrap = allianceEl('div', 'col-12 p-0 g-0 toolsUserInputs mt-1 mx-auto');
+    var row = allianceEl('div', 'row g-0');
+    var labelCol = allianceEl('div', 'col-auto');
+    var label = allianceEl('label', '', 'Name: ');
+    label.htmlFor = 'allianceDisplayNameInput';
+    labelCol.appendChild(label);
+    var inputCol = allianceEl('div', 'col g-0 me-1');
     var input = document.createElement('input');
     input.type = 'text';
-    input.className = 'alliancePortalInput col-auto';
     input.maxLength = 60;
     input.id = 'allianceDisplayNameInput';
     var profile = window.kmAuth && window.kmAuth.getProfile ? window.kmAuth.getProfile() : null;
     input.value = AlliancePortalState.displayName || (profile && profile.name) ||
         (document.getElementById('playerNameInput') ? document.getElementById('playerNameInput').value : '') || '';
-    var btn = allianceEl('button', 'col-auto ms-2', 'Save');
-    btn.type = 'button';
-    btn.onclick = function () {
+    input.addEventListener('input', function () {
+        allianceSyncSharedDisplayName(input.value);
+    });
+    input.addEventListener('change', function () {
         var name = input.value.trim();
-        if (!name) { allianceMsg(root, 'Display name cannot be empty.'); return; }
+        if (!name || AlliancePortalState.displayName === name) return;
         allianceApi('kmProfileUpdate', { method: 'POST', body: { display_name: name } }).then(function (res) {
             if (res.ok) {
                 AlliancePortalState.displayName = name;
                 allianceSyncSharedDisplayName(name);
-                allianceMsg(root, 'Display name saved.');
             } else {
                 allianceMsg(root, allianceErrorText(res, 'Could not save display name.'));
             }
         });
-    };
-    row.appendChild(input);
-    row.appendChild(btn);
-    box.appendChild(row);
+    });
+    inputCol.appendChild(input);
+    row.appendChild(labelCol);
+    row.appendChild(inputCol);
+    wrap.appendChild(row);
+    box.appendChild(wrap);
+    var info = allianceEl('div', 'allianceNameInfo', 'Only seen by your alliance members');
+    box.appendChild(info);
     return box;
 }
 

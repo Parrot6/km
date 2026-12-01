@@ -140,7 +140,7 @@ function setResetBtnState(id, atDefaults) {
 function nobleViewIsDefault() {
     return nobleView.search == "" && nobleView.sort == "newest" && nobleView.gender == "all"
         && nobleView.rankCategory == null && nobleView.rankSub == "None"
-        && nobleView.rankMetric == "Breeding Score" && !nobleView.compareAll && !SelectedSuitor;
+        && nobleView.rankMetric == "Breeding Score" && !nobleView.compareAll && !nobleView.poolAlliance && !SelectedSuitor;
 }
 
 // Per-popup resets: each restores only its own controls to defaults.
@@ -186,7 +186,7 @@ function updateNobleBarStates() {
     var filterBtnEl = document.getElementById('nobleFilterBtn');
     if (filterBtnEl) filterBtnEl.classList.toggle('nobleBtnActive', nobleView.sort != "newest" || nobleView.gender != "all");
     var rankBtnEl = document.getElementById('nobleRankBtn');
-    if (rankBtnEl) rankBtnEl.classList.toggle('nobleBtnActive', nobleView.rankCategory != null || nobleView.compareAll);
+    if (rankBtnEl) rankBtnEl.classList.toggle('nobleBtnActive', nobleView.rankCategory != null || nobleView.compareAll || nobleView.poolAlliance);
     // While ranking is active the Filter button greys out, disabled-style:
     // sort order is meaningless under a ranking and the list is rank-driven.
     var filterBtn = document.getElementById('nobleFilterBtn');
@@ -305,7 +305,8 @@ function renderNobleRankPop() {
         nobleView.rankCategory == (SelectedSuitor ? "Combat" : null)
         && nobleView.rankSub == "None"
         && nobleView.rankMetric == "Breeding Score"
-        && !nobleView.compareAll);
+        && !nobleView.compareAll
+        && !nobleView.poolAlliance);
     // Alliance pool row (hidden unless the portal flag is on, signed in,
     // and the user belongs to at least one alliance).
     if (typeof renderRankPoolControls === 'function') renderRankPoolControls();
@@ -1538,180 +1539,84 @@ class Noble {
         hr.classList = "row g-0 mb-2 nobleDividerRow " + this.Tier + "Divider";;
         hr.style.height = "3px";
 
-        if (OnlineNobleMarketplaceEnabled == true) {
-            var shardInput = document.getElementById('loadShardInput').value;
-            var hasValue = shardInput == "";
-            var buttonHolderMarketplace = createButtonHolder("Noble Marketplace " + (hasValue ? "[Shard Not Set]" : document.getElementById('loadShardInput').value));
-            buttonHolderMarketplace.holder.classList.add('col-12');
+        var buttonHolder2 = createButtonHolder("Breeding", SelectedXY == this || SelectedXX == this);
+        buttonHolder2.holder.classList.add('ms-1')
+        var BestPartner = document.createElement('button');
+        BestPartner.innerText = "Best";
+        BestPartner.onclick = () => { showCreateBestPartner(this); };
+        BestPartner.classList = "col-auto ms-1 mt-1 px-1 selectBtn";
 
-
-            var upload = document.createElement('button');
-            upload.innerText = (this.OnlineTags["Online"] == true ? "Uploaded" : "Upload");
-            upload.onclick = () => { uploadNoble(this); };
-            upload.classList = "col-6 px-1 col-sm-auto mt-1 selectBtn" + (this.OnlineTags["Online"] == true ? " selected" : "");
-            var remove = document.createElement('button');
-            remove.innerText = "De-List";
-            remove.onclick = () => { delistNoble(this); };
-            remove.classList = "col-6 px-1 col-sm-auto mt-1 ms-0 ms-sm-1 deleteBtn"
-            var off = document.createElement('div');
-            off.innerHTML = '<img src="assets/Icons/leave.png">';
-            off.onclick = () => { toggleOffMarketplace(); };
-            off.classList = "col-auto mt-1 ms-0 ms-sm-1 marketplaceNobleClose"
-
-            //TAGS
-            var Trade = document.createElement('button');
-            Trade.innerText = "Trade";
-            Trade.onclick = () => { this.toggleNobleTag("Trade"); };
-            Trade.classList = "col-6 px-1 col-sm-auto mt-1 ms-0 ms-sm-1 onlineTags" + (this.OnlineTags["Trade"] == true ? " selected" : "");
-
-            var Free = document.createElement('button');
-            Free.innerText = "Free";
-            Free.onclick = () => { this.toggleNobleTag("Free"); };
-            Free.classList = "col-6 px-1 col-sm-auto mt-1 ms-0 ms-sm-1 onlineTags" + (this.OnlineTags["Free"] == true ? " selected" : "");
-
-            var Showoff = document.createElement('button');
-            Showoff.innerText = "Showoff";
-            Showoff.onclick = () => { this.toggleNobleTag("Showoff"); };
-            Showoff.classList = "col-6 px-1 col-sm-auto mt-1 ms-0 ms-sm-1 onlineTags" + (this.OnlineTags["Showoff"] == true ? " selected" : "");
-
-            var alliance = document.createElement('button');
-            alliance.innerText = this.OnlineTags["Alliance"];
-            alliance.onclick = () => {
-                this.OnlineTags["Alliance"] = false;
-                alliance.classList = "col-6 px-1 col-sm-auto mt-1 ms-0 ms-sm-1 onlineTags" + (this.OnlineTags["Alliance"] != false ? " selected" : " d-none");
-                saveState();
-                alert('Alliance removed, re-upload to update to your current alliance.')
-            };
-            alliance.classList = "col-6 px-1 col-sm-auto mt-1 ms-0 ms-sm-1 onlineTags" + (this.OnlineTags["Alliance"] != false ? " selected" : " d-none");
-
-            var Browse = document.createElement('button');
-            Browse.innerText = "Browse";
-            Browse.onclick = () => { console.log("d"); };
-            Browse.classList = "col-6 px-1 py-0 col-sm-auto mt-1 ms-5 onlineTags";
-            if (!hasValue) {
-                Browse.onclick = () => {
-                    window.location.href = "#noblesOnline";
-                }
+        var Gender = document.createElement('button');
+        Gender.classList = "col-auto ms-1 mt-1 px-1 selectBtn";
+        if (this.Gender) {
+            Gender.innerText = this.Gender;
+            if (this.Gender == "Male") {
+                Gender.classList += " MaleGender"
             } else {
-                Browse.innerText = "Set Shard";
-                Browse.onclick = () => {
-                    window.location.href = "#tools"
-                }
+                Gender.classList += " FemaleGender"
             }
-            var icon = document.createElement('img');
-            icon.src = "./assets/Icons/globe.png";
-            icon.style.height = "20px";
-            icon.classList = "ms-1"
-            Browse.appendChild(icon);
-
-            if (this.OnlineTags['Imported'] == true) {
-                buttonHolderMarketplace.holder.innerText = "Imported Noble.."
-                buttonHolderMarketplace.holder.classList.add('text-center')
-            } else {
-                buttonHolderMarketplace.buttonHolderRow.appendChild(upload);
-                buttonHolderMarketplace.buttonHolderRow.appendChild(Trade);
-                buttonHolderMarketplace.buttonHolderRow.appendChild(Free);
-                buttonHolderMarketplace.buttonHolderRow.appendChild(Showoff);
-                buttonHolderMarketplace.buttonHolderRow.appendChild(alliance);
-                if (this.OnlineTags['Online'] == true) buttonHolderMarketplace.buttonHolderRow.appendChild(remove);
-
-                //button row spacer
-                var spacer = document.createElement('div');
-                spacer.classList = "col col-lg-1";
-                buttonHolderMarketplace.buttonHolderRow.appendChild(spacer);
-
-            }
-            buttonHolderMarketplace.buttonHolderRow.appendChild(Browse);
-            buttonHolderMarketplace.buttonHolderRow.appendChild(off);
-
-            buttonRow.appendChild(buttonHolderMarketplace.holder);
         } else {
-            var buttonHolder2 = createButtonHolder("Breeding", SelectedXY == this || SelectedXX == this);
-            buttonHolder2.holder.classList.add('ms-1')
-            var BestPartner = document.createElement('button');
-            BestPartner.innerText = "Best";
-            BestPartner.onclick = () => { showCreateBestPartner(this); };
-            BestPartner.classList = "col-auto ms-1 mt-1 px-1 selectBtn";
-
-            var Gender = document.createElement('button');
-            Gender.classList = "col-auto ms-1 mt-1 px-1 selectBtn";
-            if (this.Gender) {
-                Gender.innerText = this.Gender;
-                if (this.Gender == "Male") {
-                    Gender.classList += " MaleGender"
-                } else {
-                    Gender.classList += " FemaleGender"
-                }
-            } else {
-                Gender.innerText = "Gender";
-            }
-            Gender.onclick = () => { selectGender(this); };
-
-            var Suitor = document.createElement('button');
-            Suitor.innerText = "Rank Mates";
-            Suitor.onclick = () => { SetSelectedSuitor(this); };
-            Suitor.classList = "col-auto ms-1 mt-1 px-1 selectBtn";
-
-            buttonHolder2.buttonHolderRow.appendChild(Gender);
-            buttonHolder2.buttonHolderRow.appendChild(BestPartner);
-            buttonHolder2.buttonHolderRow.appendChild(Suitor);
-            buttonRow.appendChild(buttonHolder2.holder);
-
-
-            //Level noble up button
-            var buttonHolderLevel = createButtonHolder("Level Up", false);
-            buttonHolderLevel.holder.classList.add('ms-1')
-            var levelUp = document.createElement('button');
-            levelUp.innerText = "Level Up";
-            levelUp.onclick = () => { this.levelUpNoble(); };
-            levelUp.classList = "col-auto mt-1 px-1 selectBtn"
-            buttonHolderLevel.buttonHolderRow.appendChild(levelUp);
-            buttonRow.appendChild(buttonHolderLevel.holder);
-
-            //*share buttons
-            var buttonHolder3 = createButtonHolder("Share", false);
-            buttonHolder3.holder.classList.add('ms-1')
-            var Share = document.createElement('img');
-            Share.src = "assets/Icons/discord.png";
-            Share.style.width = "30px";
-            Share.style.height = "30px";
-            Share.onclick = () => { showShareNobleDiscord(this); };
-            Share.classList = "col-auto mt-1 shareBtn"
-            var marketplace = document.createElement('img');
-            marketplace.src = "assets/Icons/marketplace.png";
-            marketplace.style.width = "30px";
-            marketplace.style.height = "30px";
-            marketplace.style.borderRadius = "5px";
-            marketplace.onclick = () => { toggleMarketplaceOptions() };
-            marketplace.classList = "col-auto mt-1 marketplaceBtn"
-            buttonHolder3.buttonHolderRow.appendChild(Share);
-            buttonHolder3.buttonHolderRow.appendChild(marketplace);
-            buttonRow.appendChild(buttonHolder3.holder);
-
-            //button row spacer
-            var spacer = document.createElement('div');
-            spacer.classList = "col col-lg-1";
-            buttonRow.appendChild(spacer);
-
-            //edit button
-            var buttonHolder3 = createButtonHolder(this.Name);
-            buttonHolder3.holder.classList.add('mb-0')
-            var edit = document.createElement('button');
-            edit.innerText = "Edit";
-            edit.onclick = () => { editNoble(this); };
-            edit.classList = "col-12 col-sm-auto mt-1 editBtn"
-            buttonHolder3.buttonHolderRow.appendChild(edit);
-
-            //delete button
-            var btn = document.createElement('button');
-            btn.innerText = "Delete";
-            btn.onclick = () => {
-                deleteNoble(this);
-            };
-            btn.classList = "col-12 col-sm-auto mt-1 ms-0 ms-sm-1 deleteBtn"
-            buttonHolder3.buttonHolderRow.appendChild(btn);
-            buttonRow.appendChild(buttonHolder3.holder);
+            Gender.innerText = "Gender";
         }
+        Gender.onclick = () => { selectGender(this); };
+
+        var Suitor = document.createElement('button');
+        Suitor.innerText = "Rank Mates";
+        Suitor.onclick = () => { SetSelectedSuitor(this); };
+        Suitor.classList = "col-auto ms-1 mt-1 px-1 selectBtn";
+
+        buttonHolder2.buttonHolderRow.appendChild(Gender);
+        buttonHolder2.buttonHolderRow.appendChild(BestPartner);
+        buttonHolder2.buttonHolderRow.appendChild(Suitor);
+        buttonRow.appendChild(buttonHolder2.holder);
+
+
+        //Level noble up button
+        var buttonHolderLevel = createButtonHolder("Level Up", false);
+        buttonHolderLevel.holder.classList.add('ms-1')
+        var levelUp = document.createElement('button');
+        levelUp.innerText = "Level Up";
+        levelUp.onclick = () => { this.levelUpNoble(); };
+        levelUp.classList = "col-auto mt-1 px-1 selectBtn"
+        buttonHolderLevel.buttonHolderRow.appendChild(levelUp);
+        buttonRow.appendChild(buttonHolderLevel.holder);
+
+        //*share buttons
+        var buttonHolder3 = createButtonHolder("Share", false);
+        buttonHolder3.holder.classList.add('ms-1')
+        var Share = document.createElement('img');
+        Share.src = "assets/Icons/discord.png";
+        Share.style.width = "30px";
+        Share.style.height = "30px";
+        Share.onclick = () => { showShareNobleDiscord(this); };
+        Share.classList = "col-auto mt-1 shareBtn"
+        buttonHolder3.buttonHolderRow.appendChild(Share);
+        buttonRow.appendChild(buttonHolder3.holder);
+
+        //button row spacer
+        var spacer = document.createElement('div');
+        spacer.classList = "col col-lg-1";
+        buttonRow.appendChild(spacer);
+
+        //edit button
+        var buttonHolder3 = createButtonHolder(this.Name);
+        buttonHolder3.holder.classList.add('mb-0')
+        var edit = document.createElement('button');
+        edit.innerText = "Edit";
+        edit.onclick = () => { editNoble(this); };
+        edit.classList = "col-12 col-sm-auto mt-1 editBtn"
+        buttonHolder3.buttonHolderRow.appendChild(edit);
+
+        //delete button
+        var btn = document.createElement('button');
+        btn.innerText = "Delete";
+        btn.onclick = () => {
+            deleteNoble(this);
+        };
+        btn.classList = "col-12 col-sm-auto mt-1 ms-0 ms-sm-1 deleteBtn"
+        buttonHolder3.buttonHolderRow.appendChild(btn);
+        buttonRow.appendChild(buttonHolder3.holder);
+        
 
 
 

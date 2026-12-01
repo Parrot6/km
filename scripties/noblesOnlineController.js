@@ -4,7 +4,6 @@ function initializeNoblesOnlineScreen() {
     var shardDisplay = document.getElementById('currentShardDisplay');
     if (shardDisplay) shardDisplay.innerText = "Shard " + (document.getElementById('loadShardInput').value == "" ? "Not Yet Set..." : document.getElementById('loadShardInput').value)
 }
-var OnlineNobleMarketplaceEnabled = false;
 var OnlineNobles = {};
 function loadShard() {
     var shardName = document.getElementById('loadShardInput').value;
@@ -321,30 +320,6 @@ function getAvailableOnlineNobleName(name, playername) {
         }
         return name + "(" + i + ") [" + playername + "]";
     }
-}
-
-function toggleMarketplaceOptions() {
-    var playerName = document.getElementById('playerNameInput').value;
-    if (OnlineNobleMarketplaceEnabled && playerName == "") {
-        OnlineNobleMarketplaceEnabled = false;
-        window.location.href = BaseUrl("#noblesOnline");
-        alert("Player name required for marketplace!")
-    }
-    
-    OnlineNobleMarketplaceEnabled = !OnlineNobleMarketplaceEnabled;
-
-    if (playerName != "") {
-        saveState();
-    }
-    refreshNobles();
-    if (OnlineNobleMarketplaceEnabled) {
-        window.location.href = "#nobles"
-    }
-}
-
-function toggleOffMarketplace() {
-    OnlineNobleMarketplaceEnabled = false;
-    refreshNobles();
 }
 
 function importOnlineNoble(button) {

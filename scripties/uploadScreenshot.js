@@ -203,7 +203,8 @@ function createScreenshotNoble() {
     })
     Nobles[name] = new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, null, document.getElementById('screenshotRoleTypeSelector').value, null, null, null, null, null, document.getElementById('screenshotNobleGenderSelector').value);
     if (Nobles[name].OnlineTags.Online) delistNoble(Nobles[name], true);
-    uploadNoble(Nobles[name], () => { }, true);
+    // No automatic upload on creation: a screenshot-created noble is a
+    // local noble; cloud sync shares it with alliance members as usual.
     saveState();
     alert(name + ' Added!');
     clearView();

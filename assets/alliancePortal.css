@@ -139,16 +139,47 @@ textarea.alliancePortalInput {
     margin-top: 4px;
 }
 
-/* Portal home tabs — in-sheet view switch (Multi-Simulator step panes):
-   the active tab takes the app's yellowgreen selected treatment. */
+/* Portal home tabs — mirror the Trading Post sheet's tab bar
+   (.tradeTableTab in app.css): blue tabs with rounded top corners
+   sitting directly on the content holder; the selected tab is framed
+   in greenyellow and the pane below carries the holder's top border. */
 .alliancePortalTabs {
-    margin: 8px 0 4px;
-    gap: 6px;
+    margin: 10px 0 0;
+}
+.alliancePortalTab {
+    margin-left: 4px;
+    margin-right: 4px;
+    margin-bottom: 0 !important;
+    padding-bottom: 2px !important;
+    border-top: 3px solid transparent;
+    border-bottom: none;
+    background-color: #1a8db0;
+    border-top-right-radius: 16px;
+    border-top-left-radius: 16px;
+    color: white;
+}
+.alliancePortalTab:hover {
+    border-top: 3px solid greenyellow;
+    cursor: pointer;
 }
 .alliancePortalTab.selected {
-    background-color: yellowgreen;
-    color: black;
-    border-color: greenyellow;
+    border-top: 3px solid greenyellow;
+    border-left: 2px solid greenyellow;
+    border-right: 2px solid greenyellow;
+}
+.alliancePortalPane {
+    border-top: 3px solid rgba(251, 255, 0, 0.846);
+    border-top-right-radius: 6px;
+    border-top-left-radius: 6px;
+    padding-top: 6px;
+}
+
+/* Display-name info line under the portal Name row. */
+.allianceNameInfo {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.75);
+    text-align: center;
+    margin-top: 4px;
 }
 
 /* Join-code copy button — small, sits right after the code value. */
