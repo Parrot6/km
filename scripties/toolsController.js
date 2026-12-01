@@ -35,22 +35,10 @@ function initializeToolsScreen() {
           const selectedFile = event.target.files[0];
           loadLoadStorageFromFile(selectedFile);
         });
-
-        document.getElementById('allianceCodeInput').addEventListener('input', function(e) {
-            // Replace any non-alphanumeric characters with an empty string
-            this.value = this.value.replace(/[^A-Za-z0-9]/g, '');
-            saveState(); // Call your existing saveState function
-        });
     }
-    var sel = document.getElementById('knownShardsSelect');
-    sel.innerHTML = "";
-    KnownShards.forEach(string => {
-        var opt = document.createElement('option')
-        opt.value = string;
-        opt.innerText = string == "" ? "X" : string;
-        sel.appendChild(opt);
-    })
-    sel.value = document.getElementById('loadShardInput').value;
+    // The Tools-sheet Shard input + Known Shards select were removed
+    // (superseded by the Alliance Portal, whose shard combo reads the
+    // KnownShards list in data.js directly).
     populateArmyGuideSelects();
     selectBrowseArmyGuide();
     populateSearchResultGuides();

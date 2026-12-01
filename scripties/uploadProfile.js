@@ -40,7 +40,7 @@ function initializeUploadProfile(){
         
     }
 
-    document.getElementById('uploadProfileShard').value = document.getElementById('loadShardInput').value;
+    document.getElementById('uploadProfileShard').value = localStorage.getItem('loadShardInput') || '';
     outputConsole = document.getElementById('parseOutputConsole');
     populatePlayerDatatable();
 }
@@ -51,7 +51,7 @@ var uploadPlayersShardName;
 async function parseAllFrame(){
     console.log("Starting parse all frames");
     printToUserConsole("Starting parse all frames");
-    uploadPlayersShardName = document.getElementById('loadShardInput').value;
+    uploadPlayersShardName = document.getElementById('uploadProfileShard').value;
     worker = await Tesseract.createWorker('eng');
     var trArray = $(".outputFrame").toArray();
     PlayerProfiles = {};

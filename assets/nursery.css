@@ -239,3 +239,16 @@
     color: white;
     margin-top: 2px;
 }
+/* The Filter Babies popup shares .nobleViewPop (z-index 15), which the
+   breeder swap buttons (.breederSwapBtn, z-index 20) float over. Raise
+   it to the baby-summary level so no sheet popup renders under them. */
+#nurseryFilterPop {
+    z-index: 60;
+}
+
+/* Breeder picker source options match the Rank popup's toggle pills:
+   compact .nobleChip buttons, never stretched across the row. */
+#breederPickerSources .nobleChip {
+    flex: 0 0 auto;
+    width: auto;
+}

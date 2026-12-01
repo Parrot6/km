@@ -75,7 +75,7 @@ function mainControllerEngage() {
         // server cache pins fixed URLs so hard that update checks kept
         // receiving the ancient script and the worker never updated.
         // Bump the query together with the cache name inside sw.js.
-        const swUrl = new URL('sw.js?v=115', window.location.href);
+        const swUrl = new URL('sw.js?v=116', window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {
@@ -658,8 +658,10 @@ function saveState() {
     }
 
     localStorage['playerNameInput'] = document.getElementById('playerNameInput').value;
-    localStorage['allianceCodeInput'] = document.getElementById('allianceCodeInput').value;
-    localStorage['loadShardInput'] = document.getElementById('loadShardInput').value;
+    // The Tools-sheet Shard / Alliance Code inputs were removed (the
+    // Alliance Portal supersedes them); their last saved localStorage
+    // values are left in place for the legacy readers that still use
+    // them (kmSync identity claim, legacy noble listings).
 
     localStorage['mapHomeX'] = MapHome.X;
     localStorage['mapHomeY'] = MapHome.Y;
@@ -982,10 +984,10 @@ function loadState() {
         RecordedBabyCouples = JSON.parse(localStorage['RecordedBabyCouples']);
     }
 
-    //Online Noble Marketplace Tab
-    document.getElementById('loadShardInput').value = localStorage['loadShardInput'] ?? "";
+    //Tools settings: the account Name (the same value as the Alliance
+    //Portal display name). The legacy Shard / Alliance Code inputs that
+    //used to be restored here were removed with the old marketplace.
     document.getElementById('playerNameInput').value = localStorage['playerNameInput'] ?? "";
-    document.getElementById('allianceCodeInput').value = localStorage['allianceCodeInput'] ?? "";
 
     //Map Tab
     MapHome.X = localStorage['mapHomeX'] ?? 1000;

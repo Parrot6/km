@@ -82,28 +82,13 @@ function loadNobleToCompare(compareID) {
 
 function uploadNoble(noble, callback = () => {}, silent = false) {
     var playerName = document.getElementById('playerNameInput').value;
-    var shardName = document.getElementById('loadShardInput').value;
-    var allianceCode = document.getElementById('allianceCodeInput').value.trim();
+    // The Tools-sheet Shard / Alliance Code inputs were removed (the
+    // Alliance Portal supersedes them); their last saved values still
+    // live in localStorage and keep flowing into legacy listings, and
+    // there is no longer a settings gate on the shard value.
+    var shardName = localStorage.getItem('loadShardInput') || '';
+    var allianceCode = (localStorage.getItem('allianceCodeInput') || '').trim();
 
-    if (shardName == "") {
-        // Store the current hash to compare later
-        const currentHash = window.location.hash;
-
-        // Navigate to the new hash
-        window.location.href = BaseUrl('#tools');
-
-        // Listen for the hashchange event
-        window.addEventListener('hashchange', function handler() {
-            // Remove the event listener to prevent multiple triggers
-            window.removeEventListener('hashchange', handler);
-            
-            // Check if the hash has changed to the expected value
-            if (window.location.hash === '#tools') {
-                setTimeout(() => alert('Please update *Name/*Shard/Alliance Code before creating/uploading this noble!'), 50);
-            }
-        }, { once: true }); // 'once: true' auto-removes the listener after one trigger
-        return false;
-    }
     noble.OnlineTags["Online"] = false;
     noble.OnlineTags["Alliance"] = allianceCode;
     let postObj = {

@@ -138,3 +138,148 @@ textarea.alliancePortalInput {
     text-align: center;
     margin-top: 4px;
 }
+
+/* Portal home tabs — in-sheet view switch (Multi-Simulator step panes):
+   the active tab takes the app's yellowgreen selected treatment. */
+.alliancePortalTabs {
+    margin: 8px 0 4px;
+    gap: 6px;
+}
+.alliancePortalTab.selected {
+    background-color: yellowgreen;
+    color: black;
+    border-color: greenyellow;
+}
+
+/* Join-code copy button — small, sits right after the code value. */
+.allianceCopyCodeBtn {
+    font-size: 13px;
+    padding: 2px 8px;
+    line-height: 1.4;
+}
+
+/* Alliance image crop popup — same popup language as .nobleViewPop
+   (ActionBackground, greenyellow frame), above every sheet popup. */
+#allianceCropPop {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 92%;
+    max-width: 380px;
+    max-height: 92vh;
+    overflow-y: auto;
+    background-color: var(--ActionBackground);
+    color: white;
+    border: 4px solid greenyellow;
+    border-radius: 16px;
+    z-index: 300;
+    text-align: center;
+    padding: 16px 10px 14px;
+}
+#allianceCropCanvas {
+    border-radius: 8px;
+    touch-action: none;
+    max-width: 100%;
+}
+.allianceCropZoomRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 8px;
+}
+.allianceCropZoom {
+    flex: 1;
+    max-width: 220px;
+}
+.allianceCropHint {
+    font-size: 12px;
+    margin-top: 6px;
+}
+
+.alliancePagerBtn:disabled {
+    opacity: 0.45;
+}
+
+/* Alliance detail header (in-game Alliance Profile layout, KM styling):
+   tall banner left, name + leader + stat chip beside it, summary panel
+   directly below. */
+.allianceViewHeadRow {
+    display: flex;
+    gap: 12px;
+    align-items: stretch;
+}
+.allianceBanner {
+    flex: 0 0 104px;
+    width: 104px;
+    min-height: 150px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 2px solid #1e73be;
+    background-color: rgba(0, 0, 0, 0.3);
+}
+.allianceBannerImg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+}
+.allianceBannerFallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(160deg, var(--NobleBackground), rgba(0, 0, 0, 0.45));
+}
+.allianceBannerFallbackIcon {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+}
+.allianceViewHeadInfo {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+}
+.allianceViewName {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.15;
+    overflow-wrap: break-word;
+}
+.allianceLeaderBlock {
+    margin-top: 8px;
+}
+.allianceLeaderName {
+    font-size: 17px;
+    font-weight: 700;
+}
+.allianceLeaderLabel {
+    font-size: 13px;
+    color: greenyellow;
+}
+.allianceChipRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+.allianceStatChip {
+    background-color: rgba(0, 0, 0, 0.55);
+    border: 1px solid #1e73be;
+    border-radius: 8px;
+    padding: 3px 9px;
+    font-size: 14px;
+    font-weight: 600;
+}
+.allianceSummaryPanel {
+    margin-top: 12px;
+    border: 2px solid #1e73be;
+    border-radius: 12px;
+    background-color: rgba(0, 0, 0, 0.25);
+    padding: 10px 12px;
+    text-align: left;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}

@@ -13,7 +13,9 @@ var AlliancePortalState = {
     mine: null,             // cached allianceMine rows (memory only)
     minePromise: null,
     displayName: null,
-    directory: { page: 1, q: '', shard: '', rows: [], hasMore: false },
+    directory: { page: 1, q: '', shard: '', rows: [], hasMore: false, shards: [] },
+    homeTab: null,          // 'browse' | 'mine' — last portal tab shown
+    homeTabChosen: false,   // true once the user taps a tab this session
     view: null,             // current allianceView payload
     viewNobles: null,       // summaries payload for the open alliance
     expandedOwners: {}      // member_handle -> true once full nobles drawn
@@ -78,6 +80,7 @@ function allianceProbe() {
             if (res.json && Array.isArray(res.json.alliances)) {
                 AlliancePortalState.directory.rows = res.json.alliances;
                 AlliancePortalState.directory.hasMore = !!res.json.has_more;
+                if (Array.isArray(res.json.shards)) AlliancePortalState.directory.shards = res.json.shards;
             }
         } else {
             // Unreachable / unexpected: stay inert, allow a later re-probe.
@@ -157,17 +160,111 @@ function allianceImgurKey() {
     return allianceImgurKeyPromise;
 }
 
-function allianceUploadImage(file) {
-    if (!file) return Promise.resolve(null);
-    var maxKb = 10240;
-    if (file.size > maxKb * 1024) {
-        alert('Please select a smaller image (max ' + maxKb + ' KB).');
-        return Promise.resolve(null);
+// Picked photos are cropped square in-app and re-encoded to a 512px JPEG
+// before upload, so a full-size phone photo can't fail on size limits and
+// the canvas normalizes whatever format the phone produced.
+var ALLIANCE_IMAGE_MAX = 512;
+var allianceLastUploadError = '';
+function allianceCropImageFile(file) {
+    return new Promise(function (resolve) {
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () { allianceOpenCropper(img, url, resolve); };
+        img.onerror = function () {
+            URL.revokeObjectURL(url);
+            alert('Could not read that image — please try a different one.');
+            resolve(null);
+        };
+        img.src = url;
+    });
+}
+
+function allianceOpenCropper(img, url, resolve) {
+    var old = document.getElementById('allianceCropPop');
+    if (old) old.remove();
+    var pop = allianceEl('div');
+    pop.id = 'allianceCropPop';
+    pop.appendChild(allianceEl('h3', 'mb-2', 'Crop Alliance Image'));
+    var size = Math.min(Math.floor(window.innerWidth * 0.78), 320);
+    var canvas = document.createElement('canvas');
+    canvas.id = 'allianceCropCanvas';
+    canvas.width = size; canvas.height = size;
+    pop.appendChild(canvas);
+    var zoomRow = allianceEl('div', 'allianceCropZoomRow');
+    zoomRow.appendChild(allianceEl('span', '', 'Zoom'));
+    var zoom = document.createElement('input');
+    zoom.type = 'range'; zoom.min = '1'; zoom.max = '3'; zoom.step = '0.01'; zoom.value = '1';
+    zoom.className = 'allianceCropZoom';
+    zoomRow.appendChild(zoom);
+    pop.appendChild(zoomRow);
+    pop.appendChild(allianceEl('div', 'allianceCropHint', 'Drag the image to position it — the square is what gets uploaded.'));
+    var btnRow = allianceEl('div', 'row g-0 justify-content-center mt-2');
+    var useBtn = allianceEl('button', 'col-auto', 'Use Image');
+    var cancelBtn = allianceEl('button', 'col-auto ms-2 deleteBtn', 'Cancel');
+    useBtn.type = 'button'; cancelBtn.type = 'button';
+    btnRow.appendChild(useBtn); btnRow.appendChild(cancelBtn);
+    pop.appendChild(btnRow);
+    document.body.appendChild(pop);
+
+    var baseScale = Math.max(size / img.naturalWidth, size / img.naturalHeight);
+    var state = { scale: baseScale, x: (size - img.naturalWidth * baseScale) / 2, y: (size - img.naturalHeight * baseScale) / 2 };
+    function clamp() {
+        var w = img.naturalWidth * state.scale, h = img.naturalHeight * state.scale;
+        state.x = Math.min(0, Math.max(size - w, state.x));
+        state.y = Math.min(0, Math.max(size - h, state.y));
     }
+    function draw() {
+        clamp();
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, state.x, state.y, img.naturalWidth * state.scale, img.naturalHeight * state.scale);
+    }
+    zoom.addEventListener('input', function () {
+        var cx = size / 2, cy = size / 2;
+        var ix = (cx - state.x) / state.scale, iy = (cy - state.y) / state.scale;
+        state.scale = baseScale * parseFloat(zoom.value);
+        state.x = cx - ix * state.scale;
+        state.y = cy - iy * state.scale;
+        draw();
+    });
+    var drag = null;
+    canvas.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch (err) { } });
+    canvas.addEventListener('pointermove', function (e) {
+        if (!drag) return;
+        state.x += e.clientX - drag.x; state.y += e.clientY - drag.y;
+        drag = { x: e.clientX, y: e.clientY };
+        draw();
+    });
+    canvas.addEventListener('pointerup', function () { drag = null; });
+    canvas.addEventListener('pointercancel', function () { drag = null; });
+    function close(result) {
+        pop.remove();
+        URL.revokeObjectURL(url);
+        resolve(result);
+    }
+    cancelBtn.onclick = function () { close(null); };
+    useBtn.onclick = function () {
+        var out = document.createElement('canvas');
+        out.width = ALLIANCE_IMAGE_MAX; out.height = ALLIANCE_IMAGE_MAX;
+        var octx = out.getContext('2d');
+        octx.fillStyle = '#fff';
+        octx.fillRect(0, 0, ALLIANCE_IMAGE_MAX, ALLIANCE_IMAGE_MAX);
+        var k = ALLIANCE_IMAGE_MAX / size;
+        octx.drawImage(img, state.x * k, state.y * k, img.naturalWidth * state.scale * k, img.naturalHeight * state.scale * k);
+        if (out.toBlob) out.toBlob(function (blob) { close(blob); }, 'image/jpeg', 0.85);
+        else close(null);
+    };
+    draw();
+}
+
+function allianceUploadImage(blob) {
+    if (!blob) return Promise.resolve(null);
+    allianceLastUploadError = '';
     return allianceImgurKey().then(function (apiKey) {
-        if (!apiKey) return null;
+        if (!apiKey) { allianceLastUploadError = 'no image key available'; return null; }
         var formData = new FormData();
-        formData.append('image', file);
+        formData.append('image', blob, 'alliance-image.jpg');
         return new Promise(function (resolve) {
             $.ajax({
                 async: true,
@@ -184,22 +281,49 @@ function allianceUploadImage(file) {
                 contentType: false,
                 data: formData,
                 success: function (res) { resolve(res && res.data && res.data.link ? res.data.link : null); },
-                error: function () { resolve(null); }
+                error: function (xhr) {
+                    try {
+                        var j = xhr && xhr.responseJSON;
+                        allianceLastUploadError = (j && (j.message || (j.data && j.data.error))) || '';
+                        if (!allianceLastUploadError && xhr && xhr.responseText) {
+                            var parsed = JSON.parse(xhr.responseText);
+                            allianceLastUploadError = parsed.message || '';
+                        }
+                    } catch (e) { /* keep blank */ }
+                    if (!allianceLastUploadError) allianceLastUploadError = 'HTTP ' + ((xhr && xhr.status) || '?');
+                    resolve(null);
+                }
             });
         });
     });
 }
 
-// Resolve the image_url for a create/update call: a picked file is uploaded
-// first; an existing Imgur URL is kept as-is (Recipe Hero policy); failure
-// leaves the alliance imageless rather than blocking the save.
+// Resolve the image_url for a create/update call: a picked file goes
+// through the crop/compress step and is uploaded first; an existing Imgur
+// URL is kept as-is (Recipe Hero policy); cancelling the crop or a failed
+// upload leaves the alliance imageless rather than blocking the save.
 function allianceResolveImage(fileInput, currentUrl) {
     var file = fileInput && fileInput.files && fileInput.files[0];
     if (!file) return Promise.resolve(currentUrl || null);
-    return allianceUploadImage(file).then(function (link) {
-        if (!link) alert('Image upload failed — saving without a new image. You can retry from Manage.');
-        return link || currentUrl || null;
+    return allianceCropImageFile(file).then(function (blob) {
+        if (!blob) return currentUrl || null;
+        return allianceUploadImage(blob).then(function (link) {
+            if (!link) alert('Image upload failed' + (allianceLastUploadError ? ' (' + allianceLastUploadError + ')' : '') + ' — saving without a new image. You can retry from Manage.');
+            return link || currentUrl || null;
+        });
     });
+}
+
+// The portal display name and the Tools sheet "Name:" field
+// (#playerNameInput, localStorage['playerNameInput'], a cloud-synced
+// settings key) are ONE value: the server profile (km_profiles) is the
+// account-level copy, and every edit path writes both. Editing either
+// field edits the same name other alliance members see.
+function allianceSyncSharedDisplayName(name) {
+    var input = document.getElementById('playerNameInput');
+    if (input && input.value !== name) input.value = name;
+    try { localStorage.setItem('playerNameInput', name); } catch (e) { /* ignore */ }
+    if (typeof saveState === 'function') { try { saveState(); } catch (e) { /* ignore */ } }
 }
 
 // ---------------- Data: mine / view / pooled nobles ----------------
@@ -213,7 +337,12 @@ function ensureAllianceMine(force) {
         if (!res.ok || !res.json) return AlliancePortalState.mine || [];
         var rows = Array.isArray(res.json) ? res.json : (res.json.alliances || []);
         AlliancePortalState.mine = rows;
-        if (res.json.display_name) AlliancePortalState.displayName = res.json.display_name;
+        if (res.json.display_name) {
+            AlliancePortalState.displayName = res.json.display_name;
+            allianceSyncSharedDisplayName(res.json.display_name);
+            var dn = document.getElementById('allianceDisplayNameInput');
+            if (dn && document.activeElement !== dn) dn.value = res.json.display_name;
+        }
         return rows;
     });
     return AlliancePortalState.minePromise;
@@ -346,21 +475,47 @@ function renderAlliancePortalHome(root) {
     AlliancePortalState.view = null;
     AlliancePortalState.viewNobles = null;
     AlliancePortalState.expandedOwners = {};
-    if (!allianceSignedIn()) {
-        root.appendChild(renderAllianceSignInBlock());
-        root.appendChild(renderAllianceDirectory(root));
-        return;
+    var signedIn = allianceSignedIn();
+    if (!AlliancePortalState.homeTabChosen) {
+        AlliancePortalState.homeTab = signedIn ? 'mine' : 'browse';
     }
-    root.appendChild(renderAllianceDisplayNameRow(root));
-    var mineHolder = allianceEl('div');
-    root.appendChild(mineHolder);
-    mineHolder.appendChild(allianceEl('div', 'text-center', 'Loading your alliances…'));
-    ensureAllianceMine().then(function (mine) {
-        mineHolder.innerHTML = '';
-        mineHolder.appendChild(renderAllianceMineList(root, mine));
-        mineHolder.appendChild(renderAllianceCreateBlock(root));
-        root.appendChild(renderAllianceDirectory(root));
-    });
+    if (signedIn) root.appendChild(renderAllianceDisplayNameRow(root));
+    // In-sheet tab switch, modelled on the Multi-Simulator's step panes:
+    // Browse Alliances (public directory) and My Alliances (memberships +
+    // founding) are separate panes; the alliance detail view replaces the
+    // whole home as its own screen, as before.
+    var tabs = allianceEl('div', 'alliancePortalTabs row g-0');
+    var browseBtn = allianceEl('button', 'alliancePortalTab col', 'Browse Alliances');
+    var mineBtn = allianceEl('button', 'alliancePortalTab col', 'My Alliances');
+    browseBtn.type = 'button'; mineBtn.type = 'button';
+    browseBtn.id = 'allianceTabBtnBrowse'; mineBtn.id = 'allianceTabBtnMine';
+    tabs.appendChild(browseBtn); tabs.appendChild(mineBtn);
+    root.appendChild(tabs);
+    var browsePane = allianceEl('div'); browsePane.id = 'allianceTabBrowse';
+    var minePane = allianceEl('div'); minePane.id = 'allianceTabMine';
+    root.appendChild(browsePane); root.appendChild(minePane);
+    var applyTab = function () {
+        var mine = AlliancePortalState.homeTab === 'mine';
+        browsePane.style.display = mine ? 'none' : '';
+        minePane.style.display = mine ? '' : 'none';
+        browseBtn.classList.toggle('selected', !mine);
+        mineBtn.classList.toggle('selected', mine);
+    };
+    browseBtn.onclick = function () { AlliancePortalState.homeTab = 'browse'; AlliancePortalState.homeTabChosen = true; applyTab(); };
+    mineBtn.onclick = function () { AlliancePortalState.homeTab = 'mine'; AlliancePortalState.homeTabChosen = true; applyTab(); };
+    browsePane.appendChild(renderAllianceDirectory(root));
+    if (!signedIn) {
+        minePane.appendChild(renderAllianceSignInBlock());
+    } else {
+        var loading = allianceEl('div', 'text-center', 'Loading your alliances…');
+        minePane.appendChild(loading);
+        ensureAllianceMine().then(function (mine) {
+            minePane.innerHTML = '';
+            minePane.appendChild(renderAllianceMineList(root, mine));
+            minePane.appendChild(renderAllianceCreateBlock(root));
+        });
+    }
+    applyTab();
 }
 
 function renderAllianceSignInBlock() {
@@ -399,6 +554,7 @@ function renderAllianceDisplayNameRow(root) {
         allianceApi('kmProfileUpdate', { method: 'POST', body: { display_name: name } }).then(function (res) {
             if (res.ok) {
                 AlliancePortalState.displayName = name;
+                allianceSyncSharedDisplayName(name);
                 allianceMsg(root, 'Display name saved.');
             } else {
                 allianceMsg(root, allianceErrorText(res, 'Could not save display name.'));
@@ -444,6 +600,36 @@ function renderAllianceMineList(root, mine) {
     return box;
 }
 
+// Shard inputs are combo boxes over the app's Known Shards list
+// (data.js): picking from the dropdown or typing freely both work, and
+// typed values are forced lowercase as you type (shard codes are
+// lowercase-only; the server normalizes too).
+function allianceShardDatalist() {
+    var dl = document.getElementById('allianceKnownShards');
+    if (!dl) {
+        dl = document.createElement('datalist');
+        dl.id = 'allianceKnownShards';
+        if (typeof KnownShards !== 'undefined' && Array.isArray(KnownShards)) {
+            KnownShards.forEach(function (sh) {
+                if (sh) { var o = document.createElement('option'); o.value = String(sh).toLowerCase(); dl.appendChild(o); }
+            });
+        }
+        document.body.appendChild(dl);
+    }
+    return dl;
+}
+
+function allianceWireShardInput(input) {
+    if (!input) return;
+    allianceShardDatalist();
+    input.setAttribute('list', 'allianceKnownShards');
+    input.addEventListener('input', function () {
+        var lower = input.value.toLowerCase();
+        if (input.value !== lower) input.value = lower;
+    });
+    input.value = (input.value || '').toLowerCase();
+}
+
 function renderAllianceCreateBlock(root) {
     var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
     box.appendChild(allianceEl('h3', '', 'Found an Alliance'));
@@ -454,15 +640,8 @@ function renderAllianceCreateBlock(root) {
     var shard = document.createElement('input');
     shard.type = 'text'; shard.className = 'alliancePortalInput col-10 mt-1'; shard.maxLength = 64;
     shard.placeholder = 'Shard'; shard.id = 'allianceCreateShard';
-    var shardInput = document.getElementById('loadShardInput');
-    if (shardInput) shard.value = shardInput.value || '';
-    if (typeof KnownShards !== 'undefined' && Array.isArray(KnownShards)) {
-        var dl = document.createElement('datalist');
-        dl.id = 'allianceKnownShards';
-        KnownShards.forEach(function (s) { if (s) { var o = document.createElement('option'); o.value = s; dl.appendChild(o); } });
-        box.appendChild(dl);
-        shard.setAttribute('list', 'allianceKnownShards');
-    }
+    try { shard.value = localStorage.getItem('loadShardInput') || ''; } catch (e) { /* ignore */ }
+    allianceWireShardInput(shard);
     var summary = document.createElement('textarea');
     summary.className = 'alliancePortalInput col-10 mt-1'; summary.maxLength = 1000; summary.rows = 3;
     summary.placeholder = 'Summary (public)'; summary.id = 'allianceCreateSummary';
@@ -476,7 +655,7 @@ function renderAllianceCreateBlock(root) {
         if (!nm) { allianceMsg(root, 'Alliance name is required.'); return; }
         btn.disabled = true;
         allianceResolveImage(file, null).then(function (imageUrl) {
-            var body = { name: nm, summary: summary.value || '', shard_code: shard.value.trim() };
+            var body = { name: nm, summary: summary.value || '', shard_code: shard.value.trim().toLowerCase() };
             if (imageUrl) body.image_url = imageUrl;
             return allianceApi('allianceCreate', { method: 'POST', body: body });
         }).then(function (res) {
@@ -505,14 +684,25 @@ function renderAllianceDirectory(root) {
     var q = document.createElement('input');
     q.type = 'text'; q.className = 'alliancePortalInput col-5'; q.placeholder = 'Search name…';
     q.value = AlliancePortalState.directory.q;
-    var shard = document.createElement('input');
-    shard.type = 'text'; shard.className = 'alliancePortalInput col-3 ms-1'; shard.placeholder = 'Shard';
-    shard.value = AlliancePortalState.directory.shard;
+    // Shard filter combo: the distinct shards alliances actually have
+    // (server-provided in the directory response), "All Shards" default.
+    // Selecting one filters immediately; pagination stays server-side,
+    // so has_more remains correct for the filtered result.
+    var shard = document.createElement('select');
+    shard.className = 'alliancePortalInput col-3 ms-1';
+    shard.id = 'allianceDirectoryShardSelect';
+    allianceRefreshShardOptions(shard);
     var go = allianceEl('button', 'col-auto ms-1', 'Search');
     go.type = 'button';
     go.onclick = function () {
         AlliancePortalState.directory.q = q.value.trim();
-        AlliancePortalState.directory.shard = shard.value.trim();
+        AlliancePortalState.directory.shard = shard.value;
+        AlliancePortalState.directory.page = 1;
+        loadAllianceDirectory(root, box);
+    };
+    shard.onchange = function () {
+        AlliancePortalState.directory.q = q.value.trim();
+        AlliancePortalState.directory.shard = shard.value;
         AlliancePortalState.directory.page = 1;
         loadAllianceDirectory(root, box);
     };
@@ -522,15 +712,44 @@ function renderAllianceDirectory(root) {
     list.id = 'allianceDirectoryList';
     box.appendChild(list);
     var pager = allianceEl('div', 'row g-0 justify-content-center mt-2');
-    var prev = allianceEl('button', 'col-auto', '‹ Prev');
-    var next = allianceEl('button', 'col-auto ms-2', 'Next ›');
+    var prev = allianceEl('button', 'col-auto alliancePagerBtn', '‹ Prev');
+    var next = allianceEl('button', 'col-auto ms-2 alliancePagerBtn', 'Next ›');
     prev.type = 'button'; next.type = 'button';
+    prev.id = 'allianceDirPrev'; next.id = 'allianceDirNext';
     prev.onclick = function () { if (AlliancePortalState.directory.page > 1) { AlliancePortalState.directory.page--; loadAllianceDirectory(root, box); } };
     next.onclick = function () { if (AlliancePortalState.directory.hasMore) { AlliancePortalState.directory.page++; loadAllianceDirectory(root, box); } };
     pager.appendChild(prev); pager.appendChild(next);
     box.appendChild(pager);
     loadAllianceDirectory(root, box, true);
     return box;
+}
+
+// (Re)build the Browse shard combo from the last known distinct shard
+// list, keeping the current filter selected (a selected shard that no
+// longer exists stays as an option so the filter state stays honest).
+function allianceRefreshShardOptions(sel) {
+    if (!sel) sel = document.getElementById('allianceDirectoryShardSelect');
+    if (!sel) return;
+    var current = AlliancePortalState.directory.shard || '';
+    var shards = AlliancePortalState.directory.shards || [];
+    sel.innerHTML = '';
+    var all = document.createElement('option');
+    all.value = '';
+    all.textContent = 'All Shards';
+    sel.appendChild(all);
+    shards.forEach(function (sh) {
+        var o = document.createElement('option');
+        o.value = sh;
+        o.textContent = sh;
+        sel.appendChild(o);
+    });
+    if (current && shards.indexOf(current) === -1) {
+        var extra = document.createElement('option');
+        extra.value = current;
+        extra.textContent = current;
+        sel.appendChild(extra);
+    }
+    sel.value = current;
 }
 
 function loadAllianceDirectory(root, box, useCached) {
@@ -540,9 +759,15 @@ function loadAllianceDirectory(root, box, useCached) {
         list.innerHTML = '';
         if (!rows || !rows.length) {
             list.appendChild(allianceEl('div', 'text-center mt-2', 'No alliances found.'));
-            return;
+        } else {
+            rows.forEach(function (a) { list.appendChild(renderAllianceDirectoryRow(root, a)); });
         }
-        rows.forEach(function (a) { list.appendChild(renderAllianceDirectoryRow(root, a)); });
+        // Prev is dead on page 1 and Next is dead when the server says
+        // there is no next page — disable them rather than no-op clicks.
+        var prevBtn = box.querySelector('#allianceDirPrev');
+        var nextBtn = box.querySelector('#allianceDirNext');
+        if (prevBtn) prevBtn.disabled = AlliancePortalState.directory.page <= 1;
+        if (nextBtn) nextBtn.disabled = !AlliancePortalState.directory.hasMore;
     };
     var d = AlliancePortalState.directory;
     if (useCached && d.rows.length && d.page === 1 && !d.q && !d.shard) { render(d.rows); return; }
@@ -557,6 +782,10 @@ function loadAllianceDirectory(root, box, useCached) {
         if (!res.ok || !res.json) { list.innerHTML = ''; list.appendChild(allianceEl('div', 'text-center mt-2', 'Could not load the directory.')); return; }
         d.rows = res.json.alliances || [];
         d.hasMore = !!res.json.has_more;
+        if (Array.isArray(res.json.shards)) {
+            d.shards = res.json.shards;
+            allianceRefreshShardOptions(box.querySelector('#allianceDirectoryShardSelect'));
+        }
         render(d.rows);
     });
 }
@@ -607,6 +836,20 @@ function allianceJoinFlow(root, a) {
     });
 }
 
+function allianceCopyTextFallback(text, done) {
+    try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+    } catch (e) { /* ignore */ }
+    if (done) done();
+}
+
 // ---------------- Alliance view + manage ----------------
 function openAllianceView(allianceId) {
     var root = document.getElementById('alliancePortalRoot');
@@ -644,17 +887,52 @@ function renderAllianceView(root, view) {
     back.onclick = function () { renderAlliancePortalHome(root); };
     root.appendChild(back);
 
-    var head = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove text-center');
+    // Header composition modelled on the in-game Alliance Profile:
+    // the alliance's own uploaded image as a tall banner down the left
+    // (centre-cropped to the slot; the gauntlets icon on a card
+    // background when none was uploaded), the name large beside it,
+    // the leader's display name with an "Alliance Leader" label under
+    // the name, a stat chip with shard + member count, and the summary
+    // in a bordered panel directly below. KM colours/type throughout.
+    var head = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
+    var headRow = allianceEl('div', 'allianceViewHeadRow');
+    var banner = allianceEl('div', 'allianceBanner');
     if (view.image_url) {
-        var img = document.createElement('img');
-        img.className = 'allianceCardImg';
-        img.src = view.image_url;
-        img.alt = '';
-        head.appendChild(img);
+        var bimg = document.createElement('img');
+        bimg.className = 'allianceBannerImg';
+        bimg.src = view.image_url;
+        bimg.alt = '';
+        banner.appendChild(bimg);
+    } else {
+        banner.classList.add('allianceBannerFallback');
+        var fimg = document.createElement('img');
+        fimg.className = 'allianceBannerFallbackIcon';
+        fimg.src = BaseUrl('assets/Icons/alliancePortal.png?v=1');
+        fimg.alt = '';
+        banner.appendChild(fimg);
     }
-    head.appendChild(allianceEl('h3', '', view.name));
-    head.appendChild(allianceEl('div', '', (view.shard_code ? 'Shard ' + view.shard_code + ' · ' : '') + ((view.members || []).length) + ' members · Your role: ' + allianceMyRole(view)));
-    if (view.summary) head.appendChild(allianceEl('div', 'mt-1', view.summary));
+    headRow.appendChild(banner);
+    var headInfo = allianceEl('div', 'allianceViewHeadInfo');
+    var nameEl = allianceEl('div', 'allianceViewName', view.name);
+    headInfo.appendChild(nameEl);
+    var leader = (view.members || []).find(function (m) { return m.role === 'leader'; });
+    if (leader) {
+        var leaderBlock = allianceEl('div', 'allianceLeaderBlock');
+        leaderBlock.appendChild(allianceEl('div', 'allianceLeaderName', leader.display_name + (leader.is_self ? ' (You)' : '')));
+        leaderBlock.appendChild(allianceEl('div', 'allianceLeaderLabel', 'Alliance Leader'));
+        headInfo.appendChild(leaderBlock);
+    }
+    var chipRow = allianceEl('div', 'allianceChipRow');
+    var chipText = (view.shard_code ? 'Shard ' + view.shard_code + ' · ' : '') + ((view.members || []).length) + ' members';
+    chipRow.appendChild(allianceEl('span', 'allianceStatChip', chipText));
+    chipRow.appendChild(allianceEl('span', 'allianceStatChip', 'Your role: ' + allianceMyRole(view)));
+    headInfo.appendChild(chipRow);
+    headRow.appendChild(headInfo);
+    head.appendChild(headRow);
+    if (view.summary) {
+        var panel = allianceEl('div', 'allianceSummaryPanel', view.summary);
+        head.appendChild(panel);
+    }
     root.appendChild(head);
 
     var role = allianceMyRole(view);
@@ -762,6 +1040,21 @@ function renderAllianceManage(root, view, role) {
         var codeEl = allianceEl('span', 'allianceJoinCode', view.join_code);
         codeEl.id = 'allianceCurrentJoinCode';
         codeRow.appendChild(codeEl);
+        var copyBtn = allianceEl('button', 'allianceCopyCodeBtn ms-1', 'Copy');
+        copyBtn.type = 'button';
+        copyBtn.onclick = function () {
+            var code = view.join_code || codeEl.textContent || '';
+            var done = function () {
+                copyBtn.textContent = 'Copied!';
+                setTimeout(function () { copyBtn.textContent = 'Copy'; }, 1500);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(done, function () { allianceCopyTextFallback(code, done); });
+            } else {
+                allianceCopyTextFallback(code, done);
+            }
+        };
+        codeRow.appendChild(copyBtn);
         var rotate = allianceEl('button', 'ms-2', 'Rotate');
         rotate.type = 'button';
         rotate.onclick = function () {
@@ -781,6 +1074,7 @@ function renderAllianceManage(root, view, role) {
     var shard = document.createElement('input');
     shard.type = 'text'; shard.className = 'alliancePortalInput col-10 mt-1'; shard.maxLength = 64; shard.value = view.shard_code || '';
     shard.placeholder = 'Shard';
+    allianceWireShardInput(shard);
     var summary = document.createElement('textarea');
     summary.className = 'alliancePortalInput col-10 mt-1'; summary.maxLength = 1000; summary.rows = 3; summary.value = view.summary || '';
     var file = document.createElement('input');
@@ -791,7 +1085,7 @@ function renderAllianceManage(root, view, role) {
     save.onclick = function () {
         save.disabled = true;
         allianceResolveImage(file, view.image_url).then(function (imageUrl) {
-            var body = { alliance_id: view.alliance_id, name: name.value.trim(), summary: summary.value || '', shard_code: shard.value.trim() };
+            var body = { alliance_id: view.alliance_id, name: name.value.trim(), summary: summary.value || '', shard_code: shard.value.trim().toLowerCase() };
             if (imageUrl) body.image_url = imageUrl;
             return allianceApi('allianceUpdate', { method: 'POST', body: body });
         }).then(function (res) {
@@ -918,12 +1212,19 @@ function loadRankPoolSelection(force) {
 
 // ---------------- Nursery integration (§8.3) ----------------
 // Source row for the breeder picker: "My Nobles" + one chip per alliance.
+var breederSourcesRenderToken = 0;
 function renderBreederPickerSources() {
     var host = document.getElementById('breederPickerSources');
     if (!host) return;
+    // Called from both openBreederPicker() and renderBreederPickerList();
+    // the chip appends happen in a promise callback, so without a token a
+    // second call's clear lands before the first call's appends and the
+    // row renders twice. Only the newest call may append.
+    var token = ++breederSourcesRenderToken;
     host.innerHTML = '';
     if (!alliancePortalEnabled() || !allianceSignedIn()) { host.style.display = 'none'; return; }
     ensureAllianceMine().then(function (mine) {
+        if (token !== breederSourcesRenderToken) return;
         if (!mine || !mine.length) { host.style.display = 'none'; return; }
         host.style.display = '';
         host.appendChild(makeNobleChip('My Nobles', breederPickerSource === 'mine', function () {
@@ -970,6 +1271,26 @@ function restoreBorrowedBreeder(slot, descriptor) {
         });
     });
 }
+
+// The Tools sheet Name field is the same value as the portal display
+// name (see allianceSyncSharedDisplayName): committing an edit there
+// pushes it to the server profile too, so either surface can be used.
+(function () {
+    var input = document.getElementById('playerNameInput');
+    if (!input || input.__allianceNameSyncWired) return;
+    input.__allianceNameSyncWired = true;
+    input.addEventListener('change', function () {
+        var name = input.value.trim();
+        if (!name) return;
+        allianceProbe().then(function (enabled) {
+            if (!enabled || !allianceSignedIn()) return;
+            if (AlliancePortalState.displayName === name) return;
+            allianceApi('kmProfileUpdate', { method: 'POST', body: { display_name: name } }).then(function (res) {
+                if (res.ok) AlliancePortalState.displayName = name;
+            });
+        });
+    });
+})();
 
 // Sign-out drops every cached pool/mine (other people's nobles are never
 // kept on the device beyond the session).

@@ -1,6 +1,6 @@
 function initializeShardStatsScreen() {
     if (!ShardStatsScreenInitialized) {
-        document.getElementById('loadShardPlayersName').value = document.getElementById('loadShardInput').value;
+        document.getElementById('loadShardPlayersName').value = localStorage.getItem('loadShardInput') || '';
     }
     populateShardStatsDatatable();
 }
@@ -10,22 +10,9 @@ var loadedInPlayers;
 function loadPlayers() {
     var shardName = document.getElementById('loadShardPlayersName').value;
     if (shardName == "") {
-        // Store the current hash to compare later
-        const currentHash = window.location.hash;
-
-        // Navigate to the new hash
-        window.location.href = BaseUrl('#tools');
-
-        // Listen for the hashchange event
-        window.addEventListener('hashchange', function handler() {
-            // Remove the event listener to prevent multiple triggers
-            window.removeEventListener('hashchange', handler);
-            
-            // Check if the hash has changed to the expected value
-            if (window.location.hash === '#tools') {
-                alert('Please update Name/*Shard/Alliance Code first!');
-            }
-        }, { once: true }); // 'once: true' auto-removes the listener after one trigger
+        // The shard is typed right here on this sheet now (the old
+        // Tools-sheet shard field was removed).
+        alert('Enter a shard code in the box above first!');
         return;
     }
     let postObj = {

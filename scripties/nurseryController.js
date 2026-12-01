@@ -1045,7 +1045,7 @@ function submitBabyResult(){
     //Upload
     if($("#uploadDataCheckbox").prop('checked')){
         var playerName = document.getElementById('playerNameInput').value;
-        var shardName = document.getElementById('loadShardInput').value;
+        var shardName = localStorage.getItem('loadShardInput') || '';
         thisResult['shard_code'] = shardName;
         thisResult['player_name'] = playerName;
         

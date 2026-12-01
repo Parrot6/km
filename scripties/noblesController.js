@@ -218,7 +218,17 @@ function toggleNobleRankPop() {
     pop.style.display = opening ? 'block' : 'none';
     var other = document.getElementById('nobleFilterPop');
     if (other) other.style.display = 'none';
-    if (opening) renderNobleRankPop();
+    if (opening) {
+        // Sit just below the Rank button, constrained to the viewport
+        // (the popup scrolls internally — see #nobleRankPop in app.css).
+        var btn = document.getElementById('nobleRankBtn');
+        if (btn) {
+            var rect = btn.getBoundingClientRect();
+            pop.style.top = (rect.bottom + 6) + 'px';
+            pop.style.maxHeight = Math.max(220, window.innerHeight - rect.bottom - 16) + 'px';
+        }
+        renderNobleRankPop();
+    }
 }
 
 function makeNobleChip(label, selected, onclick, disabled) {

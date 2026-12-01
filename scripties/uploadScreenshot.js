@@ -166,9 +166,8 @@ function createScreenshotNoble() {
         return;
     }
     var playerName = document.getElementById('playerNameInput').value;
-    var shardName = document.getElementById('loadShardInput').value;
 
-    if (shardName == "" || playerName == "") {
+    if (playerName == "") {
         // Store the current hash to compare later
         const currentHash = window.location.hash;
 
@@ -182,7 +181,7 @@ function createScreenshotNoble() {
 
             // Check if the hash has changed to the expected value
             if (window.location.hash === '#tools') {
-                alert('Please update *Name/*Shard/Alliance Code before creating this noble!');
+                alert('Please set your Name on the Tools sheet before creating this noble!');
             }
         }, { once: true }); // 'once: true' auto-removes the listener after one trigger
         return false;
