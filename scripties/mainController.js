@@ -78,7 +78,7 @@ function mainControllerEngage() {
         // server cache pins fixed URLs so hard that update checks kept
         // receiving the ancient script and the worker never updated.
         // Bump the query together with the cache name inside sw.js.
-        const swUrl = new URL('sw.js?v=157', window.location.href);
+        const swUrl = new URL('sw.js?v=158', window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {
@@ -101,6 +101,25 @@ function mainControllerEngage() {
                         }
                     };
                 });
+
+                // A page that stays open (an installed PWA resumed from
+                // recents) never navigates, so after boot nothing would
+                // ever check for a newer worker: a deploy that lands while
+                // the page sits open stays invisible to it and the page
+                // keeps running its boot-time files. Check whenever the
+                // app returns to the foreground (and periodically while
+                // open); a found worker activates and the controllerchange
+                // handler below reloads into the new build as one set.
+                // [sw-resume-update-check]
+                const checkForSwUpdate = () => {
+                    if (reg.update) { try { const p = reg.update(); if (p && p.catch) p.catch(() => { /* offline etc. */ }); } catch (e) { /* noop */ } }
+                };
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'visible') checkForSwUpdate();
+                });
+                window.addEventListener('pageshow', checkForSwUpdate);
+                setInterval(checkForSwUpdate, 10 * 60 * 1000);
+                // [/sw-resume-update-check]
 
                 // Listen for controller change to refresh the page — but
                 // only when this page was already controlled (a real
