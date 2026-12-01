@@ -226,6 +226,26 @@
     margin-top: 6px;
     padding: 0 6px 4px 6px;
 }
+/* Borrowed-breeder owner tag: butted directly against the bottom of
+   the breeder card (no gap above the tag), with breathing room below
+   the tag before the next breeder's card. */
+#SelectedXXPreview > .allianceOwnerChip,
+#SelectedXYPreview > .allianceOwnerChip {
+    margin-top: 0;
+    margin-bottom: 10px;
+}
+#SelectedXXPreview:has(> .allianceOwnerChip) > .nobleRow,
+#SelectedXYPreview:has(> .allianceOwnerChip) > .nobleRow {
+    margin-bottom: 0 !important;
+}
+/* Pair totals line under the chart: centred, small. */
+#babySummaryTotals {
+    text-align: center;
+    font-size: 12px;
+    color: white;
+    margin-top: 6px;
+    padding: 0 6px;
+}
 .babyChartRow {
     display: flex;
     align-items: center;

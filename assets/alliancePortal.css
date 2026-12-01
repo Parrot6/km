@@ -122,6 +122,15 @@
     font-weight: 500;
     font-size: 13px;
 }
+/* Main-list pool entries: the owner tag sits butted directly against
+   the bottom of the noble card — the card's own 10px bottom margin
+   and the chip's top margin both go away in this context. */
+.alliancePoolListEntry > .nobleRow {
+    margin-bottom: 0 !important;
+}
+.alliancePoolListEntry > .allianceOwnerChip {
+    margin-top: 0;
+}
 
 /* Status line — #multiSimSource pattern (greenyellow, small, centered). */
 .alliancePortalMsg {

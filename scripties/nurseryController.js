@@ -599,12 +599,17 @@ function summarizeBabies() {
     text += "Matching Traits: " + matching + "<br>";
     var uniques = (totalTraits - matching);
     text += "Unique Traits: " + uniques + "<br>";
+    text += "Total Traits: " + totalTraits + "<br>";
     for (quants in inhereted) {
         var lineCount = parseInt(quants, 10);
         var line = quants + ": x(" + inhereted[quants] + ") (" + ((inhereted[quants]/TotalBabies)*100).toFixed(3) + "%)";
         text += isNaN(lineCount) ? line + "<Br>" : "<span style=\"color:" + babyCountColor(lineCount, true) + "\">" + line + "</span><Br>";
     }
     BabySummaryTextHtml = text;
+    // Pair totals under the chart — same computed values as the copy
+    // payload above (unique / matching / total across both parents).
+    var totalsEl = document.getElementById('babySummaryTotals');
+    if (totalsEl) totalsEl.innerText = "Total Unique: " + uniques + " · Total Matching: " + matching + " · Total Traits: " + totalTraits;
     renderBabyChart(inhereted, TotalBabies);
 }
 var BabySummaryTextHtml = '';
