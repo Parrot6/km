@@ -1092,7 +1092,7 @@ function renderAllianceManage(root, view, role) {
     name.type = 'text'; name.className = 'alliancePortalInput col-10 mt-2'; name.maxLength = 80; name.value = view.name || '';
     var shard = document.createElement('input');
     shard.type = 'text'; shard.className = 'alliancePortalInput col-10 mt-1'; shard.maxLength = 64; shard.value = view.shard_code || '';
-    shard.placeholder = 'Shard';
+    shard.placeholder = 'Shard'; shard.id = 'allianceManageShard';
     allianceWireShardInput(shard);
     var summary = document.createElement('textarea');
     summary.className = 'alliancePortalInput col-10 mt-1'; summary.maxLength = 1000; summary.rows = 3; summary.value = view.summary || '';
@@ -1114,7 +1114,12 @@ function renderAllianceManage(root, view, role) {
             ensureAllianceMine(true).then(function () { openAllianceView(view.alliance_id); });
         });
     };
-    [name, shard, summary, file, save].forEach(function (el) { box.appendChild(el); });
+    // Same centred form structure as the create form (a col-10 field is
+    // only centred inside a justify-content-center row; appended bare to
+    // the section it sits flush left).
+    var form = allianceEl('div', 'row g-0 justify-content-center');
+    [name, shard, summary, file, save].forEach(function (el) { form.appendChild(el); });
+    box.appendChild(form);
     return box;
 }
 
