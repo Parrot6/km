@@ -1151,53 +1151,55 @@ function renderAllianceManage(root, view, role) {
 
 function renderAlliancePooledNobles(root, view) {
     var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
-    box.appendChild(allianceEl('h4', '', 'Alliance Nobles'));
+    box.appendChild(allianceEl('h4', '', 'Members'));
     var summary = AlliancePortalState.viewNobles;
     if (!summary || !Array.isArray(summary.members)) {
         box.appendChild(allianceEl('div', 'text-center', 'Could not load alliance nobles.'));
         return box;
     }
     summary.members.forEach(function (m) {
-        // Each member is a pronounced tile; tapping its header collapses /
-        // expands that member's nobles (expanded by default).
+        // Each member is a pronounced tile that STARTS COLLAPSED; tapping
+        // its header expands it and the member's nobles load/show inline
+        // (no "View nobles" step — the header toggle is the only interaction).
         var group = allianceEl('div', 'allianceOwnerGroup allianceMemberTile');
         var count = (m.nobles || []).length;
         var headerText = (m.owner_display_name || 'Player') + (m.owner_is_self ? ' (You)' : '') + ' — ' + count + (count === 1 ? ' noble' : ' nobles');
         if (m.synced_at) headerText += ' · synced ' + allianceRelTime(m.synced_at);
         var header = allianceEl('div', 'allianceMemberTileHeader');
         header.appendChild(allianceEl('span', '', headerText));
-        var chevron = allianceEl('span', 'allianceMemberTileChevron', '▾');
+        var chevron = allianceEl('span', 'allianceMemberTileChevron', '▸');
         header.appendChild(chevron);
         group.appendChild(header);
         var holder = allianceEl('div');
         holder.id = 'allianceOwnerNobles-' + m.member_handle;
+        holder.style.display = 'none';
         group.appendChild(holder);
-        header.onclick = function () {
-            var collapsed = holder.style.display === 'none';
-            holder.style.display = collapsed ? '' : 'none';
-            chevron.textContent = collapsed ? '▾' : '▸';
-        };
         if (count === 0) {
             if (m.owner_is_self) {
                 holder.appendChild(allianceEl('div', '', 'Your nobles appear here once cloud sync is on — Tools → Account'));
             } else {
                 holder.appendChild(allianceEl('div', '', 'No nobles synced yet'));
             }
-        } else {
-            // No "View nobles" step: tiles are expanded by default, so the
-            // member's nobles load and render inline right away; the tile
-            // header toggle is the only interaction after that.
-            holder.appendChild(allianceEl('div', '', 'Loading…'));
-            allianceFetchMemberNobles(view.alliance_id, m.member_handle).then(function (docs) {
-                holder.innerHTML = '';
-                docs.forEach(function (doc) {
-                    var noble = buildAlliancePoolNoble(doc, m.owner_display_name, m.owner_is_self, view.alliance_id, view.name);
-                    if (!noble) return;
-                    noble.DrawNoble(holder, true);
-                });
-                if (!docs.length) holder.appendChild(allianceEl('div', '', 'No nobles synced yet'));
-            });
         }
+        var noblesLoaded = count === 0;
+        header.onclick = function () {
+            var collapsed = holder.style.display === 'none';
+            holder.style.display = collapsed ? '' : 'none';
+            chevron.textContent = collapsed ? '▾' : '▸';
+            if (collapsed && !noblesLoaded) {
+                noblesLoaded = true;
+                holder.appendChild(allianceEl('div', '', 'Loading…'));
+                allianceFetchMemberNobles(view.alliance_id, m.member_handle).then(function (docs) {
+                    holder.innerHTML = '';
+                    docs.forEach(function (doc) {
+                        var noble = buildAlliancePoolNoble(doc, m.owner_display_name, m.owner_is_self, view.alliance_id, view.name);
+                        if (!noble) return;
+                        noble.DrawNoble(holder, true);
+                    });
+                    if (!docs.length) holder.appendChild(allianceEl('div', '', 'No nobles synced yet'));
+                });
+            }
+        };
         box.appendChild(group);
     });
     return box;
