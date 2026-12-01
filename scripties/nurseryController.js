@@ -7,6 +7,21 @@ function initializeNurseryScreen() {
     SelectedXY?.DrawNoble(xy, true);
     if (!SelectedXX) xx.innerHTML = '<div class="breederPlaceholder"><div class="breederPlaceholderTitle">Breeder 1</div><div>Tap to select a breeder</div></div>';
     if (!SelectedXY) xy.innerHTML = '<div class="breederPlaceholder"><div class="breederPlaceholderTitle">Breeder 2</div><div>Tap to select a breeder</div></div>';
+    // Borrowed (alliance) breeders carry owner attribution on the preview;
+    // a borrowed breeder that could not be re-fetched leaves a note.
+    [['XX', xx, SelectedXX], ['XY', xy, SelectedXY]].forEach(function (slot) {
+        if (slot[2] && slot[2].AllianceBorrowed) {
+            var chip = document.createElement('div');
+            chip.className = 'allianceOwnerChip';
+            chip.innerText = slot[2].Name + ' — from ' + (slot[2].AllianceBorrowed.owner_display_name || slot[2].AllianceOwner || '') + ' · ' + (slot[2].AllianceName || 'Alliance');
+            slot[1].appendChild(chip);
+        } else if (!slot[2] && BorrowedBreederNotes[slot[0]]) {
+            var note = document.createElement('div');
+            note.className = 'breederBorrowedNote';
+            note.innerText = BorrowedBreederNotes[slot[0]];
+            slot[1].appendChild(note);
+        }
+    });
     xx.onclick = function () { openBreederPicker('XX'); };
     xy.onclick = function () { openBreederPicker('XY'); };
     // One swap button floating over each breeder card (and each
@@ -644,6 +659,10 @@ function renderBabyChart(dist, total) {
 // makes it the breeder for the slot the picker was opened from.
 var breederPickSlot = 'XX';
 var breederPickerWired = false;
+// Picker source: 'mine' or 'alliance:<alliance_id>' (§8.3 source row).
+var breederPickerSource = 'mine';
+// slot -> message when a borrowed breeder could not be re-fetched on load.
+var BorrowedBreederNotes = {};
 function openBreederPicker(slot) {
     breederPickSlot = slot;
     document.getElementById('breederPickerTitle').innerText = slot == 'XX' ? 'Select Breeder 1' : 'Select Breeder 2';
@@ -654,9 +673,12 @@ function openBreederPicker(slot) {
         search.addEventListener('input', renderBreederPickerList);
         document.getElementById('breederPickerList').addEventListener('click', function (e) {
             var row = e.target.closest('.breederPickCard');
-            if (row) pickBreeder(row.getAttribute('data-name'));
+            if (!row) return;
+            if (row.getAttribute('data-poolkey')) pickBorrowedBreeder(row.getAttribute('data-poolkey'));
+            else pickBreeder(row.getAttribute('data-name'));
         });
     }
+    if (typeof renderBreederPickerSources === 'function') renderBreederPickerSources();
     renderBreederPickerList();
     document.getElementById('breederPicker').style.display = 'block';
 }
@@ -666,11 +688,48 @@ function closeBreederPicker() {
 function renderBreederPickerList() {
     var list = document.getElementById('breederPickerList');
     if (!list) return;
+    if (typeof renderBreederPickerSources === 'function') renderBreederPickerSources();
     var q = (document.getElementById('breederPickerSearch').value || '').toLowerCase();
     var current = breederPickSlot == 'XX' ? SelectedXX : SelectedXY;
     var other = breederPickSlot == 'XX' ? SelectedXY : SelectedXX;
     list.innerHTML = '';
     var shown = 0;
+    if (breederPickerSource.indexOf('alliance:') === 0 && typeof ensureAlliancePool === 'function') {
+        var allianceId = breederPickerSource.slice('alliance:'.length);
+        list.innerHTML = '<div class="breederPickEmpty">Loading alliance nobles…</div>';
+        ensureAlliancePool(allianceId).then(function (pool) {
+            if (breederPickerSource !== 'alliance:' + allianceId) return;
+            AlliancePoolNobles = pool.byKey;
+            list.innerHTML = '';
+            var shownPool = 0;
+            pool.list.forEach(function (n) {
+                if (q && n.Name.toLowerCase().indexOf(q) == -1) return;
+                shownPool++;
+                var holder = document.createElement('div');
+                holder.className = 'breederPickCard' + (n == current ? ' current' : '');
+                holder.setAttribute('data-poolkey', n.__poolKey);
+                if (n == current || n == other) {
+                    var badge = document.createElement('div');
+                    badge.className = 'breederPickBadge';
+                    badge.innerText = n == current ? 'Selected' : (breederPickSlot == 'XX' ? 'Breeder 2' : 'Breeder 1');
+                    holder.appendChild(badge);
+                }
+                n.copy().DrawNoble(holder, true);
+                var chip = document.createElement('div');
+                chip.className = 'allianceOwnerChip';
+                chip.innerText = n.AllianceOwnerIsSelf ? 'from You' : 'from ' + n.AllianceOwner;
+                holder.appendChild(chip);
+                holder.querySelectorAll('.traitIconHolder').forEach(function (el) {
+                    el.onmouseenter = null;
+                    el.onmouseleave = null;
+                    el.onclick = null;
+                });
+                list.appendChild(holder);
+            });
+            if (!shownPool) list.innerHTML = '<div class="breederPickEmpty">No nobles match.</div>';
+        });
+        return;
+    }
     Object.keys(Nobles).reverse().forEach(function (name) {
         var n = Nobles[name];
         if (q && name.toLowerCase().indexOf(q) == -1) return;
@@ -707,10 +766,42 @@ function pickBreeder(name) {
         // Picked the other breeder — the two swap slots.
         if (breederPickSlot == 'XX') SelectedXY = current; else SelectedXX = current;
     }
+    // Cross-source (other slot holds a borrowed copy of this noble): no
+    // swap — the slots simply hold their own source's noble (§8.3).
+    delete BorrowedBreederNotes[breederPickSlot];
     saveState();
     closeBreederPicker();
     refreshNobles();
     // A new pairing invalidates the old babies and stats — clear them.
+    deleteBabies();
+}
+
+// Pick a pooled alliance noble as a borrowed breeder: the Noble object is
+// held in the slot only; saveState records just the descriptor
+// {source:'alliance', alliance_id, uuid, owner_display_name} (§8.3).
+function pickBorrowedBreeder(poolKey) {
+    var noble = (typeof AlliancePoolNobles !== 'undefined' && AlliancePoolNobles[poolKey]) || null;
+    if (!noble) { closeBreederPicker(); return; }
+    var current = breederPickSlot == 'XX' ? SelectedXX : SelectedXY;
+    if (noble == current) { closeBreederPicker(); return; }
+    var other = breederPickSlot == 'XX' ? SelectedXY : SelectedXX;
+    noble.AllianceBorrowed = {
+        source: 'alliance',
+        alliance_id: noble.AllianceId,
+        uuid: noble.UUID,
+        owner_display_name: noble.AllianceOwner || ''
+    };
+    if (breederPickSlot == 'XX') SelectedXX = noble; else SelectedXY = noble;
+    if (other && other.UUID && noble.UUID && other.UUID === noble.UUID && other.AllianceBorrowed && String(other.AllianceBorrowed.alliance_id) === String(noble.AllianceId)) {
+        // Same noble picked for the other slot from the same source — the
+        // existing same-noble rule applies: the two swap slots.
+        if (breederPickSlot == 'XX') SelectedXY = current; else SelectedXX = current;
+    }
+    // Cross-source same-uuid in the other slot: no swap (§8.3).
+    delete BorrowedBreederNotes[breederPickSlot];
+    saveState();
+    closeBreederPicker();
+    refreshNobles();
     deleteBabies();
 }
 function confirmResetNursery() {
@@ -721,6 +812,7 @@ function confirmResetNursery() {
 function resetNursery() {
     SelectedXX = null;
     SelectedXY = null;
+    BorrowedBreederNotes = {};
     saveState();
     babyNumberInput.value = "";
     selectedFilterBabyBy = -2;
@@ -900,7 +992,12 @@ function submitBabyResult(){
     if(RecordedBabyCouples[SelectedCouple.value] == null){
             XX = SelectedXX;
             XY = SelectedXY;
-            saveTo = SelectedXX.Name+"+"+SelectedXY.Name;
+            // Pair labels carry owner attribution for borrowed breeders,
+            // so old records stay intelligible (§8.3).
+            var labelFor = function (n) {
+                return n.AllianceBorrowed ? n.Name + " (from " + (n.AllianceBorrowed.owner_display_name || n.AllianceOwner || '') + ")" : n.Name;
+            };
+            saveTo = labelFor(SelectedXX)+"+"+labelFor(SelectedXY);
     } else {
         XX = Nobles[RecordedBabyCouples[SelectedCouple.value].XX];
         XY = Nobles[RecordedBabyCouples[SelectedCouple.value].XY];

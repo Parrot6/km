@@ -135,6 +135,7 @@ var TabRouter = Backbone.Router.extend({
     noblesOnline: function(){
         resetButtons();
         initializeNoblesOnlineScreen();
+        if (typeof initializeAlliancePortalScreen === 'function') initializeAlliancePortalScreen();
 
         document.getElementById('noblesOnline').classList.add("active");
         document.getElementById('noblesOnlineSheet').style.display = "block";

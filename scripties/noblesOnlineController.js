@@ -1,5 +1,8 @@
 function initializeNoblesOnlineScreen() {
-    document.getElementById('currentShardDisplay').innerText = "Shard " + (document.getElementById('loadShardInput').value == "" ? "Not Yet Set..." : document.getElementById('loadShardInput').value)
+    // The marketplace sheet was replaced by the Alliance Portal (§8.1);
+    // the old shard display element no longer exists.
+    var shardDisplay = document.getElementById('currentShardDisplay');
+    if (shardDisplay) shardDisplay.innerText = "Shard " + (document.getElementById('loadShardInput').value == "" ? "Not Yet Set..." : document.getElementById('loadShardInput').value)
 }
 var OnlineNobleMarketplaceEnabled = false;
 var OnlineNobles = {};

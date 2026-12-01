@@ -1,0 +1,140 @@
+/* Alliance Portal sheet (replaces the Noble Marketplace sheet contents).
+   Visual language is the app's own: sections use the shared
+   gradientFromAbove + hrAbove block pattern (added in the controller),
+   buttons/inputs/chips are the global styles, cards follow the
+   .multiSimPairRow pattern, badges/chips follow .nobleOnlineTag.
+   Only portal-specific layout lives here. */
+#alliancePortalIcon {
+    width: 30px;
+    height: 30px;
+    margin-top: 2px;
+}
+
+.alliancePortalSection {
+    margin-top: 8px;
+    padding: 8px 6px 12px 6px;
+}
+
+.alliancePortalSection h3,
+.alliancePortalSection h4 {
+    color: white;
+    text-align: center;
+}
+
+/* Card rows — .multiSimPairRow pattern. */
+.allianceCard {
+    background: rgba(0, 0, 0, .25);
+    border: 2px solid rgba(255, 255, 255, .25);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    color: white;
+    cursor: pointer;
+    text-align: left;
+}
+
+.allianceCard:hover {
+    border-color: greenyellow;
+}
+
+.allianceCard img.allianceCardImg,
+.allianceDirectoryRow img.allianceCardImg {
+    width: 54px;
+    height: 54px;
+    border-radius: 10px;
+    object-fit: cover;
+}
+
+.allianceDirectoryRow img.allianceCardImg {
+    width: 44px;
+    height: 44px;
+}
+
+/* Role badge — .nobleOnlineTag pattern. */
+.allianceRoleBadge {
+    border: 2px outset black;
+    background-color: var(--Mythic);
+    border-radius: 4px 16px 16px 4px;
+    color: white;
+    width: fit-content;
+    padding: 2px 8px;
+    font-weight: 500;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.allianceDirectoryRow {
+    background: rgba(0, 0, 0, .25);
+    border: 2px solid rgba(255, 255, 255, .25);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    color: white;
+    text-align: left;
+}
+
+.allianceMemberRow {
+    border-bottom: 1px solid rgba(255, 255, 255, .35);
+    padding: 4px 2px;
+}
+
+.allianceOwnerGroup {
+    border-top: 1px solid rgba(255, 255, 255, .35);
+    margin-top: 8px;
+    padding-top: 6px;
+}
+
+/* Owner attribution chip — .nobleOnlineTag pattern in the action blue. */
+.allianceOwnerChip {
+    display: inline-block;
+    border: 2px outset black;
+    background-color: #1e73be;
+    border-radius: 4px 16px 16px 4px;
+    color: white;
+    width: fit-content;
+    padding: 2px 8px;
+    margin: 2px 0 2px 8px;
+    font-weight: 500;
+    font-size: 13px;
+}
+
+/* Status line — #multiSimSource pattern (greenyellow, small, centered). */
+.alliancePortalMsg {
+    text-align: center;
+    color: greenyellow;
+    font-size: small;
+    min-height: 20px;
+    padding: 6px 4px 2px 4px;
+    white-space: pre-wrap;
+}
+
+/* Inputs — the #loadShardInput / #playerNameInput family. */
+.alliancePortalInput {
+    border: 2px solid #1e73be;
+    border-radius: 16px;
+    height: 32px;
+    padding-left: 10px;
+    max-width: 100%;
+}
+
+textarea.alliancePortalInput {
+    height: auto;
+}
+
+.allianceJoinCode {
+    font-size: 22px;
+    letter-spacing: 2px;
+    font-weight: 700;
+    color: greenyellow;
+}
+
+#breederPickerSources {
+    margin: 6px 0;
+    justify-content: center;
+}
+
+.breederBorrowedNote {
+    color: #ff7777;
+    text-align: center;
+    margin-top: 4px;
+}

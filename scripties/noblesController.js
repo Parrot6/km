@@ -28,7 +28,9 @@ var nobleView = {
     rankCategory: null,        // null | "Combat" | "Exploring" | "Trading" | "Mining"
     rankSub: "None",
     rankMetric: "Breeding Score",
-    compareAll: false
+    compareAll: false,
+    poolAlliance: false,       // Rank pool: false = Mine only, true = Mine + Alliance
+    poolAllianceId: null
 };
 var SelectedBreedingScore = false;
 
@@ -75,10 +77,38 @@ function nobleSearchMatches(name) {
 function nobleListVisible(name) {
     if (!nobleSearchMatches(name)) return false;
     if (nobleView.gender != "all") {
-        var g = Nobles[name].Gender;
+        var n = nobleByKey(name);
+        var g = n ? n.Gender : null;
         if (g && g != nobleView.gender) return false;
     }
     return true;
+}
+
+// Local nobles win; alliance pool entries (memory-only, never persisted)
+// are reachable by their pool key while the Rank pool includes them.
+function nobleByKey(key) {
+    if (Nobles[key]) return Nobles[key];
+    if (typeof AlliancePoolNobles !== 'undefined' && AlliancePoolNobles[key]) return AlliancePoolNobles[key];
+    return null;
+}
+
+// The candidate map ranking runs over: local Nobles plus, when the Rank
+// pool is "Mine + Alliance", the selected alliance's pooled nobles.
+// Compare All pairing caps pool entries (singles ranking is uncapped).
+function rankCandidateMap(forCompareAll) {
+    var map = {};
+    for (var k in Nobles) map[k] = Nobles[k];
+    if (nobleView.poolAlliance && nobleView.poolAllianceId && typeof AlliancePoolCache !== 'undefined') {
+        var pool = AlliancePoolCache[nobleView.poolAllianceId];
+        if (pool) {
+            var entries = pool.list;
+            if (forCompareAll && typeof ALLIANCE_COMPARE_POOL_CAP !== 'undefined') {
+                entries = entries.slice(0, ALLIANCE_COMPARE_POOL_CAP);
+            }
+            entries.forEach(function (n) { map[n.__poolKey] = n; });
+        }
+    }
+    return map;
 }
 
 function resetNobleView() {
@@ -89,6 +119,9 @@ function resetNobleView() {
     nobleView.rankSub = "None";
     nobleView.rankMetric = "Breeding Score";
     nobleView.compareAll = false;
+    nobleView.poolAlliance = false;
+    nobleView.poolAllianceId = null;
+    if (typeof AlliancePoolNobles !== 'undefined') AlliancePoolNobles = {};
     SelectedSuitor = null;
     var search = document.getElementById('nobleSearchInput');
     if (search) search.value = "";
@@ -122,6 +155,9 @@ function resetNobleRank() {
     nobleView.rankSub = "None";
     nobleView.rankMetric = "Breeding Score";
     nobleView.compareAll = false;
+    nobleView.poolAlliance = false;
+    nobleView.poolAllianceId = null;
+    if (typeof AlliancePoolNobles !== 'undefined') AlliancePoolNobles = {};
     drawNobles();
     renderNobleRankPop();
 }
@@ -260,6 +296,9 @@ function renderNobleRankPop() {
         && nobleView.rankSub == "None"
         && nobleView.rankMetric == "Breeding Score"
         && !nobleView.compareAll);
+    // Alliance pool row (hidden unless the portal flag is on, signed in,
+    // and the user belongs to at least one alliance).
+    if (typeof renderRankPoolControls === 'function') renderRankPoolControls();
 }
 
 var NoblesByRank = new Array();
@@ -609,12 +648,14 @@ function rankNobles() {
         case "None":
         default: {
             NoblesByRank = [];
-            for (key in Nobles) {
+            var candidates = rankCandidateMap(false);
+            for (key in candidates) {
                 if (!nobleListVisible(key)) continue;
                 var thisGuy = {
                     name: key,
                     score: 0
                 }
+                if (candidates[key].AllianceOwner) thisGuy.src = candidates[key];
                 NoblesByRank.push(thisGuy);
             }
         }
@@ -628,10 +669,11 @@ function rankNobles() {
             return getSuitorScoreAndSort(source);
         }
         // Just plain ranking
-        for (var index in Nobles) {
+        var candidates = rankCandidateMap(false);
+        for (var index in candidates) {
             if (!nobleListVisible(index)) continue;
             var thisScore = 0;
-            var thisNoble = Nobles[index];
+            var thisNoble = candidates[index];
             var scoreCatagories = {};
             for (key in source) {
                 if (key == "Specialty") {
@@ -664,6 +706,7 @@ function rankNobles() {
                 score: thisScore,
                 breakdown: scoreCatagories
             }
+            if (thisNoble.AllianceOwner) thisGuy.src = thisNoble;
             NoblesByRank.push(thisGuy);
         }
         NoblesByRank.sort(compareNobles)
@@ -677,10 +720,11 @@ function rankNobles() {
         }
         NoblesByRank.push(thisGuy);
 
-        for (var index in Nobles) {
+        var candidates = rankCandidateMap(false);
+        for (var index in candidates) {
             if (!nobleSearchMatches(index)) continue; // search filters candidates; gender is handled by the suitor logic itself
             var totalSoFar = 0;
-            var otherNoble = Nobles[index];
+            var otherNoble = candidates[index];
             var scoreCatagories = {};
             var unsureGender = false;
             if (SelectedSuitor.Gender) {
@@ -748,6 +792,7 @@ function rankNobles() {
                 score: totalSoFar,
                 breakdown: scoreCatagories
             }
+            if (otherNoble.AllianceOwner) thisGuy.src = otherNoble;
             NoblesByRank.push(thisGuy);
         }
         NoblesByRank.sort(compareNobles)
@@ -772,12 +817,13 @@ function rankNobles() {
     }
 
     function compareAllRankedMates(source) {
-        for (var index1 in Nobles) {
-            var noble1 = Nobles[index1];
+        var candidates = rankCandidateMap(true);
+        for (var index1 in candidates) {
+            var noble1 = candidates[index1];
 
-            for (var index2 in Nobles) {
+            for (var index2 in candidates) {
                 var totalSoFar = 0;
-                var otherNoble = Nobles[index2];
+                var otherNoble = candidates[index2];
                 if (noble1 == otherNoble) continue; //Skip himself
                 var alreadyExists = false;
                 for (var index in NoblesByRank) { //Skip same combination
@@ -1280,8 +1326,8 @@ function drawNobles() {
                 ul.prepend(li);
 
                 col3.appendChild(ul);
-                Nobles[NoblesByRank[i].name].DrawRankedNoble(col1, { score: NoblesByRank[i].nameScore }, true);
-                Nobles[NoblesByRank[i].name2].DrawRankedNoble(col2, { score: NoblesByRank[i].name2Score }, true);
+                nobleByKey(NoblesByRank[i].name).DrawRankedNoble(col1, { score: NoblesByRank[i].nameScore }, true);
+                nobleByKey(NoblesByRank[i].name2).DrawRankedNoble(col2, { score: NoblesByRank[i].name2Score }, true);
                 nobleHolder.appendChild(row);
                 count++;
                 continue;
@@ -1289,7 +1335,7 @@ function drawNobles() {
             if (NoblesByRank[i].src) {
                 NoblesByRank[i].src.DrawRankedNoble(nobleHolder, NoblesByRank[i], true);
             } else {
-                Nobles[NoblesByRank[i].name].DrawRankedNoble(nobleHolder, NoblesByRank[i], true);
+                nobleByKey(NoblesByRank[i].name).DrawRankedNoble(nobleHolder, NoblesByRank[i], true);
             }
             count++;
         }
@@ -1748,6 +1794,14 @@ class Noble {
         }
 
         var original = this.nobleHtmlBuilder(true);
+        if (this.AllianceOwner) {
+            // Alliance pool entry: owner attribution chip ("from You" for
+            // the viewer's own nobles that only exist via the pool).
+            var ownerChip = document.createElement('div');
+            ownerChip.classList = "allianceOwnerChip";
+            ownerChip.innerText = this.AllianceOwnerIsSelf ? "from You" : "from " + this.AllianceOwner;
+            original.appendChild(ownerChip);
+        }
         original.appendChild(rightSide);
         container.appendChild(original);
     }

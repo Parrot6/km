@@ -75,7 +75,7 @@ function mainControllerEngage() {
         // server cache pins fixed URLs so hard that update checks kept
         // receiving the ancient script and the worker never updated.
         // Bump the query together with the cache name inside sw.js.
-        const swUrl = new URL('sw.js?v=114', window.location.href);
+        const swUrl = new URL('sw.js?v=115', window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {
@@ -641,8 +641,21 @@ function saveState() {
         return;
     }
     localStorage['Nobles'] = JSON.stringify(Nobles);
-    localStorage['SelectedXX'] = SelectedXX?.Name ?? null;
-    localStorage['SelectedXY'] = SelectedXY?.Name ?? null;
+    // Borrowed (alliance) breeders are never persisted as nobles: only the
+    // descriptor {source:'alliance', alliance_id, uuid, owner_display_name}
+    // is recorded, and the noble is re-fetched from the pool on load (§8.3).
+    localStorage['SelectedXX'] = (SelectedXX && !SelectedXX.AllianceBorrowed) ? SelectedXX.Name : null;
+    localStorage['SelectedXY'] = (SelectedXY && !SelectedXY.AllianceBorrowed) ? SelectedXY.Name : null;
+    if (SelectedXX && SelectedXX.AllianceBorrowed) {
+        localStorage['SelectedXXBorrowed'] = JSON.stringify(SelectedXX.AllianceBorrowed);
+    } else {
+        localStorage.removeItem('SelectedXXBorrowed');
+    }
+    if (SelectedXY && SelectedXY.AllianceBorrowed) {
+        localStorage['SelectedXYBorrowed'] = JSON.stringify(SelectedXY.AllianceBorrowed);
+    } else {
+        localStorage.removeItem('SelectedXYBorrowed');
+    }
 
     localStorage['playerNameInput'] = document.getElementById('playerNameInput').value;
     localStorage['allianceCodeInput'] = document.getElementById('allianceCodeInput').value;
@@ -946,6 +959,14 @@ function loadState() {
     SelectedXY = Nobles[localStorage['SelectedXY']];
     SelectedXX?.nobleHtmlBuilder(); //refresh html
     SelectedXY?.nobleHtmlBuilder();
+    // Borrowed breeders: re-fetch from the alliance pool (async); a noble
+    // that is gone leaves the slot empty with a note (§8.3).
+    try {
+        var borrowedXX = JSON.parse(localStorage['SelectedXXBorrowed'] || 'null');
+        var borrowedXY = JSON.parse(localStorage['SelectedXYBorrowed'] || 'null');
+        if (borrowedXX && window.AlliancePortal) AlliancePortal.restoreBorrowed('XX', borrowedXX);
+        if (borrowedXY && window.AlliancePortal) AlliancePortal.restoreBorrowed('XY', borrowedXY);
+    } catch (ex) { /* borrowed restore is best-effort */ }
     if (localStorage['currentUploadBabyConfig'] == undefined) {
         currentUploadBabyConfig = true;
         localStorage['currentUploadBabyConfig'] = currentUploadBabyConfig;

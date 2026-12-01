@@ -106,7 +106,7 @@ function multiSimBuildPairs() {
         }
         for (var i = 0; i < names.length; i++) {
             for (var j = i + 1; j < names.length; j++) {
-                var A = Nobles[names[i]], B = Nobles[names[j]];
+                var A = nobleByKey(names[i]), B = nobleByKey(names[j]);
                 if (!A || !B) continue;
                 if (multiSimGenderBlocked(A, B)) continue;
                 pairs.push({ a: names[i], b: names[j], score: null });
@@ -115,7 +115,7 @@ function multiSimBuildPairs() {
     }
     pairs = pairs.slice(0, 50);
     pairs.forEach(function (p) {
-        var A = Nobles[p.a], B = Nobles[p.b];
+        var A = nobleByKey(p.a), B = nobleByKey(p.b);
         var td = multiSimPairTraitData(A, B);
         p.unique = td.unique;
         p.matching = td.matching;

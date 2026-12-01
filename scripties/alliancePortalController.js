@@ -1,0 +1,997 @@
+// Alliance Portal — replaces the Noble Marketplace sheet (route #noblesOnline
+// kept). Account-owned alliances on the KM cloud identity: public directory,
+// founding/joining by private code, member views over cloud-synced nobles,
+// and read-only noble pools for Nobles Rank + the Nursery breeder picker.
+//
+// FLAG GATING: everything here is inert until an alliance endpoint answers
+// without 503 {"error":"disabled"} (KM_ALLIANCES_ENABLED on the server, the
+// kmSync/kmAuth pattern). While disabled the sheet renders a "coming soon"
+// state and the Rank / Nursery integrations stay hidden.
+var AlliancePortalState = {
+    enabled: null,          // null = not probed yet, true/false after probe
+    probePromise: null,
+    mine: null,             // cached allianceMine rows (memory only)
+    minePromise: null,
+    displayName: null,
+    directory: { page: 1, q: '', shard: '', rows: [], hasMore: false },
+    view: null,             // current allianceView payload
+    viewNobles: null,       // summaries payload for the open alliance
+    expandedOwners: {}      // member_handle -> true once full nobles drawn
+};
+// Pooled nobles for the currently selected alliance, keyed for rank lookups.
+// Memory only — never localStorage, never merged into the persisted Nobles.
+var AlliancePoolNobles = {};
+var AlliancePoolCache = {}; // alliance_id -> { byKey, list, name }
+var ALLIANCE_COMPARE_POOL_CAP = 300;
+
+function allianceSignedIn() {
+    return !!(window.kmAuth && window.kmAuth.isSignedIn());
+}
+
+function allianceApi(path, options) {
+    options = options || {};
+    var headers = {};
+    var token = window.kmAuth ? window.kmAuth.getToken() : null;
+    if (token) {
+        headers['Authorization'] = 'Bearer ' + token;
+        headers['X-Arcade-Token'] = token;
+    }
+    var fetchOpts = { method: options.method || 'GET', headers: headers };
+    if (options.body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+        fetchOpts.body = JSON.stringify(options.body);
+    }
+    var url = ApiUrl(path);
+    if (options.query) {
+        var qs = Object.keys(options.query).filter(function (k) { return options.query[k] !== undefined && options.query[k] !== null && options.query[k] !== ''; })
+            .map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(options.query[k]); }).join('&');
+        if (qs) url += '?' + qs;
+    }
+    return fetch(url, fetchOpts).then(function (res) {
+        return res.text().then(function (text) {
+            var json = null;
+            var trimmed = (text || '').trim();
+            if (trimmed && trimmed.charAt(0) !== '<') {
+                try { json = JSON.parse(trimmed); } catch (e) { /* not json */ }
+            }
+            return { ok: res.ok, status: res.status, json: json };
+        });
+    }).catch(function () {
+        return { ok: false, status: 0, json: null, networkError: true };
+    });
+}
+
+function allianceIsDisabledResponse(res) {
+    return res && res.status === 503 && res.json && res.json.error === 'disabled';
+}
+
+// Probe the flag via the public directory (the only signed-out endpoint).
+// Resolves true only when the server answers enabled.
+function allianceProbe() {
+    if (AlliancePortalState.enabled !== null) return Promise.resolve(AlliancePortalState.enabled);
+    if (AlliancePortalState.probePromise) return AlliancePortalState.probePromise;
+    AlliancePortalState.probePromise = allianceApi('allianceDirectory', { query: { page: 1 } }).then(function (res) {
+        if (allianceIsDisabledResponse(res)) {
+            AlliancePortalState.enabled = false;
+        } else if (res.ok) {
+            AlliancePortalState.enabled = true;
+            if (res.json && Array.isArray(res.json.alliances)) {
+                AlliancePortalState.directory.rows = res.json.alliances;
+                AlliancePortalState.directory.hasMore = !!res.json.has_more;
+            }
+        } else {
+            // Unreachable / unexpected: stay inert, allow a later re-probe.
+            AlliancePortalState.enabled = false;
+            AlliancePortalState.probePromise = null;
+            return false;
+        }
+        return AlliancePortalState.enabled;
+    });
+    return AlliancePortalState.probePromise;
+}
+
+function alliancePortalEnabled() {
+    return AlliancePortalState.enabled === true;
+}
+
+function allianceEsc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+}
+
+function allianceEl(tag, cls, text) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text !== undefined) el.textContent = text;
+    return el;
+}
+
+function allianceRelTime(iso) {
+    if (!iso) return '';
+    var t = Date.parse(iso);
+    if (isNaN(t)) return '';
+    var secs = Math.max(0, Math.floor((Date.now() - t) / 1000));
+    if (secs < 60) return 'just now';
+    if (secs < 3600) return Math.floor(secs / 60) + 'm ago';
+    if (secs < 86400) return Math.floor(secs / 3600) + 'h ago';
+    return Math.floor(secs / 86400) + 'd ago';
+}
+
+function allianceMsg(root, text) {
+    var msg = root.querySelector('.alliancePortalMsg');
+    if (!msg) {
+        msg = allianceEl('div', 'alliancePortalMsg');
+        root.appendChild(msg);
+    }
+    msg.textContent = text || '';
+}
+
+// Friendly text for server errors, incl. the unique-name rule (D9).
+function allianceErrorText(res, fallback) {
+    var err = res && res.json && (res.json.error || res.json.message);
+    if (err === 'name_taken' || (typeof err === 'string' && /name.*taken|already.*name/i.test(err))) {
+        return 'That alliance name is taken — please choose another.';
+    }
+    if (res && res.status === 429) return 'Too many attempts — please wait a bit and try again.';
+    if (res && res.status === 401) return 'Please sign in first.';
+    if (res && res.status === 403) return 'You are not a member of this alliance.';
+    if (typeof err === 'string' && err && err !== 'disabled') return err;
+    return fallback;
+}
+
+// ---------------- Imgur image flow (Recipe Hero method, §6) ----------------
+// Same direct browser upload as scripties/upload.js: POST the file to the
+// RapidAPI Imgur proxy with the site's Client-ID + RapidAPI key. The key
+// itself lives only in upload.js (placeholder in this public repo, injected
+// at deploy time), so it is read back from that deployed file at runtime —
+// this file never carries the credential.
+var allianceImgurKeyPromise = null;
+function allianceImgurKey() {
+    if (!allianceImgurKeyPromise) {
+        allianceImgurKeyPromise = fetch(BaseUrl('scripties/upload.js')).then(function (r) { return r.text(); }).then(function (text) {
+            var m = text.match(/apiKey\s*=\s*'([^']+)'/) || text.match(/"x-rapidapi-key":\s*apiKey/);
+            return m ? m[1] : null;
+        }).catch(function () { return null; });
+    }
+    return allianceImgurKeyPromise;
+}
+
+function allianceUploadImage(file) {
+    if (!file) return Promise.resolve(null);
+    var maxKb = 10240;
+    if (file.size > maxKb * 1024) {
+        alert('Please select a smaller image (max ' + maxKb + ' KB).');
+        return Promise.resolve(null);
+    }
+    return allianceImgurKey().then(function (apiKey) {
+        if (!apiKey) return null;
+        var formData = new FormData();
+        formData.append('image', file);
+        return new Promise(function (resolve) {
+            $.ajax({
+                async: true,
+                crossDomain: true,
+                url: 'https://imgur-apiv3.p.rapidapi.com/3/image',
+                method: 'POST',
+                datatype: 'json',
+                headers: {
+                    'Authorization': 'Client-ID d977a7cc9464eca',
+                    'x-rapidapi-key': apiKey,
+                    'x-rapidapi-host': 'imgur-apiv3.p.rapidapi.com'
+                },
+                processData: false,
+                contentType: false,
+                data: formData,
+                success: function (res) { resolve(res && res.data && res.data.link ? res.data.link : null); },
+                error: function () { resolve(null); }
+            });
+        });
+    });
+}
+
+// Resolve the image_url for a create/update call: a picked file is uploaded
+// first; an existing Imgur URL is kept as-is (Recipe Hero policy); failure
+// leaves the alliance imageless rather than blocking the save.
+function allianceResolveImage(fileInput, currentUrl) {
+    var file = fileInput && fileInput.files && fileInput.files[0];
+    if (!file) return Promise.resolve(currentUrl || null);
+    return allianceUploadImage(file).then(function (link) {
+        if (!link) alert('Image upload failed — saving without a new image. You can retry from Manage.');
+        return link || currentUrl || null;
+    });
+}
+
+// ---------------- Data: mine / view / pooled nobles ----------------
+function ensureAllianceMine(force) {
+    if (!allianceSignedIn()) return Promise.resolve([]);
+    if (!force && AlliancePortalState.mine) return Promise.resolve(AlliancePortalState.mine);
+    if (!force && AlliancePortalState.minePromise) return AlliancePortalState.minePromise;
+    AlliancePortalState.minePromise = allianceApi('allianceMine').then(function (res) {
+        AlliancePortalState.minePromise = null;
+        if (allianceIsDisabledResponse(res)) { AlliancePortalState.enabled = false; return []; }
+        if (!res.ok || !res.json) return AlliancePortalState.mine || [];
+        var rows = Array.isArray(res.json) ? res.json : (res.json.alliances || []);
+        AlliancePortalState.mine = rows;
+        if (res.json.display_name) AlliancePortalState.displayName = res.json.display_name;
+        return rows;
+    });
+    return AlliancePortalState.minePromise;
+}
+
+function allianceMineById(id) {
+    return (AlliancePortalState.mine || []).find(function (a) { return String(a.alliance_id) === String(id); }) || null;
+}
+
+function allianceFetchView(allianceId) {
+    return allianceApi('allianceView', { query: { alliance_id: allianceId } }).then(function (res) {
+        if (allianceIsDisabledResponse(res)) { AlliancePortalState.enabled = false; return null; }
+        if (!res.ok || !res.json) return null;
+        return res.json;
+    });
+}
+
+// Summaries for every member (light call), per §7.1.
+function allianceFetchNobleSummaries(allianceId) {
+    return allianceApi('allianceNobles', { query: { alliance_id: allianceId } }).then(function (res) {
+        if (!res.ok || !res.json) return null;
+        return res.json;
+    });
+}
+
+// Full noble docs for one member (paged by member, §7.1).
+function allianceFetchMemberNobles(allianceId, memberHandle) {
+    return allianceApi('allianceNobles', { query: { alliance_id: allianceId, member: memberHandle } }).then(function (res) {
+        if (!res.ok || !res.json) return [];
+        var rows = res.json.nobles || (Array.isArray(res.json) ? res.json : []);
+        return rows.map(function (r) { return (r && (r.noble !== undefined ? r.noble : r)); });
+    });
+}
+
+// Build a real Noble object from a raw cloud noble_json via the same
+// reloadTraits path the marketplace import uses. Pool-only fields ride on
+// the object (AllianceOwner etc.) — the object is never persisted.
+function buildAlliancePoolNoble(raw, ownerName, ownerIsSelf, allianceId, allianceName) {
+    if (!raw) return null;
+    if (typeof raw === 'string') {
+        try { raw = JSON.parse(raw); } catch (e) { return null; }
+    }
+    var data = JSON.parse(JSON.stringify(raw));
+    reloadTraits(data);
+    var noble = new Noble(data.Name, data.Tier, data.InheretedTraits, data.InnateTraits,
+        data.StatSummaryHTML, data.Role != null ? data.Role : Roles.Captain, data.Level != null ? data.Level : 1,
+        true, data.UUID || null, data.OnlineTags || {}, data.ArmyComposition, data.Gender);
+    noble.AllianceOwner = ownerName;
+    noble.AllianceOwnerIsSelf = !!ownerIsSelf;
+    noble.AllianceId = allianceId;
+    noble.AllianceName = allianceName || '';
+    return noble;
+}
+
+// Fetch (once per session per alliance) and build the deduped pool.
+// Dedupe by uuid: a local copy wins; cross-member duplicates keep the
+// first owner alphabetically. Returns { byKey, list }.
+function ensureAlliancePool(allianceId, force) {
+    if (!force && AlliancePoolCache[allianceId]) return Promise.resolve(AlliancePoolCache[allianceId]);
+    var mineRow = allianceMineById(allianceId);
+    var allianceName = mineRow ? mineRow.name : '';
+    return allianceFetchNobleSummaries(allianceId).then(function (summary) {
+        if (!summary) return { byKey: {}, list: [] };
+        var members = summary.members || [];
+        // Alphabetical owner order makes cross-member dedupe deterministic.
+        var ordered = members.slice().sort(function (a, b) {
+            return String(a.owner_display_name || '').localeCompare(String(b.owner_display_name || ''));
+        });
+        return Promise.all(ordered.map(function (m) {
+            return allianceFetchMemberNobles(allianceId, m.member_handle).then(function (docs) {
+                return { member: m, docs: docs };
+            });
+        })).then(function (perMember) {
+            var localUuids = {};
+            for (var k in Nobles) { if (Nobles[k] && Nobles[k].UUID) localUuids[Nobles[k].UUID] = true; }
+            var seenUuid = {};
+            var byKey = {};
+            var list = [];
+            perMember.forEach(function (pm) {
+                pm.docs.forEach(function (doc) {
+                    var noble = buildAlliancePoolNoble(doc, pm.member.owner_display_name, pm.member.owner_is_self, allianceId, allianceName);
+                    if (!noble) return;
+                    if (noble.UUID && localUuids[noble.UUID]) return; // local copy wins
+                    if (noble.UUID && seenUuid[noble.UUID]) return;   // first owner alphabetically wins
+                    if (noble.UUID) seenUuid[noble.UUID] = true;
+                    var key = noble.Name;
+                    if (byKey[key] || Nobles[key]) key = noble.Name + ' [' + (pm.member.owner_display_name || 'Player') + ']';
+                    var i = 1;
+                    while (byKey[key] || Nobles[key]) { key = noble.Name + '(' + i + ') [' + (pm.member.owner_display_name || 'Player') + ']'; i++; }
+                    noble.__poolKey = key;
+                    byKey[key] = noble;
+                    list.push(noble);
+                });
+            });
+            var pool = { byKey: byKey, list: list, name: allianceName };
+            AlliancePoolCache[allianceId] = pool;
+            return pool;
+        });
+    });
+}
+
+function allianceOwnerChip(noble) {
+    if (!noble || !noble.AllianceOwner) return null;
+    var chip = allianceEl('div', 'allianceOwnerChip', noble.AllianceOwnerIsSelf ? 'from You' : 'from ' + noble.AllianceOwner);
+    return chip;
+}
+
+// ---------------- Sheet rendering ----------------
+function initializeAlliancePortalScreen() {
+    var root = document.getElementById('alliancePortalRoot');
+    if (!root) return;
+    root.innerHTML = '';
+    root.appendChild(allianceEl('div', 'text-center', 'Loading Alliance Portal…'));
+    allianceProbe().then(function (enabled) {
+        if (!enabled) { renderAlliancePortalDisabled(root); return; }
+        renderAlliancePortalHome(root);
+    });
+}
+
+function renderAlliancePortalDisabled(root) {
+    root.innerHTML = '';
+    var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
+    box.appendChild(allianceEl('h3', '', 'Alliance Portal'));
+    box.appendChild(allianceEl('div', 'text-center', 'Alliances are coming soon — check back after the next update!'));
+    root.appendChild(box);
+}
+
+function renderAlliancePortalHome(root) {
+    root.innerHTML = '';
+    AlliancePortalState.view = null;
+    AlliancePortalState.viewNobles = null;
+    AlliancePortalState.expandedOwners = {};
+    if (!allianceSignedIn()) {
+        root.appendChild(renderAllianceSignInBlock());
+        root.appendChild(renderAllianceDirectory(root));
+        return;
+    }
+    root.appendChild(renderAllianceDisplayNameRow(root));
+    var mineHolder = allianceEl('div');
+    root.appendChild(mineHolder);
+    mineHolder.appendChild(allianceEl('div', 'text-center', 'Loading your alliances…'));
+    ensureAllianceMine().then(function (mine) {
+        mineHolder.innerHTML = '';
+        mineHolder.appendChild(renderAllianceMineList(root, mine));
+        mineHolder.appendChild(renderAllianceCreateBlock(root));
+        root.appendChild(renderAllianceDirectory(root));
+    });
+}
+
+function renderAllianceSignInBlock() {
+    var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
+    box.appendChild(allianceEl('h3', '', 'Join the Alliance Portal'));
+    box.appendChild(allianceEl('div', 'kmAccountText text-center', 'Sign in with Google to found or join an alliance.'));
+    var host = allianceEl('div', 'kmGoogleBtnHost');
+    host.id = 'allianceGoogleBtnHost';
+    box.appendChild(host);
+    if (window.kmAuth) {
+        window.kmAuth.mountButton(host, function () { initializeAlliancePortalScreen(); }, function (msg) {
+            alert('Problem: ' + msg);
+        });
+    }
+    return box;
+}
+
+function renderAllianceDisplayNameRow(root) {
+    var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
+    box.appendChild(allianceEl('h4', '', 'Your display name'));
+    box.appendChild(allianceEl('div', 'text-center', 'This is the only name other alliance members ever see.'));
+    var row = allianceEl('div', 'row g-0 justify-content-center mt-2');
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'alliancePortalInput col-auto';
+    input.maxLength = 60;
+    input.id = 'allianceDisplayNameInput';
+    var profile = window.kmAuth && window.kmAuth.getProfile ? window.kmAuth.getProfile() : null;
+    input.value = AlliancePortalState.displayName || (profile && profile.name) ||
+        (document.getElementById('playerNameInput') ? document.getElementById('playerNameInput').value : '') || '';
+    var btn = allianceEl('button', 'col-auto ms-2', 'Save');
+    btn.type = 'button';
+    btn.onclick = function () {
+        var name = input.value.trim();
+        if (!name) { allianceMsg(root, 'Display name cannot be empty.'); return; }
+        allianceApi('kmProfileUpdate', { method: 'POST', body: { display_name: name } }).then(function (res) {
+            if (res.ok) {
+                AlliancePortalState.displayName = name;
+                allianceMsg(root, 'Display name saved.');
+            } else {
+                allianceMsg(root, allianceErrorText(res, 'Could not save display name.'));
+            }
+        });
+    };
+    row.appendChild(input);
+    row.appendChild(btn);
+    box.appendChild(row);
+    return box;
+}
+
+function renderAllianceMineList(root, mine) {
+    var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
+    box.appendChild(allianceEl('h3', '', 'My Alliances'));
+    if (!mine || !mine.length) {
+        box.appendChild(allianceEl('div', 'text-center', 'You have not joined any alliances yet — found one below or join from the directory.'));
+        return box;
+    }
+    mine.forEach(function (a) {
+        var card = allianceEl('div', 'allianceCard');
+        var row = allianceEl('div', 'row g-0 align-items-center');
+        var imgCol = allianceEl('div', 'col-auto');
+        var img = document.createElement('img');
+        img.className = 'allianceCardImg';
+        img.src = a.image_url || BaseUrl('assets/Icons/alliancePortal.png?v=1');
+        img.alt = '';
+        imgCol.appendChild(img);
+        var mid = allianceEl('div', 'col ms-2');
+        mid.appendChild(allianceEl('div', '', a.name));
+        var sub = allianceEl('div', '', (a.shard_code ? 'Shard ' + a.shard_code + ' · ' : '') + (a.member_count != null ? a.member_count + ' members' : ''));
+        sub.style.fontSize = '13px';
+        mid.appendChild(sub);
+        var roleCol = allianceEl('div', 'col-auto');
+        roleCol.appendChild(allianceEl('span', 'allianceRoleBadge', a.my_role || 'member'));
+        row.appendChild(imgCol);
+        row.appendChild(mid);
+        row.appendChild(roleCol);
+        card.appendChild(row);
+        card.onclick = function () { openAllianceView(a.alliance_id); };
+        box.appendChild(card);
+    });
+    return box;
+}
+
+function renderAllianceCreateBlock(root) {
+    var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
+    box.appendChild(allianceEl('h3', '', 'Found an Alliance'));
+    var form = allianceEl('div', 'row g-0 justify-content-center');
+    var name = document.createElement('input');
+    name.type = 'text'; name.className = 'alliancePortalInput col-10 mt-1'; name.maxLength = 80;
+    name.placeholder = 'Alliance name (unique)'; name.id = 'allianceCreateName';
+    var shard = document.createElement('input');
+    shard.type = 'text'; shard.className = 'alliancePortalInput col-10 mt-1'; shard.maxLength = 64;
+    shard.placeholder = 'Shard'; shard.id = 'allianceCreateShard';
+    var shardInput = document.getElementById('loadShardInput');
+    if (shardInput) shard.value = shardInput.value || '';
+    if (typeof KnownShards !== 'undefined' && Array.isArray(KnownShards)) {
+        var dl = document.createElement('datalist');
+        dl.id = 'allianceKnownShards';
+        KnownShards.forEach(function (s) { if (s) { var o = document.createElement('option'); o.value = s; dl.appendChild(o); } });
+        box.appendChild(dl);
+        shard.setAttribute('list', 'allianceKnownShards');
+    }
+    var summary = document.createElement('textarea');
+    summary.className = 'alliancePortalInput col-10 mt-1'; summary.maxLength = 1000; summary.rows = 3;
+    summary.placeholder = 'Summary (public)'; summary.id = 'allianceCreateSummary';
+    var file = document.createElement('input');
+    file.type = 'file'; file.accept = 'image/*'; file.className = 'col-10 mt-1'; file.id = 'allianceCreateImage';
+    file.setAttribute('data-max-size', '10240');
+    var btn = allianceEl('button', 'col-10 mt-2', 'Found Alliance');
+    btn.type = 'button';
+    btn.onclick = function () {
+        var nm = name.value.trim();
+        if (!nm) { allianceMsg(root, 'Alliance name is required.'); return; }
+        btn.disabled = true;
+        allianceResolveImage(file, null).then(function (imageUrl) {
+            var body = { name: nm, summary: summary.value || '', shard_code: shard.value.trim() };
+            if (imageUrl) body.image_url = imageUrl;
+            return allianceApi('allianceCreate', { method: 'POST', body: body });
+        }).then(function (res) {
+            btn.disabled = false;
+            if (allianceIsDisabledResponse(res)) { AlliancePortalState.enabled = false; initializeAlliancePortalScreen(); return; }
+            if (!res.ok || !res.json) { allianceMsg(root, allianceErrorText(res, 'Could not found the alliance.')); return; }
+            AlliancePortalState.mine = null;
+            var code = res.json.join_code;
+            ensureAllianceMine(true).then(function () {
+                renderAlliancePortalHome(root);
+                if (code) allianceMsg(root, 'Alliance founded! Your join code is ' + code + ' — share it with players you want to invite.');
+                if (res.json.alliance_id) openAllianceView(res.json.alliance_id);
+            });
+        });
+    };
+    [name, shard, summary, file, btn].forEach(function (el) { form.appendChild(el); });
+    box.appendChild(form);
+    return box;
+}
+
+function renderAllianceDirectory(root) {
+    var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
+    box.id = 'allianceDirectoryBlock';
+    box.appendChild(allianceEl('h3', '', 'Browse Alliances'));
+    var controls = allianceEl('div', 'row g-0 justify-content-center');
+    var q = document.createElement('input');
+    q.type = 'text'; q.className = 'alliancePortalInput col-5'; q.placeholder = 'Search name…';
+    q.value = AlliancePortalState.directory.q;
+    var shard = document.createElement('input');
+    shard.type = 'text'; shard.className = 'alliancePortalInput col-3 ms-1'; shard.placeholder = 'Shard';
+    shard.value = AlliancePortalState.directory.shard;
+    var go = allianceEl('button', 'col-auto ms-1', 'Search');
+    go.type = 'button';
+    go.onclick = function () {
+        AlliancePortalState.directory.q = q.value.trim();
+        AlliancePortalState.directory.shard = shard.value.trim();
+        AlliancePortalState.directory.page = 1;
+        loadAllianceDirectory(root, box);
+    };
+    controls.appendChild(q); controls.appendChild(shard); controls.appendChild(go);
+    box.appendChild(controls);
+    var list = allianceEl('div');
+    list.id = 'allianceDirectoryList';
+    box.appendChild(list);
+    var pager = allianceEl('div', 'row g-0 justify-content-center mt-2');
+    var prev = allianceEl('button', 'col-auto', '‹ Prev');
+    var next = allianceEl('button', 'col-auto ms-2', 'Next ›');
+    prev.type = 'button'; next.type = 'button';
+    prev.onclick = function () { if (AlliancePortalState.directory.page > 1) { AlliancePortalState.directory.page--; loadAllianceDirectory(root, box); } };
+    next.onclick = function () { if (AlliancePortalState.directory.hasMore) { AlliancePortalState.directory.page++; loadAllianceDirectory(root, box); } };
+    pager.appendChild(prev); pager.appendChild(next);
+    box.appendChild(pager);
+    loadAllianceDirectory(root, box, true);
+    return box;
+}
+
+function loadAllianceDirectory(root, box, useCached) {
+    var list = box.querySelector('#allianceDirectoryList');
+    if (!list) return;
+    var render = function (rows) {
+        list.innerHTML = '';
+        if (!rows || !rows.length) {
+            list.appendChild(allianceEl('div', 'text-center mt-2', 'No alliances found.'));
+            return;
+        }
+        rows.forEach(function (a) { list.appendChild(renderAllianceDirectoryRow(root, a)); });
+    };
+    var d = AlliancePortalState.directory;
+    if (useCached && d.rows.length && d.page === 1 && !d.q && !d.shard) { render(d.rows); return; }
+    list.innerHTML = '';
+    list.appendChild(allianceEl('div', 'text-center mt-2', 'Loading…'));
+    allianceApi('allianceDirectory', { query: { page: d.page, q: d.q, shard: d.shard } }).then(function (res) {
+        if (allianceIsDisabledResponse(res)) {
+            AlliancePortalState.enabled = false;
+            initializeAlliancePortalScreen();
+            return;
+        }
+        if (!res.ok || !res.json) { list.innerHTML = ''; list.appendChild(allianceEl('div', 'text-center mt-2', 'Could not load the directory.')); return; }
+        d.rows = res.json.alliances || [];
+        d.hasMore = !!res.json.has_more;
+        render(d.rows);
+    });
+}
+
+function renderAllianceDirectoryRow(root, a) {
+    var row = allianceEl('div', 'allianceDirectoryRow row g-0 align-items-center');
+    var imgCol = allianceEl('div', 'col-auto');
+    var img = document.createElement('img');
+    img.className = 'allianceCardImg';
+    img.src = a.image_url || BaseUrl('assets/Icons/alliancePortal.png?v=1');
+    img.alt = '';
+    imgCol.appendChild(img);
+    var mid = allianceEl('div', 'col ms-2');
+    mid.appendChild(allianceEl('div', '', a.name));
+    var sub = allianceEl('div', '', (a.shard_code ? 'Shard ' + a.shard_code + ' · ' : '') + (a.member_count != null ? a.member_count + ' members' : ''));
+    sub.style.fontSize = '13px';
+    mid.appendChild(sub);
+    if (a.summary) {
+        var sum = allianceEl('div', '', a.summary);
+        sum.style.fontSize = '13px';
+        mid.appendChild(sum);
+    }
+    var btnCol = allianceEl('div', 'col-auto');
+    var join = allianceEl('button', '', 'Join');
+    join.type = 'button';
+    join.onclick = function () { allianceJoinFlow(root, a); };
+    btnCol.appendChild(join);
+    row.appendChild(imgCol); row.appendChild(mid); row.appendChild(btnCol);
+    return row;
+}
+
+function allianceJoinFlow(root, a) {
+    if (!allianceSignedIn()) {
+        alert('Sign in with Google to found or join an alliance.');
+        return;
+    }
+    var code = window.prompt('Enter the join code for ' + a.name + ':');
+    if (!code) return;
+    allianceApi('allianceJoin', { method: 'POST', body: { alliance_id: a.alliance_id, code: code } }).then(function (res) {
+        if (!res.ok || !res.json) { allianceMsg(root, allianceErrorText(res, "That code didn't work for this alliance.")); return; }
+        AlliancePortalState.mine = null;
+        delete AlliancePoolCache[a.alliance_id];
+        ensureAllianceMine(true).then(function () {
+            renderAlliancePortalHome(root);
+            allianceMsg(root, res.json.status === 'already-member' ? "You're already in " + a.name + '.' : 'Welcome to ' + a.name + '!');
+            openAllianceView(a.alliance_id);
+        });
+    });
+}
+
+// ---------------- Alliance view + manage ----------------
+function openAllianceView(allianceId) {
+    var root = document.getElementById('alliancePortalRoot');
+    if (!root) return;
+    root.innerHTML = '';
+    root.appendChild(allianceEl('div', 'text-center', 'Loading alliance…'));
+    Promise.all([allianceFetchView(allianceId), allianceFetchNobleSummaries(allianceId)]).then(function (results) {
+        var view = results[0];
+        if (!view) {
+            root.innerHTML = '';
+            root.appendChild(allianceEl('div', 'text-center', 'Could not load that alliance.'));
+            var back = allianceEl('button', '', 'Back');
+            back.type = 'button';
+            back.onclick = function () { renderAlliancePortalHome(root); };
+            root.appendChild(back);
+            return;
+        }
+        AlliancePortalState.view = view;
+        AlliancePortalState.viewNobles = results[1];
+        AlliancePortalState.expandedOwners = {};
+        renderAllianceView(root, view);
+    });
+}
+
+function allianceMyRole(view) {
+    if (view.my_role) return view.my_role;
+    var mine = allianceMineById(view.alliance_id);
+    return mine ? mine.my_role : 'member';
+}
+
+function renderAllianceView(root, view) {
+    root.innerHTML = '';
+    var back = allianceEl('button', '', '‹ All Alliances');
+    back.type = 'button';
+    back.onclick = function () { renderAlliancePortalHome(root); };
+    root.appendChild(back);
+
+    var head = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove text-center');
+    if (view.image_url) {
+        var img = document.createElement('img');
+        img.className = 'allianceCardImg';
+        img.src = view.image_url;
+        img.alt = '';
+        head.appendChild(img);
+    }
+    head.appendChild(allianceEl('h3', '', view.name));
+    head.appendChild(allianceEl('div', '', (view.shard_code ? 'Shard ' + view.shard_code + ' · ' : '') + ((view.members || []).length) + ' members · Your role: ' + allianceMyRole(view)));
+    if (view.summary) head.appendChild(allianceEl('div', 'mt-1', view.summary));
+    root.appendChild(head);
+
+    var role = allianceMyRole(view);
+    if (role === 'leader' || role === 'manager') {
+        root.appendChild(renderAllianceManage(root, view, role));
+    }
+
+    var membersBox = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
+    membersBox.appendChild(allianceEl('h4', '', 'Members'));
+    (view.members || []).forEach(function (m) {
+        membersBox.appendChild(renderAllianceMemberRow(root, view, m, role));
+    });
+    root.appendChild(membersBox);
+
+    root.appendChild(renderAlliancePooledNobles(root, view));
+
+    var leaveBox = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove text-center');
+    if (role === 'leader') {
+        leaveBox.appendChild(allianceEl('div', '', 'As leader, you can only leave by transferring leadership to another member first (Manage, above).'));
+    } else {
+        var leave = allianceEl('button', 'deleteBtn', 'Leave Alliance');
+        leave.type = 'button';
+        leave.onclick = function () {
+            if (!confirm('Leave ' + view.name + '?')) return;
+            allianceApi('allianceLeave', { method: 'POST', body: { alliance_id: view.alliance_id } }).then(function (res) {
+                if (!res.ok) { allianceMsg(root, allianceErrorText(res, 'Could not leave.')); return; }
+                AlliancePortalState.mine = null;
+                delete AlliancePoolCache[view.alliance_id];
+                renderAlliancePortalHome(root);
+            });
+        };
+        leaveBox.appendChild(leave);
+    }
+    root.appendChild(leaveBox);
+}
+
+function renderAllianceMemberRow(root, view, m, myRole) {
+    var row = allianceEl('div', 'allianceMemberRow row g-0 align-items-center');
+    var nameCol = allianceEl('div', 'col', m.display_name + (m.is_self ? ' (You)' : ''));
+    var info = allianceEl('div', 'col-auto', m.role + (m.joined_at ? ' · joined ' + new Date(m.joined_at).toLocaleDateString() : ''));
+    info.style.fontSize = '13px';
+    row.appendChild(nameCol);
+    row.appendChild(info);
+    var canManage = (myRole === 'leader' || myRole === 'manager') && !m.is_self && m.role !== 'leader' && m.member_handle;
+    var leaderCan = myRole === 'leader' && !m.is_self && m.role !== 'leader' && m.member_handle;
+    if (canManage || leaderCan) {
+        var actions = allianceEl('div', 'col-12 mt-1');
+        if (leaderCan) {
+            var roleSel = document.createElement('select');
+            roleSel.className = 'alliancePortalInput';
+            ['member', 'manager'].forEach(function (r) {
+                var o = document.createElement('option');
+                o.value = r; o.textContent = r;
+                if (m.role === r) o.selected = true;
+                roleSel.appendChild(o);
+            });
+            var setRole = allianceEl('button', 'ms-1', 'Set Role');
+            setRole.type = 'button';
+            setRole.onclick = function () {
+                allianceApi('allianceSetRole', { method: 'POST', body: { alliance_id: view.alliance_id, member_handle: m.member_handle, role: roleSel.value } }).then(function (res) {
+                    if (!res.ok) { allianceMsg(root, allianceErrorText(res, 'Could not change role.')); return; }
+                    openAllianceView(view.alliance_id);
+                });
+            };
+            actions.appendChild(roleSel);
+            actions.appendChild(setRole);
+            var transfer = allianceEl('button', 'ms-1', 'Transfer Leadership');
+            transfer.type = 'button';
+            transfer.onclick = function () {
+                if (!confirm('Transfer leadership of ' + view.name + ' to ' + m.display_name + '?')) return;
+                allianceApi('allianceTransferLeadership', { method: 'POST', body: { alliance_id: view.alliance_id, member_handle: m.member_handle } }).then(function (res) {
+                    if (!res.ok) { allianceMsg(root, allianceErrorText(res, 'Could not transfer leadership.')); return; }
+                    AlliancePortalState.mine = null;
+                    ensureAllianceMine(true).then(function () { openAllianceView(view.alliance_id); });
+                });
+            };
+            actions.appendChild(transfer);
+        }
+        // Removal per matrix: leader removes anyone but the leader; a
+        // manager removes members only.
+        if (myRole === 'leader' || m.role === 'member') {
+            var remove = allianceEl('button', 'deleteBtn ms-1', 'Remove');
+            remove.type = 'button';
+            remove.onclick = function () {
+                if (!confirm('Remove ' + m.display_name + ' from ' + view.name + '?')) return;
+                allianceApi('allianceRemoveMember', { method: 'POST', body: { alliance_id: view.alliance_id, member_handle: m.member_handle } }).then(function (res) {
+                    if (!res.ok) { allianceMsg(root, allianceErrorText(res, 'Could not remove member.')); return; }
+                    delete AlliancePoolCache[view.alliance_id];
+                    openAllianceView(view.alliance_id);
+                });
+            };
+            actions.appendChild(remove);
+        }
+        row.appendChild(actions);
+    }
+    return row;
+}
+
+function renderAllianceManage(root, view, role) {
+    var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
+    box.appendChild(allianceEl('h4', '', 'Manage'));
+    if (view.join_code) {
+        var codeRow = allianceEl('div', 'text-center');
+        codeRow.appendChild(allianceEl('span', '', 'Join code: '));
+        var codeEl = allianceEl('span', 'allianceJoinCode', view.join_code);
+        codeEl.id = 'allianceCurrentJoinCode';
+        codeRow.appendChild(codeEl);
+        var rotate = allianceEl('button', 'ms-2', 'Rotate');
+        rotate.type = 'button';
+        rotate.onclick = function () {
+            if (!confirm('Rotate the join code? The old code stops working immediately.')) return;
+            allianceApi('allianceRotateCode', { method: 'POST', body: { alliance_id: view.alliance_id } }).then(function (res) {
+                if (!res.ok || !res.json) { allianceMsg(root, allianceErrorText(res, 'Could not rotate the code.')); return; }
+                view.join_code = res.json.join_code;
+                codeEl.textContent = res.json.join_code || '';
+                allianceMsg(root, 'New join code: ' + (res.json.join_code || ''));
+            });
+        };
+        codeRow.appendChild(rotate);
+        box.appendChild(codeRow);
+    }
+    var name = document.createElement('input');
+    name.type = 'text'; name.className = 'alliancePortalInput col-10 mt-2'; name.maxLength = 80; name.value = view.name || '';
+    var shard = document.createElement('input');
+    shard.type = 'text'; shard.className = 'alliancePortalInput col-10 mt-1'; shard.maxLength = 64; shard.value = view.shard_code || '';
+    shard.placeholder = 'Shard';
+    var summary = document.createElement('textarea');
+    summary.className = 'alliancePortalInput col-10 mt-1'; summary.maxLength = 1000; summary.rows = 3; summary.value = view.summary || '';
+    var file = document.createElement('input');
+    file.type = 'file'; file.accept = 'image/*'; file.className = 'col-10 mt-1';
+    file.setAttribute('data-max-size', '10240');
+    var save = allianceEl('button', 'col-10 mt-2', 'Save Changes');
+    save.type = 'button';
+    save.onclick = function () {
+        save.disabled = true;
+        allianceResolveImage(file, view.image_url).then(function (imageUrl) {
+            var body = { alliance_id: view.alliance_id, name: name.value.trim(), summary: summary.value || '', shard_code: shard.value.trim() };
+            if (imageUrl) body.image_url = imageUrl;
+            return allianceApi('allianceUpdate', { method: 'POST', body: body });
+        }).then(function (res) {
+            save.disabled = false;
+            if (!res.ok) { allianceMsg(root, allianceErrorText(res, 'Could not save changes.')); return; }
+            AlliancePortalState.mine = null;
+            ensureAllianceMine(true).then(function () { openAllianceView(view.alliance_id); });
+        });
+    };
+    [name, shard, summary, file, save].forEach(function (el) { box.appendChild(el); });
+    return box;
+}
+
+function renderAlliancePooledNobles(root, view) {
+    var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
+    box.appendChild(allianceEl('h4', '', 'Alliance Nobles (view only)'));
+    var summary = AlliancePortalState.viewNobles;
+    if (!summary || !Array.isArray(summary.members)) {
+        box.appendChild(allianceEl('div', 'text-center', 'Could not load alliance nobles.'));
+        return box;
+    }
+    summary.members.forEach(function (m) {
+        var group = allianceEl('div', 'allianceOwnerGroup');
+        var count = (m.nobles || []).length;
+        var headerText = (m.owner_display_name || 'Player') + (m.owner_is_self ? ' (You)' : '') + ' — ' + count + (count === 1 ? ' noble' : ' nobles');
+        if (m.synced_at) headerText += ' · synced ' + allianceRelTime(m.synced_at);
+        group.appendChild(allianceEl('div', '', headerText));
+        var holder = allianceEl('div');
+        holder.id = 'allianceOwnerNobles-' + m.member_handle;
+        group.appendChild(holder);
+        if (count === 0) {
+            if (m.owner_is_self) {
+                holder.appendChild(allianceEl('div', '', 'Your nobles appear here once cloud sync is on — Tools → Account'));
+            } else {
+                holder.appendChild(allianceEl('div', '', 'No nobles synced yet'));
+            }
+        } else {
+            var expand = allianceEl('button', 'mt-1', 'View nobles');
+            expand.type = 'button';
+            expand.onclick = function () {
+                expand.disabled = true;
+                expand.textContent = 'Loading…';
+                allianceFetchMemberNobles(view.alliance_id, m.member_handle).then(function (docs) {
+                    holder.innerHTML = '';
+                    docs.forEach(function (doc) {
+                        var noble = buildAlliancePoolNoble(doc, m.owner_display_name, m.owner_is_self, view.alliance_id, view.name);
+                        if (!noble) return;
+                        noble.DrawNoble(holder, true);
+                    });
+                    if (!docs.length) holder.appendChild(allianceEl('div', '', 'No nobles synced yet'));
+                });
+            };
+            holder.appendChild(expand);
+        }
+        box.appendChild(group);
+    });
+    return box;
+}
+
+// ---------------- Rank integration (§8.2) ----------------
+// Called from renderNobleRankPop(). Hidden entirely while the flag is off,
+// signed out, or the user belongs to no alliance — no dead UI.
+function renderRankPoolControls() {
+    var block = document.getElementById('nobleRankPoolBlock');
+    if (!block) return;
+    if (!alliancePortalEnabled() || !allianceSignedIn()) { block.style.display = 'none'; return; }
+    ensureAllianceMine().then(function (mine) {
+        if (!mine || !mine.length) { block.style.display = 'none'; return; }
+        block.style.display = '';
+        var chips = document.getElementById('nobleRankPoolChips');
+        chips.innerHTML = '';
+        chips.appendChild(makeNobleChip('Mine', !nobleView.poolAlliance, function () {
+            nobleView.poolAlliance = false;
+            AlliancePoolNobles = {};
+            drawNobles(); renderNobleRankPop();
+        }));
+        chips.appendChild(makeNobleChip('Mine + Alliance', !!nobleView.poolAlliance, function () {
+            nobleView.poolAlliance = true;
+            if (!nobleView.poolAllianceId && mine.length) nobleView.poolAllianceId = mine[0].alliance_id;
+            loadRankPoolSelection();
+        }));
+        var sel = document.getElementById('nobleRankPoolSelect');
+        sel.innerHTML = '';
+        mine.forEach(function (a) {
+            var o = document.createElement('option');
+            o.value = a.alliance_id;
+            o.textContent = a.name;
+            if (String(nobleView.poolAllianceId) === String(a.alliance_id)) o.selected = true;
+            sel.appendChild(o);
+        });
+        sel.style.display = nobleView.poolAlliance ? '' : 'none';
+        var refreshBtn = document.getElementById('nobleRankPoolRefresh');
+        refreshBtn.style.display = nobleView.poolAlliance ? '' : 'none';
+        updateRankPoolNotice();
+    });
+}
+
+function updateRankPoolNotice() {
+    var notice = document.getElementById('nobleRankPoolNotice');
+    if (!notice) return;
+    var text = '';
+    if (nobleView.poolAlliance && nobleView.poolAllianceId && AlliancePoolCache[nobleView.poolAllianceId]) {
+        var pool = AlliancePoolCache[nobleView.poolAllianceId];
+        text = 'Pool: ' + pool.list.length + ' alliance nobles from ' + (pool.name || 'this alliance') + '.';
+        if (nobleView.compareAll && pool.list.length > ALLIANCE_COMPARE_POOL_CAP) {
+            text += ' Compare All uses the first ' + ALLIANCE_COMPARE_POOL_CAP + ' pool nobles for pairing (singles ranking is uncapped).';
+        }
+    }
+    notice.textContent = text;
+    notice.style.display = text ? '' : 'none';
+}
+
+function loadRankPoolSelection(force) {
+    var sel = document.getElementById('nobleRankPoolSelect');
+    if (sel && sel.value) nobleView.poolAllianceId = sel.value;
+    if (!nobleView.poolAllianceId) { renderNobleRankPop(); return; }
+    ensureAlliancePool(nobleView.poolAllianceId, force).then(function (pool) {
+        AlliancePoolNobles = pool.byKey;
+        updateRankPoolNotice();
+        drawNobles();
+        renderNobleRankPop();
+    });
+}
+
+// ---------------- Nursery integration (§8.3) ----------------
+// Source row for the breeder picker: "My Nobles" + one chip per alliance.
+function renderBreederPickerSources() {
+    var host = document.getElementById('breederPickerSources');
+    if (!host) return;
+    host.innerHTML = '';
+    if (!alliancePortalEnabled() || !allianceSignedIn()) { host.style.display = 'none'; return; }
+    ensureAllianceMine().then(function (mine) {
+        if (!mine || !mine.length) { host.style.display = 'none'; return; }
+        host.style.display = '';
+        host.appendChild(makeNobleChip('My Nobles', breederPickerSource === 'mine', function () {
+            breederPickerSource = 'mine';
+            renderBreederPickerList();
+        }));
+        mine.forEach(function (a) {
+            var src = 'alliance:' + a.alliance_id;
+            host.appendChild(makeNobleChip(a.name, breederPickerSource === src, function () {
+                breederPickerSource = src;
+                renderBreederPickerList();
+            }));
+        });
+    });
+}
+
+// Re-fetch a borrowed breeder from the pool on load; a noble that is gone
+// (owner left, noble deleted, user left) leaves the slot empty with a note.
+function restoreBorrowedBreeder(slot, descriptor) {
+    if (!descriptor || !descriptor.alliance_id || !descriptor.uuid) return;
+    allianceProbe().then(function (enabled) {
+        if (!enabled) {
+            if (typeof BorrowedBreederNotes !== 'undefined') BorrowedBreederNotes[slot] = 'That borrowed breeder is no longer available (Alliance Portal is off).';
+            if (typeof initializeNurseryScreen === 'function') initializeNurseryScreen();
+            return;
+        }
+        ensureAllianceMine().then(function () {
+            return ensureAlliancePool(descriptor.alliance_id, true);
+        }).then(function (pool) {
+            var found = null;
+            pool.list.forEach(function (n) { if (n.UUID === descriptor.uuid) found = n; });
+            if (found) {
+                found.AllianceBorrowed = {
+                    source: 'alliance',
+                    alliance_id: descriptor.alliance_id,
+                    uuid: descriptor.uuid,
+                    owner_display_name: descriptor.owner_display_name || found.AllianceOwner || ''
+                };
+                if (slot === 'XX') SelectedXX = found; else SelectedXY = found;
+            } else if (typeof BorrowedBreederNotes !== 'undefined') {
+                BorrowedBreederNotes[slot] = 'That borrowed breeder is no longer available.';
+            }
+            if (typeof initializeNurseryScreen === 'function') initializeNurseryScreen();
+        });
+    });
+}
+
+// Sign-out drops every cached pool/mine (other people's nobles are never
+// kept on the device beyond the session).
+if (window.kmAuth && window.kmAuth.onChange) {
+    window.kmAuth.onChange(function () {
+        if (!allianceSignedIn()) {
+            AlliancePortalState.mine = null;
+            AlliancePortalState.displayName = null;
+            for (var k in AlliancePoolCache) delete AlliancePoolCache[k];
+            AlliancePoolNobles = {};
+            if (typeof nobleView !== 'undefined') { nobleView.poolAlliance = false; nobleView.poolAllianceId = null; }
+        }
+        var root = document.getElementById('alliancePortalRoot');
+        if (root && AlliancePortalState.enabled) renderAlliancePortalHome(root);
+    });
+}
+
+window.AlliancePortal = {
+    probe: allianceProbe,
+    isEnabled: alliancePortalEnabled,
+    ensureMine: ensureAllianceMine,
+    ensurePool: ensureAlliancePool,
+    restoreBorrowed: restoreBorrowedBreeder,
+    state: AlliancePortalState
+};
