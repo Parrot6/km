@@ -666,7 +666,7 @@ function allianceWireShardInput(input) {
 
 function renderAllianceCreateBlock(root) {
     var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
-    box.appendChild(allianceEl('h3', '', 'Found an Alliance'));
+    box.appendChild(allianceEl('h3', '', 'Create Alliance'));
     var form = allianceEl('div', 'row g-0 justify-content-center');
     var name = document.createElement('input');
     name.type = 'text'; name.className = 'alliancePortalInput col-10 mt-1'; name.maxLength = 80;
@@ -682,7 +682,7 @@ function renderAllianceCreateBlock(root) {
     var file = document.createElement('input');
     file.type = 'file'; file.accept = 'image/*'; file.className = 'col-10 mt-1'; file.id = 'allianceCreateImage';
     file.setAttribute('data-max-size', '10240');
-    var btn = allianceEl('button', 'col-10 mt-2', 'Found Alliance');
+    var btn = allianceEl('button', 'col-10 mt-2', 'Create Alliance');
     btn.type = 'button';
     btn.onclick = function () {
         var nm = name.value.trim();
@@ -695,7 +695,7 @@ function renderAllianceCreateBlock(root) {
         }).then(function (res) {
             btn.disabled = false;
             if (allianceIsDisabledResponse(res)) { AlliancePortalState.enabled = false; initializeAlliancePortalScreen(); return; }
-            if (!res.ok || !res.json) { allianceMsg(root, allianceErrorText(res, 'Could not found the alliance.')); return; }
+            if (!res.ok || !res.json) { allianceMsg(root, allianceErrorText(res, 'Could not create the alliance.')); return; }
             AlliancePortalState.mine = null;
             var code = res.json.join_code;
             ensureAllianceMine(true).then(function () {

@@ -134,11 +134,17 @@
 }
 
 /* Inputs — the #loadShardInput / #playerNameInput family. */
-.alliancePortalInput {
+/* Element+class specificity: the plain class rule lost to the Bootstrap
+   theme's `.row > *` column padding (later stylesheet, equal specificity),
+   which zeroed the left padding in the g-0 form rows and left the text
+   flush against the border. */
+input.alliancePortalInput,
+textarea.alliancePortalInput {
     border: 2px solid #1e73be;
     border-radius: 16px;
     height: 32px;
     padding-left: 10px;
+    padding-right: 10px;
     max-width: 100%;
 }
 
