@@ -12,7 +12,7 @@
     <link rel="manifest" href="manifest.json?v=4">
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
-    <link rel="stylesheet" href="assets/app.css?v=66">
+    <link rel="stylesheet" href="assets/app.css?v=67">
     <link rel="stylesheet" href="assets/tools.css?v=1">
     <link rel="stylesheet" href="assets/nursery.css?v=17">
     <link rel="stylesheet" href="assets/multiSim.css?v=12">
@@ -620,18 +620,29 @@
                 <p class="builderSettingsHint" id="nobleRankPoolNotice" style="display:none"></p>
             </div>
             <div class="noblePopLabel">Category</div>
-            <div class="nobleChipRow" id="nobleRankCatChips"></div>
+            <div class="nobleChipRow">
+                <select id="nobleRankCatSelect" onchange="setRankCategory(this.value)"></select>
+            </div>
             <div id="nobleRankSubBlock">
                 <div class="noblePopLabel">Sub-filter</div>
-                <div class="nobleChipRow" id="nobleRankSubChips"></div>
+                <div class="nobleChipRow">
+                    <select id="nobleRankSubSelect" onchange="setRankSub(this.value)"></select>
+                </div>
             </div>
             <div id="nobleCompareBlock">
                 <div class="noblePopLabel">Breeding: All Noble Combinations</div>
-                <div class="nobleChipRow" id="nobleCompareChips"></div>
+                <div class="nobleChipRow">
+                    <label class="kmSwitch" title="Rank all breeding combinations">
+                        <input type="checkbox" id="nobleCompareSwitch" onchange="setCompareAll(this.checked)">
+                        <span class="kmSwitchTrack"><span class="kmSwitchKnob"></span></span>
+                    </label>
+                </div>
             </div>
             <div id="nobleRankMetricBlock">
                 <div class="noblePopLabel">Rank Breeding Pairs By</div>
-                <div class="nobleChipRow" id="nobleRankMetricChips"></div>
+                <div class="nobleChipRow">
+                    <select id="nobleRankMetricSelect" onchange="setRankMetric(this.value)"></select>
+                </div>
                 <p class="builderSettingsHint" id="nobleMetricNote" style="display:none">Only the top 10% of scored pairs are considered.</p>
             </div>
             <div class="noblePopFooter">
@@ -2214,7 +2225,7 @@
 <script src="scripties/kmSync.js?v=77"></script>
 <script src="scripties/navigationLogic.js?v=2"></script>
 <script src="scripties/mapController.js"></script>
-<script src="scripties/noblesController.js?v=66"></script>
+<script src="scripties/noblesController.js?v=67"></script>
 <script src="scripties/multiSimController.js?v=14"></script>
 <script src="scripties/uploadScreenshot.js?v=107"></script>
 <script src="scripties/noblesOnlineController.js?v=3"></script>

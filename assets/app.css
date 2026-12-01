@@ -419,6 +419,54 @@ input {
 .nobleChip:disabled {
     opacity: 0.45;
 }
+.nobleViewPop select {
+    border-radius: 12px;
+    padding: 5px 8px;
+    max-width: 100%;
+}
+/* On/off switch (Rank popup's Compare All toggle) */
+.kmSwitch {
+    position: relative;
+    display: inline-block;
+    width: 52px;
+    height: 28px;
+    cursor: pointer;
+    flex: none;
+}
+.kmSwitch input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.kmSwitchTrack {
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+    background-color: rgba(0, 0, 0, 0.45);
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    transition: background-color .2s, border-color .2s;
+}
+.kmSwitchKnob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background-color: #fff;
+    transition: transform .2s;
+}
+.kmSwitch input:checked ~ .kmSwitchTrack {
+    background-color: yellowgreen;
+    border-color: greenyellow;
+}
+.kmSwitch input:checked ~ .kmSwitchTrack .kmSwitchKnob {
+    transform: translateX(24px);
+}
+.kmSwitch input:disabled ~ .kmSwitchTrack {
+    opacity: 0.45;
+}
 
 .nobleHolderEmpty {
     padding: 40px 0px 0px 8px !important;

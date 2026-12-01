@@ -253,15 +253,40 @@ var kmDismissiblePops = [
     { popId: 'nurseryFilterPop', btnId: 'nurseryFilterBtn', close: function () { if (typeof toggleNurseryFilterPop === 'function') toggleNurseryFilterPop(); } },
     { popId: 'babySummaryHolder', btnId: 'showBabySummaryButton', close: function () { if (typeof hideBabySummaryPop === 'function') hideBabySummaryPop(); } }
 ];
+// Inside/outside must be decided at CAPTURE time, while the DOM is still
+// intact: a chip click inside a popup re-renders the chip rows
+// (innerHTML = ''), detaching the clicked node before the event bubbles
+// to the document, so a bubble-phase contains() check sees a detached
+// target and misjudges the click as outside — the popup closed on every
+// option click. The capture listener records where the click started;
+// the bubble listener below trusts that record, so a click that began
+// inside a popup can never close it, however the handlers re-render.
+var kmPopClickOrigin = null;
+document.addEventListener('click', function (e) {
+    kmPopClickOrigin = {};
+    if (!e.target || !e.target.closest) return;
+    for (var i = 0; i < kmDismissiblePops.length; i++) {
+        var cfg = kmDismissiblePops[i];
+        var pop = document.getElementById(cfg.popId);
+        var btn = document.getElementById(cfg.btnId);
+        kmPopClickOrigin[cfg.popId] = !!((pop && pop.contains(e.target)) || (btn && btn.contains(e.target)));
+    }
+}, true);
 document.addEventListener('click', function (e) {
     if (!e.target || !e.target.closest) return;
     for (var i = 0; i < kmDismissiblePops.length; i++) {
         var cfg = kmDismissiblePops[i];
         var pop = document.getElementById(cfg.popId);
         if (!pop || window.getComputedStyle(pop).display === 'none') continue;
-        if (pop.contains(e.target)) continue;
-        var btn = document.getElementById(cfg.btnId);
-        if (btn && btn.contains(e.target)) continue;
+        var inside;
+        if (kmPopClickOrigin && kmPopClickOrigin[cfg.popId] !== undefined) {
+            inside = kmPopClickOrigin[cfg.popId];
+        } else {
+            // No capture record for this event: fall back to live checks.
+            var btn = document.getElementById(cfg.btnId);
+            inside = pop.contains(e.target) || (btn && btn.contains(e.target));
+        }
+        if (inside) continue;
         cfg.close();
     }
 });
@@ -290,48 +315,68 @@ function renderNobleFilterPop() {
     setResetBtnState('nobleFilterResetBtn', nobleView.sort == "newest" && nobleView.gender == "all");
 }
 
-function renderNobleRankPop() {
-    var catRow = document.getElementById('nobleRankCatChips');
-    if (!catRow) return;
-    catRow.innerHTML = '';
-    catRow.appendChild(makeNobleChip('Off', nobleView.rankCategory == null, () => { nobleView.rankCategory = null; nobleView.rankSub = "None"; nobleView.compareAll = false; drawNobles(); renderNobleRankPop(); }));
-    for (var key of Object.keys(NobleFilterOptions)) {
-        (function (cat) {
-            catRow.appendChild(makeNobleChip(cat, nobleView.rankCategory == cat, () => { nobleView.rankCategory = cat; nobleView.rankSub = "None"; drawNobles(); renderNobleRankPop(); }));
-        })(key);
+// Rank popup controls: Category / Sub-filter / pair metric are selects
+// and Compare All is a switch; each setter applies exactly the state
+// change the old chips did.
+function setRankCategory(value) {
+    nobleView.rankCategory = value ? value : null;
+    nobleView.rankSub = "None";
+    if (!nobleView.rankCategory) nobleView.compareAll = false;
+    drawNobles();
+    renderNobleRankPop();
+}
+function setRankSub(value) {
+    nobleView.rankSub = value;
+    drawNobles();
+    renderNobleRankPop();
+}
+function setRankMetric(value) {
+    nobleView.rankMetric = value;
+    drawNobles();
+    renderNobleRankPop();
+}
+function fillRankSelect(sel, values, current) {
+    sel.innerHTML = '';
+    for (var i = 0; i < values.length; i++) {
+        var o = document.createElement('option');
+        o.value = values[i].value;
+        o.textContent = values[i].label;
+        sel.appendChild(o);
     }
-    // Sub-filter chips: only when the category has specialties
+    sel.value = current;
+    if (sel.value !== current) sel.selectedIndex = 0;
+}
+
+function renderNobleRankPop() {
+    var catSel = document.getElementById('nobleRankCatSelect');
+    if (!catSel) return;
+    var catValues = [{ value: '', label: 'Off' }];
+    for (var key of Object.keys(NobleFilterOptions)) catValues.push({ value: key, label: key });
+    fillRankSelect(catSel, catValues, nobleView.rankCategory || '');
+    // Sub-filter select: only when the category has specialties
     var subBlock = document.getElementById('nobleRankSubBlock');
     var source = nobleView.rankCategory ? NobleFilterEfficiencies[nobleView.rankCategory]?.Specialty : null;
     if (source) {
         subBlock.style.display = '';
-        var subRow = document.getElementById('nobleRankSubChips');
-        subRow.innerHTML = '';
-        subRow.appendChild(makeNobleChip('None', nobleView.rankSub == "None", () => { nobleView.rankSub = "None"; drawNobles(); renderNobleRankPop(); }));
-        for (var sub in source) {
-            (function (subName) {
-                subRow.appendChild(makeNobleChip(subName, nobleView.rankSub == subName, () => { nobleView.rankSub = subName; drawNobles(); renderNobleRankPop(); }));
-            })(sub);
-        }
+        var subValues = [{ value: 'None', label: 'None' }];
+        for (var sub in source) subValues.push({ value: sub, label: sub });
+        fillRankSelect(document.getElementById('nobleRankSubSelect'), subValues, nobleView.rankSub);
     } else {
         subBlock.style.display = 'none';
     }
-    // Compare All toggle (disabled in suitor mode, as before)
-    var cmpRow = document.getElementById('nobleCompareChips');
-    cmpRow.innerHTML = '';
-    cmpRow.appendChild(makeNobleChip('Off', !nobleView.compareAll, () => setCompareAll(false), !!SelectedSuitor));
-    cmpRow.appendChild(makeNobleChip('On', nobleView.compareAll, () => setCompareAll(true), !!SelectedSuitor));
-    // Pair metric chips: only while Compare All is on
+    // Compare All switch (disabled in suitor mode, as before)
+    var cmpSwitch = document.getElementById('nobleCompareSwitch');
+    if (cmpSwitch) {
+        cmpSwitch.checked = !!nobleView.compareAll;
+        cmpSwitch.disabled = !!SelectedSuitor;
+    }
+    // Pair metric select: only while Compare All is on
     var metricBlock = document.getElementById('nobleRankMetricBlock');
     if (nobleView.compareAll) {
         metricBlock.style.display = '';
-        var metricRow = document.getElementById('nobleRankMetricChips');
-        metricRow.innerHTML = '';
-        for (var mkey in ResultsFilterOptions) {
-            (function (metric) {
-                metricRow.appendChild(makeNobleChip(metric, nobleView.rankMetric == metric, () => { nobleView.rankMetric = metric; drawNobles(); renderNobleRankPop(); }));
-            })(ResultsFilterOptions[mkey]);
-        }
+        var metricValues = [];
+        for (var mkey in ResultsFilterOptions) metricValues.push({ value: ResultsFilterOptions[mkey], label: ResultsFilterOptions[mkey] });
+        fillRankSelect(document.getElementById('nobleRankMetricSelect'), metricValues, nobleView.rankMetric);
         document.getElementById('nobleMetricNote').style.display = nobleView.rankMetric != "Breeding Score" ? '' : 'none';
     } else {
         metricBlock.style.display = 'none';
