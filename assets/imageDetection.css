@@ -35,3 +35,11 @@ video, canvas {
     white-space: nowrap;
     margin-bottom: 0;
 }
+
+/* Gender nudge: light-red combo while a screenshot is loaded and the
+   gender is still Unknown. */
+#screenshotNobleGenderSelector.genderUnknownAlert {
+    background-color: #f6d5d5;
+    border: 2px solid #d9534f;
+    color: #842029;
+}

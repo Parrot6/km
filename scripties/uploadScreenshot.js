@@ -9,6 +9,23 @@
 // the control stays in the markup and its code paths stay wired, but the
 // row is never shown. Flip this to true to bring it back.
 var AdditionalScreenshotEnabled = false;
+// Gender combo: "Unknown" is the default/unset form state. A stored
+// noble keeps the app's canonical null gender for unset (the builder
+// does the same; a literal "Unknown" string would read as a real gender
+// to the pairing rules). While a screenshot is loaded and Unknown is
+// still chosen, the combo wears a light-red nudge to pick a gender.
+function screenshotGenderValue() {
+    var sel = document.getElementById('screenshotNobleGenderSelector');
+    if (!sel || sel.value == 'Unknown') return null;
+    return sel.value;
+}
+function updateScreenshotGenderHint() {
+    var sel = document.getElementById('screenshotNobleGenderSelector');
+    if (!sel) return;
+    var input = document.getElementById('fileInput2');
+    var hasImage = !!(input && input.files && input.files.length > 0);
+    sel.classList.toggle('genderUnknownAlert', hasImage && sel.value == 'Unknown');
+}
 function initializeUploadScreenshot() {
     if (!uploadScreenshotInitialized) {
         let imgElement = document.getElementById('imageSrc');
@@ -18,6 +35,7 @@ function initializeUploadScreenshot() {
             // backdrop (a separate visual element, never a parser input).
             var placeholder = document.getElementById('screenshotPlaceholder');
             if (placeholder && e.target.files[0]) placeholder.style.display = 'none';
+            updateScreenshotGenderHint();
             imgElement.src = URL.createObjectURL(e.target.files[0]);
             let additionalInputElement = document.getElementById('fileInput3');
             additionalInputElement.value = null;
@@ -210,7 +228,7 @@ function createScreenshotNoble() {
         var copy = TraitList[traitName].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
         innateCopy[copy.ID] = copy;
     })
-    Nobles[name] = new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, null, document.getElementById('screenshotRoleTypeSelector').value, null, null, null, null, null, document.getElementById('screenshotNobleGenderSelector').value);
+    Nobles[name] = new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, null, document.getElementById('screenshotRoleTypeSelector').value, null, null, null, null, null, screenshotGenderValue());
     if (Nobles[name].OnlineTags.Online) delistNoble(Nobles[name], true);
     // No automatic upload on creation: a screenshot-created noble is a
     // local noble; cloud sync shares it with alliance members as usual.
@@ -985,4 +1003,9 @@ function clearView(removeImage = true) {
         if (placeholder) placeholder.style.display = 'block';
     }
     document.getElementById('fileInput3').value = null;
+    // Gender starts at Unknown on every load/reset of the form; refresh
+    // the nudge last, once the file input above has been cleared.
+    var genderSel = document.getElementById('screenshotNobleGenderSelector');
+    if (genderSel) genderSel.value = 'Unknown';
+    updateScreenshotGenderHint();
 }
