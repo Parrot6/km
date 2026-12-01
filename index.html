@@ -758,7 +758,20 @@
             <div class="breederPickerHead">
                 <div class="nobleViewPopClose" onclick="closeBreederPicker()">X</div>
                 <h3 class="mb-2" id="breederPickerTitle">Select Breeder</h3>
-                <div id="breederPickerSources" class="nobleChipRow" style="display:none"></div>
+                <div id="breederPickerPoolBlock" style="display:none">
+                    <div class="nobleSwitchRow">
+                        <label class="nobleSwitchText" for="breederPoolSwitch">Include alliance nobles</label>
+                        <label class="kmSwitch" title="Include alliance nobles in the picker">
+                            <input type="checkbox" id="breederPoolSwitch" onchange="setBreederPoolInclude(this.checked)">
+                            <span class="kmSwitchTrack"><span class="kmSwitchKnob"></span></span>
+                        </label>
+                    </div>
+                    <div class="nobleChipRow">
+                        <select id="breederPoolSelect" onchange="loadBreederPoolSelection()"></select>
+                        <button type="button" id="breederPoolRefresh" title="Refresh alliance pool" onclick="loadBreederPoolSelection(true)">↻</button>
+                    </div>
+                    <p class="builderSettingsHint" id="breederPoolNotice" style="display:none"></p>
+                </div>
                 <input id="breederPickerSearch" type="text" placeholder="Search nobles…" autocomplete="off">
             </div>
             <div id="breederPickerList"></div>
@@ -2217,13 +2230,13 @@
 
 <script src="scripties/data.js?v=50"></script>
 <script src="scripties/buildingData.js"></script>
-<script src="scripties/mainController.js?v=143"></script>
+<script src="scripties/mainController.js?v=144"></script>
 <script src="scripties/whatsNew.js?v=8"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
 <script src="scripties/tradingPostController.js"></script>
 <script src="scripties/allianceController.js"></script>
-<script src="scripties/nurseryController.js?v=70"></script>
+<script src="scripties/nurseryController.js?v=71"></script>
 <script src="scripties/baseDesignController.js"></script>
 <script src="scripties/armyController.js"></script>
 <script src="scripties/discordWebHook.js"></script>
@@ -2237,7 +2250,7 @@
 <script src="scripties/multiSimController.js?v=14"></script>
 <script src="scripties/uploadScreenshot.js?v=109"></script>
 <script src="scripties/noblesOnlineController.js?v=3"></script>
-<script src="scripties/alliancePortalController.js?v=17"></script>
+<script src="scripties/alliancePortalController.js?v=18"></script>
 <script src="scripties/uploadProfile.js?v=1"></script>
 <script src="scripties/shardStats.js?v=1"></script>
 <script src="scripties/contactMe.js"></script>

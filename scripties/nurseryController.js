@@ -679,8 +679,9 @@ function renderBabyChart(dist, total) {
 // makes it the breeder for the slot the picker was opened from.
 var breederPickSlot = 'XX';
 var breederPickerWired = false;
-// Picker source: 'mine' or 'alliance:<alliance_id>' (§8.3 source row).
-var breederPickerSource = 'mine';
+// Picker pool: the shared Rank-popup pool state (nobleView.poolAlliance /
+// poolAllianceId) decides whether alliance nobles join the local list
+// (§8.3 pool control in alliancePortalController.js).
 // slot -> message when a borrowed breeder could not be re-fetched on load.
 var BorrowedBreederNotes = {};
 function openBreederPicker(slot) {
@@ -698,65 +699,32 @@ function openBreederPicker(slot) {
             else pickBreeder(row.getAttribute('data-name'));
         });
     }
-    if (typeof renderBreederPickerSources === 'function') renderBreederPickerSources();
+    if (typeof renderBreederPickerPoolControls === 'function') renderBreederPickerPoolControls();
     renderBreederPickerList();
     document.getElementById('breederPicker').style.display = 'block';
 }
 function closeBreederPicker() {
     document.getElementById('breederPicker').style.display = 'none';
 }
+var breederPickerRenderToken = 0;
 function renderBreederPickerList() {
     var list = document.getElementById('breederPickerList');
     if (!list) return;
-    if (typeof renderBreederPickerSources === 'function') renderBreederPickerSources();
+    if (typeof renderBreederPickerPoolControls === 'function') renderBreederPickerPoolControls();
+    // The pool appends happen in a promise callback; only the newest
+    // render may append, so a stale pool load never mixes into a list
+    // that has since been re-filtered or switched back to Mine only.
+    var token = ++breederPickerRenderToken;
     var q = (document.getElementById('breederPickerSearch').value || '').toLowerCase();
     var current = breederPickSlot == 'XX' ? SelectedXX : SelectedXY;
     var other = breederPickSlot == 'XX' ? SelectedXY : SelectedXX;
     list.innerHTML = '';
     var shown = 0;
-    if (breederPickerSource.indexOf('alliance:') === 0 && typeof ensureAlliancePool === 'function') {
-        var allianceId = breederPickerSource.slice('alliance:'.length);
-        list.innerHTML = '<div class="breederPickEmpty">Loading alliance nobles…</div>';
-        ensureAlliancePool(allianceId).then(function (pool) {
-            if (breederPickerSource !== 'alliance:' + allianceId) return;
-            AlliancePoolNobles = pool.byKey;
-            list.innerHTML = '';
-            var shownPool = 0;
-            pool.list.forEach(function (n) {
-                if (q && n.Name.toLowerCase().indexOf(q) == -1) return;
-                shownPool++;
-                var holder = document.createElement('div');
-                holder.className = 'breederPickCard' + (n == current ? ' current' : '');
-                holder.setAttribute('data-poolkey', n.__poolKey);
-                if (n == current || n == other) {
-                    var badge = document.createElement('div');
-                    badge.className = 'breederPickBadge';
-                    badge.innerText = n == current ? 'Selected' : (breederPickSlot == 'XX' ? 'Breeder 2' : 'Breeder 1');
-                    holder.appendChild(badge);
-                }
-                n.copy().DrawNoble(holder, true);
-                var chip = document.createElement('div');
-                chip.className = 'allianceOwnerChip';
-                chip.innerText = n.AllianceOwnerIsSelf ? 'from You' : 'from ' + n.AllianceOwner;
-                holder.appendChild(chip);
-                holder.querySelectorAll('.traitIconHolder').forEach(function (el) {
-                    el.onmouseenter = null;
-                    el.onmouseleave = null;
-                    el.onclick = null;
-                });
-                list.appendChild(holder);
-            });
-            if (!shownPool) list.innerHTML = '<div class="breederPickEmpty">No nobles match.</div>';
-        });
-        return;
-    }
-    Object.keys(Nobles).reverse().forEach(function (name) {
-        var n = Nobles[name];
-        if (q && name.toLowerCase().indexOf(q) == -1) return;
-        shown++;
+    function appendCard(n, poolKey) {
         var holder = document.createElement('div');
         holder.className = 'breederPickCard' + (n == current ? ' current' : '');
-        holder.setAttribute('data-name', name);
+        if (poolKey) holder.setAttribute('data-poolkey', poolKey);
+        else holder.setAttribute('data-name', n.Name);
         if (n == current || n == other) {
             var badge = document.createElement('div');
             badge.className = 'breederPickBadge';
@@ -764,6 +732,12 @@ function renderBreederPickerList() {
             holder.appendChild(badge);
         }
         n.copy().DrawNoble(holder, true);
+        if (poolKey) {
+            var chip = document.createElement('div');
+            chip.className = 'allianceOwnerChip';
+            chip.innerText = n.AllianceOwnerIsSelf ? 'from You' : 'from ' + n.AllianceOwner;
+            holder.appendChild(chip);
+        }
         // No trait tooltips in the picker — a tap anywhere on the card
         // just picks the noble, so strip the icons' hover/click previews.
         holder.querySelectorAll('.traitIconHolder').forEach(function (el) {
@@ -772,8 +746,37 @@ function renderBreederPickerList() {
             el.onclick = null;
         });
         list.appendChild(holder);
+    }
+    Object.keys(Nobles).reverse().forEach(function (name) {
+        var n = Nobles[name];
+        if (q && name.toLowerCase().indexOf(q) == -1) return;
+        shown++;
+        appendCard(n, null);
     });
-    if (!shown) list.innerHTML = '<div class="breederPickEmpty">No nobles match.</div>';
+    var poolOn = typeof nobleView !== 'undefined' && nobleView.poolAlliance && nobleView.poolAllianceId
+        && typeof ensureAlliancePool === 'function';
+    if (!poolOn) {
+        if (!shown) list.innerHTML = '<div class="breederPickEmpty">No nobles match.</div>';
+        return;
+    }
+    var allianceId = nobleView.poolAllianceId;
+    var loading = document.createElement('div');
+    loading.className = 'breederPickEmpty';
+    loading.textContent = 'Loading alliance nobles…';
+    list.appendChild(loading);
+    ensureAlliancePool(allianceId).then(function (pool) {
+        if (token !== breederPickerRenderToken) return;
+        AlliancePoolNobles = pool.byKey;
+        loading.remove();
+        var shownPool = 0;
+        pool.list.forEach(function (n) {
+            if (q && n.Name.toLowerCase().indexOf(q) == -1) return;
+            shownPool++;
+            appendCard(n, n.__poolKey);
+        });
+        if (!shown && !shownPool) list.innerHTML = '<div class="breederPickEmpty">No nobles match.</div>';
+        if (typeof updateBreederPoolNotice === 'function') updateBreederPoolNotice();
+    });
 }
 function pickBreeder(name) {
     var noble = Nobles[name];

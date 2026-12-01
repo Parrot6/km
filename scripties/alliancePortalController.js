@@ -1376,37 +1376,88 @@ function loadRankPoolSelection(force) {
         updateRankPoolNotice();
         drawNobles();
         renderNobleRankPop();
+        // If the breeder picker is open it shares this pool — refresh it
+        // and its notice so the two surfaces never disagree.
+        updateBreederPoolNotice();
+        var bp = document.getElementById('breederPicker');
+        if (bp && bp.style.display !== 'none' && typeof renderBreederPickerList === 'function') renderBreederPickerList();
     });
 }
 
 // ---------------- Nursery integration (§8.3) ----------------
-// Source row for the breeder picker: "My Nobles" + one chip per alliance.
-var breederSourcesRenderToken = 0;
-function renderBreederPickerSources() {
-    var host = document.getElementById('breederPickerSources');
-    if (!host) return;
-    // Called from both openBreederPicker() and renderBreederPickerList();
-    // the chip appends happen in a promise callback, so without a token a
-    // second call's clear lands before the first call's appends and the
-    // row renders twice. Only the newest call may append.
-    var token = ++breederSourcesRenderToken;
-    host.innerHTML = '';
-    if (!alliancePortalEnabled() || !allianceSignedIn()) { host.style.display = 'none'; return; }
-    ensureAllianceMine().then(function (mine) {
-        if (token !== breederSourcesRenderToken) return;
-        if (!mine || !mine.length) { host.style.display = 'none'; return; }
-        host.style.display = '';
-        host.appendChild(makeNobleChip('My Nobles', breederPickerSource === 'mine', function () {
-            breederPickerSource = 'mine';
-            renderBreederPickerList();
-        }));
-        mine.forEach(function (a) {
-            var src = 'alliance:' + a.alliance_id;
-            host.appendChild(makeNobleChip(a.name, breederPickerSource === src, function () {
-                breederPickerSource = src;
-                renderBreederPickerList();
-            }));
+// The breeder picker uses the SAME pool control as the Rank popup: an
+// "Include alliance nobles" switch with the alliance combo below it,
+// driven by the shared pool state (nobleView.poolAlliance /
+// poolAllianceId, the saved kmRankPool setting and AlliancePoolCache),
+// so the picker and the Rank popup never disagree about the selection.
+function renderBreederPickerPoolControls() {
+    var block = document.getElementById('breederPickerPoolBlock');
+    if (!block) return;
+    if (AlliancePortalState.enabled === null) {
+        block.style.display = 'none';
+        if (AlliancePortalState.breederPoolInitWait || AlliancePortalState.breederPoolInitDone) return;
+        AlliancePortalState.breederPoolInitWait = true;
+        ensureAlliancePortalReady().then(function () {
+            AlliancePortalState.breederPoolInitWait = false;
+            AlliancePortalState.breederPoolInitDone = true;
+            renderBreederPickerPoolControls();
         });
+        return;
+    }
+    if (!alliancePortalEnabled() || !allianceSignedIn()) { block.style.display = 'none'; return; }
+    ensureAllianceMine().then(function (mine) {
+        if (!mine || !mine.length) { block.style.display = 'none'; return; }
+        block.style.display = '';
+        var poolSwitch = document.getElementById('breederPoolSwitch');
+        if (poolSwitch) poolSwitch.checked = !!nobleView.poolAlliance;
+        var sel = document.getElementById('breederPoolSelect');
+        sel.innerHTML = '';
+        mine.forEach(function (a) {
+            var o = document.createElement('option');
+            o.value = a.alliance_id;
+            o.textContent = a.name;
+            if (String(nobleView.poolAllianceId) === String(a.alliance_id)) o.selected = true;
+            sel.appendChild(o);
+        });
+        sel.style.display = nobleView.poolAlliance ? '' : 'none';
+        var refreshBtn = document.getElementById('breederPoolRefresh');
+        refreshBtn.style.display = nobleView.poolAlliance ? '' : 'none';
+        updateBreederPoolNotice();
+    });
+}
+
+// The picker switch drives the exact shared pool state the Rank popup's
+// switch does (setRankPoolInclude handles the state, the saved setting,
+// the main list and the Rank popup); the picker then re-renders itself.
+function setBreederPoolInclude(on) {
+    setRankPoolInclude(on);
+    renderBreederPickerPoolControls();
+    if (typeof renderBreederPickerList === 'function') renderBreederPickerList();
+}
+
+function updateBreederPoolNotice() {
+    var notice = document.getElementById('breederPoolNotice');
+    if (!notice) return;
+    var text = '';
+    if (nobleView.poolAlliance && nobleView.poolAllianceId && AlliancePoolCache[nobleView.poolAllianceId]) {
+        var pool = AlliancePoolCache[nobleView.poolAllianceId];
+        text = 'Pool: ' + pool.list.length + ' alliance nobles from ' + (pool.name || 'this alliance') + '.';
+    }
+    notice.textContent = text;
+    notice.style.display = text ? '' : 'none';
+}
+
+function loadBreederPoolSelection(force) {
+    var sel = document.getElementById('breederPoolSelect');
+    if (sel && sel.value) nobleView.poolAllianceId = sel.value;
+    saveRankPoolSetting();
+    if (!nobleView.poolAllianceId) { if (typeof renderBreederPickerList === 'function') renderBreederPickerList(); return; }
+    ensureAlliancePool(nobleView.poolAllianceId, force).then(function (pool) {
+        AlliancePoolNobles = pool.byKey;
+        updateBreederPoolNotice();
+        updateRankPoolNotice();
+        drawNobles();
+        if (typeof renderBreederPickerList === 'function') renderBreederPickerList();
     });
 }
 
