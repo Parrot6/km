@@ -535,14 +535,30 @@ function initializeEfficiencySettings() {
         const colDiv = document.createElement('div');
         colDiv.className = 'col-md-3';
 
-        // Create category header
+        // Create category header — each TOP-LEVEL section is a
+        // collapsed-by-default expander: the header (with its rule)
+        // toggles the section open/closed. Nested subsections inside
+        // the group (Specialty etc.) stay exactly as they were.
         const h5 = document.createElement('h5');
-        h5.textContent = category;
+        h5.className = 'efficiencySectionHeader';
+        const headerText = document.createElement('span');
+        headerText.textContent = category;
+        const chevron = document.createElement('span');
+        chevron.className = 'efficiencySectionChevron';
+        chevron.textContent = '▸';
+        h5.appendChild(headerText);
+        h5.appendChild(chevron);
         colDiv.appendChild(h5);
 
-        // Create efficiency group
+        // Create efficiency group (starts collapsed)
         const groupDiv = document.createElement('div');
         groupDiv.className = 'efficiency-group';
+        groupDiv.style.display = 'none';
+        h5.onclick = () => {
+            const collapsed = groupDiv.style.display === 'none';
+            groupDiv.style.display = collapsed ? '' : 'none';
+            chevron.textContent = collapsed ? '▾' : '▸';
+        };
 
         // Add inputs for each setting in this category
         for (const [setting, value] of Object.entries(settings)) {

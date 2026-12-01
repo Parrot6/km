@@ -1530,6 +1530,21 @@ input[type=number]::-webkit-outer-spin-button {
     margin-bottom: 15px;
 }
 
+/* Top-level Trait Efficiency sections are collapsed-by-default
+   expanders; the header row carries the toggle + chevron. */
+#filterEfficiencySettings h5.efficiencySectionHeader {
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.efficiencySectionChevron {
+    color: greenyellow;
+    font-size: 18px;
+    line-height: 1;
+    padding-left: 8px;
+}
+
 .efficiency-group {
     display: flex;
     flex-direction: column;
