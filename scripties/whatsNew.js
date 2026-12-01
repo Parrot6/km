@@ -10,6 +10,9 @@
 //         lines: ["First note.", "Second note."]
 //     },
 //
+// An entry may also carry an optional "icon" (image path): the popup then
+// shows that icon on both sides of the entry title, inline on its row.
+//
 // Behaviour: on load, the running version is read from the service-worker
 // cache name (the same source as the Tools version label) and compared with
 // the localStorage marker below. The popup shows the NEWEST entry whose
@@ -22,6 +25,15 @@
 // silent marker write on a device's first-ever run, so a fresh install
 // never gets an "upgrade" popup.)
 var WhatsNewNotes = {
+    "1.158": {
+        title: "Alliances are here!!",
+        icon: "assets/Icons/alliancePortal.png",
+        lines: [
+            "Include alliance nobles in your rankings and breeding",
+            "New Icons",
+            "Polished Upload Screenshots and Noble view"
+        ]
+    },
     "1.132": {
         title: "New Icons & Popup Improvements",
         lines: [
@@ -109,22 +121,50 @@ function showWhatsNewPopup(version, entry) {
     const entryTitle = Array.isArray(entry) ? null : entry.title;
     // The popup heading is the fixed "What's New" (#whatsNewHeading in
     // index.html); the entry's own title sits under the <hr> as a subheading.
+    // An entry may name an "icon" — it then flanks the title on both sides,
+    // inline on the same row, vertically centred with the title text.
     const title = document.getElementById('whatsNewTitle');
-    if (title) title.textContent = entryTitle || ("Version " + version);
+    if (title) {
+        title.textContent = '';
+        title.style.display = 'flex';
+        title.style.alignItems = 'center';
+        title.style.justifyContent = 'center';
+        title.style.gap = '10px';
+        const entryIcon = Array.isArray(entry) ? null : entry.icon;
+        const makeTitleIcon = () => {
+            const img = document.createElement('img');
+            img.className = 'whatsNewTitleIcon';
+            img.src = entryIcon;
+            img.alt = '';
+            img.style.cssText = 'height: 30px; width: 30px; object-fit: contain; flex: none;';
+            return img;
+        };
+        if (entryIcon) title.appendChild(makeTitleIcon());
+        const titleText = document.createElement('span');
+        titleText.className = 'whatsNewTitleText';
+        titleText.textContent = entryTitle || ("Version " + version);
+        title.appendChild(titleText);
+        if (entryIcon) title.appendChild(makeTitleIcon());
+    }
     const list = document.getElementById('whatsNewList');
     if (list) {
         list.innerHTML = '';
         lines.forEach((line) => {
             const li = document.createElement('li');
             li.style.display = 'flex';
-            li.style.alignItems = 'flex-start';
+            li.style.alignItems = 'center';
             li.style.marginBottom = '8px';
+            // The app's global `ul li` rule draws left/right borders (the
+            // "brackets" around each row) — clear them so badge + line sit
+            // plainly on the parchment.
+            li.style.border = 'none';
+            li.style.borderRadius = '0';
             // Each line is bulleted with a small "NEW" badge tag instead of
-            // a dot/dash, aligned to the item's first line.
+            // a dot/dash, vertically centred with the line's text.
             const badge = document.createElement('span');
             badge.className = 'whatsNewBadge';
             badge.textContent = 'NEW';
-            badge.style.cssText = 'flex: none; margin: 3px 8px 0 0; padding: 2px 6px; font-size: 9px; font-weight: 800; letter-spacing: 0.6px; line-height: 1.2; color: #ffffff; background: linear-gradient(180deg, #e2574c, #c0392b); border: 1px solid #96281b; border-radius: 8px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);';
+            badge.style.cssText = 'flex: none; margin: 0 8px 0 0; padding: 2px 6px; font-size: 9px; font-weight: 800; letter-spacing: 0.6px; line-height: 1.2; color: #ffffff; background: linear-gradient(180deg, #e2574c, #c0392b); border: 1px solid #96281b; border-radius: 8px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);';
             const text = document.createElement('span');
             text.textContent = line;
             li.appendChild(badge);
