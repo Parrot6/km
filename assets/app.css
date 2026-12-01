@@ -198,16 +198,16 @@ input {
     .noblePairRow > .col-6 {
         display: flex;
         justify-content: center;
-        /* Cards size to their own content: the shorter card of a pair
-           ends after its Score box instead of stretching to match the
-           taller card (which inflated the Score box to fill the gap). */
-        align-items: flex-start;
     }
 }
 
-/* The Score box in a pair card sizes to its content, never stretches. */
+/* Pair cards stay EQUAL height (the taller card sets it), but the
+   Score box itself never bloats: it keeps its compact content height
+   and is pinned to the bottom of the card — the slack goes into the
+   card body above it. */
 .noblePairRow .nobleScoreBlock {
     align-self: flex-start;
+    margin-top: auto;
 }
 
 /* Compare All "<Name> Upgrades" collapsed-by-default expander
