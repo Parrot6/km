@@ -743,20 +743,39 @@ function parseImage(imgElement, additional = false) {
                     // the frame ring's pixels and classify by hue. Bands
                     // measured on every screenshot-tests fixture (cleanly
                     // separated): gold 33-41, purple 249-286 (red art can
-                    // spill to ~311), teal 178-193, green 110-145. Medians
-                    // in the 195-235 gap (art glow dragging a frame's
-                    // colour) stay inconclusive and fall back. Too few
-                    // saturated pixels — e.g. the grey/silver Impressive
-                    // frame (Inbred), whose ring is mostly desaturated —
-                    // leaves the verdict inconclusive and the frame-template
-                    // matching below decides instead.
+                    // spill to ~311), teal 178-193, green 110-145.
+                    //
+                    // The verdict comes from ONE ring, never a pool: the
+                    // frame band sits at ~0.44-0.49 of the icon size, and
+                    // rings inside it sample the icon's ART, whose blue
+                    // backgrounds (hue ~185-235) pooled into the old
+                    // three-ring median and could outvote the frame -
+                    // on squished Joachim a purple-framed Tough/Wise over
+                    // blue art pooled to a teal median, the false
+                    // Exceptional claim then ate the global dedup slot
+                    // and the real Exceptional icon was rejected as a
+                    // duplicate. The frame is by construction the
+                    // OUTERMOST ring whose samples agree on one hue (the
+                    // art inside and the background outside are not a
+                    // uniform ring at a frame colour), so scan the rings
+                    // outside-in and classify from the first one at
+                    // least 75% of whose saturated samples sit within
+                    // 20 degrees of its median; failing that, two
+                    // adjacent rings reporting the same median hue
+                    // corroborate a frame the centre estimate smears
+                    // (see the pair scan below). No qualifying ring -
+                    // e.g. the grey/silver Impressive frame (Inbred),
+                    // whose ring is mostly desaturated - stays
+                    // inconclusive and the frame-template matching
+                    // below decides instead.
                     let hueRarity = null;
                     try {
                         let iconSize = (templateCols / 0.56 + templateRows / 0.48) / 2;
                         let ccx = maxPointX - 0.5 * templateCols + iconSize / 2;
                         let ccy = maxPointY - (0.27 / 0.48) * templateRows + iconSize / 2;
-                        let ringHues = [];
-                        for (let rf of [0.42, 0.455, 0.49]) {
+                        let ringStats = [];
+                        for (let rf of [0.44, 0.455, 0.47, 0.49]) {
+                            let ringHues = [];
                             for (let deg = 12; deg <= 168; deg += 4) {
                                 let ang = deg * Math.PI / 180;
                                 let px = Math.round(ccx + rf * iconSize * Math.cos(ang));
@@ -773,14 +792,51 @@ function parseImage(imgElement, additional = false) {
                                 if (hue < 0) hue += 360;
                                 ringHues.push(hue);
                             }
+                            if (ringHues.length >= 15) {
+                                ringHues.sort((a, b) => a - b);
+                                let medHue = ringHues[ringHues.length >> 1];
+                                let within = 0;
+                                for (let h of ringHues) {
+                                    let dh = Math.abs(h - medHue);
+                                    if (Math.min(dh, 360 - dh) <= 20) within++;
+                                }
+                                ringStats.push({ rf: rf, medHue: medHue, agree: within / ringHues.length });
+                            }
                         }
-                        if (ringHues.length >= 45) {
-                            ringHues.sort((a, b) => a - b);
-                            let medHue = ringHues[ringHues.length >> 1];
-                            if (medHue >= 25 && medHue < 60) hueRarity = "Mythical";
-                            else if (medHue >= 95 && medHue < 168) hueRarity = "Impressive";
-                            else if (medHue >= 168 && medHue < 210) hueRarity = "Exceptional";
-                            else if (medHue >= 235 && medHue < 330) hueRarity = "Legendary";
+                        const bandOf = (medHue) =>
+                            medHue >= 25 && medHue < 60 ? "Mythical" :
+                            medHue >= 95 && medHue < 168 ? "Impressive" :
+                            medHue >= 168 && medHue < 210 ? "Exceptional" :
+                            medHue >= 235 && medHue < 330 ? "Legendary" : null;
+                        // A verdict needs evidence AT the frame: rings
+                        // inside 0.455 sample art only, and an icon whose
+                        // frame yields almost no saturated samples there
+                        // (the grey/silver Impressive frame) has no frame
+                        // colour to read - its art must not decide.
+                        for (let i = ringStats.length - 1; i >= 0 && !hueRarity; i--) {
+                            if (ringStats[i].rf < 0.455 || ringStats[i].agree < 0.75) continue;
+                            hueRarity = bandOf(ringStats[i].medHue);
+                            // A uniform ring whose median sits in a gap
+                            // between bands is not a frame colour - keep
+                            // scanning inward.
+                        }
+                        // Corroboration for a smeared centre: when the
+                        // computed centre is a few px off (the realigned
+                        // Formidable template guarantees a small offset),
+                        // every ring straddles the frame and no single
+                        // ring reaches 75% - but two ADJACENT rings still
+                        // report the same median hue, because both cross
+                        // the same frame band. Two neighbouring rings
+                        // agreeing on one in-band median is the frame;
+                        // a single colour plateau inside the art does
+                        // not survive the outside-in order, since the
+                        // frame rings are met first.
+                        for (let i = ringStats.length - 2; i >= 0 && !hueRarity; i--) {
+                            let outer = ringStats[i + 1], inner = ringStats[i];
+                            if (outer.rf < 0.455 || outer.agree < 0.5 || inner.agree < 0.5) continue;
+                            let dh = Math.abs(outer.medHue - inner.medHue);
+                            if (Math.min(dh, 360 - dh) > 10) continue;
+                            hueRarity = bandOf((outer.medHue + inner.medHue) / 2);
                         }
                     } catch (ex) {
                         hueRarity = null;

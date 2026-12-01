@@ -93,7 +93,21 @@ Rarity is read from the frame ring's hue (v1.108): the parser samples
 pixels around each match's frame border and classifies the median hue
 — gold (Mythical) 33–41°, purple (Legendary) 249–286°, teal
 (Exceptional) 178–193°, green (Impressive) 110–145° measured across
-these fixtures. The old frame-arc template matching confused the
+these fixtures. Since v1.153 the verdict comes from a single ring, not
+a pool of rings: rings inside the frame band (~0.44 of the icon size)
+sample the icon's art, and blue art backgrounds pooled into the old
+three-ring median could outvote a purple frame — on the phone's
+sharper squished-Joachim capture Tough and Wise read Exceptional, and
+the false claims ate the dedup slots of the real Exceptional icons
+(rejected at 95.5%/95.6%). The parser now scans rings at 0.44–0.49 of
+the icon size outside-in and classifies from the first ring at least
+75% of whose saturated samples agree with its median (with a
+corroboration pass: two adjacent rings reporting the same median
+count as the frame when a smeared centre estimate — the realigned
+Formidable template — keeps every ring under 75%). A verdict requires
+evidence at the frame radii (≥0.455): Inbred's grey frame yields
+almost no saturated samples there, so it stays inconclusive and the
+frame-template fallback decides, as before. The old frame-arc template matching confused the
 green and teal frames (Deena's green Staunch read as Exceptional);
 it survives only as a fallback for inconclusive samples — medians in
 the 195–235° art-glow gap, or too few saturated pixels (the
