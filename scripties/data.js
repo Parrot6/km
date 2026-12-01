@@ -1316,17 +1316,32 @@ var mapZoneInfoToLoad =
     Oferton: '36-39'
 }
 var KnownShards = [
-    "",
-    "Chaos",
+    "a169",
+    "a170",
+    "a171",
+    "a172",
+    "a173",
+    "a175",
+    "a179",
+    "a180",
+    "b070",
+    "c029",
+    "c030",
+    "c031",
+    "c032",
+    "c033",
+    "c034",
+    "d012",
+    "d013",
+    "d014",
     "e001",
     "e002",
     "e003",
-    "d011",
-    "b051",
-    "a131",
-    "a132",
-    "a133",
-    "a135"
+    "e004",
+    "Chaos",
+    "f001",
+    "f002",
+    "f003"
 ]
 var mapPinsToLoad = `3719.624268,4883.336914,Salt Mine,SaltMine,Unadedor
 3419.558105,4839.778809,Salt Mine,SaltMine,Sethtop
