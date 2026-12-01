@@ -18,6 +18,14 @@
 // actually displayed (plus one silent write on a device's first-ever run,
 // so a fresh install never gets an "upgrade" popup).
 var WhatsNewNotes = {
+    "1.132": {
+        title: "New Icons & Popup Improvements",
+        lines: [
+            "Fresh crown icons for the Nobles and Noble Builder pages.",
+            "Menu icons are trimmed to fill their frames — bigger and clearer.",
+            "Popups like Rank, Filter and Nursery Stats now open right under their buttons, and close when you tap outside them."
+        ]
+    },
     "1.126": {
         title: "Alliance Portal Improvements",
         lines: [
