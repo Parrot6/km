@@ -107,15 +107,28 @@ function dismissWhatsNew() {
 function showWhatsNewPopup(version, entry) {
     const lines = Array.isArray(entry) ? entry : (entry.lines || []);
     const entryTitle = Array.isArray(entry) ? null : entry.title;
+    // The popup heading is the fixed "What's New" (#whatsNewHeading in
+    // index.html); the entry's own title sits under the <hr> as a subheading.
     const title = document.getElementById('whatsNewTitle');
-    if (title) title.textContent = entryTitle || ("What's New in Version " + version);
+    if (title) title.textContent = entryTitle || ("Version " + version);
     const list = document.getElementById('whatsNewList');
     if (list) {
         list.innerHTML = '';
         lines.forEach((line) => {
             const li = document.createElement('li');
-            li.textContent = line;
+            li.style.display = 'flex';
+            li.style.alignItems = 'flex-start';
             li.style.marginBottom = '8px';
+            // Each line is bulleted with a small "NEW" badge tag instead of
+            // a dot/dash, aligned to the item's first line.
+            const badge = document.createElement('span');
+            badge.className = 'whatsNewBadge';
+            badge.textContent = 'NEW';
+            badge.style.cssText = 'flex: none; margin: 3px 8px 0 0; padding: 2px 6px; font-size: 9px; font-weight: 800; letter-spacing: 0.6px; line-height: 1.2; color: #ffffff; background: linear-gradient(180deg, #e2574c, #c0392b); border: 1px solid #96281b; border-radius: 8px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);';
+            const text = document.createElement('span');
+            text.textContent = line;
+            li.appendChild(badge);
+            li.appendChild(text);
             list.appendChild(li);
         });
     }
