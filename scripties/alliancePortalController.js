@@ -700,9 +700,16 @@ function renderAllianceDirectory(root) {
     box.id = 'allianceDirectoryBlock';
     box.appendChild(allianceEl('h3', '', 'Browse Alliances'));
     var controls = allianceEl('div', 'row g-0 justify-content-center');
+    // Search field mirrors the Nobles sheet's "Search nobles…" bar
+    // (.nobleSearchWrap pattern: magnifier + light rounded input);
+    // behaviour unchanged.
+    var searchWrap = allianceEl('div', 'allianceSearchWrap col-5');
+    var searchIcon = allianceEl('span', 'allianceSearchIcon', '🔎');
     var q = document.createElement('input');
-    q.type = 'text'; q.className = 'alliancePortalInput col-5'; q.placeholder = 'Search name…';
+    q.type = 'text'; q.className = 'allianceSearchInput'; q.placeholder = 'Search name…';
     q.value = AlliancePortalState.directory.q;
+    searchWrap.appendChild(searchIcon);
+    searchWrap.appendChild(q);
     // Shard filter combo: the distinct shards alliances actually have
     // (server-provided in the directory response), "All Shards" default.
     // Selecting one filters immediately; pagination stays server-side,
@@ -725,7 +732,7 @@ function renderAllianceDirectory(root) {
         AlliancePortalState.directory.page = 1;
         loadAllianceDirectory(root, box);
     };
-    controls.appendChild(q); controls.appendChild(shard); controls.appendChild(go);
+    controls.appendChild(searchWrap); controls.appendChild(shard); controls.appendChild(go);
     box.appendChild(controls);
     var list = allianceEl('div');
     list.id = 'allianceDirectoryList';
@@ -1008,16 +1015,20 @@ function renderAllianceMemberRow(root, view, m, myRole) {
                 if (m.role === r) o.selected = true;
                 roleSel.appendChild(o);
             });
-            var setRole = allianceEl('button', 'ms-1', 'Set Role');
-            setRole.type = 'button';
-            setRole.onclick = function () {
+            // Role changes apply immediately on selection — no button.
+            // On failure the selector reverts and the error surfaces like
+            // the other manage actions.
+            roleSel.onchange = function () {
                 allianceApi('allianceSetRole', { method: 'POST', body: { alliance_id: view.alliance_id, member_handle: m.member_handle, role: roleSel.value } }).then(function (res) {
-                    if (!res.ok) { allianceMsg(root, allianceErrorText(res, 'Could not change role.')); return; }
+                    if (!res.ok) {
+                        roleSel.value = m.role;
+                        allianceMsg(root, allianceErrorText(res, 'Could not change role.'));
+                        return;
+                    }
                     openAllianceView(view.alliance_id);
                 });
             };
             actions.appendChild(roleSel);
-            actions.appendChild(setRole);
             var transfer = allianceEl('button', 'ms-1', 'Transfer Leadership');
             transfer.type = 'button';
             transfer.onclick = function () {
@@ -1132,14 +1143,25 @@ function renderAlliancePooledNobles(root, view) {
         return box;
     }
     summary.members.forEach(function (m) {
-        var group = allianceEl('div', 'allianceOwnerGroup');
+        // Each member is a pronounced tile; tapping its header collapses /
+        // expands that member's nobles (expanded by default).
+        var group = allianceEl('div', 'allianceOwnerGroup allianceMemberTile');
         var count = (m.nobles || []).length;
         var headerText = (m.owner_display_name || 'Player') + (m.owner_is_self ? ' (You)' : '') + ' — ' + count + (count === 1 ? ' noble' : ' nobles');
         if (m.synced_at) headerText += ' · synced ' + allianceRelTime(m.synced_at);
-        group.appendChild(allianceEl('div', '', headerText));
+        var header = allianceEl('div', 'allianceMemberTileHeader');
+        header.appendChild(allianceEl('span', '', headerText));
+        var chevron = allianceEl('span', 'allianceMemberTileChevron', '▾');
+        header.appendChild(chevron);
+        group.appendChild(header);
         var holder = allianceEl('div');
         holder.id = 'allianceOwnerNobles-' + m.member_handle;
         group.appendChild(holder);
+        header.onclick = function () {
+            var collapsed = holder.style.display === 'none';
+            holder.style.display = collapsed ? '' : 'none';
+            chevron.textContent = collapsed ? '▾' : '▸';
+        };
         if (count === 0) {
             if (m.owner_is_self) {
                 holder.appendChild(allianceEl('div', '', 'Your nobles appear here once cloud sync is on — Tools → Account'));

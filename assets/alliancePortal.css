@@ -84,6 +84,31 @@
     padding-top: 6px;
 }
 
+/* Alliance Nobles — one pronounced tile per member (.allianceCard
+   pattern); the tile header toggles that member's nobles open/closed. */
+.allianceMemberTile {
+    background: rgba(0, 0, 0, .25);
+    border: 2px solid rgba(255, 255, 255, .25);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin: 0 2px 8px 2px;
+}
+
+.allianceMemberTileHeader {
+    cursor: pointer;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.allianceMemberTileChevron {
+    color: greenyellow;
+    font-size: 18px;
+    line-height: 1;
+    padding-left: 8px;
+}
+
 /* Owner attribution chip — .nobleOnlineTag pattern in the action blue. */
 .allianceOwnerChip {
     display: inline-block;
@@ -119,6 +144,31 @@
 
 textarea.alliancePortalInput {
     height: auto;
+}
+
+/* Directory search — mirrors the Nobles sheet search bar
+   (.nobleSearchWrap + #nobleSearchInput in app.css). */
+.allianceSearchWrap {
+    position: relative;
+    display: flex;
+    padding: 0;
+}
+
+.allianceSearchIcon {
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    pointer-events: none;
+}
+
+.allianceSearchInput {
+    width: 100%;
+    height: 32px;
+    border-radius: 12px;
+    padding: 7px 10px 7px 32px;
+    border: 2px solid #1e80be;
 }
 
 .allianceJoinCode {
