@@ -117,13 +117,16 @@ for (const fixture of fixtures) {
     }
     const got = await page.evaluate(() => ({
         inherited: window.Inhereted, innate: window.Innate,
-        tier: document.getElementById('screenshotNobleTierSelector').value
+        tier: document.getElementById('screenshotNobleTierSelector').value,
+        // The Additional screenshot input stays hidden (2026-12-01) even
+        // after a primary parse completes.
+        addRowDisplay: window.getComputedStyle(document.getElementById('additionalImageInputRow')).display
     }));
     await browser.close();
 
     const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
     const tierOk = !exp.tier || got.tier === exp.tier;
-    const ok = sawSpinner && tierOk && sameSet(got.inherited, exp.inherited) && sameSet(got.innate, exp.innate);
+    const ok = sawSpinner && tierOk && got.addRowDisplay === 'none' && sameSet(got.inherited, exp.inherited) && sameSet(got.innate, exp.innate);
     console.log((ok ? 'PASS' : 'FAIL') + '  ' + fixture);
     if (!ok) {
         failures++;

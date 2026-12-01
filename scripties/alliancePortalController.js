@@ -563,7 +563,7 @@ function renderAllianceDisplayNameRow(root) {
     // save button.
     var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
     var wrap = allianceEl('div', 'col-12 p-0 g-0 toolsUserInputs mt-1 mx-auto');
-    var row = allianceEl('div', 'row g-0');
+    var row = allianceEl('div', 'row g-0 align-items-center');
     var labelCol = allianceEl('div', 'col-auto');
     var label = allianceEl('label', '', 'Name: ');
     label.htmlFor = 'allianceDisplayNameInput';

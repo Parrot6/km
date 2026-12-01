@@ -12,11 +12,15 @@
 //
 // Behaviour: on load, the running version is read from the service-worker
 // cache name (the same source as the Tools version label) and compared with
-// the localStorage marker below. The popup shows only when an entry exists
-// for the CURRENT version — a player who skipped versions sees just the
-// latest notes, never a stack. The marker is written ONLY when the popup is
-// actually displayed (plus one silent write on a device's first-ever run,
-// so a fresh install never gets an "upgrade" popup).
+// the localStorage marker below. The popup shows the NEWEST entry whose
+// version is <= the running version AND newer than the marker — so a
+// device that updates past the build carrying an entry still sees that
+// note exactly once, and a device already past the newest entry sees
+// nothing. The ONLY dismissal is the "Okay!" button, and the marker is
+// written (to the running version) only when Okay! is clicked — close the
+// app without clicking and the note shows again next launch. (Plus one
+// silent marker write on a device's first-ever run, so a fresh install
+// never gets an "upgrade" popup.)
 var WhatsNewNotes = {
     "1.132": {
         title: "New Icons & Popup Improvements",
@@ -58,6 +62,14 @@ function kmSetWhatsNewSeen(version) {
     try { localStorage.setItem(WhatsNewSeenKey, version); } catch (e) { /* storage unavailable */ }
 }
 
+function kmVersionCmp(a, b) {
+    return String(a).localeCompare(String(b), undefined, { numeric: true });
+}
+
+// The running version captured when the popup is shown; the marker is set
+// to it when (and only when) the player clicks "Okay!".
+var WhatsNewPendingVersion = null;
+
 // Called once from mainControllerEngage(), after the app has loaded.
 function maybeShowWhatsNew() {
     var seen = null;
@@ -69,13 +81,27 @@ function maybeShowWhatsNew() {
             kmSetWhatsNewSeen(version);
             return;
         }
-        if (seen === version) return;
-        const entry = WhatsNewNotes[version];
-        if (!entry) return; // Minor patch: no notes — marker stays untouched.
-        showWhatsNewPopup(version, entry);
-        // The marker is written only because the popup was actually shown.
-        kmSetWhatsNewSeen(version);
+        if (kmVersionCmp(seen, version) >= 0) return;
+        // Newest entry in (seen, version] — skipped builds still surface
+        // the latest note exactly once; nothing qualifies -> no popup.
+        var best = null;
+        Object.keys(WhatsNewNotes).forEach((k) => {
+            if (kmVersionCmp(k, seen) > 0 && kmVersionCmp(k, version) <= 0 &&
+                (best === null || kmVersionCmp(k, best) > 0)) best = k;
+        });
+        if (best === null) return;
+        WhatsNewPendingVersion = version;
+        showWhatsNewPopup(best, WhatsNewNotes[best]);
+        // Marker deliberately NOT written here — only Okay! writes it.
     });
+}
+
+// The popup's single dismissal: writes the seen-marker to the running
+// version and hides the popup.
+function dismissWhatsNew() {
+    if (WhatsNewPendingVersion) kmSetWhatsNewSeen(WhatsNewPendingVersion);
+    WhatsNewPendingVersion = null;
+    hideWhatsNewPopup();
 }
 
 function showWhatsNewPopup(version, entry) {

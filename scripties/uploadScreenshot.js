@@ -4,6 +4,11 @@
 // screenshot-tests/ (fixtures + expected traits + runner); it is not part
 // of the app build and nothing in the app references it. Run it after
 // changing anything in this file.
+//
+// The Additional screenshot input is HIDDEN for now (Matthew, 2026-12-01):
+// the control stays in the markup and its code paths stay wired, but the
+// row is never shown. Flip this to true to bring it back.
+var AdditionalScreenshotEnabled = false;
 function initializeUploadScreenshot() {
     if (!uploadScreenshotInitialized) {
         let imgElement = document.getElementById('imageSrc');
@@ -950,7 +955,7 @@ function parseImage(imgElement, additional = false) {
             } else {
                 cv.imshow('canvasNameSectionResult', nameshot);
                 cv.imshow('canvasOutputResult', sourceImage);
-                $("#additionalImageInputRow").show();
+                if (AdditionalScreenshotEnabled) $("#additionalImageInputRow").show();
             }
             if (nameshot) nameshot.delete();
         } catch (ex) {

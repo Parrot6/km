@@ -152,6 +152,11 @@ textarea.alliancePortalInput {
     height: auto;
 }
 
+/* Breathing room between the Browse search row and the first result. */
+#allianceDirectoryList {
+    margin-top: 4px;
+}
+
 /* Directory search — mirrors the Nobles sheet search bar
    (.nobleSearchWrap + #nobleSearchInput in app.css). */
 .allianceSearchWrap {
