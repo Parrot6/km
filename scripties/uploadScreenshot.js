@@ -769,6 +769,8 @@ function parseImage(imgElement, additional = false) {
                     // inconclusive and the frame-template matching
                     // below decides instead.
                     let hueRarity = null;
+                    let hueSat = null;
+                    let paleGold = false;
                     try {
                         let iconSize = (templateCols / 0.56 + templateRows / 0.48) / 2;
                         let ccx = maxPointX - 0.5 * templateCols + iconSize / 2;
@@ -776,6 +778,7 @@ function parseImage(imgElement, additional = false) {
                         let ringStats = [];
                         for (let rf of [0.44, 0.455, 0.47, 0.49]) {
                             let ringHues = [];
+                            let ringSats = [];
                             for (let deg = 12; deg <= 168; deg += 4) {
                                 let ang = deg * Math.PI / 180;
                                 let px = Math.round(ccx + rf * iconSize * Math.cos(ang));
@@ -791,6 +794,7 @@ function parseImage(imgElement, additional = false) {
                                 else hue = 60 * ((r - g) / dd + 4);
                                 if (hue < 0) hue += 360;
                                 ringHues.push(hue);
+                                ringSats.push(dd / mx);
                             }
                             if (ringHues.length >= 15) {
                                 ringHues.sort((a, b) => a - b);
@@ -800,7 +804,8 @@ function parseImage(imgElement, additional = false) {
                                     let dh = Math.abs(h - medHue);
                                     if (Math.min(dh, 360 - dh) <= 20) within++;
                                 }
-                                ringStats.push({ rf: rf, medHue: medHue, agree: within / ringHues.length });
+                                ringSats.sort((a, b) => a - b);
+                                ringStats.push({ rf: rf, medHue: medHue, agree: within / ringHues.length, medSat: ringSats[ringSats.length >> 1] });
                             }
                         }
                         const bandOf = (medHue) =>
@@ -816,6 +821,7 @@ function parseImage(imgElement, additional = false) {
                         for (let i = ringStats.length - 1; i >= 0 && !hueRarity; i--) {
                             if (ringStats[i].rf < 0.455 || ringStats[i].agree < 0.75) continue;
                             hueRarity = bandOf(ringStats[i].medHue);
+                            if (hueRarity) hueSat = ringStats[i].medSat;
                             // A uniform ring whose median sits in a gap
                             // between bands is not a frame colour - keep
                             // scanning inward.
@@ -837,6 +843,30 @@ function parseImage(imgElement, additional = false) {
                             let dh = Math.abs(outer.medHue - inner.medHue);
                             if (Math.min(dh, 360 - dh) > 10) continue;
                             hueRarity = bandOf((outer.medHue + inner.medHue) / 2);
+                            if (hueRarity) hueSat = Math.min(outer.medSat, inner.medSat);
+                        }
+                        // A Mythical verdict needs DEEP gold, not just a
+                        // warm hue. The gold frame is a strongly saturated
+                        // metal: on every screenshot-tests fixture its
+                        // verdict ring's median saturation is 0.87+, while
+                        // the plain (Normal) frame has no colour of its
+                        // own, so under the scene's warm light - and with
+                        // warm art like Shrewd's desk behind the ring -
+                        // its samples come back warm-hued but PALE
+                        // (median saturation 0.39-0.45 on Abdiel's
+                        // ShrewdNormal) and impersonate the gold frame,
+                        // eating the real ShrewdMythical's dedup slot.
+                        // A coherent warm ring that never reaches deep
+                        // saturation is light on a colourless frame, so
+                        // the trait is Normal - the frame templates are
+                        // not consulted, because their strips rank by
+                        // shape and call this frame Exceptional. (The
+                        // pinned Formidable slip in joachim-normal is
+                        // unaffected: its gold armour reads 0.54-0.60,
+                        // above the 0.5 line, and stays Mythical.)
+                        if (hueRarity === "Mythical" && hueSat !== null && hueSat < 0.5) {
+                            hueRarity = null;
+                            paleGold = true;
                         }
                     } catch (ex) {
                         hueRarity = null;
@@ -845,6 +875,9 @@ function parseImage(imgElement, additional = false) {
                     if (hueRarity) {
                         resultCatagory = { Mythical: 5, Legendary: 4, Exceptional: 3, Impressive: 2 }[hueRarity];
                         SkillName = ThisElemName + hueRarity;
+                    } else if (paleGold) {
+                        resultCatagory = 1;
+                        SkillName = ThisElemName + "Normal";
                     } else try {
                         let frameAreaCopy = sourceImage.clone();
                         let frameArea = frameAreaCopy.roi(new cv.Rect(frameX, frameY, frameW, frameH));

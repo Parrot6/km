@@ -230,5 +230,28 @@
     "innate": [],
     "ocr": "noble screensnot pegin\nto begin process",
     "note": "Trait-less non-game image (synthetic app-like UI blocks, no trait icons). Mirrors Matthew's 2026-11-30 attempt, where a screenshot of the app itself was picked: OCR reads garbage, no class keyword matches, findText's else branch checks all four pools, and the parse must still complete gracefully with zero traits and the spinner cleared - never hang."
+  },
+  "abdiel-agent.jpg": {
+    "inherited": [
+      "BrilliantMythical",
+      "ShrewdNormal",
+      "LikeableMythical",
+      "PersuasiveMythical",
+      "AstuteLegendary",
+      "BrilliantLegendary",
+      "CharismaticLegendary",
+      "ShrewdImpressive"
+    ],
+    "innate": [
+      "AstuteMythical",
+      "ShrewdMythical",
+      "PersuasiveLegendary",
+      "ShrewdLegendary",
+      "BrilliantExceptional",
+      "BastardNormal"
+    ],
+    "notes": "Abdiel (Matthew, 2026-12-01), Mythical Agent (Trading pool; Bastard also searched). 14 icons visible, all searchable. Ground truth read icon by icon from the screenshot: FOUR Shrewd (scribe) at four different rarities - inherited staggered one has the plain GREY frame = ShrewdNormal, inherited bottom one GREEN = ShrewdImpressive, innate top GOLD = ShrewdMythical, innate middle PURPLE = ShrewdLegendary. The long-nose mask (innate, grey frame) is BastardNormal. Matthew's phone parse confused the ShrewdNormal with ShrewdMythical. Fixed in v1.165: a Mythical hue verdict now requires deep saturation (verdict ring median saturation >= 0.5) - the plain frame under warm light reads warm but pale (0.39-0.45) and is called Normal; true gold frames read 0.87+.",
+    "ocr": "Abdiel Parrot6\nAgent, 75, Single\nMythical\n",
+    "tier": "Mythical"
   }
 }
