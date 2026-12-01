@@ -115,11 +115,12 @@ function showWhatsNewPopup(version, entry) {
         lines.forEach((line) => {
             const li = document.createElement('li');
             li.textContent = line;
+            li.style.marginBottom = '8px';
             list.appendChild(li);
         });
     }
     const popup = document.getElementById('whatsNewPopup');
-    if (popup) popup.style.display = 'block';
+    if (popup) popup.style.display = 'flex';
 }
 
 function hideWhatsNewPopup() {
