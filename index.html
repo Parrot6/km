@@ -12,7 +12,7 @@
     <link rel="manifest" href="manifest.json?v=4">
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
-    <link rel="stylesheet" href="assets/app.css?v=69">
+    <link rel="stylesheet" href="assets/app.css?v=70">
     <link rel="stylesheet" href="assets/tools.css?v=1">
     <link rel="stylesheet" href="assets/nursery.css?v=17">
     <link rel="stylesheet" href="assets/multiSim.css?v=12">
@@ -611,7 +611,6 @@
             <div class="nobleViewPopClose" onclick="toggleNobleRankPop()">X</div>
             <h3 class="mb-2 hrBelow">Rank Nobles</h3>
             <div id="nobleRankPoolBlock" style="display:none">
-                <div class="noblePopLabel">Noble Pool</div>
                 <div class="nobleSwitchRow">
                     <label class="nobleSwitchText" for="nobleRankPoolSwitch">Include alliance nobles</label>
                     <label class="kmSwitch" title="Include alliance nobles in the pool">
@@ -627,7 +626,7 @@
             </div>
             <div class="noblePopSideBySide">
                 <div class="noblePopHalf">
-                    <div class="noblePopLabel">Category</div>
+                    <div class="noblePopLabel">Rank By</div>
                     <select id="nobleRankCatSelect" onchange="setRankCategory(this.value)"></select>
                 </div>
                 <div class="noblePopHalf" id="nobleRankSubBlock">
@@ -636,7 +635,7 @@
                 </div>
             </div>
             <div id="nobleCompareBlock">
-                <div class="noblePopLabel hrBelow">Breeding</div>
+                <div class="noblePopLabel noblePopSectionHeader hrBelow">Breeding</div>
                 <div class="nobleSwitchRow">
                     <label class="nobleSwitchText" for="nobleCompareSwitch">All Breeding Combinations</label>
                     <label class="kmSwitch" title="Rank all breeding combinations">
@@ -2217,7 +2216,7 @@
 
 <script src="scripties/data.js?v=50"></script>
 <script src="scripties/buildingData.js"></script>
-<script src="scripties/mainController.js?v=138"></script>
+<script src="scripties/mainController.js?v=139"></script>
 <script src="scripties/whatsNew.js?v=8"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
