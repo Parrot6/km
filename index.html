@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="assets/multiSim.css?v=12">
     <link rel="stylesheet" href="assets/noblesOnline.css">
     <link rel="stylesheet" href="assets/alliancePortal.css?v=6">
-    <link rel="stylesheet" href="assets/army.css?v=1">
+    <link rel="stylesheet" href="assets/army.css?v=2">
     <link rel="stylesheet" href="assets/contactMe.css">
     <link rel="stylesheet" href="assets/alliance.css">
     <link rel="stylesheet" href="assets/navigation.css?v=45">
@@ -2042,6 +2042,11 @@
         </div>
     </div>
     <!-----------------------------POP UPS ------------------------------------------------>
+    <div id="whatsNewPopup" class="col-10 col-lg-6 px-auto text-center">
+        <h1 id="whatsNewTitle">What's New</h1>
+        <ul id="whatsNewList" class="text-start"></ul>
+        <button class="editBtn mt-2" onclick="hideWhatsNewPopup()">Got it</button>
+    </div>
     <div id="userDataPopup" class="col-6 text-center">
         <button class="closeSaveArmy" onclick="hideUserDataPopup()">X</button>
         <h1>Backup Data</h1>
@@ -2187,7 +2192,8 @@
 
 <script src="scripties/data.js?v=49"></script>
 <script src="scripties/buildingData.js"></script>
-<script src="scripties/mainController.js?v=121"></script>
+<script src="scripties/mainController.js?v=122"></script>
+<script src="scripties/whatsNew.js?v=1"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
 <script src="scripties/tradingPostController.js"></script>
