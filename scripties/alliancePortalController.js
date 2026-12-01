@@ -908,7 +908,7 @@ function allianceMyRole(view) {
 
 function renderAllianceView(root, view) {
     root.innerHTML = '';
-    var back = allianceEl('button', '', '‹ All Alliances');
+    var back = allianceEl('button', '', '‹ back');
     back.type = 'button';
     back.onclick = function () { renderAlliancePortalHome(root); };
     root.appendChild(back);

@@ -189,23 +189,28 @@ textarea.alliancePortalInput {
     margin-top: 4px;
 }
 
-/* Portal home tabs — mirror the Trading Post sheet's tab bar
-   (.tradeTableTab in app.css): blue tabs with rounded top corners
-   sitting directly on the content holder; the selected tab is framed
-   in greenyellow and the pane below carries the holder's top border. */
+/* Portal home tabs — true folder-tab silhouette in the Trading Post
+   colours (.tradeTableTab in app.css): rounded top corners and flat
+   bottoms sitting directly on the pane; the selected tab is taller,
+   framed in greenyellow, and merges into the pane by covering its top
+   border; unselected tabs sit lower in a deeper shade for depth. */
 .alliancePortalTabs {
     margin: 10px 0 0;
+    padding: 0 2px;
+    align-items: flex-end;
 }
 .alliancePortalTab {
-    margin-left: 4px;
-    margin-right: 4px;
+    position: relative;
+    margin: 0 2px;
     margin-bottom: 0 !important;
-    padding-bottom: 2px !important;
-    border-top: 3px solid transparent;
-    border-bottom: none;
-    background-color: #1a8db0;
-    border-top-right-radius: 16px;
-    border-top-left-radius: 16px;
+    padding: 3px 10px 4px !important;
+    background-color: #146e8a;
+    border: 2px solid rgba(0, 0, 0, .35);
+    border-bottom: none !important;
+    border-top-right-radius: 14px !important;
+    border-top-left-radius: 14px !important;
+    border-bottom-right-radius: 0 !important;
+    border-bottom-left-radius: 0 !important;
     color: white;
 }
 .alliancePortalTab:hover {
@@ -213,9 +218,13 @@ textarea.alliancePortalInput {
     cursor: pointer;
 }
 .alliancePortalTab.selected {
+    background-color: #1a8db0;
     border-top: 3px solid greenyellow;
     border-left: 2px solid greenyellow;
     border-right: 2px solid greenyellow;
+    padding-bottom: 7px !important;
+    margin-bottom: -3px !important;
+    z-index: 2;
 }
 .alliancePortalPane {
     border-top: 3px solid rgba(251, 255, 0, 0.846);
