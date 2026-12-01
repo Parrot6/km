@@ -614,7 +614,7 @@ function renderAllianceMineList(root, mine) {
         var imgCol = allianceEl('div', 'col-auto');
         var img = document.createElement('img');
         img.className = 'allianceCardImg';
-        img.src = a.image_url || BaseUrl('assets/Icons/alliancePortal.png?v=3');
+        img.src = a.image_url || BaseUrl('assets/Icons/alliancePortal.png?v=4');
         img.alt = '';
         imgCol.appendChild(img);
         var mid = allianceEl('div', 'col ms-2');
@@ -836,7 +836,7 @@ function renderAllianceDirectoryRow(root, a) {
     var imgCol = allianceEl('div', 'col-auto');
     var img = document.createElement('img');
     img.className = 'allianceCardImg';
-    img.src = a.image_url || BaseUrl('assets/Icons/alliancePortal.png?v=3');
+    img.src = a.image_url || BaseUrl('assets/Icons/alliancePortal.png?v=4');
     img.alt = '';
     imgCol.appendChild(img);
     var mid = allianceEl('div', 'col ms-2');
@@ -948,7 +948,7 @@ function renderAllianceView(root, view) {
         banner.classList.add('allianceBannerFallback');
         var fimg = document.createElement('img');
         fimg.className = 'allianceBannerFallbackIcon';
-        fimg.src = BaseUrl('assets/Icons/alliancePortal.png?v=3');
+        fimg.src = BaseUrl('assets/Icons/alliancePortal.png?v=4');
         fimg.alt = '';
         banner.appendChild(fimg);
     }
