@@ -703,7 +703,7 @@ function renderAllianceDirectory(root) {
     // Search field mirrors the Nobles sheet's "Search nobles…" bar
     // (.nobleSearchWrap pattern: magnifier + light rounded input);
     // behaviour unchanged.
-    var searchWrap = allianceEl('div', 'allianceSearchWrap col-5');
+    var searchWrap = allianceEl('div', 'allianceSearchWrap col');
     var searchIcon = allianceEl('span', 'allianceSearchIcon', '🔎');
     var q = document.createElement('input');
     q.type = 'text'; q.className = 'allianceSearchInput'; q.placeholder = 'Search name…';
@@ -715,7 +715,7 @@ function renderAllianceDirectory(root) {
     // Selecting one filters immediately; pagination stays server-side,
     // so has_more remains correct for the filtered result.
     var shard = document.createElement('select');
-    shard.className = 'alliancePortalInput col-3 ms-1';
+    shard.className = 'alliancePortalInput allianceShardSelect ms-1';
     shard.id = 'allianceDirectoryShardSelect';
     allianceRefreshShardOptions(shard);
     var go = allianceEl('button', 'col-auto ms-1', 'Search');

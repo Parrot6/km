@@ -171,6 +171,13 @@ textarea.alliancePortalInput {
     border: 2px solid #1e80be;
 }
 
+/* Browse shard filter combo: wide enough that "All Shards" and
+   typical shard labels render in full (the search field flexes). */
+.allianceShardSelect {
+    flex: 0 0 auto;
+    min-width: 128px;
+}
+
 .allianceJoinCode {
     font-size: 22px;
     letter-spacing: 2px;
