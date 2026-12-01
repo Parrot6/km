@@ -672,10 +672,38 @@ function renderAllianceCreateBlock(root) {
     name.type = 'text'; name.className = 'alliancePortalInput col-10 mt-1'; name.maxLength = 80;
     name.placeholder = 'Alliance name (unique)'; name.id = 'allianceCreateName';
     var shard = document.createElement('input');
-    shard.type = 'text'; shard.className = 'alliancePortalInput col-10 mt-1'; shard.maxLength = 64;
+    shard.type = 'text'; shard.className = 'alliancePortalInput'; shard.maxLength = 64;
     shard.placeholder = 'Shard'; shard.id = 'allianceCreateShard';
+    shard.style.flex = '1 1 auto'; shard.style.minWidth = '0';
     try { shard.value = localStorage.getItem('loadShardInput') || ''; } catch (e) { /* ignore */ }
     allianceWireShardInput(shard);
+    // Known Shards combo BESIDE the free-text input, taking half the row:
+    // picking a shard fills the input (the lowercase handling applies);
+    // free-text entry in the input keeps working as before.
+    var shardPick = document.createElement('select');
+    shardPick.className = 'alliancePortalInput ms-1'; shardPick.id = 'allianceCreateShardPick';
+    shardPick.style.width = '50%'; shardPick.style.flex = '0 0 50%';
+    var shardPickBlank = document.createElement('option');
+    shardPickBlank.value = ''; shardPickBlank.textContent = 'Known Shards';
+    shardPick.appendChild(shardPickBlank);
+    if (typeof KnownShards !== 'undefined' && Array.isArray(KnownShards)) {
+        KnownShards.forEach(function (sh) {
+            if (!sh) return;
+            var o = document.createElement('option');
+            o.value = String(sh).toLowerCase(); o.textContent = String(sh).toLowerCase();
+            shardPick.appendChild(o);
+        });
+    }
+    shardPick.addEventListener('change', function () {
+        if (!shardPick.value) return;
+        // NB: no synthetic 'input' event — the app's data.js shadows the
+        // global Event class, so `new Event()` is not a DOM event here.
+        // The combo values are already lowercase; force it anyway.
+        shard.value = String(shardPick.value).toLowerCase();
+    });
+    var shardRow = allianceEl('div', 'col-10 mt-1 d-flex');
+    shardRow.appendChild(shard);
+    shardRow.appendChild(shardPick);
     var summary = document.createElement('textarea');
     summary.className = 'alliancePortalInput col-10 mt-1'; summary.maxLength = 1000; summary.rows = 3;
     summary.placeholder = 'Summary (public)'; summary.id = 'allianceCreateSummary';
@@ -705,7 +733,7 @@ function renderAllianceCreateBlock(root) {
             });
         });
     };
-    [name, shard, summary, file, btn].forEach(function (el) { form.appendChild(el); });
+    [name, shardRow, summary, file, btn].forEach(function (el) { form.appendChild(el); });
     box.appendChild(form);
     return box;
 }
@@ -714,7 +742,7 @@ function renderAllianceDirectory(root) {
     var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
     box.id = 'allianceDirectoryBlock';
     box.appendChild(allianceEl('h3', '', 'Browse Alliances'));
-    var controls = allianceEl('div', 'row g-0 justify-content-center');
+    var controls = allianceEl('div', 'row g-0 justify-content-center flex-nowrap');
     // Search field mirrors the Nobles sheet's "Search nobles…" bar
     // (.nobleSearchWrap pattern: magnifier + light rounded input);
     // behaviour unchanged.
