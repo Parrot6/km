@@ -893,15 +893,58 @@ function allianceJoinFlow(root, a) {
     }
     var code = window.prompt('Enter the join code for ' + a.name + ':');
     if (!code) return;
+    var wasMember = !!allianceMineById(a.alliance_id);
     allianceApi('allianceJoin', { method: 'POST', body: { alliance_id: a.alliance_id, code: code } }).then(function (res) {
-        if (!res.ok || !res.json) { allianceMsg(root, allianceErrorText(res, "That code didn't work for this alliance.")); return; }
-        AlliancePortalState.mine = null;
-        delete AlliancePoolCache[a.alliance_id];
-        ensureAllianceMine(true).then(function () {
+        if (res.json) {
+            // A real server answer — trust it either way.
+            if (!res.ok) { allianceMsg(root, allianceErrorText(res, "That code didn't work for this alliance.")); return; }
+            allianceAfterJoin(root, a, res.json.status === 'already-member');
+            return;
+        }
+        // Ambiguous outcome: no JSON came back — the host's splash page
+        // (HTTP 200 HTML) or a network drop can swallow the response of
+        // a join that DID land server-side. Never declare failure from
+        // this alone: verify against allianceMine first, so the screen
+        // shows the true membership state.
+        allianceConfirmJoin(root, a, wasMember);
+    });
+}
+
+function allianceAfterJoin(root, a, already) {
+    AlliancePortalState.mine = null;
+    delete AlliancePoolCache[a.alliance_id];
+    ensureAllianceMine(true).then(function () {
+        renderAlliancePortalHome(root);
+        allianceMsg(root, already ? "You're already in " + a.name + '.' : 'Welcome to ' + a.name + '!');
+        openAllianceView(a.alliance_id);
+    });
+}
+
+// Ground-truth check after an ambiguous join response: a fresh
+// allianceMine either confirms the membership (show the joined
+// state), confirms non-membership (the code really didn't work), or
+// itself fails to load — in which case say so honestly instead of
+// blaming the code.
+function allianceConfirmJoin(root, a, wasMember) {
+    allianceApi('allianceMine').then(function (res) {
+        if (!res.ok || !res.json) {
             renderAlliancePortalHome(root);
-            allianceMsg(root, res.json.status === 'already-member' ? "You're already in " + a.name + '.' : 'Welcome to ' + a.name + '!');
-            openAllianceView(a.alliance_id);
-        });
+            allianceMsg(root, "Couldn't confirm whether the join went through — please check My Alliances in a moment.");
+            return;
+        }
+        var rows = Array.isArray(res.json) ? res.json : (res.json.alliances || []);
+        AlliancePortalState.mine = rows;
+        if (res.json.display_name) {
+            AlliancePortalState.displayName = res.json.display_name;
+            allianceSyncSharedDisplayName(res.json.display_name);
+            var dn = document.getElementById('allianceDisplayNameInput');
+            if (dn && document.activeElement !== dn) dn.value = res.json.display_name;
+        }
+        if (allianceMineById(a.alliance_id)) {
+            allianceAfterJoin(root, a, wasMember);
+        } else {
+            allianceMsg(root, "That code didn't work for this alliance.");
+        }
     });
 }
 
