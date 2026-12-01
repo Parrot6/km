@@ -1,3 +1,11 @@
+// RapidAPI key for the Imgur proxy (Matthew's KM-Companion app key),
+// exposed as a global on purpose: the Alliance Portal reads the key
+// from THIS loaded copy (allianceImgurKey in alliancePortalController.js).
+// It must never be scraped by fetching scripties/upload.js at runtime —
+// the host pins stale bytes at the untagged URL, which served the
+// pre-v1.144 foreign key on live long after the file was fixed.
+var KmImgurApiKey = 'dab758ab3fmshb7a86edd8d4fc76p14fef6jsn7c4929de69fe';
+
 function prepare() {
     canvasElement.toBlob((blob) => {
         const file = new File([blob], "mycanvas.png");
@@ -24,9 +32,8 @@ async function upload(canvas, targetWebhook, optionalMessage, optionalTitle) {
         return false;
     }
 
-    // Replace ctrlq with your own API key
     var apiUrl = 'https://imgur-apiv3.p.rapidapi.com/3/image';
-    var apiKey = 'dab758ab3fmshb7a86edd8d4fc76p14fef6jsn7c4929de69fe';
+    var apiKey = KmImgurApiKey;
 
     var formData = new FormData();
     formData.append("image", file);

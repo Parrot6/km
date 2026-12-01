@@ -161,16 +161,29 @@ function allianceErrorText(res, fallback) {
 // ---------------- Imgur image flow (Recipe Hero method, §6) ----------------
 // Same direct browser upload as scripties/upload.js: POST the file to the
 // RapidAPI Imgur proxy with the site's Client-ID + RapidAPI key. The key
-// itself lives only in upload.js (placeholder in this public repo, injected
-// at deploy time), so it is read back from that deployed file at runtime —
-// this file never carries the credential.
+// itself lives only in upload.js, which index.html loads as a script before
+// this controller, exposing it as the KmImgurApiKey global — read it from
+// that loaded copy. NEVER scrape it by fetching scripties/upload.js: the
+// host pins stale bytes at fixed URLs, and the untagged URL kept serving
+// the pre-v1.144 file (foreign key, RapidAPI 403 "not subscribed") on live
+// long after the tagged script had the current key (fixed v1.164).
 var allianceImgurKeyPromise = null;
 function allianceImgurKey() {
     if (!allianceImgurKeyPromise) {
-        allianceImgurKeyPromise = fetch(BaseUrl('scripties/upload.js')).then(function (r) { return r.text(); }).then(function (text) {
-            var m = text.match(/apiKey\s*=\s*'([^']+)'/) || text.match(/"x-rapidapi-key":\s*apiKey/);
-            return m ? m[1] : null;
-        }).catch(function () { return null; });
+        if (typeof KmImgurApiKey === 'string' && KmImgurApiKey) {
+            allianceImgurKeyPromise = Promise.resolve(KmImgurApiKey);
+        } else {
+            // Fallback (upload.js failed to load as a script): fetch the exact
+            // cache-busted URL of the upload.js script tag index.html used, so
+            // the scraped bytes are the current build's, never the pinned
+            // untagged copy.
+            var tag = document.querySelector('script[src*="upload.js"]');
+            var url = tag ? tag.getAttribute('src') : BaseUrl('scripties/upload.js');
+            allianceImgurKeyPromise = fetch(url).then(function (r) { return r.text(); }).then(function (text) {
+                var m = text.match(/KmImgurApiKey\s*=\s*'([^']+)'/) || text.match(/apiKey\s*=\s*'([^']+)'/);
+                return m ? m[1] : null;
+            }).catch(function () { return null; });
+        }
     }
     return allianceImgurKeyPromise;
 }
