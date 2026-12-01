@@ -9,6 +9,10 @@ function initializeUploadScreenshot() {
         let imgElement = document.getElementById('imageSrc');
         let inputElement = document.getElementById('fileInput2');
         inputElement.addEventListener('change', (e) => {
+            // A real screenshot was picked: hide the empty-state placeholder
+            // backdrop (a separate visual element, never a parser input).
+            var placeholder = document.getElementById('screenshotPlaceholder');
+            if (placeholder && e.target.files[0]) placeholder.style.display = 'none';
             imgElement.src = URL.createObjectURL(e.target.files[0]);
             let additionalInputElement = document.getElementById('fileInput3');
             additionalInputElement.value = null;
@@ -969,6 +973,11 @@ function clearView(removeImage = true) {
     Inhereted = [];
     Innate = [];
     document.getElementById('nobleScreenshotName').value = "";
-    if (removeImage) document.getElementById('fileInput2').value = null;
+    if (removeImage) {
+        document.getElementById('fileInput2').value = null;
+        // Full reset: restore the empty-state placeholder backdrop.
+        var placeholder = document.getElementById('screenshotPlaceholder');
+        if (placeholder) placeholder.style.display = 'block';
+    }
     document.getElementById('fileInput3').value = null;
 }

@@ -1151,14 +1151,17 @@
         <div id="resultDisplay"></div>
     </div>
     <div class="sheet container-fluid" id="uploadScreenshotSheet" style="color: white">
-        <h2 class="text-center hrBelow">Choose a fullscreen traits screenshot to create a noble from it.</h2>
+        <h2 class="text-center">Create noble from screenshot:</h2>
         <div>
             <div class="col">
-                <div class="row mx-1 hrBelow hrAbove gradientFromAbove text-center">
+                <div class="row mx-1 hrBelow gradientFromAbove text-center">
                     <div class="col-12">
                         <img id="imageSrc" alt="No Image" class="d-none" />
-                        <div class="caption">Select noble screenshot to begin process: <input type="file"
+                        <div class="caption"><input type="file"
                                 id="fileInput2" name="file" accept="image/*" /></div>
+                        <img id="screenshotPlaceholder" src="assets/Images/screenshotPlaceholder.jpg?v=1"
+                            alt="" aria-hidden="true"
+                            style="display: block; margin: 6px auto 2px; height: 350px; max-width: 100%; object-fit: contain; filter: grayscale(1); opacity: 0.22; pointer-events: none;" />
                     </div>
                     <div id="additionalImageInputRow" class="col-12 ms-auto me-auto mt-1">
                         <img id="imageSrc2" alt="No Image" class="d-none" />
@@ -2192,7 +2195,7 @@
 
 <script src="scripties/data.js?v=49"></script>
 <script src="scripties/buildingData.js"></script>
-<script src="scripties/mainController.js?v=129"></script>
+<script src="scripties/mainController.js?v=130"></script>
 <script src="scripties/whatsNew.js?v=5"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
@@ -2210,7 +2213,7 @@
 <script src="scripties/mapController.js"></script>
 <script src="scripties/noblesController.js?v=66"></script>
 <script src="scripties/multiSimController.js?v=14"></script>
-<script src="scripties/uploadScreenshot.js?v=105"></script>
+<script src="scripties/uploadScreenshot.js?v=106"></script>
 <script src="scripties/noblesOnlineController.js?v=3"></script>
 <script src="scripties/alliancePortalController.js?v=12"></script>
 <script src="scripties/uploadProfile.js?v=1"></script>
