@@ -201,8 +201,20 @@
     text-align: center;
     margin-top: 20px;
 }
+/* Header row of the stats popup: the title reserves the vertical
+   space the absolutely-positioned close X occupies, so the X sits
+   beside the title and never over the chart's first row. */
+.babySummaryTitle {
+    font-size: 19px;
+    font-weight: 700;
+    color: white;
+    text-align: center;
+    line-height: 36px;
+    min-height: 36px;
+    margin-top: 8px;
+}
 #babySummaryChart {
-    margin-top: 10px;
+    margin-top: 6px;
     padding: 0 6px 4px 6px;
 }
 .babyChartRow {
