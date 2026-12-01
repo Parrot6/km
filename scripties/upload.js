@@ -26,7 +26,7 @@ async function upload(canvas, targetWebhook, optionalMessage, optionalTitle) {
 
     // Replace ctrlq with your own API key
     var apiUrl = 'https://imgur-apiv3.p.rapidapi.com/3/image';
-    var apiKey = 'YOUR_RAPIDAPI_KEY';
+    var apiKey = 'dab758ab3fmshb7a86edd8d4fc76p14fef6jsn7c4929de69fe';
 
     var formData = new FormData();
     formData.append("image", file);

@@ -1,8 +1,8 @@
 name: Deploy to parrot6.com/kmtest
 
 # Test endpoint only. This workflow uploads to /kmtest and can never
-# touch the live /km site. Credentials are injected from repo secrets
-# into the deployed copy at deploy time; the repo itself stays scrubbed.
+# touch the live /km site. The Discord webhook is injected from repo
+# secrets into the deployed copy at deploy time.
 
 on:
   push:
@@ -53,10 +53,9 @@ jobs:
           FTP_USERNAME: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
         run: |
           missing=0
-          for v in FTP_USERNAME FTP_PASSWORD DISCORD_WEBHOOK_URL RAPIDAPI_KEY; do
+          for v in FTP_USERNAME FTP_PASSWORD DISCORD_WEBHOOK_URL; do
             if [ -z "${!v}" ]; then
               echo "::error::Missing repository secret: $v (Settings > Secrets and variables > Actions)"
               missing=1
@@ -67,12 +66,10 @@ jobs:
       - name: Inject credentials into the deployed copy only
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
         run: |
           sed -i "s|https://discord.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN|${DISCORD_WEBHOOK_URL}|g" scripties/toolsController.js
           sed -i "s|https://discordapp.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN|${DISCORD_WEBHOOK_URL}|g" scripties/discordWebHook.js
-          sed -i "s|YOUR_RAPIDAPI_KEY|${RAPIDAPI_KEY}|g" scripties/upload.js
-          ! grep -q "YOUR_WEBHOOK_TOKEN\|YOUR_RAPIDAPI_KEY" scripties/toolsController.js scripties/discordWebHook.js scripties/upload.js
+          ! grep -q "YOUR_WEBHOOK_TOKEN" scripties/toolsController.js scripties/discordWebHook.js
 
       - name: Upload to kmtest over FTPS
         env:
