@@ -353,6 +353,11 @@ input {
        running off the bottom of the screen. */
     overflow-y: auto;
 }
+#nobleFilterPop {
+    /* top + max-height are set by toggleNobleFilterPop() — the same
+       anchored-under-its-button treatment as #nobleRankPop. */
+    overflow-y: auto;
+}
 .nobleViewPopClose {
     margin-top: 1% !important;
     right: 10px;

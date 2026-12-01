@@ -209,7 +209,18 @@ function toggleNobleFilterPop() {
     pop.style.display = opening ? 'block' : 'none';
     var other = document.getElementById('nobleRankPop');
     if (other) other.style.display = 'none';
-    if (opening) renderNobleFilterPop();
+    if (opening) {
+        // Sit just below the Filter button, constrained to the viewport
+        // — the same anchored treatment as the Rank popup (the popup
+        // scrolls internally; see #nobleFilterPop in app.css).
+        var btn = document.getElementById('nobleFilterBtn');
+        if (btn) {
+            var rect = btn.getBoundingClientRect();
+            pop.style.top = (rect.bottom + 6) + 'px';
+            pop.style.maxHeight = Math.max(220, window.innerHeight - rect.bottom - 16) + 'px';
+        }
+        renderNobleFilterPop();
+    }
 }
 function toggleNobleRankPop() {
     var pop = document.getElementById('nobleRankPop');
@@ -1268,6 +1279,35 @@ function compareNobles(a, b) {
             return b.breakdown[nobleView.rankMetric].score - a.breakdown[nobleView.rankMetric].score;
     }
 }
+// When the Rank pool is "Mine + Alliance", the selected alliance's
+// nobles also appear in the plain (unranked) list for browsing:
+// view-only copies with the owner chip, appended after the local
+// roster (same treatment as the breeder picker's alliance source).
+// Pool off -> the list is the local roster only. Returns the number
+// of pool nobles drawn.
+function drawAlliancePoolIntoList(nobleHolder) {
+    if (!nobleView.poolAlliance || !nobleView.poolAllianceId) return 0;
+    if (typeof AlliancePoolCache === 'undefined') return 0;
+    var pool = AlliancePoolCache[nobleView.poolAllianceId];
+    if (!pool) return 0;
+    var shown = 0;
+    pool.list.forEach(function (n) {
+        if (!nobleSearchMatches(n.Name)) return;
+        if (nobleView.gender != "all" && n.Gender && n.Gender != nobleView.gender) return;
+        var holder = document.createElement('div');
+        holder.className = 'alliancePoolListEntry';
+        holder.setAttribute('data-poolkey', n.__poolKey);
+        n.DrawNoble(holder, true);
+        if (typeof allianceOwnerChip === 'function') {
+            var chip = allianceOwnerChip(n);
+            if (chip) holder.appendChild(chip);
+        }
+        nobleHolder.appendChild(holder);
+        shown++;
+    });
+    return shown;
+}
+
 function drawNobles() {
     rankNobles();
     syncSuitorBanner();
@@ -1359,11 +1399,12 @@ function drawNobles() {
         for (var i = 0; i < keys.length; i++) {
             Nobles[keys[i]].DrawNoble(nobleHolder);
         }
-        if (keys.length == 0 && Object.keys(Nobles).length > 0) {
+        var poolShown = drawAlliancePoolIntoList(nobleHolder);
+        if (keys.length == 0 && poolShown == 0 && Object.keys(Nobles).length > 0) {
             nobleHolder.innerHTML = '<div class="row my-5"><h1 class="text-center my-5">No nobles match.</h1></div>';
         }
     }
-    if (Object.keys(Nobles).length == 0) {
+    if (Object.keys(Nobles).length == 0 && !poolShown) {
         nobleHolder.innerHTML = '<div class="row my-5" style="height: 50%;"><h1 class="text-center my-5">No Nobles Saved Yet!</h1></div>';
     }
     // Every list render ends with the compact class in sync with the
