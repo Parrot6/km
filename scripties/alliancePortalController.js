@@ -1125,7 +1125,7 @@ function renderAllianceManage(root, view, role) {
 
 function renderAlliancePooledNobles(root, view) {
     var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
-    box.appendChild(allianceEl('h4', '', 'Alliance Nobles (view only)'));
+    box.appendChild(allianceEl('h4', '', 'Alliance Nobles'));
     var summary = AlliancePortalState.viewNobles;
     if (!summary || !Array.isArray(summary.members)) {
         box.appendChild(allianceEl('div', 'text-center', 'Could not load alliance nobles.'));
