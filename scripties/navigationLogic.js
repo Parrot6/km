@@ -144,7 +144,14 @@ var TabRouter = Backbone.Router.extend({
     },
     advancedSettings: function(){
         resetButtons();
-        initializeNoblesOnlineScreen();
+        // Build the Trait Efficiency sections on EVERY open of this sheet.
+        // They used to be built only once at startup (mainControllerEngage
+        // -> initializeNoblesScreen), so a session whose startup build ran
+        // with older code kept showing the old unwrapped sections forever,
+        // no matter how many deploys landed afterwards. Rebuilding here is
+        // idempotent: values come from NobleFilterEfficiencies, which the
+        // input listeners keep current.
+        if (typeof initializeEfficiencySettings === 'function') initializeEfficiencySettings();
         document.getElementById('advancedSettings').classList.add("active");
         document.getElementById('advancedSettingsSheet').style.display = "block";
         document.getElementById('advancedSettingsSheet').classList.add("active");
