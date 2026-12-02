@@ -420,12 +420,12 @@ check('detection report presented', imported.reportVisible);
 check('report lists every imported slot', imported.reportRows === 21, 'rows=' + imported.reportRows);
 check('report annotated canvas has a box per troop tile', imported.canvasTileBoxes === 21, 'tileBoxes=' + imported.canvasTileBoxes);
 check('report annotated canvas has detection boxes', imported.canvasBoxes > 21, 'boxes=' + imported.canvasBoxes);
-check('report shows the matcher template gallery', imported.galleryImgs === 22, 'imgs=' + imported.galleryImgs);
+check('report shows the matcher template gallery', imported.galleryImgs === 21, 'imgs=' + imported.galleryImgs);
 // Imported armor icons must match the parsed armor elements: the
 // armor slot shows the shield-form art OF THE ELEMENT (v1.170
 // regression: it always showed a fire shield badge).
 const armorIconFor = el => el === 'Physical' ? 'glyph:🛡'
-    : (el === 'Fire' || el === 'Ice' || el === 'Lightning') ? 'elemshield-' + el.toLowerCase() + '.png'
+    : (el === 'Fire' || el === 'Ice' || el === 'Lightning') ? 'elemiconshield-' + el.toLowerCase() + '.png'
     : 'glyph:?';
 const birdieArmorWant = EXPECTED.armies[0].troops.map(x => armorIconFor(x.armorElement));
 const birdieArmorOk = imported.birdieArmorIcons.length === birdieArmorWant.length
@@ -681,13 +681,13 @@ check('template card shows Cavalry portrait', (cardUi.portrait || '').includes('
 check('tier badge shows the roman numeral', cardUi.tierBadge === 'VI', cardUi.tierBadge);
 check('class combo carries class|tier', cardUi.comboValue === 'glyph-shield|6', cardUi.comboValue);
 check('3 equipment slots per troop', cardUi.equipCount === 3, 'equip=' + cardUi.equipCount);
-check('weapon slot shows the Fire element art', (cardUi.weaponIcon || '').includes('assets/ArmyTemplates/elem-fire.png'), cardUi.weaponIcon);
-check('armor slot shows the ICE SHIELD art for Ice armor', (cardUi.armorIcon || '').includes('assets/ArmyTemplates/elemshield-ice.png'), cardUi.armorIcon);
+check('weapon slot shows the Fire element art', (cardUi.weaponIcon || '').includes('assets/ArmyTemplates/elemicon-fire.png'), cardUi.weaponIcon);
+check('armor slot shows the ICE SHIELD art for Ice armor', (cardUi.armorIcon || '').includes('assets/ArmyTemplates/elemiconshield-ice.png'), cardUi.armorIcon);
 check('third equipment slot renders empty', cardUi.thirdEmpty);
 check('tapping the weapon slot cycles Fire -> Ice', cardUi.cycledWeapon === 'Ice', cardUi.cycledWeapon);
 check('army title renders white', cardUi.titleColor === 'rgb(255, 255, 255)', cardUi.titleColor);
 check('tier badge sits at the bottom LEFT of the icon', cardUi.badgeSide === 'left', cardUi.badgeSide);
-const armorCycleWant = ['elemshield-ice.png', 'elemshield-lightning.png', 'glyph:🛡', 'elemshield-fire.png', 'elemshield-ice.png'];
+const armorCycleWant = ['elemiconshield-ice.png', 'elemiconshield-lightning.png', 'glyph:🛡', 'elemiconshield-fire.png', 'elemiconshield-ice.png'];
 const armorCycleOk = cardUi.armorCycle.length === 5 && cardUi.armorCycle.every((d, i) => (d || '').includes(armorCycleWant[i]) || d === armorCycleWant[i])
     && new Set(cardUi.armorCycle.slice(0, 4)).size === 4;
 check('armor icon changes at every step of the element cycle', armorCycleOk, JSON.stringify(cardUi.armorCycle));

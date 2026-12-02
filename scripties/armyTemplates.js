@@ -718,15 +718,17 @@ function buildTemplateTroopSlot(template, army, troop, ti) {
 
 // Three small equipment slots under the combo: weapon element, armor
 // element, and a third that stays empty until the Phase 2 detail
-// import fills real equipment. The weapon slot uses the game's bare
-// element art (the importer's elem-*.png); the armor slot uses the
-// shield-form art (elemshield-*.png) for the CURRENT armor element,
-// matching the game's glyph-in-shield presentation — one icon per
-// element, so the visible shield always tracks the value underneath
-// (v1.170: the old render overlaid elem-shield.png as a generic
-// badge, but that asset is a FIRE shield, so the armor slot showed
-// a fire shield no matter what the armor element was). Tapping a
-// filled slot cycles the element in Matthew's order
+// import fills real equipment. The slots display Matthew's own
+// element icons (supplied 2026-12-02): the weapon slot uses the bare
+// icon (elemicon-*.png), the armor slot the shield-form icon
+// (elemiconshield-*.png) for the CURRENT armor element — one icon
+// per element, so the visible shield always tracks the value
+// underneath (v1.170: the old render overlaid a generic shield badge
+// that was actually a FIRE shield, so the armor slot showed a fire
+// shield no matter what the armor element was). These are display
+// assets only; the importer's matcher keeps its own extracted
+// elem-*.png / elemshield-*.png samples. Tapping a filled slot
+// cycles the element in Matthew's order
 // (Physical > Fire > Ice > Lightning).
 function buildTemplateEquipRow(template, army, troop) {
     var wrap = document.createElement('div');
@@ -754,8 +756,8 @@ function buildTemplateEquipSlot(template, troop, field) {
             var im = document.createElement('img');
             im.className = 'armyEquipIcon';
             im.src = field === 'armorElement'
-                ? 'assets/ArmyTemplates/elemshield-' + el.toLowerCase() + '.png'
-                : 'assets/ArmyTemplates/elem-' + el.toLowerCase() + '.png';
+                ? 'assets/ArmyTemplates/elemiconshield-' + el.toLowerCase() + '.png?v=1'
+                : 'assets/ArmyTemplates/elemicon-' + el.toLowerCase() + '.png?v=1';
             im.alt = el;
             slot.appendChild(im);
         } else if (el === 'Physical') {

@@ -263,3 +263,22 @@ white (`.armyCardTitle.armyTemplateArmyName { color: white
 sheets), and the troop tier badge moved from bottom-right to
 bottom-left of the portrait (`.armyTierBadge { left: 0 }`). Phase
 E asserts the computed title colour and the badge side.
+
+## v1.171 — Matthew's element icons as slot display art; generic shield template retired (2026-12-02)
+
+The equipment slots now display Matthew's own element icons
+(supplied as 1024×1024 PNGs): bare forms `elemicon-fire/ice/
+lightning.png` for the weapon slot, shield forms
+`elemiconshield-fire/ice/lightning.png` for the armor slot, each
+trimmed to its icon bbox and normalised to 256×256. Display only —
+the matcher's extracted `elem-*.png` / `elemshield-*.png` samples
+are untouched. Phase B and Phase E icon assertions were re-pointed
+at the new assets.
+
+The generic `elem-shield.png` template ("Armor shield form") is
+retired: it was removed from `ARMY_IMPORT_ART`, the template
+holder and the report gallery (gallery count 22 → 21), and the
+asset file deleted. It played no part in classification — shield
+form is decided by the fill/width gates plus the shape check
+against the per-element `elemshield-*` samples, which now carry
+that job alone (Matthew: "Per element samples should cover it").

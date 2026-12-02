@@ -59,7 +59,6 @@ var ARMY_IMPORT_ART = {
     'elem-fire': 'assets/ArmyTemplates/elem-fire.png',
     'elem-lightning': 'assets/ArmyTemplates/elem-lightning.png',
     'elem-ice': 'assets/ArmyTemplates/elem-ice.png',
-    'elem-shield': 'assets/ArmyTemplates/elem-shield.png',
     'elemshield-fire': 'assets/ArmyTemplates/elemshield-fire.png',
     'elemshield-ice': 'assets/ArmyTemplates/elemshield-ice.png',
     'elemshield-lightning': 'assets/ArmyTemplates/elemshield-lightning.png'
@@ -1232,7 +1231,6 @@ function renderArmyImportReport() {
     galleryItem('elem-fire', 'Fire');
     galleryItem('elem-ice', 'Ice');
     galleryItem('elem-lightning', 'Lightning');
-    galleryItem('elem-shield', 'Armor shield form');
     galleryItem('elemshield-fire', 'Armor: Fire shield');
     galleryItem('elemshield-ice', 'Armor: Ice shield');
     galleryItem('elemshield-lightning', 'Armor: Lightning shield');
