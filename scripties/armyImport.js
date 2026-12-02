@@ -34,6 +34,14 @@ var ArmyImportReport = null; // last import's detection report (data)
 // template present, a II crop is separated from I by argmax instead
 // of falling through to OCR, which merges II's strokes into a
 // single I (the II->I bug).
+// Since v1.172 each tier I–VI ALSO has a list-scale exemplar
+// (numeralList-*), extracted from a real armies-list screenshot in
+// the identical production framing. The close-up templates score
+// 0.9+ on close-up crops but erode at list scale — the thin strokes
+// of I/II/III fall under the binary threshold (a list-scale I crop
+// scored 0.46 against the close-up I template and OCR read list
+// II/III crops as "1"), so a tier's score is the max over BOTH
+// exemplars and the argmax decides across the union.
 var ARMY_NUMERAL_PRIMARY = 'template';
 var ARMY_GLYPH_THRESHOLD = 0.55;
 var ARMY_GLYPH_CONFIDENT = 0.7;
@@ -56,6 +64,12 @@ var ARMY_IMPORT_ART = {
     'numeral-V': 'assets/ArmyTemplates/numeral-V.png',
     'numeral-VI': 'assets/ArmyTemplates/numeral-VI.png',
     'numeral-VII': 'assets/ArmyTemplates/numeral-VII.png',
+    'numeralList-I': 'assets/ArmyTemplates/numeral-list-I.png',
+    'numeralList-II': 'assets/ArmyTemplates/numeral-list-II.png',
+    'numeralList-III': 'assets/ArmyTemplates/numeral-list-III.png',
+    'numeralList-IV': 'assets/ArmyTemplates/numeral-list-IV.png',
+    'numeralList-V': 'assets/ArmyTemplates/numeral-list-V.png',
+    'numeralList-VI': 'assets/ArmyTemplates/numeral-list-VI.png',
     'elem-fire': 'assets/ArmyTemplates/elem-fire.png',
     'elem-lightning': 'assets/ArmyTemplates/elem-lightning.png',
     'elem-ice': 'assets/ArmyTemplates/elem-ice.png',
@@ -225,6 +239,55 @@ function findArmyPanels(srcMat) {
     return merged.map(function (r) {
         return { bannerTop: r.y, bannerX: r.x, bannerWidth: r.width, complete: (r.y + 430 * u) <= H + 6 };
     });
+}
+
+// Panels whose parchment banner is scrolled off the top of the
+// screenshot are invisible to findArmyPanels, but their troop tiles
+// are fully on screen (Matthew's 2026-12-02 list screenshot: the
+// first army's banner is above the fold, all 7 tags readable). The
+// green tags are the game's own anchor, so scan the full height for
+// tag rows no banner panel covers and synthesise a panel for each.
+// Its bannerTop is inferred from the tag row using the tag offset
+// calibrated on THIS image's own banner panels (median), so the
+// banner-relative crops (power, helmet total) still land; the name
+// itself is off-screen and stays unread.
+function findBannerlessPanels(srcMat, bannerPanels, u, W, H) {
+    var all = [];
+    for (var bt = Math.round(-140 * u); bt < H; bt += Math.round(220 * u)) {
+        findArmyTags(srcMat, bt, u, W, H).forEach(function (t) {
+            var dup = all.some(function (a) { return Math.abs(a.cx - t.cx) < 30 * u && Math.abs(a.cy - t.cy) < 30 * u; });
+            if (!dup) all.push(t);
+        });
+    }
+    if (!all.length) return [];
+    all.sort(function (a, b) { return a.cy - b.cy; });
+    var rows = [];
+    all.forEach(function (t) {
+        var row = rows[rows.length - 1];
+        if (row && Math.abs(t.cy - row.cy) < 40 * u) {
+            row.tags.push(t);
+            row.cy = row.tags.reduce(function (s, x) { return s + x.cy; }, 0) / row.tags.length;
+        } else rows.push({ cy: t.cy, tags: [t] });
+    });
+    var offsets = [];
+    bannerPanels.forEach(function (p) {
+        var tags = findArmyTags(srcMat, p.bannerTop, u, W, H);
+        if (tags.length) offsets.push(tags[0].y - p.bannerTop);
+    });
+    offsets.sort(function (a, b) { return a - b; });
+    var tagOffset = offsets.length ? offsets[Math.floor(offsets.length / 2)] : Math.round(233 * u);
+    var out = [];
+    rows.forEach(function (row) {
+        if (row.tags.length < 3) return;
+        var covered = bannerPanels.some(function (p) {
+            return row.cy >= p.bannerTop + 140 * u && row.cy <= p.bannerTop + 470 * u;
+        });
+        if (covered) return;
+        var rowY = Math.min.apply(null, row.tags.map(function (t) { return t.y; }));
+        var BT = Math.round(rowY - tagOffset);
+        out.push({ bannerTop: BT, bannerX: 0, bannerWidth: W, complete: (BT + 430 * u) <= H + 6, bannerless: true });
+    });
+    return out;
 }
 
 function armyParseCountText(text) {
@@ -675,18 +738,28 @@ function armyBinaryMatchScore(cropMat, templateMat, cw, ch) {
 async function armyReadNumeral(variants, templates) {
     var result = { tier: null, templateScore: 0, templateTier: null, ocrTier: null, method: null };
     var romans = { 'I': 1, 'II': 2, 'III': 3, 'IV': 4, 'V': 5, 'VI': 6, 'VII': 7 };
-    // Template method (I–VII art). Argmax across the full set is
+    // Template method (I–VII art, two exemplars per tier where both
+    // exist: close-up + list-scale). Argmax across the full set is
     // what separates II from I: both templates are scored on the
     // same crop, and the two-stroke template wins its own crop
-    // outright.
+    // outright. A tier's score is the max over its exemplars, so a
+    // crop is claimed by whichever scale's art actually matches it.
     var best = { score: 0, tier: null };
     var bestByTier = {};
+    var NUMERAL_TEMPLATES = [
+        ['numeral-I', 'numeralList-I', 1], ['numeral-II', 'numeralList-II', 2],
+        ['numeral-III', 'numeralList-III', 3], ['numeral-IV', 'numeralList-IV', 4],
+        ['numeral-V', 'numeralList-V', 5], ['numeral-VI', 'numeralList-VI', 6],
+        ['numeral-VII', null, 7]
+    ];
     variants.forEach(function (v) {
-        [['numeral-I', 1], ['numeral-II', 2], ['numeral-III', 3], ['numeral-IV', 4], ['numeral-V', 5], ['numeral-VI', 6], ['numeral-VII', 7]].forEach(function (pair) {
-            if (!templates[pair[0]]) return;
-            var s = armyBinaryMatchScore(v.mat, templates[pair[0]], 72, 50);
-            if (!bestByTier[pair[1]] || s > bestByTier[pair[1]]) bestByTier[pair[1]] = s;
-            if (s > best.score) best = { score: s, tier: pair[1] };
+        NUMERAL_TEMPLATES.forEach(function (pair) {
+            [pair[0], pair[1]].forEach(function (artId) {
+                if (!artId || !templates[artId]) return;
+                var s = armyBinaryMatchScore(v.mat, templates[artId], 72, 50);
+                if (!bestByTier[pair[2]] || s > bestByTier[pair[2]]) bestByTier[pair[2]] = s;
+                if (s > best.score) best = { score: s, tier: pair[2] };
+            });
         });
     });
     result.templateScore = best.score;
@@ -749,6 +822,8 @@ async function parseArmyListImage(imgElement) {
         if (titleMatch) out.suggestedName = titleMatch[1].trim();
 
         var panels = findArmyPanels(srcMat);
+        panels = panels.concat(findBannerlessPanels(srcMat, panels, u, W, H));
+        panels.sort(function (a, b) { return a.bannerTop - b.bannerTop; });
         for (var p = 0; p < panels.length; p++) {
             var panel = panels[p];
             if (!panel.complete) { out.skippedPanels++; continue; }
@@ -764,8 +839,11 @@ async function parseArmyListImage(imgElement) {
             // top; the banner text crop uses fixed fractions because the
             // mask box can cover only part of the parchment.
             var bannerCanvas = armyCropCanvas(sourceCanvas, Math.round(0.28 * W), Math.max(0, BT - Math.round(14 * u)), Math.round(0.62 * W), Math.round(72 * u), 2);
-            var nameText = await armyOcr(bannerCanvas, null, 7);
-            if (!nameText) nameText = await armyOcr(bannerCanvas, null, 7, true);
+            var nameText = '';
+            if (!panel.bannerless) {
+                nameText = await armyOcr(bannerCanvas, null, 7);
+                if (!nameText) nameText = await armyOcr(bannerCanvas, null, 7, true);
+            }
             // OCR picks up junk from the medallion/badge overlapping the
             // banner's left edge ("oo) Dave...", "4 | Lorie's..."). Army
             // names in this view are "<Owner>'s Army": when that pattern
@@ -774,6 +852,13 @@ async function parseArmyListImage(imgElement) {
             // strip leading/trailing non-name characters.
             var cleanedName = (nameText || '').replace(/\s+/g, ' ').replace(/'sArmy\b/, "'s Army").trim();
             var possessive = cleanedName.match(/[A-Z][A-Za-z0-9]*['’]s Army/);
+            if (!possessive) {
+                // OCR sometimes drops the apostrophe entirely,
+                // merging the possessive into the owner name
+                // ("EttasArmy", "Ettas Army" for "Etta's Army").
+                var bare = cleanedName.match(/([A-Z][A-Za-z0-9]*)s Army/) || cleanedName.match(/([A-Z][A-Za-z0-9]*)sArmy\b/);
+                if (bare) possessive = [bare[1] + "'s Army"];
+            }
             army.name = possessive
                 ? possessive[0]
                 : cleanedName.replace(/^[^A-Za-z]+/, '').replace(/[^A-Za-z']+$/, '').trim();
@@ -782,6 +867,23 @@ async function parseArmyListImage(imgElement) {
             var powerText = await armyOcr(powerCanvas, '0123456789.kmKM', 7);
             var pm = (powerText || '').match(/(\d+(?:\.\d+)?)\s*([km])/i);
             if (pm) army.power = pm[1] + pm[2].toLowerCase();
+            // The power pill is small and the panel anchor jitters by
+            // a few px — worst for bannerless panels, whose anchor is
+            // inferred from the tag row — and a shifted crop clips
+            // digits ("163.05m" reads as "103.0m" or nothing). Power
+            // in this view is always two-decimal, so when the nominal
+            // read is not in that strict format, search small
+            // vertical offsets for a read that is (the same
+            // jitter-absorption pattern as the numeral reader).
+            if (!/^\d+\.\d{2}[km]$/.test(army.power || '')) {
+                var pdyList = [-4, -3, -2, -1, 1, 2, 3, 4];
+                for (var pi = 0; pi < pdyList.length; pi++) {
+                    var pCanvas = armyCropCanvas(sourceCanvas, Math.round(460 * u), BT + Math.round(52 * u) + Math.round(pdyList[pi] * u), Math.round(290 * u), Math.round(48 * u), 2);
+                    var pText = await armyOcr(pCanvas, '0123456789.kmKM', 7);
+                    var pMatch = (pText || '').match(/(\d+\.\d{2})\s*([km])/i);
+                    if (pMatch) { army.power = pMatch[1] + pMatch[2].toLowerCase(); break; }
+                }
+            }
             // Summary helmet total (cross-check only).
             // Summary helmet total (cross-check only). Two crops are
             // read — the full pill (helmet icon + label) and the
@@ -1228,6 +1330,12 @@ function renderArmyImportReport() {
     galleryItem('numeral-V', 'Tier V');
     galleryItem('numeral-VI', 'Tier VI');
     galleryItem('numeral-VII', 'Tier VII');
+    galleryItem('numeralList-I', 'Tier I (list)');
+    galleryItem('numeralList-II', 'Tier II (list)');
+    galleryItem('numeralList-III', 'Tier III (list)');
+    galleryItem('numeralList-IV', 'Tier IV (list)');
+    galleryItem('numeralList-V', 'Tier V (list)');
+    galleryItem('numeralList-VI', 'Tier VI (list)');
     galleryItem('elem-fire', 'Fire');
     galleryItem('elem-ice', 'Ice');
     galleryItem('elem-lightning', 'Lightning');

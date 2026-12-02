@@ -28,6 +28,15 @@ these phases:
   Army (7 troops with Swordsmen heater-shields), and Paz's Army cut off
   at the bottom (must be skipped). Class accuracy must be 100%, overall
   field accuracy ≥ 95%.
+- **Phase A6 — list-scale tiers (fixture 5).** `fixtures/armies-list-icefire-5.jpg`
+  is Matthew's third real list screenshot, compared field-by-field with
+  `expected5.json` at 100%: an unnamed top panel whose banner is
+  scrolled off-screen (parsed via its tag row), Adrianna's Army (all
+  tier VI with strips), and Etta's Army carrying tiers I, II, III, IV,
+  V, VI, VI at list scale — the regression for the close-up numeral
+  templates eroding on thin strokes at list scale (fixed by the
+  `numeralList-*` exemplars extracted from this panel). Loraine's Army
+  is cut off and must be skipped.
 - **Phase B — immediate import + detection report.** The fixture is fed
   through the real `#armyImportFile` input. There is NO review/accept
   state (removed in v1.168 at Matthew's order): the import must show

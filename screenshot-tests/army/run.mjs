@@ -355,6 +355,53 @@ check('fixture4 tile 2: II template beats I template on the II crop', !!(f4t2.nu
 check('fixture4 tile 1 (I) reads by template, not OCR', f4t1.numeralMethod === 'template', JSON.stringify(f4t1.numeralMethod));
 check('fixture4 tile 1: I template beats II template on the I crop', !!(f4t1.numeralScores && f4t1.numeralScores['1'] > f4t1.numeralScores['2']), JSON.stringify(f4t1.numeralScores));
 
+// ---------------- Phase A6: fixture 5 (list-scale tiers) ----------------
+// Matthew's third real list screenshot (2026-12-02): Etta's Army
+// carries tiers I–VI at LIST scale and read 1 1 (nothing) 4 5 6 on
+// v1.171 — the close-up numeral templates erode on thin strokes at
+// this scale (list I scored 0.461, OCR read II/III as "1"). The
+// numeralList-* exemplars (extracted from this very panel) plus the
+// bannerless top panel (banner scrolled off-screen, tags readable)
+// must make the whole screenshot parse field-perfect.
+console.log('Phase A6: fixture 5 parse');
+const EXPECTED5 = JSON.parse(fs.readFileSync(path.join(HERE, 'expected5.json'), 'utf8'));
+const parse5 = await page.evaluate(async (fixtureUrl) => {
+    const img = new Image();
+    await new Promise(res => { img.onload = res; img.onerror = res; img.src = fixtureUrl; });
+    const result = await window.ArmyImport.parseImage(img);
+    return JSON.parse(JSON.stringify(result, (k, v) => (k === 'crops' || k === 'sourceCanvas') ? undefined : v));
+}, '/screenshot-tests/army/fixtures/' + EXPECTED5.fixture);
+check('fixture5 suggested template name', normName(parse5.suggestedName) === normName(EXPECTED5.suggestedName), JSON.stringify(parse5.suggestedName));
+check('fixture5 complete panels parsed (incl. bannerless top panel)', parse5.panels.length === EXPECTED5.armies.length, 'got ' + parse5.panels.length);
+check('fixture5 partial panel skipped', parse5.skippedPanels === 1, 'skipped=' + parse5.skippedPanels);
+let f5Total = 0, f5Ok = 0;
+EXPECTED5.armies.forEach((expArmy, ai) => {
+    const got = parse5.panels[ai] || { troops: [] };
+    check(`fixture5 army ${ai} name`, normName(got.name) === normName(expArmy.name), JSON.stringify(got.name));
+    check(`fixture5 army ${ai} power`, (got.power || '') === expArmy.power, JSON.stringify(got.power));
+    check(`fixture5 army ${ai} total troops cross-check read`, got.totalTroopsRead === expArmy.totalTroops, JSON.stringify(got.totalTroopsRead));
+    check(`fixture5 army ${ai} troop count`, got.troops.length === expArmy.troops.length, 'got ' + got.troops.length);
+    expArmy.troops.forEach((exp, ti) => {
+        const g = got.troops[ti] || {};
+        for (const f of ['unitClass', 'tier', 'count', 'countApprox', 'weaponElement', 'armorElement']) {
+            f5Total++;
+            if (g[f] === exp[f]) f5Ok++;
+            else console.log(`    fixture5 field miss army${ai} troop${ti} ${f}: got ${JSON.stringify(g[f])} want ${JSON.stringify(exp[f])}`);
+        }
+    });
+});
+console.log(`  fixture5 fields: ${f5Ok}/${f5Total} correct`);
+check('fixture5 field accuracy 100%', f5Total > 0 && f5Ok === f5Total, `${f5Ok}/${f5Total}`);
+const etta = parse5.panels[2] || { troops: [] };
+[0, 1, 2].forEach(ti => {
+    const n = (etta.troops[ti] || {}).scores && etta.troops[ti].scores.numeral;
+    const want = ti + 1;
+    check(`fixture5 Etta troop ${ti} (tier ${want}) reads by template argmax`,
+        !!n && n.method === 'template' && n.templateTier === want && n.templateScores && n.templateScores[String(want)] > (n.templateSecondScore || 0),
+        JSON.stringify(n && { method: n.method, templateTier: n.templateTier, score: n.templateScore, second: n.templateSecondScore }));
+    if (n && n.templateScores) console.log(`    Etta tier ${want} margins: best ${n.templateScore.toFixed(3)} vs runner-up ${n.templateSecondScore.toFixed(3)} (tier ${n.templateSecondTier})`);
+});
+
 // ---------------- Phase B: immediate import + detection report ----------------
 // No review/accept state: the file input lands the armies straight
 // into a template (created from the list title when none is active),
@@ -420,7 +467,7 @@ check('detection report presented', imported.reportVisible);
 check('report lists every imported slot', imported.reportRows === 21, 'rows=' + imported.reportRows);
 check('report annotated canvas has a box per troop tile', imported.canvasTileBoxes === 21, 'tileBoxes=' + imported.canvasTileBoxes);
 check('report annotated canvas has detection boxes', imported.canvasBoxes > 21, 'boxes=' + imported.canvasBoxes);
-check('report shows the matcher template gallery', imported.galleryImgs === 21, 'imgs=' + imported.galleryImgs);
+check('report shows the matcher template gallery', imported.galleryImgs === 27, 'imgs=' + imported.galleryImgs);
 // Imported armor icons must match the parsed armor elements: the
 // armor slot shows the shield-form art OF THE ELEMENT (v1.170
 // regression: it always showed a fire shield badge).
