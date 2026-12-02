@@ -178,13 +178,18 @@
     }
 
     // Classify nobles by uuid + content hash (design section 4.2 step 3).
-    // localList / cloudList: [{uuid, hash}]. Returns uuid arrays.
+    // localList / cloudList: [{uuid, hash, deleted?}]. Returns uuid arrays.
+    // A cloud row the account has tombstoned (deleted flag, no hash or
+    // content) is never a conflict and never a download: with a local
+    // holder it lands in cloudDeleted for reconciliation; without one it
+    // is simply already gone.
     function classifyNobles(localList, cloudList) {
         var local = indexBy(localList, 'uuid');
         var cloud = indexBy(cloudList, 'uuid');
-        var plan = { upload: [], skip: [], conflicts: [], download: [] };
+        var plan = { upload: [], skip: [], conflicts: [], download: [], cloudDeleted: [] };
         Object.keys(local).forEach(function (uuid) {
             if (!cloud[uuid]) plan.upload.push(uuid);
+            else if (cloud[uuid].deleted) plan.cloudDeleted.push(uuid);
             // Skip when the content tags match, or when the cloud still
             // reports the legacy raw-record hash and the local record is
             // byte-identical to it (pre-tag rows not yet re-uploaded).
@@ -193,7 +198,7 @@
             else plan.conflicts.push(uuid);
         });
         Object.keys(cloud).forEach(function (uuid) {
-            if (!local[uuid]) plan.download.push(uuid);
+            if (!local[uuid] && !cloud[uuid].deleted) plan.download.push(uuid);
         });
         return plan;
     }
@@ -510,7 +515,7 @@
             account_id: json.account_id != null ? json.account_id : null,
             sync_counter: json.sync_counter || 0,
             nobles: (json.nobles || []).map(function (n) {
-                return { uuid: n.uuid, version: n.version || 0, hash: n.hash || '', updated_at: n.updated_at || null };
+                return { uuid: n.uuid, version: n.version || 0, hash: n.hash || '', updated_at: n.updated_at || null, deleted: !!(n.deleted || n.deleted_at) };
             }),
             blobs: (json.blobs || []).map(function (b) {
                 return { key: b.state_key || b.key, version: b.version || 0, hash: b.hash || '', updated_at: b.updated_at || null };
@@ -642,8 +647,14 @@
         });
     }
 
+    // Post tombstones and return the server's PER-ITEM results
+    // ({uuid: result}) — the endpoint answers 200 with individual
+    // accepted / conflict / rejected entries inside, so an HTTP ok alone
+    // must never be read as "every delete landed". Resolves null on
+    // transport failure (caller keeps the items unconfirmed and retries
+    // next flush).
     function postTombstones(tombstones) {
-        if (!tombstones.length) return Promise.resolve(true);
+        if (!tombstones.length) return Promise.resolve({});
         var body = {
             nobles: [],
             tombstones: tombstones.map(function (t) {
@@ -651,9 +662,13 @@
             })
         };
         return kmApi('syncNobles', { method: 'POST', body: body }).then(function (res) {
-            if (res.status === 503) { mode = 'cloud-off'; return false; }
-            if (res.status === 401) { onUnauthorized(); return false; }
-            return res.ok;
+            if (res.status === 503) { mode = 'cloud-off'; return null; }
+            if (res.status === 401) { onUnauthorized(); return null; }
+            if (!res.ok || !res.json) return null;
+            var results = res.json.results || [];
+            var byUuid = {};
+            results.forEach(function (r) { if (r && r.uuid) byUuid[r.uuid] = r; });
+            return byUuid;
         });
     }
 
@@ -738,7 +753,7 @@
             pendingPlan = { nobles: noblePlan, blobs: blobPlan };
             var uploadCount = noblePlan.upload.length + blobPlan.upload.length;
             var conflictCount = noblePlan.conflicts.length + blobPlan.conflicts.length;
-            if (uploadCount === 0 && conflictCount === 0) {
+            if (uploadCount === 0 && conflictCount === 0 && noblePlan.cloudDeleted.length === 0) {
                 // Nothing to upload: pure download/restore path (step 6).
                 return runFirstSync();
             }
@@ -746,6 +761,7 @@
             statusText = 'Upload ' + noblePlan.upload.length + ' nobles and ' + blobPlan.upload.length +
                 ' setting groups to account ' + (window.kmAuth ? window.kmAuth.getEmail() : '') + '?' +
                 (conflictCount ? ' ' + conflictCount + ' item(s) differ from the cloud copy — both versions will be kept.' : '') +
+                (noblePlan.cloudDeleted.length ? ' ' + noblePlan.cloudDeleted.length + ' noble(s) were deleted on your account — unchanged copies here will be removed, changed copies kept and re-uploaded.' : '') +
                 (noblePlan.download.length ? ' ' + noblePlan.download.length + ' nobles from your account will be added to this device.' : '');
             renderPanel();
             return null;
@@ -767,6 +783,7 @@
             confirmedBlobs: {},    // state_key -> server version
             confirmedBlobHashes: {}, // state_key -> hash of the doc that was confirmed
             appliedCloud: {},      // state_key -> true when the cloud doc was applied locally this run
+            deletedNobles: {},     // uuid -> tombstone version reconciled this run
             reminted: {},          // old uuid -> new uuid
             failures: []           // {kind, id, reason}
         };
@@ -787,12 +804,13 @@
         // only honoured when the hash matches what this run is sending.
         progress.confirmedNobleHashes = progress.confirmedNobleHashes || {};
         progress.confirmedBlobHashes = progress.confirmedBlobHashes || {};
+        progress.deletedNobles = progress.deletedNobles || {};
         mode = 'first-sync';
         statusText = 'Syncing…';
         renderPanel();
         var phase = 'starting';
 
-        var counts = { uploaded: 0, already: 0, downloaded: 0, conflicts: 0, reminted: 0, failed: 0 };
+        var counts = { uploaded: 0, already: 0, downloaded: 0, conflicts: 0, reminted: 0, failed: 0, removed: 0 };
         counts.already = plan.nobles.skip.length + plan.blobs.skip.length;
         var localNobleByUuid = {};
         local.nobles.forEach(function (n) { localNobleByUuid[n.uuid] = n; });
@@ -808,6 +826,79 @@
         function cloudContent() {
             if (!contentPromise) contentPromise = fetchCloudContent();
             return contentPromise;
+        }
+
+        // Reconcile one uuid the account has tombstoned while this device
+        // still holds a local copy. The tombstone carries no content, so
+        // there is nothing to fetch and nothing to conflict-compare:
+        // - unchanged since this sync (or this account's marker) last
+        //   confirmed it → the local copy IS the deleted noble; remove it
+        //   and record the deletion as reconciled.
+        // - changed since confirmation, or never confirmed here → local
+        //   data is never destroyed by cloud state: keep the noble and
+        //   re-upload it at the tombstone's version; the server upsert
+        //   clears the tombstone and the noble is back on the account
+        //   deliberately, on every device alike.
+        function resolveCloudDeleted(uuid) {
+            var localNoble = localNobleByUuid[uuid];
+            if (!localNoble) return Promise.resolve();
+            if (progress.deletedNobles[uuid]) return Promise.resolve();
+            var cloudRow = cloudNobleByUuid[uuid];
+            var tombVersion = cloudRow ? (cloudRow.version || 0) : 0;
+            var confirmedHash = progress.confirmedNobleHashes[uuid] || progress.adoptedHashes[uuid] || null;
+            if (!confirmedHash && marker && markerMatchesAccount(cloud, email) && marker.nobleHashes) {
+                confirmedHash = marker.nobleHashes[uuid] || null;
+            }
+            if (confirmedHash && confirmedHash === localNoble.hash) {
+                if (typeof Nobles !== 'undefined' && Nobles) {
+                    var heldName = null;
+                    Object.keys(Nobles).forEach(function (k) { if (Nobles[k] && Nobles[k].UUID === uuid) heldName = k; });
+                    if (heldName) delete Nobles[heldName];
+                }
+                progress.confirmedNobles[uuid] = tombVersion;
+                progress.deletedNobles[uuid] = tombVersion;
+                counts.removed++;
+                saveProgress();
+                return Promise.resolve();
+            }
+            var item = { uuid: uuid, json: localNoble.json, hash: localNoble.hash, baseVersion: tombVersion };
+            return postNobleChunk([item]).then(function (results) {
+                if (!results) {
+                    counts.failed++;
+                    progress.failures.push({ kind: 'noble', id: uuid, reason: 'no response from server' });
+                    saveProgress();
+                    return;
+                }
+                var r = results[uuid];
+                if (Pure.resolveUploadResult(r) === 'accepted') {
+                    progress.confirmedNobles[uuid] = r.version || (item.baseVersion + 1);
+                    progress.confirmedNobleHashes[uuid] = item.hash;
+                    counts.uploaded++;
+                    saveProgress();
+                    return;
+                }
+                if (Pure.resolveUploadResult(r) === 'conflict' && r && r.version) {
+                    // The tombstone's version moved under us (the
+                    // account's own sync activity): retry once at the
+                    // version the server reports.
+                    item.baseVersion = r.version;
+                    return postNobleChunk([item]).then(function (results2) {
+                        var r2 = results2 && results2[uuid];
+                        if (r2 && Pure.resolveUploadResult(r2) === 'accepted') {
+                            progress.confirmedNobles[uuid] = r2.version || (item.baseVersion + 1);
+                            progress.confirmedNobleHashes[uuid] = item.hash;
+                            counts.uploaded++;
+                        } else {
+                            counts.failed++;
+                            progress.failures.push({ kind: 'noble', id: uuid, reason: 'deleted-row conflict' });
+                        }
+                        saveProgress();
+                    });
+                }
+                counts.failed++;
+                progress.failures.push({ kind: 'noble', id: uuid, reason: (r && (r.reason || r.status)) || 'rejected' });
+                saveProgress();
+            });
         }
 
         // --- upload local-only nobles (chunked, resumable) ---
@@ -888,6 +979,16 @@
             });
         });
 
+        // --- cloud-deleted rows held locally: reconcile, never fail ---
+        chain = chain.then(function () {
+            phase = 'reconciling deletions';
+            var delChain = Promise.resolve();
+            (plan.nobles.cloudDeleted || []).forEach(function (uuid) {
+                delChain = delChain.then(function () { return resolveCloudDeleted(uuid); });
+            });
+            return delChain;
+        });
+
         // --- noble conflicts: cloud keeps the uuid, local kept as a copy ---
         chain = chain.then(function () {
             var conflictChain = Promise.resolve();
@@ -898,6 +999,13 @@
                     if (progress.confirmedNobles[uuid] && progress.adoptedHashes[uuid]) return;
                     return cloudContent().then(function (content) {
                         var cloudRow = content && content.noblesByUuid[uuid];
+                        if (cloudRow && (cloudRow.deleted || cloudRow.deleted_at)) {
+                            // A tombstone reached the conflict path (it can
+                            // land between the manifest read and an upload
+                            // answer): reconcile it like any cloud-deleted
+                            // row instead of failing on its missing content.
+                            return resolveCloudDeleted(uuid);
+                        }
                         if (!cloudRow || !cloudRow.noble_json) {
                             counts.failed++;
                             progress.failures.push({ kind: 'noble', id: uuid, reason: 'cloud content unavailable' });
@@ -911,39 +1019,62 @@
                             saveProgress();
                             return;
                         }
-                        // Build the local copy under a fresh uuid + suffix.
-                        var copyName = Pure.suffixedCopyName(localNoble.name, new Date());
-                        var taken = {};
-                        Object.keys(Nobles).forEach(function (k) { taken[k] = true; });
-                        var finalName = copyName;
-                        var i = 2;
-                        while (taken[finalName]) { finalName = copyName + ' (' + i + ')'; i++; }
-                        var copyObj = JSON.parse(localNoble.json);
-                        copyObj.Name = finalName;
-                        copyObj.UUID = newUuid();
-                        var copyJson = JSON.stringify(copyObj);
-                        return sha256Hex(copyJson).then(function (copyHash) {
-                            return postNobleChunk([{ uuid: copyObj.UUID, json: copyJson, hash: copyHash, baseVersion: 0 }]).then(function (results) {
-                                var r = results && results[copyObj.UUID];
-                                if (Pure.resolveUploadResult(r) !== 'accepted') {
-                                    counts.failed++;
-                                    progress.failures.push({ kind: 'noble', id: uuid, reason: 'conflict copy rejected' });
-                                    saveProgress();
-                                    return;
-                                }
-                                progress.confirmedNobles[copyObj.UUID] = r.version || 1;
-                                // Install both versions locally: the copy
-                                // preserves the local version, the cloud
-                                // version takes the uuid (and its name key).
-                                var copyNoble = rehydrate(copyJson);
-                                if (copyNoble) Nobles[finalName] = copyNoble;
-                                delete Nobles[localNoble.name];
-                                installCloudNoble(cloudRow.noble_json);
+                        // Substance check via the projection tag: a claimed
+                        // legacy row reports a raw-record hash, so raw
+                        // inequality alone must not mint a copy when the two
+                        // records are the same noble in substance (only
+                        // runtime/display state or serialization differs).
+                        var cloudObj = null;
+                        try { cloudObj = JSON.parse(cloudRow.noble_json); } catch (e) { cloudObj = null; }
+                        var substance = cloudObj
+                            ? sha256Hex(Pure.nobleProjectionString(cloudObj))
+                            : Promise.resolve(null);
+                        return substance.then(function (cloudTag) {
+                            if (cloudTag && cloudTag === localNoble.hash) {
                                 progress.confirmedNobles[uuid] = cloudRow.version || cloudNobleByUuid[uuid].version || 1;
                                 progress.adoptedHashes[uuid] = cloudRow.hash || cloudNobleByUuid[uuid].hash;
-                                counts.conflicts++;
-                                counts.uploaded++;
                                 saveProgress();
+                                return;
+                            }
+                            // Build the local copy under a fresh uuid + suffix.
+                            var copyName = Pure.suffixedCopyName(localNoble.name, new Date());
+                            var taken = {};
+                            Object.keys(Nobles).forEach(function (k) { taken[k] = true; });
+                            var finalName = copyName;
+                            var i = 2;
+                            while (taken[finalName]) { finalName = copyName + ' (' + i + ')'; i++; }
+                            var copyObj = JSON.parse(localNoble.json);
+                            copyObj.Name = finalName;
+                            copyObj.UUID = newUuid();
+                            var copyJson = JSON.stringify(copyObj);
+                            // The copy uploads under its CONTENT TAG like
+                            // every other noble — a raw-record hash here
+                            // could never match the copy's tag again, so
+                            // the copy re-conflicted (and re-copied) on
+                            // every retried first sync.
+                            return sha256Hex(Pure.nobleProjectionString(copyObj)).then(function (copyHash) {
+                                return postNobleChunk([{ uuid: copyObj.UUID, json: copyJson, hash: copyHash, baseVersion: 0 }]).then(function (results) {
+                                    var r = results && results[copyObj.UUID];
+                                    if (Pure.resolveUploadResult(r) !== 'accepted') {
+                                        counts.failed++;
+                                        progress.failures.push({ kind: 'noble', id: uuid, reason: 'conflict copy rejected' });
+                                        saveProgress();
+                                        return;
+                                    }
+                                    progress.confirmedNobles[copyObj.UUID] = r.version || 1;
+                                    // Install both versions locally: the copy
+                                    // preserves the local version, the cloud
+                                    // version takes the uuid (and its name key).
+                                    var copyNoble = rehydrate(copyJson);
+                                    if (copyNoble) Nobles[finalName] = copyNoble;
+                                    delete Nobles[localNoble.name];
+                                    installCloudNoble(cloudRow.noble_json);
+                                    progress.confirmedNobles[uuid] = cloudRow.version || cloudNobleByUuid[uuid].version || 1;
+                                    progress.adoptedHashes[uuid] = cloudRow.hash || cloudNobleByUuid[uuid].hash;
+                                    counts.conflicts++;
+                                    counts.uploaded++;
+                                    saveProgress();
+                                });
                             });
                         });
                     });
@@ -959,6 +1090,13 @@
             return cloudContent().then(function (content) {
                 plan.nobles.download.forEach(function (uuid) {
                     var row = content && content.noblesByUuid[uuid];
+                    if (row && (row.deleted || row.deleted_at)) {
+                        // Tombstoned on the account and not held locally:
+                        // already gone — nothing to download, no failure.
+                        progress.confirmedNobles[uuid] = row.version || (cloudNobleByUuid[uuid] && cloudNobleByUuid[uuid].version) || 0;
+                        progress.deletedNobles[uuid] = progress.confirmedNobles[uuid];
+                        return;
+                    }
                     if (!row || !row.noble_json) {
                         counts.failed++;
                         progress.failures.push({ kind: 'noble', id: uuid, reason: 'cloud content unavailable' });
@@ -1100,7 +1238,16 @@
                     });
                     if (!ok) throw new Error('verify mismatch [' + problems.slice(0, 4).join('; ') + (problems.length > 4 ? '; +' + (problems.length - 4) + ' more' : '') + '] of ' + finalLocal.nobles.length + ' nobles/' + finalLocal.blobs.length + ' groups, server lists ' + finalCloud.nobles.length + '/' + finalCloud.blobs.length);
                     var nobleVersions = {}, nobleHashes = {}, blobVersions = {}, blobHashes = {}, blobTimes = {};
-                    finalCloud.nobles.forEach(function (n) { nobleVersions[n.uuid] = n.version; nobleHashes[n.uuid] = n.hash; });
+                    var finalLocalUuids = {};
+                    finalLocal.nobles.forEach(function (n) { finalLocalUuids[n.uuid] = true; });
+                    finalCloud.nobles.forEach(function (n) {
+                        // A row the account still holds as a tombstone and
+                        // this device does not hold is fully reconciled:
+                        // keep it out of the marker so it is never mistaken
+                        // for a synced noble awaiting a delete.
+                        if (n.deleted && !finalLocalUuids[n.uuid]) return;
+                        nobleVersions[n.uuid] = n.version; nobleHashes[n.uuid] = n.hash;
+                    });
                     finalLocal.nobles.forEach(function (n) { if (nobleHashes[n.uuid] === undefined) { nobleHashes[n.uuid] = n.hash; } });
                     finalCloud.blobs.forEach(function (b) { blobVersions[b.key] = b.version; blobHashes[b.key] = b.hash; });
                     finalLocal.blobs.forEach(function (b) {
@@ -1124,7 +1271,8 @@
                     };
                     summaryText = 'Uploaded ' + counts.uploaded + ' · already there ' + counts.already +
                         ' · downloaded ' + counts.downloaded + ' · conflicts kept as copies ' + counts.conflicts +
-                        ' · re-minted ' + counts.reminted;
+                        ' · re-minted ' + counts.reminted +
+                        (counts.removed ? ' · removed (deleted on your account) ' + counts.removed : '');
                     marker.lastSummary = summaryText;
                     saveMarker();
                     clearProgress();
@@ -1169,6 +1317,73 @@
         mode = 'syncing';
         statusText = 'Syncing…';
         renderPanel();
+
+        // Honour the server's per-item tombstone answers. A conflicted
+        // tombstone is retried ONCE at the row's current version (the
+        // delete intent is unchanged — the version moved under the
+        // account's own sync activity); a second refusal restores the
+        // cloud row locally and tells the user, instead of silently
+        // dropping the delete and letting the noble resurrect on a
+        // later sync.
+        function settleTombstones(list) {
+            function clearEntry(uuid) {
+                delete marker.nobleVersions[uuid];
+                delete marker.nobleHashes[uuid];
+            }
+            function nobleHeldLocally(uuid) {
+                if (typeof Nobles === 'undefined' || !Nobles) return false;
+                return Object.keys(Nobles).some(function (k) { return Nobles[k] && Nobles[k].UUID === uuid; });
+            }
+            // True when the marker entry is settled by this result:
+            // accepted/noop, foreign or otherwise rejected (not this
+            // account's row to delete), or a conflict whose current row
+            // is itself already deleted (the delete stands).
+            function applyResult(t, r) {
+                var action = Pure.resolveUploadResult(r);
+                if (action === 'accepted' || action === 'remint') { clearEntry(t.uuid); return true; }
+                if (r && r.status === 'rejected') { clearEntry(t.uuid); return true; }
+                if (action === 'conflict') {
+                    var cur = r.current || {};
+                    if (cur.deleted || cur.deleted_at) { clearEntry(t.uuid); return true; }
+                }
+                return false;
+            }
+            return postTombstones(list).then(function (results) {
+                if (!results) return; // transport failure: entries stay, retried next flush
+                var retries = [];
+                list.forEach(function (t) {
+                    var r = results[t.uuid];
+                    if (applyResult(t, r)) return;
+                    if (Pure.resolveUploadResult(r) === 'conflict' && !nobleHeldLocally(t.uuid)) {
+                        retries.push({ uuid: t.uuid, baseVersion: (r && (r.version || (r.current && r.current.version))) || 0, first: r });
+                    }
+                    // Anything else keeps its marker entry and is retried
+                    // next flush — a delete is never silently dropped.
+                });
+                saveMarker();
+                if (!retries.length) return;
+                return postTombstones(retries).then(function (results2) {
+                    if (!results2) return;
+                    retries.forEach(function (t) {
+                        var r2 = results2[t.uuid];
+                        if (applyResult(t, r2)) return;
+                        var cur2 = (r2 && r2.current) || (t.first && t.first.current) || {};
+                        if (cur2.deleted || cur2.deleted_at) { clearEntry(t.uuid); return; }
+                        if (cur2.noble_json && installCloudNoble(cur2.noble_json)) {
+                            marker.nobleVersions[t.uuid] = cur2.version || (r2 && r2.version) || 1;
+                            if (cur2.hash) marker.nobleHashes[t.uuid] = cur2.hash;
+                            var restoredName = t.uuid;
+                            try { restoredName = JSON.parse(cur2.noble_json).Name || restoredName; } catch (e) { /* keep uuid */ }
+                            summaryText = 'A noble you deleted was restored because it changed elsewhere: ' + restoredName + '. If you still want it gone, delete it again.';
+                            changedThisFlush = true;
+                        }
+                        // No restorable content: keep the marker entry;
+                        // the tombstone is retried next flush.
+                    });
+                    saveMarker();
+                });
+            });
+        }
 
         var work = Promise.resolve();
 
@@ -1323,15 +1538,7 @@
                 if (tombstones.length) changedThisFlush = true;
                 if (tombstones.length) {
                     chain = chain.then(function () {
-                        return postTombstones(tombstones).then(function (ok) {
-                            if (ok) {
-                                tombstones.forEach(function (t) {
-                                    delete marker.nobleVersions[t.uuid];
-                                    delete marker.nobleHashes[t.uuid];
-                                });
-                                saveMarker();
-                            }
-                        });
+                        return settleTombstones(tombstones);
                     });
                 }
                 Pure.chunkNobles(dirty).forEach(function (chunk) {
