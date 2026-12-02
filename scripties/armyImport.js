@@ -44,12 +44,16 @@ var ARMY_IMPORT_ART = {
     'glyph-trebuchet': 'assets/ArmyTemplates/glyph-trebuchet.png',
     'glyph-heatershield': 'assets/ArmyTemplates/glyph-heatershield.png',
     'glyph-ram': 'assets/ArmyTemplates/glyph-ram.png',
+    'numeral-II': 'assets/ArmyTemplates/numeral-II.png',
     'numeral-IV': 'assets/ArmyTemplates/numeral-IV.png',
     'numeral-VI': 'assets/ArmyTemplates/numeral-VI.png',
     'elem-fire': 'assets/ArmyTemplates/elem-fire.png',
     'elem-lightning': 'assets/ArmyTemplates/elem-lightning.png',
     'elem-ice': 'assets/ArmyTemplates/elem-ice.png',
-    'elem-shield': 'assets/ArmyTemplates/elem-shield.png'
+    'elem-shield': 'assets/ArmyTemplates/elem-shield.png',
+    'elemshield-fire': 'assets/ArmyTemplates/elemshield-fire.png',
+    'elemshield-ice': 'assets/ArmyTemplates/elemshield-ice.png',
+    'elemshield-lightning': 'assets/ArmyTemplates/elemshield-lightning.png'
 };
 
 function loadArmyImportTemplates() {
@@ -357,7 +361,26 @@ function armyClassifyStrip(stripMat, templates, u) {
             // flames out on their own, the fill gate keeps
             // snowflakes out on theirs.
             var isShield = fill >= 0.46 && (c.x1 - c.x0) >= Math.round(cols * 0.25);
+            // Shield-form samples (extracted from Matthew's tile
+            // close-up, 2026-12-01): a cluster the fill/width gates
+            // reject can still be a shield whose pale body partly
+            // fell under the icon-pixel test (the ice shield is the
+            // known wobble), so an ambiguous cluster is shape-checked
+            // against the sample for its hue. The bar is high on
+            // purpose: measured on the fixtures, real shields score
+            // 0.91-0.97 against their sample while bare bolts/flames
+            // score 0.51-0.55 (the glyph inside the shield art is
+            // similar enough to cross a low bar and flip weapons
+            // into armor), and bare bolts are tall (aspect ~0.52)
+            // where shields are near-square (~0.85).
+            var shieldDice = null;
+            if (!isShield && element) {
+                shieldDice = armyShieldFormDice(stripMat, c.x0, c.x1, yMin, yMax, templates, element);
+                var aspect = (c.x1 - c.x0) / Math.max(1, yMax - yMin + 1);
+                if (shieldDice != null && shieldDice >= 0.75 && fill >= 0.34 && aspect >= 0.6 && (c.x1 - c.x0) >= Math.round(cols * 0.15)) isShield = true;
+            }
             var rec = { element: element, isShield: isShield, fill: fill, hue: medianHue };
+            if (shieldDice != null) rec.shieldDice = shieldDice;
             if (isShield) { out.armorElement = element; out.scores.armor = rec; }
             else { out.weaponElement = element; out.scores.weapon = rec; }
             if (element === null) out.flags.push(isShield ? 'armorElement' : 'weaponElement');
@@ -473,6 +496,87 @@ function armyGlyphShape(templates, gid) {
     _armyGlyphShapes[gid] = shape;
     return shape;
 }
+// Icon-pixel mask of a mat: the element icons are saturated and
+// bright; the strip background (dark navy, V~85) stays out.
+function armyIconMask(mat) {
+    var rgb = new cv.Mat(), hsv = new cv.Mat(), mask = new cv.Mat();
+    try {
+        cv.cvtColor(mat, rgb, cv.COLOR_RGBA2RGB);
+        cv.cvtColor(rgb, hsv, cv.COLOR_RGB2HSV);
+        var lo = new cv.Mat(hsv.rows, hsv.cols, cv.CV_8UC3, new cv.Scalar(0, 60, 130));
+        var hi = new cv.Mat(hsv.rows, hsv.cols, cv.CV_8UC3, new cv.Scalar(179, 255, 255));
+        cv.inRange(hsv, lo, hi, mask);
+        lo.delete(); hi.delete();
+        return mask;
+    } finally {
+        rgb.delete(); hsv.delete();
+    }
+}
+var _armyShieldShapes = {};
+// A shield-form element sample reduced to its tight icon mask (the
+// same treatment as the glyph shapes above).
+function armyShieldShape(templates, artId) {
+    if (_armyShieldShapes[artId] !== undefined) return _armyShieldShapes[artId];
+    var shape = null;
+    var tpl = templates ? templates[artId] : null;
+    if (tpl) {
+        var mask = armyIconMask(tpl);
+        var minX = mask.cols, minY = mask.rows, maxX = -1, maxY = -1;
+        for (var y = 0; y < mask.rows; y++) {
+            for (var x = 0; x < mask.cols; x++) {
+                if (mask.ucharPtr(y, x)[0] > 0) {
+                    if (x < minX) minX = x; if (x > maxX) maxX = x;
+                    if (y < minY) minY = y; if (y > maxY) maxY = y;
+                }
+            }
+        }
+        if (maxX >= minX && maxY >= minY) {
+            var roi = mask.roi(new cv.Rect(minX, minY, maxX - minX + 1, maxY - minY + 1));
+            shape = { mask: roi.clone(), w: roi.cols, h: roi.rows };
+            roi.delete();
+        }
+        mask.delete();
+    }
+    _armyShieldShapes[artId] = shape;
+    return shape;
+}
+// Dice overlap between a strip cluster's icon mask and an element's
+// shield-form sample, both normalised to 24x24 with a 1px shift
+// search. Returns null when no sample is loaded for the element.
+function armyShieldFormDice(stripMat, x0, x1, y0, y1, templates, element) {
+    var shape = armyShieldShape(templates, 'elemshield-' + String(element).toLowerCase());
+    if (!shape) return null;
+    var roi = stripMat.roi(new cv.Rect(x0, y0, x1 - x0, y1 - y0 + 1));
+    var mask = armyIconMask(roi);
+    roi.delete();
+    var a = new cv.Mat(), b = new cv.Mat();
+    try {
+        cv.resize(mask, a, new cv.Size(24, 24), 0, 0, cv.INTER_AREA);
+        cv.threshold(a, a, 127, 255, cv.THRESH_BINARY);
+        cv.resize(shape.mask, b, new cv.Size(24, 24), 0, 0, cv.INTER_AREA);
+        cv.threshold(b, b, 127, 255, cv.THRESH_BINARY);
+        var inkA = cv.countNonZero(a), inkB = cv.countNonZero(b);
+        if (!inkA || !inkB) return 0;
+        var best = 0;
+        for (var dy = -1; dy <= 1; dy++) {
+            for (var dx = -1; dx <= 1; dx++) {
+                var inter = 0;
+                for (var y = 0; y < 24; y++) {
+                    for (var x = 0; x < 24; x++) {
+                        var sx = x + dx, sy = y + dy;
+                        if (sx < 0 || sy < 0 || sx >= 24 || sy >= 24) continue;
+                        if (a.ucharPtr(y, x)[0] > 0 && b.ucharPtr(sy, sx)[0] > 0) inter++;
+                    }
+                }
+                var dice = (2 * inter) / (inkA + inkB);
+                if (dice > best) best = dice;
+            }
+        }
+        return best;
+    } finally {
+        mask.delete(); a.delete(); b.delete();
+    }
+}
 // Match every class glyph against a tag's glyph zone. The score is
 // the Dice overlap between the template's bright shape and the
 // zone's bright pixels at the best position and scale:
@@ -563,10 +667,10 @@ function armyBinaryMatchScore(cropMat, templateMat, cw, ch) {
 async function armyReadNumeral(variants, templates) {
     var result = { tier: null, templateScore: 0, templateTier: null, ocrTier: null, method: null };
     var romans = { 'I': 1, 'II': 2, 'III': 3, 'IV': 4, 'V': 5, 'VI': 6, 'VII': 7 };
-    // Template method (only IV/VI art exists so far).
+    // Template method (II/IV/VI art exists so far).
     var best = { score: 0, tier: null };
     variants.forEach(function (v) {
-        [['numeral-IV', 4], ['numeral-VI', 6]].forEach(function (pair) {
+        [['numeral-II', 2], ['numeral-IV', 4], ['numeral-VI', 6]].forEach(function (pair) {
             if (!templates[pair[0]]) return;
             var s = armyBinaryMatchScore(v.mat, templates[pair[0]], 72, 50);
             if (s > best.score) best = { score: s, tier: pair[1] };
@@ -580,10 +684,13 @@ async function armyReadNumeral(variants, templates) {
     var midCanvas = variants[Math.floor(variants.length / 2)].canvas;
     var text = await armyOcr(midCanvas, 'IV', 7, true);
     var cleaned = (text || '').toUpperCase().replace(/[^IV]/g, '');
-    if (romans[cleaned] == undefined) {
+    // A lone 'I' gets a second opinion too: the threshold prep can
+    // drop a stroke and read II/III as I, while the raw read (no
+    // threshold) keeps both strokes. A longer valid raw numeral wins.
+    if (romans[cleaned] == undefined || cleaned === 'I') {
         var rawText = await armyOcr(midCanvas, 'IV', 7);
         var rawCleaned = (rawText || '').toUpperCase().replace(/[^IV]/g, '');
-        if (romans[rawCleaned] != undefined) cleaned = rawCleaned;
+        if (romans[rawCleaned] != undefined && (romans[cleaned] == undefined || rawCleaned.length > cleaned.length)) cleaned = rawCleaned;
     }
     if (romans[cleaned] != undefined) result.ocrTier = romans[cleaned];
     // Decide.
@@ -1091,12 +1198,16 @@ function renderArmyImportReport() {
         gallery.appendChild(item);
     }
     ARMY_GLYPH_IDS.forEach(function (gid) { galleryItem(gid, armyClassLabel(gid)); });
+    galleryItem('numeral-II', 'Tier II');
     galleryItem('numeral-IV', 'Tier IV');
     galleryItem('numeral-VI', 'Tier VI');
     galleryItem('elem-fire', 'Fire');
     galleryItem('elem-ice', 'Ice');
     galleryItem('elem-lightning', 'Lightning');
     galleryItem('elem-shield', 'Armor shield form');
+    galleryItem('elemshield-fire', 'Armor: Fire shield');
+    galleryItem('elemshield-ice', 'Armor: Ice shield');
+    galleryItem('elemshield-lightning', 'Armor: Lightning shield');
     holder.appendChild(gallery);
 
     // Per-slot listing; low-confidence slots carry their crops.

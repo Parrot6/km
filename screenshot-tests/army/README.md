@@ -141,3 +141,44 @@ list screenshots containing them are supplied.
   packages if missing).
 - The app must be served over HTTP (the service worker / module paths
   assume it); the runner starts its own static server on port 8938.
+
+## v1.169 — close-up samples (Matthew, 2026-12-01)
+
+Matthew supplied a close-up row of 7 tiles plus a Trebuchet tile
+close-up and judged the shipped glyph template crops "janky"
+(off-centre, clipped, frame included). New templates were extracted
+tight and centred from those close-ups (glyph only), and each
+candidate was scored against the old template on every glyph zone of
+its class in fixtures 1+2 before replacing:
+
+- Replaced: `glyph-triplearrows` (Dice .81–.84 → .86–.87 on all
+  Archers zones), `glyph-heatershield` (.79 → .80, min .75 → .77),
+  `glyph-coin` (.59 → .60, min .55 → .57), `glyph-trebuchet` and
+  `glyph-ram` (Matthew's samples; no cross zones exist in the
+  fixtures).
+- Kept: `glyph-arrows` (new extraction scored .93 vs the current
+  .96) and `glyph-boulder` (.955 vs .968). `glyph-shield` was also
+  trialled (offline min .74 → .78) but in the app's 2x pipeline it
+  lost Cavalry zones to `glyph-boulder` on fixture 2 and the scaled
+  variants — reverted; the offline Dice at 1x did not predict it.
+
+The same close-up yielded shield-form element samples
+(`elemshield-fire/ice/lightning.png`): the strip classifier now
+shape-checks an ambiguous cluster against the sample for its hue
+(Dice ≥ 0.75, fill ≥ 0.34, width ≥ 15% of the strip, aspect ≥ 0.6 — real shields score 0.91–0.97 against their sample, bare bolts/flames 0.51–0.55) before calling
+it a bare weapon icon — the pale ice shield was the known wobble.
+
+Fixture 3 (`armies-tiles-closeup-3.jpg` + `expected3.json`, Phase
+A4) parses the close-up row tile-by-tile through the same readers.
+It also records a ground-truth correction: tile 7 is Crossbowmen,
+not Archers (glyph-arrows Dice 0.956 vs triplearrows 0.565 on its
+zone), and tile 5 (Matthew-confirmed) is a Cavalry whose only strip
+icon is the Fire shield — shield form is decided by icon form, not
+position.
+
+The close-up also yielded the first `numeral-II` template art
+(extracted from tile 4's tag in the same geometry the matcher
+crops): tier II numerals now read by template (0.72 on the fixture)
+instead of OCR, which merges the two strokes into a single I at
+this size. Discrimination probed on all 7 close-up tiles — no VI
+crop scores II above VI.

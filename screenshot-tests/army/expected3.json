@@ -1,0 +1,13 @@
+{
+  "fixture": "armies-tiles-closeup-3.jpg",
+  "note": "Tile-level fixture: Matthew's close-up row of 7 troop tiles (2026-12-01). The crop has no army panel/banner, so the suite drives the same tag-anchored per-tile readers parseArmyListImage uses (tag detection, glyph Dice, numeral read, strip classification, count OCR) directly. Two corrections to the original visual read, from pixel evidence: (1) tile 7 is Crossbowmen, not Archers — on its tag zone glyph-arrows scores Dice 0.956 against triplearrows' 0.565 (tile 2 is the reverse: 0.831 vs 0.588). (2) Tile 5 confirmed by Matthew: Cavalry whose single strip icon is the Fire SHIELD form (armor Fire, weapon Physical) — shield form is decided by icon form, not position.",
+  "troops": [
+    { "unitClass": "glyph-heatershield", "tier": 6, "count": 2100, "countApprox": true, "weaponElement": "Lightning", "armorElement": "Ice" },
+    { "unitClass": "glyph-triplearrows", "tier": 6, "count": 2100, "countApprox": true, "weaponElement": "Fire", "armorElement": "Fire" },
+    { "unitClass": "glyph-coin", "tier": 6, "count": 2100, "countApprox": true, "weaponElement": "Ice", "armorElement": "Lightning" },
+    { "unitClass": "glyph-ram", "tier": 2, "count": 85, "countApprox": false, "weaponElement": "Physical", "armorElement": "Physical" },
+    { "unitClass": "glyph-shield", "tier": 6, "count": 659, "countApprox": false, "weaponElement": "Physical", "armorElement": "Fire" },
+    { "unitClass": "glyph-boulder", "tier": 6, "count": 47, "countApprox": false, "weaponElement": "Physical", "armorElement": "Physical" },
+    { "unitClass": "glyph-arrows", "tier": 6, "count": 2100, "countApprox": true, "weaponElement": "Physical", "armorElement": "Physical" }
+  ]
+}

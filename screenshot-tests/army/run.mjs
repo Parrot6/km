@@ -188,6 +188,81 @@ console.log(`  fixture2 fields: ${f2Ok}/${f2Total} correct, classes ${f2ClassOk}
 check('fixture2 class accuracy 100%', f2ClassTotal > 0 && f2ClassOk === f2ClassTotal, `${f2ClassOk}/${f2ClassTotal}`);
 check('fixture2 field accuracy >= 95%', f2Total > 0 && f2Ok / f2Total >= 0.95, `${f2Ok}/${f2Total}`);
 
+// ---------------- Phase A4: fixture 3 tile close-up ----------------
+// Matthew's close-up row of 7 tiles (2026-12-01): no panel/banner, so
+// this drives the same tag-anchored per-tile readers the panel parser
+// uses. It pins the shield-form element samples (Ice/Lightning/Fire
+// shields as armor), the new glyph template extractions, and two
+// visual-read corrections recorded in expected3.json (tile 7 is
+// Crossbowmen, not Archers; tile 5's lone strip icon is a Fire shield).
+console.log('Phase A4: fixture 3 tile close-up');
+const EXPECTED3 = JSON.parse(fs.readFileSync(path.join(HERE, 'expected3.json'), 'utf8'));
+const parse3 = await page.evaluate(async (fixtureUrl) => {
+    const img = new Image();
+    await new Promise(res => { img.onload = res; img.onerror = res; img.src = fixtureUrl; });
+    const W = img.naturalWidth, H = img.naturalHeight;
+    const u = W / 945;
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    canvas.getContext('2d').drawImage(img, 0, 0);
+    const srcMat = cv.imread(canvas);
+    const templates = await loadArmyImportTemplates();
+    const tags = findArmyTags(srcMat, Math.round(33 - 140 * u), u, W, H);
+    const troops = [];
+    for (const tag of tags) {
+        const s = tag.w / 55; // this crop's scale vs the full-list geometry
+        const cx = tag.cx;
+        const glyphZone = { x: Math.round(tag.x - 7 * s), y: Math.round(tag.y - 4 * s), w: Math.round(tag.w + 14 * s), h: Math.round(tag.h * 0.60) };
+        const glyphCanvas = armyCropCanvas(canvas, glyphZone.x, glyphZone.y, glyphZone.w, glyphZone.h, 2);
+        const glyphMat = armyMatFromCanvas(glyphCanvas);
+        const gm = armyMatchGlyph(glyphMat, templates);
+        glyphMat.delete();
+        const numeralY = Math.round(tag.y + 44 * s);
+        const variants = [-6, -4, -2, 0, 2, 4, 6].map(dy => {
+            const cnv = armyCropCanvas(canvas, cx - 16 * s, numeralY + dy * s, 32 * s, 20 * s, 3);
+            return { canvas: cnv, mat: armyMatFromCanvas(cnv) };
+        });
+        const numeral = await armyReadNumeral(variants, templates);
+        variants.forEach(v => v.mat.delete());
+        const stripBox = { x: Math.round(cx - 34 * s), y: Math.round(tag.y - 36 * s), w: Math.round(68 * s), h: Math.round(34 * s) };
+        const stripCanvas = armyCropCanvas(canvas, stripBox.x, stripBox.y, stripBox.w, stripBox.h, 2);
+        const stripMat = armyMatFromCanvas(stripCanvas);
+        const strip = armyClassifyStrip(stripMat, templates, s);
+        stripMat.delete();
+        const countBox = { x: Math.round(cx - 28 * s), y: Math.round(tag.y + tag.h + 15 * s), w: Math.round(56 * s), h: Math.round(24 * s) };
+        const countCanvas = armyCropCanvas(canvas, countBox.x, countBox.y, countBox.w, countBox.h, 4);
+        const rawText = await armyOcr(countCanvas, '0123456789.kKmM', 7);
+        const prepText = await armyOcr(countCanvas, '0123456789.kKmM', 7, true);
+        const parsed = armyPickCountParse(rawText, prepText);
+        troops.push({
+            unitClass: (gm.best.id && gm.best.score >= ARMY_GLYPH_THRESHOLD) ? gm.best.id : null,
+            glyphScore: gm.best.score,
+            tier: numeral.tier,
+            count: parsed ? parsed.count : 0,
+            countApprox: parsed ? parsed.countApprox : false,
+            weaponElement: strip.weaponElement,
+            armorElement: strip.armorElement,
+            elementScores: strip.scores
+        });
+    }
+    srcMat.delete();
+    return { tagCount: tags.length, troops };
+}, '/screenshot-tests/army/fixtures/' + EXPECTED3.fixture);
+check('fixture3 finds all 7 tags', parse3.tagCount === EXPECTED3.troops.length, 'tags=' + parse3.tagCount);
+let f3Total = 0, f3Ok = 0, f3ClassOk = 0;
+EXPECTED3.troops.forEach((exp, ti) => {
+    const g = parse3.troops[ti] || {};
+    for (const f of ['unitClass', 'tier', 'count', 'countApprox', 'weaponElement', 'armorElement']) {
+        f3Total++;
+        if (g[f] === exp[f]) f3Ok++;
+        else console.log(`    fixture3 field miss troop${ti} ${f}: got ${JSON.stringify(g[f])} want ${JSON.stringify(exp[f])} (glyph score ${g.glyphScore}, elements ${JSON.stringify(g.elementScores)})`);
+        if (f === 'unitClass' && g[f] === exp[f]) f3ClassOk++;
+    }
+});
+console.log(`  fixture3 fields: ${f3Ok}/${f3Total} correct, classes ${f3ClassOk}/${EXPECTED3.troops.length}`);
+check('fixture3 class accuracy 100%', f3ClassOk === EXPECTED3.troops.length, `${f3ClassOk}/${EXPECTED3.troops.length}`);
+check('fixture3 field accuracy 100%', f3Ok === f3Total, `${f3Ok}/${f3Total}`);
+
 // ---------------- Phase B: immediate import + detection report ----------------
 // No review/accept state: the file input lands the armies straight
 // into a template (created from the list title when none is active),
@@ -238,7 +313,7 @@ check('detection report presented', imported.reportVisible);
 check('report lists every imported slot', imported.reportRows === 21, 'rows=' + imported.reportRows);
 check('report annotated canvas has a box per troop tile', imported.canvasTileBoxes === 21, 'tileBoxes=' + imported.canvasTileBoxes);
 check('report annotated canvas has detection boxes', imported.canvasBoxes > 21, 'boxes=' + imported.canvasBoxes);
-check('report shows the matcher template gallery', imported.galleryImgs === 14, 'imgs=' + imported.galleryImgs);
+check('report shows the matcher template gallery', imported.galleryImgs === 18, 'imgs=' + imported.galleryImgs);
 check('report text summary is copyable plain text', imported.reportText.includes("Birdie's Army") && imported.reportText.includes('glyph 0.'), imported.reportText.slice(0, 120));
 
 // ---------------- Phase B2: corrupted glyph -> report crops ----------------
