@@ -126,9 +126,10 @@ so the better method ships as primary:
 Template matching is therefore primary (`ARMY_NUMERAL_PRIMARY =
 'template'` in `scripties/armyImport.js`), OCR is the fallback. The
 template method uses binary bright-pixel shape matching over a small
-vertical-offset search; only IV and VI template art exists so far (from
-the fixture itself), so I/II/III/V/VII rely on the OCR fallback until
-list screenshots containing them are supplied.
+vertical-offset search. Since v1.170 the template set covers I–VII
+(see the v1.170 section below), so every tier can read by template;
+the benchmark above is the original v1.166 measurement that chose
+the primary method.
 
 ## Notes
 
@@ -182,3 +183,83 @@ crops): tier II numerals now read by template (0.72 on the fixture)
 instead of OCR, which merges the two strokes into a single I at
 this size. Discrimination probed on all 7 close-up tiles — no VI
 crop scores II above VI.
+
+## v1.170 — full numeral set I–VII, the II→I bug, armor shield fix (Matthew, 2026-12-02)
+
+**The II→I bug, root cause.** Matthew: "it was failing to read
+rockbreaker II, was reading as 1". The v1.169 template set was
+{II, IV, VI} — there was NO tier-I template, so the template method
+could never return 1, and every II→I result came through the OCR
+fallback after the II template scored under the 0.55 threshold on
+that crop. OCR merges II's two strokes into a single "I" at tag
+size (measured: fixture 3's Rockbreakers II crop reads OCR 1 in
+BOTH raw and pre-processed passes, while its II template scores
+0.69–0.86 depending on framing) — and `armyReadNumeral`'s
+lone-"I" second-opinion path cannot rescue a crop where both OCR
+reads agree on the wrong answer. Fix: a complete I–VII template
+set read by argmax, so II and I compete directly. Margins on the
+real crops (production framing): fixture 4 tile 2 (II) — II 0.921
+vs I 0.240 (+0.68); fixture 3 tile 4 (Rockbreakers II) — II 0.857
+vs I 0.303 (+0.55); fixture 4 tile 1 (I) — I 0.920 vs II 0.297
+(+0.62). `armyReadNumeral` now also records the runner-up score
+and the full per-tier score table for the report. Phase A5 pins
+the regression: tile 2 must read tier 2 BY TEMPLATE with II > I
+on its own crop, tile 1 the mirror.
+
+**Template sources.** I, II, III, IV, V from Matthew's 7-tile row
+photo (tiers I, II, III, IV, V, VI, VI at one consistent scale —
+fixture 4, `armies-numerals-4.jpg`, Phase A5, 42/42 fields),
+extracted in the production framing (36u×25u box at tag centre,
+top at tag.y + 0.60·tag.h). VII from his tier-VII tag close-up
+(Swordsmen tag), same framing relative to its measured tag box.
+**VI is the exception**: the new photo's VI extraction scored only
+0.33–0.54 on fixture 1's production crops (one troop fell to a
+null tier) and lost a troop in the 0.75× variant, while the
+existing VI template (extracted from fixture 1 in v1.166) reads
+fixture 1 at 0.55–0.91, fixture 2 at 19/20 by template, and all
+four transformed variants 21/21 — so VI keeps the v1.166 art.
+The new IV template replaced the old one on evidence the other
+way: old IV scored 0.544 on fixture 4's IV crop (under threshold,
+OCR then misread it as 5), new IV scores 0.945 there and
+0.58–0.60 on fixture 1's IV troops (argmax, runner-up II 0.48).
+
+**VII verification (honest limits).** No list screenshot
+containing a VII tag exists, so VII is verified synthetically
+from its own close-up only: at production framing the VII
+template scores 0.92 on the source crop (runner-up III 0.26),
+0.80 at 0.75×, 0.89 at 1.33×, 0.91 after JPEG q55 recompression —
+argmax VII by template in all four (OCR reads the same crops as
+VI). Pasted at list scale (tag w 57 on a 945-wide canvas) the VII
+template still argmaxes (0.41) but under the 0.55 threshold, so
+that probe fell back to OCR and read VI: VII at true list scale
+is NOT proven, only not-degrading — across every fixture crop in
+the suite the VII template never steals an argmax (≤0.41 on all
+I–VI crops). A real VII list screenshot remains the missing
+fixture.
+
+**Harness framing fix.** The tile-level phases (A4/A5) previously
+cropped numerals at 32s×20s / tag.y+44s — NOT the production
+geometry — which scored every template ~0.1–0.3 lower than the
+shipped path. They now mirror `parseArmyListImage` exactly
+(36s×25s at tag.y + 0.60·tag.h, dy ±8 step 2), so the tile
+fixtures test what ships.
+
+**Armor shield fix.** The armor equipment slot rendered the bare
+element icon plus an `elem-shield.png` corner badge — but that
+asset is a FIRE shield (red shield, flame glyph), so the slot
+displayed a fire shield whatever the armor element was, and the
+badge never changed when the value cycled. The armor slot now
+shows the shield-form art of the CURRENT element
+(`elemshield-fire/ice/lightning.png`, extracted in v1.169) as its
+single icon, exactly as the weapon slot shows the bare art of its
+element; Physical keeps the shield glyph. Phase E cycles a card's
+armor slot through all four elements asserting the icon changes
+at every step, and Phase B asserts an imported fixture army's
+rendered armor icons match its parsed elements.
+
+**Card polish (same build).** Army title on template cards forced
+white (`.armyCardTitle.armyTemplateArmyName { color: white
+!important }` — the plain rule lost the cascade to the later theme
+sheets), and the troop tier badge moved from bottom-right to
+bottom-left of the portrait (`.armyTierBadge { left: 0 }`). Phase
+E asserts the computed title colour and the badge side.

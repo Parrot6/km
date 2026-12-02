@@ -26,9 +26,14 @@ var ArmyImportReport = null; // last import's detection report (data)
 
 // Which numeral reader is primary. D10: decided by benchmark on the
 // fixture set (see screenshot-tests/army/README.md) — template
-// matching won on the supplied fixtures; OCR remains the fallback for
-// numerals with no template art yet (I, II, III, V, VII) and for low
-// template scores.
+// matching won on the supplied fixtures; OCR remains the fallback
+// for low template scores. Since v1.170 the template set covers
+// I–VII: I–VI extracted from one photo at one scale, VII from a
+// tag close-up at a different resolution, scale-normalised by the
+// same tag-relative framing (Matthew, 2026-12-02). With an I
+// template present, a II crop is separated from I by argmax instead
+// of falling through to OCR, which merges II's strokes into a
+// single I (the II->I bug).
 var ARMY_NUMERAL_PRIMARY = 'template';
 var ARMY_GLYPH_THRESHOLD = 0.55;
 var ARMY_GLYPH_CONFIDENT = 0.7;
@@ -44,9 +49,13 @@ var ARMY_IMPORT_ART = {
     'glyph-trebuchet': 'assets/ArmyTemplates/glyph-trebuchet.png',
     'glyph-heatershield': 'assets/ArmyTemplates/glyph-heatershield.png',
     'glyph-ram': 'assets/ArmyTemplates/glyph-ram.png',
+    'numeral-I': 'assets/ArmyTemplates/numeral-I.png',
     'numeral-II': 'assets/ArmyTemplates/numeral-II.png',
+    'numeral-III': 'assets/ArmyTemplates/numeral-III.png',
     'numeral-IV': 'assets/ArmyTemplates/numeral-IV.png',
+    'numeral-V': 'assets/ArmyTemplates/numeral-V.png',
     'numeral-VI': 'assets/ArmyTemplates/numeral-VI.png',
+    'numeral-VII': 'assets/ArmyTemplates/numeral-VII.png',
     'elem-fire': 'assets/ArmyTemplates/elem-fire.png',
     'elem-lightning': 'assets/ArmyTemplates/elem-lightning.png',
     'elem-ice': 'assets/ArmyTemplates/elem-ice.png',
@@ -667,16 +676,31 @@ function armyBinaryMatchScore(cropMat, templateMat, cw, ch) {
 async function armyReadNumeral(variants, templates) {
     var result = { tier: null, templateScore: 0, templateTier: null, ocrTier: null, method: null };
     var romans = { 'I': 1, 'II': 2, 'III': 3, 'IV': 4, 'V': 5, 'VI': 6, 'VII': 7 };
-    // Template method (II/IV/VI art exists so far).
+    // Template method (I–VII art). Argmax across the full set is
+    // what separates II from I: both templates are scored on the
+    // same crop, and the two-stroke template wins its own crop
+    // outright.
     var best = { score: 0, tier: null };
+    var bestByTier = {};
     variants.forEach(function (v) {
-        [['numeral-II', 2], ['numeral-IV', 4], ['numeral-VI', 6]].forEach(function (pair) {
+        [['numeral-I', 1], ['numeral-II', 2], ['numeral-III', 3], ['numeral-IV', 4], ['numeral-V', 5], ['numeral-VI', 6], ['numeral-VII', 7]].forEach(function (pair) {
             if (!templates[pair[0]]) return;
             var s = armyBinaryMatchScore(v.mat, templates[pair[0]], 72, 50);
+            if (!bestByTier[pair[1]] || s > bestByTier[pair[1]]) bestByTier[pair[1]] = s;
             if (s > best.score) best = { score: s, tier: pair[1] };
         });
     });
     result.templateScore = best.score;
+    // Runner-up among the OTHER templates: the argmax margin. For a
+    // II crop this is the I template's score — the number that has to
+    // stay well below II's own for the II->I separation to hold.
+    var second = { score: 0, tier: null };
+    Object.keys(bestByTier).forEach(function (t) {
+        if (Number(t) !== best.tier && bestByTier[t] > second.score) second = { score: bestByTier[t], tier: Number(t) };
+    });
+    result.templateSecondScore = second.score;
+    result.templateSecondTier = second.tier;
+    result.templateScores = bestByTier;
     if (best.score >= ARMY_NUMERAL_TEMPLATE_THRESHOLD) result.templateTier = best.tier;
     // OCR method (on the nominal-offset crop). The prep read first;
     // if it yields no numeral, a raw read gets a chance — heavy JPEG
@@ -1198,9 +1222,13 @@ function renderArmyImportReport() {
         gallery.appendChild(item);
     }
     ARMY_GLYPH_IDS.forEach(function (gid) { galleryItem(gid, armyClassLabel(gid)); });
+    galleryItem('numeral-I', 'Tier I');
     galleryItem('numeral-II', 'Tier II');
+    galleryItem('numeral-III', 'Tier III');
     galleryItem('numeral-IV', 'Tier IV');
+    galleryItem('numeral-V', 'Tier V');
     galleryItem('numeral-VI', 'Tier VI');
+    galleryItem('numeral-VII', 'Tier VII');
     galleryItem('elem-fire', 'Fire');
     galleryItem('elem-ice', 'Ice');
     galleryItem('elem-lightning', 'Lightning');

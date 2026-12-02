@@ -718,9 +718,14 @@ function buildTemplateTroopSlot(template, army, troop, ti) {
 
 // Three small equipment slots under the combo: weapon element, armor
 // element, and a third that stays empty until the Phase 2 detail
-// import fills real equipment. Element slots use the game's element
-// art (the importer's elem-*.png); the armor slot adds the shield
-// badge, matching the game's glyph-in-shield presentation. Tapping a
+// import fills real equipment. The weapon slot uses the game's bare
+// element art (the importer's elem-*.png); the armor slot uses the
+// shield-form art (elemshield-*.png) for the CURRENT armor element,
+// matching the game's glyph-in-shield presentation — one icon per
+// element, so the visible shield always tracks the value underneath
+// (v1.170: the old render overlaid elem-shield.png as a generic
+// badge, but that asset is a FIRE shield, so the armor slot showed
+// a fire shield no matter what the armor element was). Tapping a
 // filled slot cycles the element in Matthew's order
 // (Physical > Fire > Ice > Lightning).
 function buildTemplateEquipRow(template, army, troop) {
@@ -748,16 +753,11 @@ function buildTemplateEquipSlot(template, troop, field) {
         if (el === 'Fire' || el === 'Ice' || el === 'Lightning') {
             var im = document.createElement('img');
             im.className = 'armyEquipIcon';
-            im.src = 'assets/ArmyTemplates/elem-' + el.toLowerCase() + '.png';
+            im.src = field === 'armorElement'
+                ? 'assets/ArmyTemplates/elemshield-' + el.toLowerCase() + '.png'
+                : 'assets/ArmyTemplates/elem-' + el.toLowerCase() + '.png';
             im.alt = el;
             slot.appendChild(im);
-            if (field === 'armorElement') {
-                var sh = document.createElement('img');
-                sh.className = 'armyEquipShield';
-                sh.src = 'assets/ArmyTemplates/elem-shield.png';
-                sh.alt = '';
-                slot.appendChild(sh);
-            }
         } else if (el === 'Physical') {
             var sp = document.createElement('span');
             sp.className = 'armyEquipGlyph';

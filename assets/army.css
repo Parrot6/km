@@ -352,9 +352,16 @@ select.armyCardBattalion.t4 {
     font-weight: 700;
     text-align: center;
 }
+/* The army title must stay white on the dark card: the plain class
+   rule above lost the cascade on-device (theme sheets load after
+   army.css), so the title row re-asserts it with a compound
+   selector. Scoped to the template card title only. */
+.armyCardTitle .armyTemplateArmyName {
+    color: white !important;
+}
 .armyTierBadge {
     position: absolute;
-    right: 0;
+    left: 0;
     bottom: 0;
     background: rgba(0, 0, 0, 0.75);
     color: white;

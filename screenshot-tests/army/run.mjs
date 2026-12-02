@@ -217,9 +217,15 @@ const parse3 = await page.evaluate(async (fixtureUrl) => {
         const glyphMat = armyMatFromCanvas(glyphCanvas);
         const gm = armyMatchGlyph(glyphMat, templates);
         glyphMat.delete();
-        const numeralY = Math.round(tag.y + 44 * s);
-        const variants = [-6, -4, -2, 0, 2, 4, 6].map(dy => {
-            const cnv = armyCropCanvas(canvas, cx - 16 * s, numeralY + dy * s, 32 * s, 20 * s, 3);
+        // Numeral crop mirrors the production framing exactly
+        // (parseArmyListImage: 36u x 25u at tag centre, top at
+        // tag.y + 0.60 * tag.h, dy search +/-8) with s in the role
+        // of u. The pre-v1.170 tile path used a tighter 32s x 20s
+        // crop at +44s, which is NOT the geometry that ships and
+        // scored the templates ~0.1-0.3 lower.
+        const numeralY = Math.round(tag.y + tag.h * 0.60);
+        const variants = [-8, -6, -4, -2, 0, 2, 4, 6, 8].map(dy => {
+            const cnv = armyCropCanvas(canvas, cx - 18 * s, numeralY + dy * s, 36 * s, 25 * s, 3);
             return { canvas: cnv, mat: armyMatFromCanvas(cnv) };
         });
         const numeral = await armyReadNumeral(variants, templates);
@@ -238,6 +244,8 @@ const parse3 = await page.evaluate(async (fixtureUrl) => {
             unitClass: (gm.best.id && gm.best.score >= ARMY_GLYPH_THRESHOLD) ? gm.best.id : null,
             glyphScore: gm.best.score,
             tier: numeral.tier,
+            numeralMethod: numeral.method,
+            numeralScores: numeral.templateScores || null,
             count: parsed ? parsed.count : 0,
             countApprox: parsed ? parsed.countApprox : false,
             weaponElement: strip.weaponElement,
@@ -262,6 +270,90 @@ EXPECTED3.troops.forEach((exp, ti) => {
 console.log(`  fixture3 fields: ${f3Ok}/${f3Total} correct, classes ${f3ClassOk}/${EXPECTED3.troops.length}`);
 check('fixture3 class accuracy 100%', f3ClassOk === EXPECTED3.troops.length, `${f3ClassOk}/${EXPECTED3.troops.length}`);
 check('fixture3 field accuracy 100%', f3Ok === f3Total, `${f3Ok}/${f3Total}`);
+
+// ---------------- Phase A5: fixture 4 numeral row ----------------
+// Matthew's row of 7 tiles carrying tiers I, II, III, IV, V, VI, VI
+// at one consistent scale (2026-12-02), supplied to complete the
+// numeral template set (I-VI extracted from these very tags) and to
+// pin the II->I bug: tile 2 (Swordsmen II) must read tier 2 BY
+// TEMPLATE, with the II template beating the I template on its crop
+// by argmax; tile 1 (Cavalry I) is the mirror check. Same tile-level
+// readers as Phase A4.
+console.log('Phase A5: fixture 4 numeral row');
+const EXPECTED4 = JSON.parse(fs.readFileSync(path.join(HERE, 'expected4.json'), 'utf8'));
+const parse4 = await page.evaluate(async (fixtureUrl) => {
+    const img = new Image();
+    await new Promise(res => { img.onload = res; img.onerror = res; img.src = fixtureUrl; });
+    const W = img.naturalWidth, H = img.naturalHeight;
+    const u = W / 945;
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    canvas.getContext('2d').drawImage(img, 0, 0);
+    const srcMat = cv.imread(canvas);
+    const templates = await loadArmyImportTemplates();
+    const tags = findArmyTags(srcMat, Math.round(33 - 140 * u), u, W, H);
+    const troops = [];
+    for (const tag of tags) {
+        const s = tag.w / 55;
+        const cx = tag.cx;
+        const glyphZone = { x: Math.round(tag.x - 7 * s), y: Math.round(tag.y - 4 * s), w: Math.round(tag.w + 14 * s), h: Math.round(tag.h * 0.60) };
+        const glyphCanvas = armyCropCanvas(canvas, glyphZone.x, glyphZone.y, glyphZone.w, glyphZone.h, 2);
+        const glyphMat = armyMatFromCanvas(glyphCanvas);
+        const gm = armyMatchGlyph(glyphMat, templates);
+        glyphMat.delete();
+        const numeralY = Math.round(tag.y + tag.h * 0.60);
+        const variants = [-8, -6, -4, -2, 0, 2, 4, 6, 8].map(dy => {
+            const cnv = armyCropCanvas(canvas, cx - 18 * s, numeralY + dy * s, 36 * s, 25 * s, 3);
+            return { canvas: cnv, mat: armyMatFromCanvas(cnv) };
+        });
+        const numeral = await armyReadNumeral(variants, templates);
+        variants.forEach(v => v.mat.delete());
+        const stripBox = { x: Math.round(cx - 34 * s), y: Math.round(tag.y - 36 * s), w: Math.round(68 * s), h: Math.round(34 * s) };
+        const stripCanvas = armyCropCanvas(canvas, stripBox.x, stripBox.y, stripBox.w, stripBox.h, 2);
+        const stripMat = armyMatFromCanvas(stripCanvas);
+        const strip = armyClassifyStrip(stripMat, templates, s);
+        stripMat.delete();
+        const countBox = { x: Math.round(cx - 28 * s), y: Math.round(tag.y + tag.h + 15 * s), w: Math.round(56 * s), h: Math.round(24 * s) };
+        const countCanvas = armyCropCanvas(canvas, countBox.x, countBox.y, countBox.w, countBox.h, 4);
+        const rawText = await armyOcr(countCanvas, '0123456789.kKmM', 7);
+        const prepText = await armyOcr(countCanvas, '0123456789.kKmM', 7, true);
+        const parsed = armyPickCountParse(rawText, prepText);
+        troops.push({
+            unitClass: (gm.best.id && gm.best.score >= ARMY_GLYPH_THRESHOLD) ? gm.best.id : null,
+            glyphScore: gm.best.score,
+            tier: numeral.tier,
+            numeralMethod: numeral.method,
+            numeralScores: numeral.templateScores || null,
+            count: parsed ? parsed.count : 0,
+            countApprox: parsed ? parsed.countApprox : false,
+            weaponElement: strip.weaponElement,
+            armorElement: strip.armorElement,
+            elementScores: strip.scores
+        });
+    }
+    srcMat.delete();
+    return { tagCount: tags.length, troops };
+}, '/screenshot-tests/army/fixtures/' + EXPECTED4.fixture);
+check('fixture4 finds all 7 tags', parse4.tagCount === EXPECTED4.troops.length, 'tags=' + parse4.tagCount);
+let f4Total = 0, f4Ok = 0, f4ClassOk = 0;
+EXPECTED4.troops.forEach((exp, ti) => {
+    const g = parse4.troops[ti] || {};
+    for (const f of ['unitClass', 'tier', 'count', 'countApprox', 'weaponElement', 'armorElement']) {
+        f4Total++;
+        if (g[f] === exp[f]) f4Ok++;
+        else console.log(`    fixture4 field miss troop${ti} ${f}: got ${JSON.stringify(g[f])} want ${JSON.stringify(exp[f])} (glyph score ${g.glyphScore}, elements ${JSON.stringify(g.elementScores)})`);
+        if (f === 'unitClass' && g[f] === exp[f]) f4ClassOk++;
+    }
+});
+console.log(`  fixture4 fields: ${f4Ok}/${f4Total} correct, classes ${f4ClassOk}/${EXPECTED4.troops.length}`);
+check('fixture4 class accuracy 100%', f4ClassOk === EXPECTED4.troops.length, `${f4ClassOk}/${EXPECTED4.troops.length}`);
+check('fixture4 field accuracy 100%', f4Ok === f4Total, `${f4Ok}/${f4Total}`);
+const f4t1 = parse4.troops[0] || {};
+const f4t2 = parse4.troops[1] || {};
+check('fixture4 tile 2 (II) reads by template, not OCR', f4t2.numeralMethod === 'template', JSON.stringify(f4t2.numeralMethod));
+check('fixture4 tile 2: II template beats I template on the II crop', !!(f4t2.numeralScores && f4t2.numeralScores['2'] > f4t2.numeralScores['1']), JSON.stringify(f4t2.numeralScores));
+check('fixture4 tile 1 (I) reads by template, not OCR', f4t1.numeralMethod === 'template', JSON.stringify(f4t1.numeralMethod));
+check('fixture4 tile 1: I template beats II template on the I crop', !!(f4t1.numeralScores && f4t1.numeralScores['1'] > f4t1.numeralScores['2']), JSON.stringify(f4t1.numeralScores));
 
 // ---------------- Phase B: immediate import + detection report ----------------
 // No review/accept state: the file input lands the armies straight
@@ -298,7 +390,22 @@ const imported = await page.evaluate(() => {
         canvasBoxes: canvas ? Number(canvas.dataset.boxCount || 0) : 0,
         canvasTileBoxes: canvas ? Number(canvas.dataset.tileBoxes || 0) : 0,
         galleryImgs: holder ? holder.querySelectorAll('.armyReportTemplateImg').length : 0,
-        reportText: (document.getElementById('armyReportText') || {}).value || ''
+        reportText: (document.getElementById('armyReportText') || {}).value || '',
+        // Rendered armor-slot icons of the first imported army's
+        // card, per troop slot: the img src, or the glyph text when
+        // the slot shows a glyph instead of an image.
+        birdieArmorIcons: (() => {
+            const card = document.querySelectorAll('#armyTemplateHolder .armyCard')[0];
+            if (!card) return [];
+            return [...card.querySelectorAll('[data-troop-slot]')].map(slot => {
+                const armor = slot.querySelector('[data-equip-field="armorElement"]');
+                if (!armor) return 'missing';
+                const img = armor.querySelector('img.armyEquipIcon');
+                if (img) return img.getAttribute('src');
+                const glyph = armor.querySelector('.armyEquipGlyph');
+                return glyph ? 'glyph:' + glyph.innerText : 'empty';
+            });
+        })()
     };
 });
 check('fullscreen spinner with "Importing armies" shown during import', imported.spinnerSeen);
@@ -313,7 +420,17 @@ check('detection report presented', imported.reportVisible);
 check('report lists every imported slot', imported.reportRows === 21, 'rows=' + imported.reportRows);
 check('report annotated canvas has a box per troop tile', imported.canvasTileBoxes === 21, 'tileBoxes=' + imported.canvasTileBoxes);
 check('report annotated canvas has detection boxes', imported.canvasBoxes > 21, 'boxes=' + imported.canvasBoxes);
-check('report shows the matcher template gallery', imported.galleryImgs === 18, 'imgs=' + imported.galleryImgs);
+check('report shows the matcher template gallery', imported.galleryImgs === 22, 'imgs=' + imported.galleryImgs);
+// Imported armor icons must match the parsed armor elements: the
+// armor slot shows the shield-form art OF THE ELEMENT (v1.170
+// regression: it always showed a fire shield badge).
+const armorIconFor = el => el === 'Physical' ? 'glyph:🛡'
+    : (el === 'Fire' || el === 'Ice' || el === 'Lightning') ? 'elemshield-' + el.toLowerCase() + '.png'
+    : 'glyph:?';
+const birdieArmorWant = EXPECTED.armies[0].troops.map(x => armorIconFor(x.armorElement));
+const birdieArmorOk = imported.birdieArmorIcons.length === birdieArmorWant.length
+    && imported.birdieArmorIcons.every((got, i) => got === 'glyph:🛡' || got === 'glyph:?' ? got === birdieArmorWant[i] : (got || '').includes(birdieArmorWant[i]));
+check('imported Birdie armor icons match parsed armor elements', birdieArmorOk, JSON.stringify(imported.birdieArmorIcons) + ' want ' + JSON.stringify(birdieArmorWant));
 check('report text summary is copyable plain text', imported.reportText.includes("Birdie's Army") && imported.reportText.includes('glyph 0.'), imported.reportText.slice(0, 120));
 
 // ---------------- Phase B2: corrupted glyph -> report crops ----------------
@@ -523,9 +640,35 @@ const cardUi = await page.evaluate(() => {
         equipCount: equip.length,
         weaponIcon: equip[0] ? (equip[0].querySelector('img.armyEquipIcon') || {}).getAttribute?.('src') ?? null : null,
         armorIcon: equip[1] ? (equip[1].querySelector('img.armyEquipIcon') || {}).getAttribute?.('src') ?? null : null,
-        armorShield: equip[1] ? !!equip[1].querySelector('img.armyEquipShield') : false,
-        thirdEmpty: equip[2] ? equip[2].classList.contains('armyEquipEmpty') && !equip[2].querySelector('img') : false
+        thirdEmpty: equip[2] ? equip[2].classList.contains('armyEquipEmpty') && !equip[2].querySelector('img') : false,
+        titleColor: (() => {
+            const nameEl = holder.querySelector('.armyTemplateArmyName');
+            return nameEl ? getComputedStyle(nameEl).color : null;
+        })(),
+        badgeSide: (() => {
+            // The sheet is display:none in this page state, so layout
+            // geometry is unavailable; assert the anchoring itself:
+            // bottom-left means left:0 + bottom:0 with right unset.
+            const badge = first ? first.querySelector('.armyTierBadge') : null;
+            if (!badge) return 'missing';
+            const cs = getComputedStyle(badge);
+            return (cs.left === '0px' && cs.bottom === '0px' && cs.right === 'auto') ? 'left'
+                : `left=${cs.left} right=${cs.right} bottom=${cs.bottom}`;
+        })()
     };
+    // Armor cycle regression (v1.170): the armor slot's visible icon
+    // must track the armor element through the full cycle. Starting
+    // from Ice: Lightning (shield art) -> Physical (glyph) -> Fire
+    // (shield art) -> Ice (shield art), changing at every step.
+    const armorDesc = () => {
+        const img = equip[1].querySelector('img.armyEquipIcon');
+        if (img) return img.getAttribute('src');
+        const glyph = equip[1].querySelector('.armyEquipGlyph');
+        return glyph ? 'glyph:' + glyph.innerText : 'empty';
+    };
+    out.armorCycle = [armorDesc()];
+    for (let i = 0; i < 4; i++) { equip[1].click(); out.armorCycle.push(armorDesc()); }
+    out.armorValueAfterCycle = t.armies[0].troops[0].armorElement;
     if (equip[0]) equip[0].click();
     out.cycledWeapon = t.armies[0].troops[0].weaponElement;
     return out;
@@ -539,10 +682,16 @@ check('tier badge shows the roman numeral', cardUi.tierBadge === 'VI', cardUi.ti
 check('class combo carries class|tier', cardUi.comboValue === 'glyph-shield|6', cardUi.comboValue);
 check('3 equipment slots per troop', cardUi.equipCount === 3, 'equip=' + cardUi.equipCount);
 check('weapon slot shows the Fire element art', (cardUi.weaponIcon || '').includes('assets/ArmyTemplates/elem-fire.png'), cardUi.weaponIcon);
-check('armor slot shows the Ice element art', (cardUi.armorIcon || '').includes('assets/ArmyTemplates/elem-ice.png'), cardUi.armorIcon);
-check('armor slot carries the shield badge', cardUi.armorShield);
+check('armor slot shows the ICE SHIELD art for Ice armor', (cardUi.armorIcon || '').includes('assets/ArmyTemplates/elemshield-ice.png'), cardUi.armorIcon);
 check('third equipment slot renders empty', cardUi.thirdEmpty);
 check('tapping the weapon slot cycles Fire -> Ice', cardUi.cycledWeapon === 'Ice', cardUi.cycledWeapon);
+check('army title renders white', cardUi.titleColor === 'rgb(255, 255, 255)', cardUi.titleColor);
+check('tier badge sits at the bottom LEFT of the icon', cardUi.badgeSide === 'left', cardUi.badgeSide);
+const armorCycleWant = ['elemshield-ice.png', 'elemshield-lightning.png', 'glyph:🛡', 'elemshield-fire.png', 'elemshield-ice.png'];
+const armorCycleOk = cardUi.armorCycle.length === 5 && cardUi.armorCycle.every((d, i) => (d || '').includes(armorCycleWant[i]) || d === armorCycleWant[i])
+    && new Set(cardUi.armorCycle.slice(0, 4)).size === 4;
+check('armor icon changes at every step of the element cycle', armorCycleOk, JSON.stringify(cardUi.armorCycle));
+check('armor value cycles back to Ice after 4 taps', cardUi.armorValueAfterCycle === 'Ice', cardUi.armorValueAfterCycle);
 
 await browser.close();
 server.close();
