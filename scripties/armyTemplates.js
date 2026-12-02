@@ -72,8 +72,8 @@ function armyClassTiers(classId) {
     return ARMY_CLASS_TIERS[classId] || [1, 2, 3, 4, 5, 6, 7];
 }
 // Game ground-truth tier names per class (from the game's Info popups;
-// only Cavalry supplied so far). Used for troop labels and for the Apply
-// projection's catalog lookup.
+// all eight lines plus the six Titans supplied). Used for troop labels
+// and for the Apply projection's catalog lookup.
 var ARMY_TROOP_TIER_NAMES = {
     'glyph-shield': ['Militia Cavalry', 'Trained Cavalry', 'Senior Cavalry', 'Veteran Cavalry', 'Campaign Cavalry', 'Royal Cavalry', 'Elite Cavalry'],
     'glyph-triplearrows': ['Militia Archers', 'Trained Archers', 'Senior Archers', 'Veteran Archers', 'Campaign Archers', 'Royal Archers', 'Elite Archers'],
@@ -152,7 +152,7 @@ function armyClassLabel(classId) {
 function armyClassOptions(selected) {
     var ids = ARMY_UNIT_CLASSES.map(function (c) { return c.id; });
     // Include any non-catalog classes already present in stored templates
-    // (migrated legacy classes, review-named custom classes).
+    // (review-named custom classes).
     for (var tname in ArmyTemplates) {
         (ArmyTemplates[tname].armies || []).forEach(function (a) {
             (a.troops || []).forEach(function (t) {
@@ -352,108 +352,13 @@ function applyTemplateArmyToNoble(templateName, armyIdx) {
 }
 
 // ---------------------------------------------------------------------
-// Migration (D5): non-default per-noble ArmyCompositions are copied once
-// into "Existing Armies N" templates. Nothing is deleted; the per-noble
-// data itself is left exactly as it was. Idempotent via a localStorage
-// flag, and migrated templates carry source: 'migrated'.
-// ---------------------------------------------------------------------
-function armyCompositionIsDefault(comp) {
-    if (!comp) return true;
-    try {
-        var fresh = new ArmyComposition();
-        var slots = ARMY_TROOP_SLOTS.concat(['Level45', 'Level100']);
-        for (var i = 0; i < slots.length; i++) {
-            var a = JSON.stringify(comp[slots[i]]);
-            var b = JSON.stringify(fresh[slots[i]]);
-            if (a !== b) return false;
-        }
-        return true;
-    } catch (e) { return false; }
-}
-function templateArmyFromComposition(nobleKey, comp) {
-    var army = emptyTemplateArmy(nobleKey + "'s Army");
-    army.commander = nobleKey;
-    for (var i = 0; i < 7; i++) {
-        var slot = ARMY_TROOP_SLOTS[i];
-        var unit = comp[slot] && comp[slot].Unit ? comp[slot].Unit : {};
-        var type = unit.Type || '-';
-        var tier = null, classId = null;
-        if (type !== '-') {
-            if (typeof Units !== 'undefined' && Units[type]) {
-                tier = parseInt(Units[type].Tier, 10) || null;
-                var base = type.replace(/^(Militia|Veteran|Royal|Heavy|Giant)\s+/, '');
-                classId = 'legacy:' + base;
-            } else {
-                classId = 'legacy:' + type;
-            }
-        }
-        army.troops[i] = {
-            unitClass: classId,
-            tier: tier,
-            count: parseInt(unit.Quantity, 10) || 0,
-            countApprox: false,
-            weaponElement: null,
-            armorElement: null
-        };
-    }
-    for (var c = 0; c < ARMY_CHAMP_SLOTS.length; c++) {
-        var cslot = ARMY_CHAMP_SLOTS[c];
-        var champ = comp[cslot] && comp[cslot].Champion ? comp[cslot].Champion.Name : null;
-        army.champions[cslot] = (champ && champ !== 'Empty' && champ !== '-') ? champ : null;
-    }
-    var b45 = comp.Level45 && comp.Level45.Banner ? comp.Level45.Banner : null;
-    var b100 = comp.Level100 && comp.Level100.Banner ? comp.Level100.Banner : null;
-    army.banners.Level45 = (b45 && b45.Type) ? { Type: b45.Type, Tier: b45.Tier } : null;
-    army.banners.Level100 = (b100 && b100.Type) ? { Type: b100.Type, Tier: b100.Tier } : null;
-    return army;
-}
-function migrateArmyCompositions() {
-    if (localStorage['ArmyTemplatesMigrated'] === '1') return 0;
-    var created = 0;
-    try {
-        if (typeof Nobles === 'undefined') return 0;
-        var migratedArmies = [];
-        for (var key in Nobles) {
-            var comp = Nobles[key].ArmyComposition;
-            if (comp && !armyCompositionIsDefault(comp)) {
-                migratedArmies.push(templateArmyFromComposition(key, comp));
-            }
-        }
-        if (migratedArmies.length) {
-            var chunks = [];
-            for (var i = 0; i < migratedArmies.length; i += ARMY_TEMPLATE_MAX_ARMIES) {
-                chunks.push(migratedArmies.slice(i, i + ARMY_TEMPLATE_MAX_ARMIES));
-            }
-            var n = 1;
-            chunks.forEach(function (chunk) {
-                var name = 'Existing Armies ' + n;
-                while (ArmyTemplates[name] != undefined) { n++; name = 'Existing Armies ' + n; }
-                if (Object.keys(ArmyTemplates).length >= ARMY_TEMPLATE_MAX_TEMPLATES) return;
-                ArmyTemplates[name] = {
-                    name: name,
-                    createdAt: Date.now(),
-                    updatedAt: Date.now(),
-                    source: 'migrated',
-                    armies: chunk
-                };
-                created++;
-                n++;
-            });
-            if (ActiveArmyTemplate == null && created) ActiveArmyTemplate = Object.keys(ArmyTemplates)[0];
-            saveArmyTemplates();
-        }
-    } finally {
-        localStorage['ArmyTemplatesMigrated'] = '1';
-    }
-    return created;
-}
-
-// ---------------------------------------------------------------------
 // Sheet UI: template bar + template army cards.
+// (Forward-looking only per Matthew 2026-12-01: templates are the single
+// armies model — the D5 migration of legacy per-noble ArmyCompositions
+// and the legacy per-noble card list are gone.)
 // ---------------------------------------------------------------------
 function initializeArmyTemplates() {
     loadArmyTemplates();
-    migrateArmyCompositions();
     renderArmyTemplateBar();
     renderArmyTemplateCards();
 }
@@ -569,15 +474,38 @@ function renderArmyTemplateCards() {
     });
 }
 
+// Template armies render in the EXISTING army-card layout (Matthew,
+// 2026-12-01): the same slot arrangement as the per-noble card — three
+// troop slots across the top, champion cells (each with its troop slot
+// underneath) around the banner cell — with portrait + count + class
+// combo per troop slot, plus three small equipment slots under each
+// combo (weapon element, armor element, and a third left empty for the
+// Phase 2 detail import).
+function templateArmyLevel(army) {
+    if (army.commander && typeof Nobles !== 'undefined' && Nobles[army.commander]) {
+        var lvl = parseInt(Nobles[army.commander].Level, 10);
+        if (lvl >= 1) return lvl;
+    }
+    // No commander to take a level from: templates are planning tools,
+    // so every slot shows.
+    return 120;
+}
+function templateTroopAt(army, i) {
+    if (!army.troops) army.troops = [];
+    while (army.troops.length < 7) army.troops.push(emptyTemplateTroop());
+    return army.troops[i];
+}
+
 function buildTemplateArmyCard(template, army, armyIdx) {
     var tname = template.name;
+    var level = templateArmyLevel(army);
     var wrap = document.createElement('div');
     wrap.className = 'col-12 col-xl-6 mx-auto px-2';
     var card = document.createElement('div');
     card.className = 'armyCard mx-1';
     card.setAttribute('data-template-army', armyIdx);
 
-    // Title row: army name + commander + power + remove
+    // Title row: army name + commander level + power + remove
     var titleRow = document.createElement('div');
     titleRow.className = 'row pb-2 armyCardTitle';
     var nameInput = document.createElement('input');
@@ -589,10 +517,15 @@ function buildTemplateArmyCard(template, army, armyIdx) {
         saveArmyTemplates();
     };
     titleRow.appendChild(nameInput);
+    if (army.commander) {
+        var lvl = document.createElement('span');
+        lvl.className = 'col-auto my-auto pe-1';
+        lvl.innerText = '- Lvl ' + level;
+        titleRow.appendChild(lvl);
+    }
     if (army.power) {
         var power = document.createElement('span');
         power.className = 'col-auto my-auto pe-2';
-        power.style.color = 'white';
         power.innerText = '⚔ ' + army.power;
         titleRow.appendChild(power);
     }
@@ -653,151 +586,210 @@ function buildTemplateArmyCard(template, army, armyIdx) {
     }
     card.appendChild(cmdRow);
 
-    // Troops
-    var troopsHolder = document.createElement('div');
-    troopsHolder.className = 'px-2';
-    army.troops.forEach(function (troop, ti) {
-        troopsHolder.appendChild(buildTemplateTroopRow(template, army, troop, ti));
-    });
-    card.appendChild(troopsHolder);
+    function emptyCell() { return inCol4(getEmptyCard().Holder); }
 
-    // Champions
-    var champRow = document.createElement('div');
-    champRow.className = 'row px-2 pt-1 justify-content-around';
-    ARMY_CHAMP_SLOTS.forEach(function (slot) {
-        champRow.appendChild(buildTemplateChampSlot(template, armyIdx, army, slot));
-    });
-    card.appendChild(champRow);
+    // Row 1: the three level-0 troop slots
+    var row1 = document.createElement('div');
+    row1.className = 'row px-2 armyCardRow';
+    for (var i = 0; i < 3; i++) {
+        row1.appendChild(inCol4(buildTemplateTroopSlot(template, army, templateTroopAt(army, i), i)));
+    }
+    card.appendChild(row1);
 
-    // Banners
-    var bannerRow = document.createElement('div');
-    bannerRow.className = 'row px-2 pb-2';
-    ['Level45', 'Level100'].forEach(function (bslot) {
-        var lbl = document.createElement('span');
-        lbl.className = 'col-auto my-auto';
-        lbl.style.color = 'white';
-        lbl.innerText = bslot === 'Level45' ? 'Banner:' : 'Banner 2:';
-        bannerRow.appendChild(lbl);
-        var sel = document.createElement('select');
-        sel.className = 'col';
-        var bo = document.createElement('option');
-        bo.value = '';
-        bo.innerText = '(none)';
-        sel.appendChild(bo);
-        if (typeof Banners !== 'undefined') {
-            for (var bkey in Banners) {
-                var opt = document.createElement('option');
-                opt.value = bkey;
-                opt.innerText = bkey;
-                sel.appendChild(opt);
-            }
-        }
-        sel.value = army.banners && army.banners[bslot] ? army.banners[bslot].Type : '';
-        sel.onchange = function (e) {
-            if (!army.banners) army.banners = { Level45: null, Level100: null };
-            army.banners[bslot] = e.target.value ? { Type: e.target.value, Tier: Banners[e.target.value].Tier } : null;
-            template.updatedAt = Date.now();
-            saveArmyTemplates();
-        };
-        bannerRow.appendChild(sel);
-    });
-    card.appendChild(bannerRow);
+    // Row 2: champion (Level25) + banners + champion (Level40)
+    var row2 = document.createElement('div');
+    row2.className = 'row px-2 armyCardRow';
+    row2.appendChild(level >= 25 ? inCol4(buildTemplateChampCell(template, armyIdx, army, 'Level25', 3)) : emptyCell());
+    row2.appendChild(level >= 45 ? inCol4(buildTemplateBannerCell(template, army, level)) : emptyCell());
+    row2.appendChild(level >= 40 ? inCol4(buildTemplateChampCell(template, armyIdx, army, 'Level40', 4)) : emptyCell());
+    card.appendChild(row2);
+
+    // Row 3: champion (Level60) + centre + champion (Level80)
+    var row3 = document.createElement('div');
+    row3.className = 'row px-2 mb-0 armyCardRow';
+    row3.appendChild(level >= 60 ? inCol4(buildTemplateChampCell(template, armyIdx, army, 'Level60', 5)) : emptyCell());
+    var center = document.createElement('div');
+    center.className = 'row armyCardButtonHolder';
+    var desc = document.createElement('div');
+    desc.className = 'mt-1 armyDescription';
+    desc.innerText = army.power ? '⚔ ' + army.power : 'No Description';
+    desc.title = desc.innerText;
+    center.appendChild(desc);
+    row3.appendChild(inCol4(center));
+    row3.appendChild(level >= 80 ? inCol4(buildTemplateChampCell(template, armyIdx, army, 'Level80', 6)) : emptyCell());
+    card.appendChild(row3);
 
     wrap.appendChild(card);
     return wrap;
 }
 
-function buildTemplateTroopRow(template, army, troop, ti) {
-    var row = document.createElement('div');
-    row.className = 'row armyCardBattalionHolder mb-1 px-1';
-    var icon = buildArmyTroopIcon(troop);
-    row.appendChild(icon);
+// One troop slot, mirroring getArmyCard: portrait + count on the first
+// line, the class combo under it, then the equipment slots row.
+function buildTemplateTroopSlot(template, army, troop, ti) {
+    var outer = document.createElement('div');
+    outer.className = 'row armyCardBattalionHolder mb-2 px-1 px-sm-2';
+    outer.setAttribute('data-troop-slot', ti);
+
+    var picHolder = document.createElement('div');
+    picHolder.className = 'col-auto px-0';
+    picHolder.style.position = 'relative';
+    var img = buildArmyTroopIcon(troop);
+    img.className = 'unitTypePreview armyTroopIcon';
+    picHolder.appendChild(img);
+    var badge = document.createElement('span');
+    badge.className = 'armyTierBadge';
+    badge.innerText = troop.tier ? ARMY_ROMAN[troop.tier - 1] : '';
+    badge.style.display = troop.tier ? '' : 'none';
+    picHolder.appendChild(badge);
+    outer.appendChild(picHolder);
+
+    function tierClass() { return troop.tier ? ' t' + Math.min(troop.tier, 4) : ' t0'; }
     function refreshIcon() {
-        icon.src = armyTroopIconUrl(troop);
-        icon.title = armyTroopLabel(troop);
-        icon.alt = armyTroopLabel(troop);
+        img.src = armyTroopIconUrl(troop);
+        img.title = armyTroopLabel(troop);
+        img.alt = armyTroopLabel(troop);
+        badge.innerText = troop.tier ? ARMY_ROMAN[troop.tier - 1] : '';
+        badge.style.display = troop.tier ? '' : 'none';
     }
-    var classSel = document.createElement('select');
-    classSel.className = 'col-3 armyCardBattalion';
-    fillSelect(classSel, [{ v: '', label: 'Empty' }].concat(armyClassOptions(troop.unitClass).map(function (c) { return { v: c.id, label: c.label }; })), troop.unitClass || '');
-    classSel.onchange = function (e) {
-        troop.unitClass = e.target.value || null;
-        template.updatedAt = Date.now();
-        saveArmyTemplates();
-        fillTierOptions();
-        refreshIcon();
-    };
-    row.appendChild(classSel);
 
-    var tierSel = document.createElement('select');
-    tierSel.className = 'col-2 armyCardBattalion';
-    function fillTierOptions() {
-        // Only the tiers the troop's class actually has (e.g. no tier 1
-        // Crossbowmen); a stored tier outside the set stays selectable.
-        var tierOpts = [{ v: '', label: '—' }];
-        var tiers = armyClassTiers(troop.unitClass);
-        if (troop.tier && tiers.indexOf(troop.tier) < 0) tiers = tiers.concat([troop.tier]).sort();
-        tiers.forEach(function (t) { tierOpts.push({ v: String(t), label: ARMY_ROMAN[t - 1] }); });
-        fillSelect(tierSel, tierOpts, troop.tier ? String(troop.tier) : '');
-    }
-    fillTierOptions();
-    tierSel.onchange = function (e) {
-        troop.tier = e.target.value ? parseInt(e.target.value, 10) : null;
-        template.updatedAt = Date.now();
-        saveArmyTemplates();
-        refreshIcon();
-    };
-    row.appendChild(tierSel);
-
-    var count = document.createElement('input');
-    count.type = 'number';
-    count.min = '0';
-    count.className = 'col-2 armyCardBattalionInput text-center';
-    count.value = troop.count || 0;
-    count.title = troop.countApprox ? 'Approximate (from the list view)' : '';
-    count.oninput = function (e) {
+    var quant = document.createElement('input');
+    quant.type = 'number';
+    quant.min = '0';
+    quant.className = 'col armyCardBattalionInput px-0 text-center' + tierClass();
+    quant.value = troop.count || 0;
+    quant.title = troop.countApprox ? 'Approximate (from the list view)' : '';
+    quant.oninput = function (e) {
         troop.count = parseInt(e.target.value, 10) || 0;
         troop.countApprox = false;
+        quant.title = '';
+        if (approxMark) approxMark.style.display = 'none';
         template.updatedAt = Date.now();
         saveArmyTemplates();
     };
-    row.appendChild(count);
+    outer.appendChild(quant);
+    var approxMark = null;
     if (troop.countApprox) {
-        var approx = document.createElement('span');
-        approx.className = 'col-auto my-auto px-0';
-        approx.style.color = 'white';
-        approx.innerText = '≈';
-        row.appendChild(approx);
+        approxMark = document.createElement('span');
+        approxMark.className = 'col-auto my-auto px-0';
+        approxMark.style.color = 'white';
+        approxMark.innerText = '≈';
+        outer.appendChild(approxMark);
     }
 
-    var wSel = document.createElement('select');
-    wSel.className = 'col armyCardBattalion';
-    wSel.title = 'Weapon element';
-    fillSelect(wSel, elementSelectOptions(troop.weaponElement, true).map(function (o) { return { v: o.v, label: o.v === '' ? '—' : '⚔ ' + o.label }; }), troop.weaponElement);
-    wSel.onchange = function (e) {
-        troop.weaponElement = e.target.value || null;
+    // Class combo: one option per (class, tier) the class actually has,
+    // labelled with the game's tier name — the template equivalent of
+    // the legacy card's unit-type combo.
+    var sel = document.createElement('select');
+    sel.className = 'col-12 mx-auto armyCardBattalion mx-auto justify-content-center' + tierClass();
+    var emptyOpt = document.createElement('option');
+    emptyOpt.value = '';
+    emptyOpt.innerText = 'Empty';
+    emptyOpt.className = 't0';
+    sel.appendChild(emptyOpt);
+    armyClassOptions(troop.unitClass).forEach(function (c) {
+        var tiers = armyClassTiers(c.id).slice();
+        if (troop.unitClass === c.id && troop.tier && tiers.indexOf(troop.tier) < 0) tiers.push(troop.tier);
+        if (!tiers.length) tiers = [null];
+        tiers.forEach(function (t) {
+            var opt = document.createElement('option');
+            opt.value = c.id + '|' + (t || '');
+            var names = ARMY_TROOP_TIER_NAMES[c.id];
+            opt.innerText = (t && names && names[t - 1]) ? names[t - 1] : (t ? c.label + ' ' + ARMY_ROMAN[t - 1] : c.label);
+            opt.className = 't' + (t ? Math.min(t, 4) : 0);
+            sel.appendChild(opt);
+        });
+    });
+    sel.value = troop.unitClass ? troop.unitClass + '|' + (troop.tier || '') : '';
+    sel.onchange = function (e) {
+        var parts = (e.target.value || '').split('|');
+        troop.unitClass = parts[0] || null;
+        troop.tier = parts[1] ? parseInt(parts[1], 10) : null;
         template.updatedAt = Date.now();
         saveArmyTemplates();
+        sel.className = 'col-12 mx-auto armyCardBattalion mx-auto justify-content-center' + tierClass();
+        quant.className = 'col armyCardBattalionInput px-0 text-center' + tierClass();
+        refreshIcon();
     };
-    row.appendChild(wSel);
+    outer.appendChild(sel);
 
-    var aSel = document.createElement('select');
-    aSel.className = 'col armyCardBattalion';
-    aSel.title = 'Armor element';
-    fillSelect(aSel, elementSelectOptions(troop.armorElement, true).map(function (o) { return { v: o.v, label: o.v === '' ? '—' : '🛡 ' + o.label }; }), troop.armorElement);
-    aSel.onchange = function (e) {
-        troop.armorElement = e.target.value || null;
-        template.updatedAt = Date.now();
-        saveArmyTemplates();
-    };
-    row.appendChild(aSel);
-    return row;
+    outer.appendChild(buildTemplateEquipRow(template, army, troop));
+    return outer;
 }
 
-function buildTemplateChampSlot(template, armyIdx, army, slot) {
-    var holder = document.createElement('div');
-    holder.className = 'col-3 text-center px-0';
+// Three small equipment slots under the combo: weapon element, armor
+// element, and a third that stays empty until the Phase 2 detail
+// import fills real equipment. Element slots use the game's element
+// art (the importer's elem-*.png); the armor slot adds the shield
+// badge, matching the game's glyph-in-shield presentation. Tapping a
+// filled slot cycles the element in Matthew's order
+// (Physical > Fire > Ice > Lightning).
+function buildTemplateEquipRow(template, army, troop) {
+    var wrap = document.createElement('div');
+    wrap.className = 'col-12 px-0';
+    var row = document.createElement('div');
+    row.className = 'armyEquipRow';
+    row.appendChild(buildTemplateEquipSlot(template, troop, 'weaponElement'));
+    row.appendChild(buildTemplateEquipSlot(template, troop, 'armorElement'));
+    var third = document.createElement('div');
+    third.className = 'armyEquipSlot armyEquipEmpty';
+    third.title = 'Equipment — filled by the detail-screenshot import';
+    row.appendChild(third);
+    wrap.appendChild(row);
+    return wrap;
+}
+function buildTemplateEquipSlot(template, troop, field) {
+    var slot = document.createElement('div');
+    slot.className = 'armyEquipSlot';
+    slot.setAttribute('data-equip-field', field);
+    function render() {
+        slot.innerHTML = '';
+        var el = troop[field];
+        slot.classList.toggle('armyImportFlagged', el == null);
+        if (el === 'Fire' || el === 'Ice' || el === 'Lightning') {
+            var im = document.createElement('img');
+            im.className = 'armyEquipIcon';
+            im.src = 'assets/ArmyTemplates/elem-' + el.toLowerCase() + '.png';
+            im.alt = el;
+            slot.appendChild(im);
+            if (field === 'armorElement') {
+                var sh = document.createElement('img');
+                sh.className = 'armyEquipShield';
+                sh.src = 'assets/ArmyTemplates/elem-shield.png';
+                sh.alt = '';
+                slot.appendChild(sh);
+            }
+        } else if (el === 'Physical') {
+            var sp = document.createElement('span');
+            sp.className = 'armyEquipGlyph';
+            sp.innerText = field === 'weaponElement' ? '⚔' : '🛡';
+            slot.appendChild(sp);
+        } else {
+            var q = document.createElement('span');
+            q.className = 'armyEquipGlyph';
+            q.innerText = '?';
+            slot.appendChild(q);
+        }
+        slot.title = (field === 'weaponElement' ? 'Weapon: ' : 'Armor: ') + (el || 'unrecognised') + ' — tap to change';
+    }
+    slot.onclick = function () {
+        var idx = ARMY_ELEMENTS.indexOf(troop[field]);
+        troop[field] = ARMY_ELEMENTS[(idx + 1) % ARMY_ELEMENTS.length];
+        template.updatedAt = Date.now();
+        saveArmyTemplates();
+        render();
+    };
+    render();
+    return slot;
+}
+
+// Champion cell, mirroring getChampCard: champion portrait + select,
+// with the slot's troop underneath.
+function buildTemplateChampCell(template, armyIdx, army, slot, troopIdx) {
+    var outer = document.createElement('div');
+    outer.className = 'row justify-content-center text-center px-0';
     var champName = army.champions ? army.champions[slot] : null;
+    var champHolder = document.createElement('div');
+    champHolder.className = 'col-12';
     var img = document.createElement('img');
     img.className = 'armyChampImage ' + ((typeof Champions !== 'undefined' && champName && Champions[champName]) ? Champions[champName].Rarity : 't0');
     img.src = (typeof Champions !== 'undefined' && champName && Champions[champName]) ? Champions[champName].Url : 'assets/Images/empty_champ.png';
@@ -805,9 +797,15 @@ function buildTemplateChampSlot(template, armyIdx, army, slot) {
     img.onclick = function () {
         openTemplateChampPicker(template.name, armyIdx, slot);
     };
-    holder.appendChild(img);
+    if (typeof showChampPreview === 'function') {
+        img.onmouseenter = function (e) { showChampPreview(e); };
+        img.onmouseleave = function (e) { hideChampPreview(e); };
+    }
+    champHolder.appendChild(img);
+    outer.appendChild(champHolder);
+
     var sel = document.createElement('select');
-    sel.className = 'col-12 champCardSelect text-center';
+    sel.className = 'col-10 champCardSelect text-center ' + ((typeof Champions !== 'undefined' && champName && Champions[champName]) ? Champions[champName].Rarity : 't0');
     var eo = document.createElement('option');
     eo.value = '';
     eo.innerText = 'Empty';
@@ -822,12 +820,64 @@ function buildTemplateChampSlot(template, armyIdx, army, slot) {
     }
     sel.value = champName || '';
     sel.onchange = function (e) {
-        var res = setTemplateChampion(template.name, armyIdx, slot, e.target.value || null);
-        if (res === 'cancelled') { renderArmyTemplateCards(); return; }
+        setTemplateChampion(template.name, armyIdx, slot, e.target.value || null);
         renderArmyTemplateCards();
     };
-    holder.appendChild(sel);
-    return holder;
+    outer.appendChild(sel);
+
+    var troopSlot = buildTemplateTroopSlot(template, army, templateTroopAt(army, troopIdx), troopIdx);
+    troopSlot.classList += ' mx-auto';
+    outer.appendChild(troopSlot);
+    return outer;
+}
+
+// Banner cell, mirroring getBannerCard: the Level 45 banner select,
+// plus the Level 100 banner once the commander reaches level 100
+// (locked banner art below that).
+function buildTemplateBannerCell(template, army, level) {
+    var outer = document.createElement('div');
+    outer.className = 'row armyCardBattalionHolder h-100';
+    function bannerSelect(bslot) {
+        var current = army.banners && army.banners[bslot] ? army.banners[bslot] : null;
+        var sel = document.createElement('select');
+        sel.className = 'col-12 bannerCardSelect p-0 text-center ' + (current ? current.Tier : '');
+        var none = document.createElement('option');
+        none.value = '';
+        none.innerText = '(none)';
+        sel.appendChild(none);
+        if (typeof Banners !== 'undefined') {
+            for (var bkey in Banners) {
+                var opt = document.createElement('option');
+                opt.className = Banners[bkey].Tier;
+                opt.value = bkey;
+                opt.innerText = bkey;
+                sel.appendChild(opt);
+            }
+        }
+        sel.value = current ? current.Type : '';
+        sel.onchange = function (e) {
+            if (!army.banners) army.banners = { Level45: null, Level100: null };
+            army.banners[bslot] = e.target.value ? { Type: e.target.value, Tier: Banners[e.target.value].Tier } : null;
+            template.updatedAt = Date.now();
+            saveArmyTemplates();
+            renderArmyTemplateCards();
+        };
+        return sel;
+    }
+    var row1 = document.createElement('div');
+    row1.className = 'col-12 p-0';
+    row1.appendChild(bannerSelect('Level45'));
+    outer.appendChild(row1);
+    if (level >= 100) {
+        outer.appendChild(bannerSelect('Level100'));
+    } else {
+        var locked = document.createElement('img');
+        locked.style.height = '80px';
+        locked.style.width = '90px';
+        locked.src = 'assets/Images/locked_banner.png';
+        outer.appendChild(locked);
+    }
+    return outer;
 }
 
 // Champion picker for template slots: same container and look as the

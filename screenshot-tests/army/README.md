@@ -22,10 +22,22 @@ three phases against the supplied armies-list screenshot
   the draft as a template while `SavedArmyConfigs` stays absent.
 - **Phase C — store behaviour.** Template CRUD and limits (10 templates,
   15 armies, duplicate names refused), champion uniqueness
-  (refuse-on-cancel / move-on-confirm), the D5 migration of legacy
-  per-noble `ArmyComposition`s into "Existing Armies N" templates
-  (idempotent), per-class tier sets and game tier names for all eight
-  wired troop lines, and portrait URLs.
+  (refuse-on-cancel / move-on-confirm), per-class tier sets and game tier
+  names for all eight wired troop lines, and portrait URLs. Also asserts
+  the forward-looking removals: no legacy migration function and no
+  legacy "Noble Army Cards" section.
+- **Phase D — count parser regression.** `armyParseCountText` on the
+  suffixed forms (2.2k → 2200, 1.5k → 1500, 12k → 12000, 2.2m → 2200000,
+  comma-decimal and whitespace variants) and plain integers, plus
+  `armyPickCountParse` arbitration between the raw and prep OCR reads —
+  the suffixed read must beat the plain one-tenth garble ("2.2k" misread
+  as 220, Matthew's on-device report 2026-12-01), while the raw read
+  still wins plain disagreements.
+- **Phase E — card layout.** Template armies render in the existing
+  army-card layout: 7 troop slots (portrait + tier badge + count +
+  class combo), 4 champion selects, banner select, and 3 equipment
+  slots under every combo (weapon element art, armor element art with
+  the shield badge, third empty). Tapping an element slot cycles it.
 
 ## D10 numeral benchmark (recorded result)
 

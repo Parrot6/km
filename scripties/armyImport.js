@@ -211,7 +211,10 @@ function findArmyPanels(srcMat) {
 
 function armyParseCountText(text) {
     if (!text) return null;
-    var m = String(text).replace(/\s+/g, '').match(/^(\d+(?:\.\d+)?)([kKmM]?)$/);
+    var cleaned = String(text).replace(/\s+/g, '');
+    // OCR sometimes renders the decimal point as a comma ("2,2k").
+    cleaned = cleaned.replace(/(\d),(\d)/g, '$1.$2');
+    var m = cleaned.match(/^(\d+(?:\.\d+)?)([kKmM]?)\.?$/);
     if (!m) return null;
     var value = parseFloat(m[1]);
     var approx = false;
@@ -219,6 +222,28 @@ function armyParseCountText(text) {
     else if (m[2] === 'm' || m[2] === 'M') { value *= 1000000; approx = true; }
     if (m[1].indexOf('.') >= 0) approx = true;
     return { count: Math.round(value), countApprox: approx };
+}
+// Pick between the raw and thresholded-prep OCR reads of one count.
+// The raw read wins ties and plain disagreements (the prep read can
+// clip a 7 into a 1) — EXCEPT the known suffix garble: a read that
+// dropped the decimal point and read the "k" as a "0" turns "2.2k"
+// into a plain 220, which parses cleanly and used to win by default.
+// When one read carries a k/m suffix and the other is plain at
+// exactly one tenth of it, the suffixed read is the true one.
+function armyPickCountParse(rawText, prepText) {
+    var raw = armyParseCountText(rawText);
+    var prep = armyParseCountText(prepText);
+    if (!raw) return prep;
+    if (!prep) return raw;
+    if (raw.count === prep.count) return raw;
+    var rawSuffixed = /[kKmM]\.?$/.test(String(rawText || '').replace(/\s+/g, ''));
+    var prepSuffixed = /[kKmM]\.?$/.test(String(prepText || '').replace(/\s+/g, ''));
+    if (rawSuffixed !== prepSuffixed) {
+        var suffixed = rawSuffixed ? raw : prep;
+        var plain = rawSuffixed ? prep : raw;
+        if (plain.count * 10 === suffixed.count) return suffixed;
+    }
+    return raw;
 }
 function armyCommanderFromName(name) {
     if (!name) return null;
@@ -485,17 +510,15 @@ async function parseArmyListImage(imgElement) {
                 troop.scores.elements = strip.scores;
                 strip.flags.forEach(function (f) { troop.flags.push(f); });
 
-                // Count. Raw OCR first (it reads the plain counts
-                // best); the thresholded prep is the fallback — it
-                // occasionally clips a 7 into a 1, so it only gets a
-                // say when the raw read does not parse.
+                // Count. Both OCR reads are taken and armyPickCountParse
+                // arbitrates: raw wins plain disagreements (the prep
+                // read occasionally clips a 7 into a 1), but a suffixed
+                // read beats the plain one-tenth garble of it ("2.2k"
+                // misread as 220 — the decimal dropped, the k read as 0).
                 var countCanvas = armyCropCanvas(sourceCanvas, cx - 32 * u, BT + 318 * u, 64 * u, 40 * u, 2.5);
                 var countText = await armyOcr(countCanvas, '0123456789.kKmM', 7);
-                if (!armyParseCountText(countText)) {
-                    var prepText = await armyOcr(countCanvas, '0123456789.kKmM', 7, true);
-                    if (armyParseCountText(prepText)) countText = prepText;
-                }
-                var parsed = armyParseCountText(countText);
+                var prepText = await armyOcr(countCanvas, '0123456789.kKmM', 7, true);
+                var parsed = armyPickCountParse(countText, prepText);
                 if (parsed) { troop.count = parsed.count; troop.countApprox = parsed.countApprox; }
                 else { troop.count = 0; troop.flags.push('count'); }
                 if (parsed) countSum += parsed.count; else countsKnown = false;

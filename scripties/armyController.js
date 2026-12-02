@@ -1,7 +1,10 @@
 function initializeArmyScreen() {
     loadState();
     loadArmies();
-    buildArmyCards();
+    // Forward-looking only (Matthew, 2026-12-01): armies templates are
+    // the single armies model — the legacy per-noble army cards are no
+    // longer rendered on this sheet. loadArmies still maintains the
+    // Armies/ArmyComposition data the Apply action projects into.
     if (typeof initializeArmyTemplates === 'function') initializeArmyTemplates();
 }
 var Armies = {

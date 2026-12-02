@@ -345,3 +345,66 @@ select.armyCardBattalion.t4 {
     object-fit: cover;
     border-radius: 4px;
 }
+.armyTemplateArmyName {
+    background: transparent;
+    border: none;
+    color: white;
+    font-weight: 700;
+    text-align: center;
+}
+.armyTierBadge {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.75);
+    color: white;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 2px 3px;
+    border-radius: 3px;
+    pointer-events: none;
+}
+/* Equipment slots under each troop combo (weapon element, armor
+   element, third empty until the Phase 2 detail import) */
+.armyEquipRow {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    margin-top: 3px;
+}
+.armyEquipSlot {
+    position: relative;
+    width: 28px;
+    height: 28px;
+    background: rgba(0, 0, 0, 0.55);
+    border: 2px outset gray;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+.armyEquipSlot.armyEquipEmpty {
+    background: transparent;
+    border-style: dashed;
+    cursor: default;
+}
+.armyEquipIcon {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+}
+.armyEquipShield {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 13px;
+    height: 13px;
+    object-fit: contain;
+}
+.armyEquipGlyph {
+    color: white;
+    font-size: 14px;
+    line-height: 1;
+}

@@ -6,7 +6,8 @@
 // local cache because the VM's Chromium cannot reach CDNs), compares
 // against expected.json, benchmarks the two numeral readers (D10), then
 // exercises the draft -> review -> save flow, template CRUD/limits,
-// migration idempotence and champion uniqueness through the app's own
+// champion uniqueness, the count-text parser (k/m suffix regression)
+// and the existing-layout card rendering through the app's own
 // functions.
 //
 // Run: NODE_PATH=<km screenshot-tests node_modules> node screenshot-tests/army/run.mjs
@@ -149,7 +150,7 @@ check('draft saved as template', saved.names.includes('Ice/Fire') && saved.armie
 check('template persisted to localStorage', saved.persisted);
 check('SavedArmyConfigs store dropped', saved.configsGone);
 
-// ---------------- Phase C: CRUD, limits, migration, uniqueness ----------------
+// ---------------- Phase C: CRUD, limits, uniqueness ----------------
 console.log('Phase C: store behaviour');
 const store = await page.evaluate(() => {
     const out = {};
@@ -212,18 +213,9 @@ const store = await page.evaluate(() => {
     out.champMoved = setTemplateChampion('Uniq', 1, 'Level25', champName);
     out.champNowSecond = t2.armies[1].champions.Level25 === champName && t2.armies[0].champions.Level25 === null;
     out.champName = champName;
-    // Migration idempotence
-    window.ArmyTemplates = {}; window.ActiveArmyTemplate = null;
-    localStorage.removeItem('ArmyTemplatesMigrated');
-    const comp = new ArmyComposition();
-    comp.Level0Slot1.Unit = { Type: 'Royal Swordsmen', Quantity: 500 };
-    Nobles['MigrationTester'] = { Name: 'MigrationTester', ArmyComposition: comp };
-    const created1 = migrateArmyCompositions();
-    const mig = ArmyTemplates['Existing Armies 1'];
-    out.migCreated = created1 === 1 && !!mig;
-    out.migArmy = mig ? mig.armies[0] : null;
-    out.migIdempotent = migrateArmyCompositions() === 0 && Object.keys(ArmyTemplates).length === 1;
-    delete Nobles['MigrationTester'];
+    // Forward-looking only: the D5 legacy migration is gone.
+    out.migrationGone = typeof migrateArmyCompositions === 'undefined';
+    out.legacyHolderGone = !document.getElementById('armyHolder');
     return out;
 });
 check('10 templates allowed', store.tenTemplates);
@@ -270,28 +262,93 @@ check('champion first placement ok', store.champFirst === 'ok');
 check('champion duplicate refused on cancel', store.champRefused === 'cancelled');
 check('champion stayed put after refusal', store.champStillFirst);
 check('champion moved on confirm', store.champMoved === 'moved' && store.champNowSecond);
-check('migration creates Existing Armies 1', store.migCreated);
-check('migration is idempotent', store.migIdempotent);
-if (store.migArmy) {
-    const t0 = store.migArmy.troops[0];
-    check('migrated troop keeps count', t0.count === 500, JSON.stringify(t0));
-    check('migrated troop tier from catalog', t0.tier === 4, JSON.stringify(t0));
-    check('migrated troop class is legacy base', t0.unitClass === 'legacy:Swordsmen', JSON.stringify(t0));
-    check('migrated commander set', store.migArmy.commander === 'MigrationTester');
-    check('migrated elements null (old model has none)', t0.weaponElement === null && t0.armorElement === null);
-}
+check('legacy migration removed', store.migrationGone);
+check('legacy Noble Army Cards section removed', store.legacyHolderGone);
 
-// Template card portrait rendering
-const cardIcon = await page.evaluate(() => {
+// ---------------- Phase D: count-text parser regression ----------------
+// Matthew (2026-12-01): the importer read "2.2k" troops as 220. The
+// suffixed forms must scale with decimals; plain integers pass through.
+console.log('Phase D: count parser');
+const counts = await page.evaluate(() => {
+    const texts = ['2.2k', '1.5k', '12k', '12K', '2.2K', '450', '9600', '722', '0', '2.2m', '1.5m', '2,2k', ' 2.2 k '];
+    const parse = {};
+    texts.forEach(t => { parse[t] = armyParseCountText(t); });
+    return {
+        parse,
+        pickGarble: armyPickCountParse('220', '2.2k'),
+        pickGarbleReverse: armyPickCountParse('2.2k', '220'),
+        pickPlainWins: armyPickCountParse('722', '122'),
+        pickRawFallback: armyPickCountParse('junk', '112'),
+        pickBothNull: armyPickCountParse('junk', '')
+    };
+});
+const expectCount = (text, count, approx) => {
+    const p = counts.parse[text];
+    check(`count "${text}" -> ${count}`, !!p && p.count === count && p.countApprox === approx, JSON.stringify(p));
+};
+expectCount('2.2k', 2200, true);
+expectCount('1.5k', 1500, true);
+expectCount('12k', 12000, true);
+expectCount('12K', 12000, true);
+expectCount('2.2K', 2200, true);
+expectCount('450', 450, false);
+expectCount('9600', 9600, false);
+expectCount('722', 722, false);
+expectCount('0', 0, false);
+expectCount('2.2m', 2200000, true);
+expectCount('1.5m', 1500000, true);
+expectCount('2,2k', 2200, true);
+expectCount(' 2.2 k ', 2200, true);
+check('pick: suffixed prep beats the 220 garble', !!counts.pickGarble && counts.pickGarble.count === 2200, JSON.stringify(counts.pickGarble));
+check('pick: suffixed raw beats the 220 garble', !!counts.pickGarbleReverse && counts.pickGarbleReverse.count === 2200, JSON.stringify(counts.pickGarbleReverse));
+check('pick: raw wins a plain disagreement (prep 7->1 clip)', !!counts.pickPlainWins && counts.pickPlainWins.count === 722, JSON.stringify(counts.pickPlainWins));
+check('pick: prep used when raw does not parse', !!counts.pickRawFallback && counts.pickRawFallback.count === 112, JSON.stringify(counts.pickRawFallback));
+check('pick: null when neither parses', counts.pickBothNull === null);
+
+// ---------------- Phase E: existing-layout template cards ----------------
+console.log('Phase E: template card layout');
+const cardUi = await page.evaluate(() => {
     window.ArmyTemplates = {}; window.ActiveArmyTemplate = null;
     const t = createArmyTemplate('Cards', 'manual');
     t.armies[0].troops[0] = { unitClass: 'glyph-shield', tier: 6, count: 100, countApprox: false, weaponElement: 'Fire', armorElement: 'Ice' };
+    t.armies[0].troops[3] = { unitClass: 'glyph-coin', tier: 6, count: 50, countApprox: true, weaponElement: 'Physical', armorElement: 'Physical' };
     saveArmyTemplates();
     renderArmyTemplateCards();
-    const img = document.querySelector('#armyTemplateHolder img.armyTroopIcon');
-    return img ? img.getAttribute('src') : null;
+    const holder = document.getElementById('armyTemplateHolder');
+    const slots = [...holder.querySelectorAll('[data-troop-slot]')];
+    const first = slots[0];
+    const equip = first ? [...first.querySelectorAll('.armyEquipSlot')] : [];
+    const out = {
+        troopSlots: slots.length,
+        equipRows: holder.querySelectorAll('.armyEquipRow').length,
+        champSelects: holder.querySelectorAll('.champCardSelect').length,
+        bannerSelects: holder.querySelectorAll('.bannerCardSelect').length,
+        portrait: first ? (first.querySelector('img.unitTypePreview') || {}).getAttribute?.('src') ?? null : null,
+        tierBadge: first ? (first.querySelector('.armyTierBadge') || {}).innerText ?? null : null,
+        comboValue: first ? (first.querySelector('select.armyCardBattalion') || {}).value ?? null : null,
+        equipCount: equip.length,
+        weaponIcon: equip[0] ? (equip[0].querySelector('img.armyEquipIcon') || {}).getAttribute?.('src') ?? null : null,
+        armorIcon: equip[1] ? (equip[1].querySelector('img.armyEquipIcon') || {}).getAttribute?.('src') ?? null : null,
+        armorShield: equip[1] ? !!equip[1].querySelector('img.armyEquipShield') : false,
+        thirdEmpty: equip[2] ? equip[2].classList.contains('armyEquipEmpty') && !equip[2].querySelector('img') : false
+    };
+    if (equip[0]) equip[0].click();
+    out.cycledWeapon = t.armies[0].troops[0].weaponElement;
+    return out;
 });
-check('template card shows Cavalry portrait', (cardIcon || '').includes('assets/UnitPortraits/cavalry-6.png'), cardIcon);
+check('card renders 7 troop slots in the existing layout', cardUi.troopSlots === 7, 'slots=' + cardUi.troopSlots);
+check('every troop slot has an equipment row', cardUi.equipRows === 7, 'rows=' + cardUi.equipRows);
+check('card has 4 champion selects', cardUi.champSelects === 4, 'champs=' + cardUi.champSelects);
+check('card has a banner select', cardUi.bannerSelects >= 1, 'banners=' + cardUi.bannerSelects);
+check('template card shows Cavalry portrait', (cardUi.portrait || '').includes('assets/UnitPortraits/cavalry-6.png'), cardUi.portrait);
+check('tier badge shows the roman numeral', cardUi.tierBadge === 'VI', cardUi.tierBadge);
+check('class combo carries class|tier', cardUi.comboValue === 'glyph-shield|6', cardUi.comboValue);
+check('3 equipment slots per troop', cardUi.equipCount === 3, 'equip=' + cardUi.equipCount);
+check('weapon slot shows the Fire element art', (cardUi.weaponIcon || '').includes('assets/ArmyTemplates/elem-fire.png'), cardUi.weaponIcon);
+check('armor slot shows the Ice element art', (cardUi.armorIcon || '').includes('assets/ArmyTemplates/elem-ice.png'), cardUi.armorIcon);
+check('armor slot carries the shield badge', cardUi.armorShield);
+check('third equipment slot renders empty', cardUi.thirdEmpty);
+check('tapping the weapon slot cycles Fire -> Ice', cardUi.cycledWeapon === 'Ice', cardUi.cycledWeapon);
 
 await browser.close();
 server.close();
