@@ -1,33 +1,39 @@
-// Your Armies — armies-list screenshot import (Phase 1).
+// Your Armies — armies-list screenshot import.
 //
-// Reads the game's high-level armies-list screenshot and builds a DRAFT
-// armies template: per army panel, 7 troop tiles with (unitClass, tier,
-// count≈, weaponElement, armorElement). Nothing is saved until the user
-// reviews and corrects the draft and presses Save. The noble screenshot
-// parser (uploadScreenshot.js) is a separate pipeline and is not touched.
+// Reads the game's high-level armies-list screenshot and loads the
+// armies it finds IMMEDIATELY into the active armies template (no
+// review/accept step — the template cards are the editor). A detection
+// report is built for every import: per-slot results with glyph match
+// scores, crops for anything unrecognised or low-confidence, an
+// annotated copy of the screenshot with detection squares, and the
+// template art the matcher searches for. The noble screenshot parser
+// (uploadScreenshot.js) is a separate pipeline and is not touched.
 //
-// Geometry (measured on Matthew's 945x2048 list screenshot; everything
-// scales with u = imageWidth / 945 and hangs off the parchment name
-// banner, which is the panel anchor):
-//   tile i centre x  = (391 + 77*i) * u
-//   element strip    = bannerTop + 183u .. +228u
-//   glyph            = bannerTop + 233u .. +269u
-//   numeral          = bannerTop + 268u .. +293u
-//   count            = bannerTop + 318u .. +358u
-//   panel complete   = bannerTop + 430u <= imageHeight
+// Panel anchoring: army panels are located by their parchment name
+// banners. Troop tiles are located by their GREEN TAGS inside the
+// panel (the tag carries the class glyph above the tier numeral) —
+// never by fixed slot positions: the game spreads a 6-troop army
+// across the row at a wider pitch than a 7-troop army, and the banner
+// anchor jitters by a few px per panel, either of which silently
+// broke fixed-geometry glyph crops on real phone screenshots
+// (Matthew's report 2026-12-01: tiers/counts/elements read fine,
+// every class came through "Empty").
 
 var ARMY_IMPORT_TILE_X0 = 391, ARMY_IMPORT_TILE_DX = 77, ARMY_IMPORT_REF_W = 945;
-var ArmyImportDraft = null; // { name, armies: [draftArmy] }
 var _armyImportTemplatesPromise = null;
 var _armyOcrWorker = null;
+var ArmyImportReport = null; // last import's detection report (data)
 
 // Which numeral reader is primary. D10: decided by benchmark on the
-// fixture set (see army-tests/README) — template matching won on the
-// supplied fixtures; OCR remains the fallback for numerals with no
-// template art yet (I, II, III, V, VII) and for low template scores.
+// fixture set (see screenshot-tests/army/README.md) — template
+// matching won on the supplied fixtures; OCR remains the fallback for
+// numerals with no template art yet (I, II, III, V, VII) and for low
+// template scores.
 var ARMY_NUMERAL_PRIMARY = 'template';
-var ARMY_GLYPH_THRESHOLD = 0.62;
+var ARMY_GLYPH_THRESHOLD = 0.55;
+var ARMY_GLYPH_CONFIDENT = 0.7;
 var ARMY_NUMERAL_TEMPLATE_THRESHOLD = 0.55;
+var ARMY_GLYPH_IDS = ['glyph-coin', 'glyph-boulder', 'glyph-shield', 'glyph-arrows', 'glyph-triplearrows', 'glyph-trebuchet', 'glyph-heatershield', 'glyph-ram'];
 
 var ARMY_IMPORT_ART = {
     'glyph-coin': 'assets/ArmyTemplates/glyph-coin.png',
@@ -339,11 +345,18 @@ function armyClassifyStrip(stripMat, templates, u) {
             var medianHue = hues[Math.floor(hues.length / 2)];
             var element = armyHueFamily(medianHue);
             var fill = pix / ((c.x1 - c.x0) * (yMax - yMin + 1));
-            // Calibrated on the fixture set: shields fill 0.53 (ice,
-            // whose dark snowflake cutout is large) to 0.76 (lightning)
-            // of their bbox at widths 35-38; the densest bare glyph
-            // (flame) reaches 0.50 at width ~30; snowflakes are 0.30.
-            var isShield = fill >= 0.52 && (c.x1 - c.x0) >= Math.round(cols * 0.24);
+            // Calibrated on both list fixtures (measured at the 2x
+            // strip scale): shields are 36-39 wide with fill 0.49
+            // (ice, whose dark snowflake cutout is large and whose
+            // pale body sits near the saturation threshold, so its
+            // fill wobbles a few points between JPEG decoders) to
+            // 0.73 (lightning); the densest bare glyph (flame)
+            // reaches fill 0.50 but is only 30-31 wide; snowflakes
+            // fill 0.29-0.32; bolts are 19-21 wide. Fill AND width
+            // together separate the forms: the width gate keeps
+            // flames out on their own, the fill gate keeps
+            // snowflakes out on theirs.
+            var isShield = fill >= 0.46 && (c.x1 - c.x0) >= Math.round(cols * 0.25);
             var rec = { element: element, isShield: isShield, fill: fill, hue: medianHue };
             if (isShield) { out.armorElement = element; out.scores.armor = rec; }
             else { out.weaponElement = element; out.scores.weapon = rec; }
@@ -353,6 +366,174 @@ function armyClassifyStrip(stripMat, templates, u) {
         hsv.delete(); rgb.delete();
     }
     return out;
+}
+
+// ---------------------------------------------------------------------
+// Green-tag tile detection + glyph shape matching
+// ---------------------------------------------------------------------
+// The troop tiles' green tags are the one part of the panel whose
+// position the game itself guarantees: the glyph sits in the tag's
+// upper half, the numeral below it, the element strip directly above
+// the tag and the count directly below. Detecting the tags absorbs
+// both real-world failure modes of the old fixed geometry: armies
+// with fewer than 7 troops are spread at a different pitch, and the
+// parchment anchor jitters per panel.
+function findArmyTags(srcMat, bannerTop, u, W, H) {
+    var bandY0 = Math.max(0, Math.round(bannerTop + 140 * u));
+    var bandY1 = Math.min(H, Math.round(bannerTop + 470 * u));
+    if (bandY1 - bandY0 < 40) return [];
+    var band = srcMat.roi(new cv.Rect(0, bandY0, W, bandY1 - bandY0));
+    var rgb = new cv.Mat(), hsv = new cv.Mat(), mask = new cv.Mat();
+    // Tag green ~ RGB(130,163,94) -> HSV(44, 108, 163); the pale tier
+    // frame around it shares the hue at low saturation and is welcome
+    // (it completes the tag outline). Teal (health bar, ice art) sits
+    // at hue ~92 and stays out.
+    var lo = new cv.Mat(band.rows, band.cols, cv.CV_8UC3, new cv.Scalar(33, 50, 80));
+    var hi = new cv.Mat(band.rows, band.cols, cv.CV_8UC3, new cv.Scalar(57, 255, 220));
+    var boxes = [];
+    try {
+        cv.cvtColor(band, rgb, cv.COLOR_RGBA2RGB);
+        cv.cvtColor(rgb, hsv, cv.COLOR_RGB2HSV);
+        cv.inRange(hsv, lo, hi, mask);
+        var kernel = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(7, 7));
+        cv.morphologyEx(mask, mask, cv.MORPH_CLOSE, kernel);
+        kernel.delete();
+        var contours = new cv.MatVector(), hierarchy = new cv.Mat();
+        cv.findContours(mask, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+        for (var i = 0; i < contours.size(); i++) {
+            var r = cv.boundingRect(contours.get(i));
+            if (r.width >= 38 * u && r.width <= 100 * u && r.height >= 62 * u && r.height <= 135 * u) {
+                var ratio = r.width / r.height;
+                if (ratio >= 0.42 && ratio <= 0.98) {
+                    boxes.push({ x: r.x, y: r.y + bandY0, w: r.width, h: r.height });
+                }
+            }
+        }
+        contours.delete(); hierarchy.delete();
+    } finally {
+        band.delete(); rgb.delete(); hsv.delete(); mask.delete(); lo.delete(); hi.delete();
+    }
+    // Merge near-duplicates (frame fragments of the same tag).
+    boxes.sort(function (a, b) { return (a.x + a.w / 2) - (b.x + b.w / 2); });
+    var merged = [];
+    boxes.forEach(function (b) {
+        var last = merged[merged.length - 1];
+        if (last && Math.abs((b.x + b.w / 2) - (last.x + last.w / 2)) < 30 * u && Math.abs(b.y - last.y) < 30 * u) {
+            var x0 = Math.min(last.x, b.x), y0 = Math.min(last.y, b.y);
+            var x1 = Math.max(last.x + last.w, b.x + b.w), y1 = Math.max(last.y + last.h, b.y + b.h);
+            last.x = x0; last.y = y0; last.w = x1 - x0; last.h = y1 - y0;
+        } else merged.push(b);
+    });
+    return merged.slice(0, 7).map(function (b) {
+        return { x: b.x, y: b.y, w: b.w, h: b.h, cx: b.x + b.w / 2, cy: b.y + b.h / 2 };
+    });
+}
+
+// Binary bright-pixel mask: the glyph (and numeral) art is pale cream
+// on the mid-green tag, so a fixed threshold isolates the shape — the
+// same trick the numeral reader uses. Raw grayscale correlation over
+// the whole crop was dominated by the green background and collapsed
+// under a few px of offset or a recompression pass.
+function armyBrightMask(mat) {
+    var gray = new cv.Mat(), bin = new cv.Mat();
+    try {
+        cv.cvtColor(mat, gray, cv.COLOR_RGBA2GRAY);
+        cv.threshold(gray, bin, 165, 255, cv.THRESH_BINARY);
+        return bin;
+    } finally {
+        gray.delete();
+    }
+}
+var _armyGlyphShapes = {};
+// A glyph template reduced to its tight bright-shape mask, so art
+// cropped with different amounts of background (list crops vs Info-
+// popup tag crops) all compare as pure shapes.
+function armyGlyphShape(templates, gid) {
+    if (_armyGlyphShapes[gid] !== undefined) return _armyGlyphShapes[gid];
+    var shape = null;
+    var tpl = templates[gid];
+    if (tpl) {
+        var mask = armyBrightMask(tpl);
+        var minX = mask.cols, minY = mask.rows, maxX = -1, maxY = -1;
+        for (var y = 0; y < mask.rows; y++) {
+            for (var x = 0; x < mask.cols; x++) {
+                if (mask.ucharPtr(y, x)[0] > 0) {
+                    if (x < minX) minX = x; if (x > maxX) maxX = x;
+                    if (y < minY) minY = y; if (y > maxY) maxY = y;
+                }
+            }
+        }
+        if (maxX >= minX && maxY >= minY) {
+            var roi = mask.roi(new cv.Rect(minX, minY, maxX - minX + 1, maxY - minY + 1));
+            shape = { mask: roi.clone(), w: roi.cols, h: roi.rows };
+            roi.delete();
+        }
+        mask.delete();
+    }
+    _armyGlyphShapes[gid] = shape;
+    return shape;
+}
+// Match every class glyph against a tag's glyph zone. The score is
+// the Dice overlap between the template's bright shape and the
+// zone's bright pixels at the best position and scale:
+//   dice = 2|A∩B| / (|A| + |B|)
+// TM_CCORR of two 0/255 masks gives 255²·|A∩B| per position, and an
+// integral image of the zone gives |B| per position, so the whole
+// search is exact. Dice is used instead of TM_CCOEFF_NORMED because
+// correlation over mostly-empty binary masks saturates (every pale
+// blob scored 0.55–0.66 and similar shapes — the Axemen octagon vs
+// the Archers' arrows — tied), while Dice separates them cleanly and
+// penalises size mismatch, which also pins the scale.
+function armyMatchGlyph(zoneMat, templates) {
+    var region = armyBrightMask(zoneMat);
+    var best = { score: 0, id: null, loc: null, size: null, scale: null };
+    var second = 0;
+    try {
+        var regionF = new cv.Mat(), integral = new cv.Mat();
+        region.convertTo(regionF, cv.CV_32FC1, 1 / 255);
+        cv.integral(regionF, integral);
+        var idata = integral.data64F || integral.data32F;
+        var iw = integral.cols;
+        function patchInk(x, y, w, h) {
+            return idata[(y + h) * iw + (x + w)] - idata[y * iw + (x + w)] - idata[(y + h) * iw + x] + idata[y * iw + x];
+        }
+        ARMY_GLYPH_IDS.forEach(function (gid) {
+            var shape = armyGlyphShape(templates, gid);
+            if (!shape) return;
+            [0.55, 0.65, 0.75, 0.85, 0.95].forEach(function (rel) {
+                var th = Math.round(region.rows * rel);
+                if (th < 8) return;
+                var tw = Math.round(shape.w * th / shape.h);
+                if (tw < 6 || tw >= region.cols || th >= region.rows) return;
+                var t = new cv.Mat(), res = new cv.Mat();
+                try {
+                    cv.resize(shape.mask, t, new cv.Size(tw, th), 0, 0, cv.INTER_AREA);
+                    cv.threshold(t, t, 127, 255, cv.THRESH_BINARY);
+                    var tplInk = cv.countNonZero(t);
+                    if (!tplInk) return;
+                    cv.matchTemplate(region, t, res, cv.TM_CCORR);
+                    var rd = res.data32F;
+                    for (var yy = 0; yy < res.rows; yy++) {
+                        for (var xx = 0; xx < res.cols; xx++) {
+                            var inter = rd[yy * res.cols + xx] / 65025;
+                            if (inter <= 0) continue;
+                            var dice = (2 * inter) / (tplInk + patchInk(xx, yy, tw, th));
+                            if (dice > best.score) {
+                                second = best.score;
+                                best = { score: dice, id: gid, loc: { x: xx, y: yy }, size: { w: tw, h: th }, scale: rel };
+                            } else if (dice > second) second = dice;
+                        }
+                    }
+                } finally {
+                    t.delete(); res.delete();
+                }
+            });
+        });
+        regionF.delete(); integral.delete();
+    } finally {
+        region.delete();
+    }
+    return { best: best, second: second };
 }
 
 // Binary shape match: the numeral is white text on the green tag, and
@@ -393,9 +574,17 @@ async function armyReadNumeral(variants, templates) {
     });
     result.templateScore = best.score;
     if (best.score >= ARMY_NUMERAL_TEMPLATE_THRESHOLD) result.templateTier = best.tier;
-    // OCR method (on the nominal-offset crop).
-    var text = await armyOcr(variants[Math.floor(variants.length / 2)].canvas, 'IV', 7, true);
+    // OCR method (on the nominal-offset crop). The prep read first;
+    // if it yields no numeral, a raw read gets a chance — heavy JPEG
+    // recompression defeats one or the other unpredictably.
+    var midCanvas = variants[Math.floor(variants.length / 2)].canvas;
+    var text = await armyOcr(midCanvas, 'IV', 7, true);
     var cleaned = (text || '').toUpperCase().replace(/[^IV]/g, '');
+    if (romans[cleaned] == undefined) {
+        var rawText = await armyOcr(midCanvas, 'IV', 7);
+        var rawCleaned = (rawText || '').toUpperCase().replace(/[^IV]/g, '');
+        if (romans[rawCleaned] != undefined) cleaned = rawCleaned;
+    }
     if (romans[cleaned] != undefined) result.ocrTier = romans[cleaned];
     // Decide.
     if (ARMY_NUMERAL_PRIMARY === 'template') {
@@ -409,7 +598,9 @@ async function armyReadNumeral(variants, templates) {
 }
 
 // Parse one armies-list screenshot image element. Returns
-// { titleText, suggestedName, panels: [draftArmy], skippedPanels }.
+// { titleText, suggestedName, panels: [army], skippedPanels,
+//   sourceCanvas } — each army's troops carry scores, flags, crops
+//   and boxes (source-image coordinates) for the detection report.
 async function parseArmyListImage(imgElement) {
     var templates = await loadArmyImportTemplates();
     var W = imgElement.naturalWidth, H = imgElement.naturalHeight;
@@ -418,7 +609,7 @@ async function parseArmyListImage(imgElement) {
     sourceCanvas.width = W; sourceCanvas.height = H;
     sourceCanvas.getContext('2d').drawImage(imgElement, 0, 0);
     var srcMat = cv.imread(sourceCanvas);
-    var out = { titleText: '', suggestedName: null, panels: [], skippedPanels: 0 };
+    var out = { titleText: '', suggestedName: null, panels: [], skippedPanels: 0, sourceCanvas: sourceCanvas };
     try {
         // Title (suggested template name + sanity signal).
         var titleCanvas = armyCropCanvas(sourceCanvas, 0, Math.round(0.015 * H), Math.round(0.72 * W), Math.round(0.075 * H), 1.5);
@@ -436,23 +627,25 @@ async function parseArmyListImage(imgElement) {
                 name: '', commander: null, power: null,
                 troops: [], champions: { Level25: null, Level40: null, Level60: null, Level80: null },
                 banners: { Level45: null, Level100: null },
-                warnings: [], totalTroopsRead: null
+                warnings: [], totalTroopsRead: null,
+                boxes: { panel: { x: 0, y: BT, w: W, h: Math.round(430 * u) } }
             };
             // Name + power. The parchment mask only anchors the panel's
             // top; the banner text crop uses fixed fractions because the
             // mask box can cover only part of the parchment.
-            var bannerCanvas = armyCropCanvas(sourceCanvas, Math.round(0.28 * W), BT, Math.round(0.62 * W), Math.round(58 * u), 2);
+            var bannerCanvas = armyCropCanvas(sourceCanvas, Math.round(0.28 * W), Math.max(0, BT - Math.round(14 * u)), Math.round(0.62 * W), Math.round(72 * u), 2);
             var nameText = await armyOcr(bannerCanvas, null, 7);
             if (!nameText) nameText = await armyOcr(bannerCanvas, null, 7, true);
             // OCR picks up junk from the medallion/badge overlapping the
             // banner's left edge ("oo) Dave...", "4 | Lorie's..."). Army
             // names in this view are "<Owner>'s Army": when that pattern
-            // is present, take the name from its start; otherwise strip
-            // leading/trailing non-name characters.
+            // is present, the name is exactly the matched span (junk can
+            // also trail it — "Disappointment's Army [il"); otherwise
+            // strip leading/trailing non-name characters.
             var cleanedName = (nameText || '').replace(/\s+/g, ' ').replace(/'sArmy\b/, "'s Army").trim();
             var possessive = cleanedName.match(/[A-Z][A-Za-z0-9]*['’]s Army/);
             army.name = possessive
-                ? cleanedName.slice(possessive.index).replace(/[^A-Za-z']+$/, '').trim()
+                ? possessive[0]
                 : cleanedName.replace(/^[^A-Za-z]+/, '').replace(/[^A-Za-z']+$/, '').trim();
             army.commander = armyCommanderFromName(army.name);
             var powerCanvas = armyCropCanvas(sourceCanvas, Math.round(460 * u), BT + Math.round(52 * u), Math.round(290 * u), Math.round(48 * u), 2);
@@ -460,37 +653,90 @@ async function parseArmyListImage(imgElement) {
             var pm = (powerText || '').match(/(\d+(?:\.\d+)?)\s*([km])/i);
             if (pm) army.power = pm[1] + pm[2].toLowerCase();
             // Summary helmet total (cross-check only).
+            // Summary helmet total (cross-check only). Two crops are
+            // read — the full pill (helmet icon + label) and the
+            // label alone — because each defeats the OCR on different
+            // panels (the icon crop misreads 8 as 5 on one fixture
+            // panel, the tight crop misreads 7 as 1 on another).
+            // Both parses are kept as candidates; the troop count
+            // sum arbitrates after the troop loop below.
             var helmetCanvas = armyCropCanvas(sourceCanvas, Math.round(720 * u), BT + Math.round(118 * u), Math.round(190 * u), Math.round(55 * u), 2);
             var helmetText = await armyOcr(helmetCanvas, '0123456789.kKmM', 7, true);
-            var helmetParsed = armyParseCountText(helmetText);
-            if (helmetParsed) army.totalTroopsRead = helmetParsed.count;
+            var helmetLabelCanvas = armyCropCanvas(sourceCanvas, Math.round(782 * u), BT + Math.round(120 * u), Math.round(132 * u), Math.round(52 * u), 2);
+            var helmetLabelText = await armyOcr(helmetLabelCanvas, '0123456789.kKmM', 7, true);
+            var helmetCandidates = [];
+            [helmetText, helmetLabelText].forEach(function (t) {
+                var hp = armyParseCountText(t);
+                if (hp && helmetCandidates.indexOf(hp.count) < 0) helmetCandidates.push(hp.count);
+            });
+
+            // Troop tiles: from the detected green tags. If tag
+            // detection finds nothing (unexpected art change), fall
+            // back to the old fixed 7-slot geometry so the import
+            // still produces a correctable result.
+            var tags = findArmyTags(srcMat, BT, u, W, H);
+            var slots = tags.map(function (t) { return { tag: t }; });
+            if (!slots.length) {
+                for (var fi = 0; fi < 7; fi++) {
+                    var fcx = (ARMY_IMPORT_TILE_X0 + ARMY_IMPORT_TILE_DX * fi) * u;
+                    slots.push({ tag: null, fallbackCx: fcx });
+                }
+            }
 
             var countSum = 0, countsKnown = true;
-            for (var i = 0; i < 7; i++) {
-                var cx = (ARMY_IMPORT_TILE_X0 + ARMY_IMPORT_TILE_DX * i) * u;
-                var troop = { unitClass: null, tier: null, count: 0, countApprox: false, weaponElement: 'Physical', armorElement: 'Physical', scores: {}, flags: [], crops: {} };
+            for (var i = 0; i < slots.length; i++) {
+                var slot = slots[i];
+                var tag = slot.tag;
+                var cx = tag ? tag.cx : slot.fallbackCx;
+                // Anchor points (source px). With a tag: everything
+                // hangs off the tag box. Without: the original fixed
+                // offsets from the banner top.
+                var glyphZone = tag
+                    ? { x: Math.round(tag.x - 7 * u), y: Math.round(tag.y - 4 * u), w: Math.round(tag.w + 14 * u), h: Math.round(tag.h * 0.60) }
+                    : { x: Math.round(cx - 31 * u), y: Math.round(BT + 229 * u), w: Math.round(62 * u), h: Math.round(58 * u) };
+                var numeralY = tag ? Math.round(tag.y + tag.h * 0.60) : Math.round(BT + 268 * u);
+                var stripBox = tag
+                    ? { x: Math.round(cx - 34 * u), y: Math.round(tag.y - 36 * u), w: Math.round(68 * u), h: Math.round(34 * u) }
+                    : { x: Math.round(cx - 34 * u), y: Math.round(BT + 183 * u), w: Math.round(68 * u), h: Math.round(45 * u) };
+                var countBox = tag
+                    ? { x: Math.round(cx - 32 * u), y: Math.round(tag.y + 85 * u), w: Math.round(64 * u), h: Math.round(34 * u) }
+                    : { x: Math.round(cx - 32 * u), y: Math.round(BT + 318 * u), w: Math.round(64 * u), h: Math.round(40 * u) };
+                var troop = {
+                    unitClass: null, tier: null, count: 0, countApprox: false,
+                    weaponElement: 'Physical', armorElement: 'Physical',
+                    scores: {}, flags: [], crops: {},
+                    boxes: {
+                        tag: tag ? { x: tag.x, y: tag.y, w: tag.w, h: tag.h } : null,
+                        glyph: glyphZone,
+                        numeral: { x: Math.round(cx - 18 * u), y: numeralY, w: Math.round(36 * u), h: Math.round(25 * u) },
+                        strip: stripBox,
+                        count: countBox
+                    }
+                };
 
-                // Glyph.
-                var glyphCanvas = armyCropCanvas(sourceCanvas, cx - 20 * u, BT + 233 * u, 40 * u, 36 * u, 3);
+                // Glyph (class) — template matching over the tag's
+                // glyph zone, multi-scale, on binary shape masks.
+                var glyphCanvas = armyCropCanvas(sourceCanvas, glyphZone.x, glyphZone.y, glyphZone.w, glyphZone.h, 2);
                 troop.crops.glyph = glyphCanvas.toDataURL();
                 var glyphMat = armyMatFromCanvas(glyphCanvas);
-                var glyphBest = { score: 0, id: null }, glyphSecond = 0;
-                ['glyph-coin', 'glyph-boulder', 'glyph-shield', 'glyph-arrows', 'glyph-triplearrows', 'glyph-trebuchet', 'glyph-heatershield', 'glyph-ram'].forEach(function (gid) {
-                    if (!templates[gid]) return;
-                    var s = armyMatchScore(glyphMat, templates[gid], 80, 72).score;
-                    if (s > glyphBest.score) { glyphSecond = glyphBest.score; glyphBest = { score: s, id: gid }; }
-                    else if (s > glyphSecond) glyphSecond = s;
-                });
+                var gm = armyMatchGlyph(glyphMat, templates);
                 glyphMat.delete();
-                troop.scores.glyph = glyphBest.score;
-                troop.scores.glyphRunnerUp = glyphSecond;
-                if (glyphBest.id && glyphBest.score >= ARMY_GLYPH_THRESHOLD) troop.unitClass = glyphBest.id;
+                troop.scores.glyph = gm.best.score;
+                troop.scores.glyphRunnerUp = gm.second;
+                troop.scores.glyphTemplate = gm.best.id;
+                if (gm.best.id && gm.best.loc) {
+                    var gs = 2; // glyphCanvas scale factor
+                    troop.boxes.glyphMatch = {
+                        x: glyphZone.x + Math.round(gm.best.loc.x / gs), y: glyphZone.y + Math.round(gm.best.loc.y / gs),
+                        w: Math.round(gm.best.size.w / gs), h: Math.round(gm.best.size.h / gs)
+                    };
+                }
+                if (gm.best.id && gm.best.score >= ARMY_GLYPH_THRESHOLD) troop.unitClass = gm.best.id;
                 else troop.flags.push('unitClass');
 
-                // Numeral (scored at small vertical offsets — the panel
-                // anchor jitters by a few px between panels).
-                var numeralVariants = [-4, -2, 0, 2, 4].map(function (dy) {
-                    var cnv = armyCropCanvas(sourceCanvas, cx - 18 * u, BT + (268 + dy) * u, 36 * u, 25 * u, 3);
+                // Numeral (tier), anchored to the tag.
+                var numeralVariants = [-8, -6, -4, -2, 0, 2, 4, 6, 8].map(function (dy) {
+                    var cnv = armyCropCanvas(sourceCanvas, cx - 18 * u, numeralY + dy * u, 36 * u, 25 * u, 3);
                     return { canvas: cnv, mat: armyMatFromCanvas(cnv) };
                 });
                 var numeral = await armyReadNumeral(numeralVariants, templates);
@@ -499,8 +745,8 @@ async function parseArmyListImage(imgElement) {
                 troop.scores.numeral = numeral;
                 if (numeral.tier == null) troop.flags.push('tier');
 
-                // Elements.
-                var stripCanvas = armyCropCanvas(sourceCanvas, cx - 34 * u, BT + 183 * u, 68 * u, 45 * u, 2);
+                // Elements (strip directly above the tag).
+                var stripCanvas = armyCropCanvas(sourceCanvas, stripBox.x, stripBox.y, stripBox.w, stripBox.h, 2);
                 troop.crops.strip = stripCanvas.toDataURL();
                 var stripMat = armyMatFromCanvas(stripCanvas);
                 var strip = armyClassifyStrip(stripMat, templates, u);
@@ -510,12 +756,21 @@ async function parseArmyListImage(imgElement) {
                 troop.scores.elements = strip.scores;
                 strip.flags.forEach(function (f) { troop.flags.push(f); });
 
+                // Tile crop for the detection report (strip + tag +
+                // count in one frame).
+                var tileBox = {
+                    x: Math.round(cx - 42 * u), y: Math.round(stripBox.y - 4 * u),
+                    w: Math.round(84 * u), h: Math.round((countBox.y + countBox.h) - stripBox.y + 8 * u)
+                };
+                troop.boxes.tile = tileBox;
+                troop.crops.tile = armyCropCanvas(sourceCanvas, tileBox.x, tileBox.y, tileBox.w, tileBox.h, 2).toDataURL();
+
                 // Count. Both OCR reads are taken and armyPickCountParse
                 // arbitrates: raw wins plain disagreements (the prep
                 // read occasionally clips a 7 into a 1), but a suffixed
                 // read beats the plain one-tenth garble of it ("2.2k"
                 // misread as 220 — the decimal dropped, the k read as 0).
-                var countCanvas = armyCropCanvas(sourceCanvas, cx - 32 * u, BT + 318 * u, 64 * u, 40 * u, 2.5);
+                var countCanvas = armyCropCanvas(sourceCanvas, countBox.x, countBox.y, countBox.w, countBox.h, 2.5);
                 var countText = await armyOcr(countCanvas, '0123456789.kKmM', 7);
                 var prepText = await armyOcr(countCanvas, '0123456789.kKmM', 7, true);
                 var parsed = armyPickCountParse(countText, prepText);
@@ -525,11 +780,33 @@ async function parseArmyListImage(imgElement) {
 
                 army.troops.push(troop);
             }
+            // Helmet total: pick the candidate that agrees with the
+            // troop count sum (the counts are the reliable read; the
+            // label is only a cross-check). A dropped decimal point
+            // in the label inflates it exactly 10x ("13.1k" read as
+            // "131k"), so a candidate at ~10x the sum is corrected,
+            // not rejected. With no agreeing candidate, fall back to
+            // the full-pill read.
+            if (helmetCandidates.length) {
+                var pickedTotal = null;
+                if (countsKnown && countSum > 0) {
+                    var bestDiff = Infinity;
+                    helmetCandidates.forEach(function (cand) {
+                        [cand, cand / 10].forEach(function (v) {
+                            if (v < 100) return;
+                            var d = Math.abs(countSum - v) / v;
+                            if (d < bestDiff) { bestDiff = d; pickedTotal = v; }
+                        });
+                    });
+                    if (bestDiff > 0.10) pickedTotal = null;
+                }
+                army.totalTroopsRead = pickedTotal != null ? Math.round(pickedTotal) : helmetCandidates[0];
+            }
             if (army.totalTroopsRead && countsKnown && countSum > 0) {
                 var diff = Math.abs(countSum - army.totalTroopsRead) / army.totalTroopsRead;
                 if (diff > 0.10) army.warnings.push('Troop counts sum to ~' + countSum + ' but the army total reads ' + army.totalTroopsRead + ' — check the counts.');
             }
-            if (!army.name) army.warnings.push('Army name could not be read — please fill it in.');
+            if (!army.name) army.warnings.push('Army name could not be read — rename it on its card.');
             out.panels.push(army);
         }
     } finally {
@@ -540,7 +817,7 @@ async function parseArmyListImage(imgElement) {
 }
 
 // ---------------------------------------------------------------------
-// Draft + review UI
+// Import flow — immediate load, no review/accept step
 // ---------------------------------------------------------------------
 function showArmyImport() {
     var section = document.getElementById('armyImportSection');
@@ -552,18 +829,66 @@ function hideArmyImport() {
     var section = document.getElementById('armyImportSection');
     if (section) section.style.display = 'none';
 }
+// The app's shared fullscreen loading spinner (same markup/CSS as the
+// noble screenshot parser injects; the style block is shared — first
+// injector wins — so the army import guarantees it exists too).
 function armyImportSpinner(show, label) {
     document.querySelectorAll('.army-import-spinner').forEach(function (s) { s.remove(); });
     if (!show) return;
+    if (!document.getElementById('spinner-styles')) {
+        var style = document.createElement('style');
+        style.id = 'spinner-styles';
+        style.textContent = '.loading-spinner{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;z-index:9999;}'
+            + '.loading-spinner-label{color:#f3f3f3;font-size:16px;}'
+            + '.spinner{width:50px;height:50px;border:5px solid #f3f3f3;border-top:5px solid #3498db;border-radius:50%;animation:spin 1s linear infinite;}'
+            + '@keyframes spin{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}';
+        document.head.appendChild(style);
+    }
     var el = document.createElement('div');
     el.className = 'loading-spinner army-import-spinner';
-    el.innerHTML = '<div class="spinner"></div><div class="loading-spinner-label">' + (label || 'Scanning screenshot&hellip;') + '</div>';
+    el.innerHTML = '<div class="spinner"></div><div class="loading-spinner-label">' + (label || 'Importing armies&hellip;') + '</div>';
     document.body.appendChild(el);
+}
+
+function armyImportToTemplateArmy(panel) {
+    var troops = panel.troops.map(function (t) {
+        return {
+            unitClass: t.unitClass || null,
+            tier: t.tier || null,
+            count: t.count || 0,
+            countApprox: !!t.countApprox,
+            weaponElement: t.weaponElement,
+            armorElement: t.armorElement
+        };
+    });
+    while (troops.length < 7) troops.push(emptyTemplateTroop());
+    return {
+        name: panel.name || 'Unnamed Army',
+        commander: panel.commander || null,
+        power: panel.power || null,
+        troops: troops.slice(0, 7),
+        champions: { Level25: null, Level40: null, Level60: null, Level80: null },
+        banners: { Level45: null, Level100: null }
+    };
+}
+// The template an import lands in: the active one, or a fresh one
+// named from the screenshot's list title when there is none.
+function armyImportEnsureTemplate(suggested) {
+    if (typeof ArmyTemplates !== 'undefined' && ActiveArmyTemplate && ArmyTemplates[ActiveArmyTemplate]) {
+        return ArmyTemplates[ActiveArmyTemplate];
+    }
+    var base = (suggested || 'Imported Armies').trim() || 'Imported Armies';
+    var name = base, n = 2;
+    while (ArmyTemplates[name] != undefined) { name = base + ' ' + (n++); }
+    if (Object.keys(ArmyTemplates).length >= ARMY_TEMPLATE_MAX_TEMPLATES) return null;
+    var t = createArmyTemplate(name, 'import');
+    if (t) t.armies = []; // a fresh import template starts empty
+    return t;
 }
 
 async function handleArmyImportFile(file) {
     if (!file) return;
-    armyImportSpinner(true, 'Scanning armies screenshot&hellip;');
+    armyImportSpinner(true, 'Importing armies&hellip;');
     try {
         var url = URL.createObjectURL(file);
         var img = new Image();
@@ -579,22 +904,29 @@ async function handleArmyImportFile(file) {
             alert("Couldn't find any complete armies in that screenshot — use the game's armies list screen, ideally scrolled so each army is fully visible.");
             return;
         }
-        if (!ArmyImportDraft) {
-            ArmyImportDraft = { name: result.suggestedName || 'Imported Armies', armies: [] };
+        var template = armyImportEnsureTemplate(result.suggestedName);
+        if (!template) {
+            alert('You already have the maximum of ' + ARMY_TEMPLATE_MAX_TEMPLATES + ' templates — delete one before importing.');
+            return;
         }
-        var duplicates = [];
+        var room = ARMY_TEMPLATE_MAX_ARMIES - template.armies.length;
+        var added = 0, duplicates = [], overflow = 0;
         result.panels.forEach(function (panel) {
-            var existing = ArmyImportDraft.armies.findIndex(function (a) { return a.name && panel.name && a.name.toLowerCase() === panel.name.toLowerCase(); });
-            if (existing >= 0) { panel.duplicateOf = existing; duplicates.push(panel.name); }
-            ArmyImportDraft.armies.push(panel);
+            if (added >= room) { overflow++; return; }
+            if (panel.name && template.armies.some(function (a) { return a.name && a.name.toLowerCase() === panel.name.toLowerCase(); })) {
+                duplicates.push(panel.name);
+            }
+            template.armies.push(armyImportToTemplateArmy(panel));
+            added++;
         });
-        if (result.skippedPanels) {
-            alert(result.skippedPanels + ' partially-visible ' + (result.skippedPanels === 1 ? 'army was' : 'armies were') + ' skipped — add another screenshot scrolled down to include ' + (result.skippedPanels === 1 ? 'it' : 'them') + '.');
-        }
-        if (duplicates.length) {
-            alert('Duplicate ' + (duplicates.length === 1 ? 'army' : 'armies') + ' in this import: ' + duplicates.join(', ') + '. Both copies are in the review list — remove the one you don\'t want.');
-        }
-        renderArmyImportReview();
+        template.updatedAt = Date.now();
+        saveArmyTemplates();
+        renderArmyTemplateBar();
+        renderArmyTemplateCards();
+        ArmyImportReport = buildArmyImportReport(result, {
+            templateName: template.name, added: added, duplicates: duplicates, overflow: overflow
+        });
+        renderArmyImportReport();
     } catch (ex) {
         console.log(ex);
         alert('Import failed: ' + (ex && ex.message ? ex.message : ex));
@@ -603,277 +935,232 @@ async function handleArmyImportFile(file) {
     }
 }
 
-function renderArmyImportReview() {
-    var holder = document.getElementById('armyImportReview');
-    if (!holder) return;
+// ---------------------------------------------------------------------
+// Detection report (informational only — never gates the import)
+// ---------------------------------------------------------------------
+function armyReportTroopLine(troop, idx) {
+    var label = (typeof armyClassLabel === 'function') ? armyClassLabel(troop.unitClass) : (troop.unitClass || 'Unknown');
+    if (!troop.unitClass) label = 'Unknown';
+    var tier = troop.tier ? ARMY_ROMAN[troop.tier - 1] : '?';
+    var score = (troop.scores && troop.scores.glyph != null) ? Number(troop.scores.glyph).toFixed(2) : '—';
+    return '  ' + (idx + 1) + '. ' + label + ' · tier ' + tier + ' · ' + (troop.count || 0) + (troop.countApprox ? '≈' : '')
+        + ' · weapon ' + troop.weaponElement + ' · armor ' + troop.armorElement + ' · glyph ' + score;
+}
+function buildArmyImportReport(result, ctx) {
+    var report = {
+        templateName: ctx.templateName,
+        added: ctx.added,
+        duplicates: ctx.duplicates || [],
+        overflow: ctx.overflow || 0,
+        skippedPanels: result.skippedPanels || 0,
+        sourceCanvas: result.sourceCanvas,
+        armies: [],
+        boxes: [],
+        text: ''
+    };
+    var lines = [];
+    lines.push('Army import — ' + ctx.added + (ctx.added === 1 ? ' army' : ' armies') + ' added to template "' + ctx.templateName + '"');
+    if (report.duplicates.length) lines.push('Note: duplicate army name(s) added anyway: ' + report.duplicates.join(', '));
+    if (report.overflow) lines.push('Note: ' + report.overflow + ' army(ies) did not fit (template cap ' + ARMY_TEMPLATE_MAX_ARMIES + ') and were not added.');
+    if (report.skippedPanels) lines.push('Note: ' + report.skippedPanels + ' partially-visible army(ies) skipped — import another screenshot scrolled to include them.');
+    result.panels.forEach(function (panel) {
+        var armyRep = { name: panel.name, power: panel.power, troops: [] };
+        if (panel.boxes && panel.boxes.panel) report.boxes.push({ kind: 'panel', box: panel.boxes.panel, label: panel.name || 'Army' });
+        lines.push('');
+        lines.push((panel.name || 'Unnamed Army') + (panel.power ? ' (power ' + panel.power + ')' : ''));
+        panel.troops.forEach(function (troop, ti) {
+            var low = !troop.unitClass || (troop.scores.glyph != null && troop.scores.glyph < ARMY_GLYPH_CONFIDENT);
+            armyRep.troops.push({
+                slot: ti + 1, unitClass: troop.unitClass, tier: troop.tier,
+                count: troop.count, countApprox: troop.countApprox,
+                weaponElement: troop.weaponElement, armorElement: troop.armorElement,
+                glyphScore: troop.scores.glyph, glyphRunnerUp: troop.scores.glyphRunnerUp,
+                lowConfidence: low, crops: troop.crops
+            });
+            var b = troop.boxes || {};
+            if (b.tile) report.boxes.push({ kind: 'tile', box: b.tile, label: '' });
+            if (b.glyphMatch) report.boxes.push({ kind: 'glyph', box: b.glyphMatch, label: (troop.unitClass ? armyClassLabel(troop.unitClass) : 'Unknown') + ' ' + Number(troop.scores.glyph || 0).toFixed(2) });
+            else if (b.glyph) report.boxes.push({ kind: 'glyph', box: b.glyph, label: 'glyph zone' });
+            if (b.numeral) report.boxes.push({ kind: 'numeral', box: b.numeral, label: troop.tier ? ARMY_ROMAN[troop.tier - 1] : '?' });
+            if (b.count) report.boxes.push({ kind: 'count', box: b.count, label: String(troop.count || 0) + (troop.countApprox ? '≈' : '') });
+            if (b.strip) report.boxes.push({ kind: 'strip', box: b.strip, label: troop.weaponElement + '/' + troop.armorElement });
+            lines.push(armyReportTroopLine(troop, ti) + (low ? '  * LOW CONFIDENCE — see crops in the report *' : ''));
+        });
+        report.armies.push(armyRep);
+    });
+    report.text = lines.join('\n');
+    return report;
+}
+
+function renderArmyImportReport() {
+    var holder = document.getElementById('armyImportReport');
+    if (!holder || !ArmyImportReport) return;
+    var report = ArmyImportReport;
+    var section = document.getElementById('armyImportSection');
+    if (section) section.style.display = 'block';
     holder.innerHTML = '';
-    if (!ArmyImportDraft) { holder.style.display = 'none'; return; }
     holder.style.display = 'block';
-    var draft = ArmyImportDraft;
 
     var head = document.createElement('div');
-    head.className = 'row armyCardTitle pb-2';
+    head.className = 'armyReportHead';
     var title = document.createElement('span');
-    title.className = 'col-auto my-auto';
-    title.style.color = 'white';
-    title.innerText = 'Review import — save as template:';
+    title.innerText = 'Import complete — ' + report.added + (report.added === 1 ? ' army' : ' armies') + ' added to "' + report.templateName + '"';
     head.appendChild(title);
-    var nameInput = document.createElement('input');
-    nameInput.className = 'col';
-    nameInput.id = 'armyImportTemplateName';
-    nameInput.value = draft.name || '';
-    nameInput.oninput = function (e) { draft.name = e.target.value; };
-    head.appendChild(nameInput);
+    var closeBtn = document.createElement('button');
+    closeBtn.className = 'deleteBtn armyReportClose';
+    closeBtn.innerText = 'X';
+    closeBtn.title = 'Dismiss this report';
+    closeBtn.onclick = function () { holder.style.display = 'none'; };
+    head.appendChild(closeBtn);
     holder.appendChild(head);
-
-    draft.armies.forEach(function (army, ai) {
-        holder.appendChild(buildArmyImportArmyReview(draft, army, ai));
+    var sub = document.createElement('div');
+    sub.className = 'armyReportSub';
+    sub.innerText = 'Detection report (debug): what the importer found, per troop slot. Slots marked LOW CONFIDENCE show the crops it read — tell us what those units actually are and we can teach the matcher.';
+    holder.appendChild(sub);
+    report.duplicates.forEach(function (n) {
+        var d = document.createElement('div');
+        d.className = 'armyReportNote';
+        d.innerText = '⚠ Duplicate army added anyway: ' + n;
+        holder.appendChild(d);
     });
-
-    var btnRow = document.createElement('div');
-    btnRow.className = 'row mt-2 justify-content-center';
-    function mkBtn(text, cls, fn) {
-        var b = document.createElement('button');
-        b.className = 'col-auto mx-1 ' + cls;
-        b.innerText = text;
-        b.onclick = fn;
-        btnRow.appendChild(b);
-        return b;
+    if (report.overflow) {
+        var o = document.createElement('div');
+        o.className = 'armyReportNote';
+        o.innerText = '⚠ ' + report.overflow + ' army(ies) did not fit in the template (cap ' + ARMY_TEMPLATE_MAX_ARMIES + ') and were not added.';
+        holder.appendChild(o);
     }
-    mkBtn('Add Another Screenshot', 'armyCardButton', function () {
-        var input = document.getElementById('armyImportFile');
-        if (input) { input.value = ''; input.click(); }
-    });
-    mkBtn('Save as Template', 'armyCardButton', function () { saveArmyImportDraft(); });
-    mkBtn('Discard', 'deleteBtn', function () {
-        if (!confirm('Discard this import draft?')) return;
-        ArmyImportDraft = null;
-        renderArmyImportReview();
-        hideArmyImport();
-    });
-    holder.appendChild(btnRow);
-}
-
-function buildArmyImportArmyReview(draft, army, ai) {
-    var card = document.createElement('div');
-    card.className = 'armyCard mx-1 my-2';
-    var titleRow = document.createElement('div');
-    titleRow.className = 'row pb-1 armyCardTitle';
-    var nameInput = document.createElement('input');
-    nameInput.className = 'col mx-2';
-    nameInput.value = army.name || '';
-    nameInput.placeholder = "Army name (e.g. Birdie's Army)";
-    if (!army.name) nameInput.classList.add('armyImportFlagged');
-    nameInput.oninput = function (e) { army.name = e.target.value; army.commander = armyCommanderFromName(army.name); };
-    titleRow.appendChild(nameInput);
-    if (army.power) {
-        var power = document.createElement('span');
-        power.className = 'col-auto my-auto pe-2';
-        power.style.color = 'white';
-        power.innerText = '⚔ ' + army.power;
-        titleRow.appendChild(power);
+    if (report.skippedPanels) {
+        var sk = document.createElement('div');
+        sk.className = 'armyReportNote';
+        sk.innerText = '⚠ ' + report.skippedPanels + ' partially-visible army(ies) skipped — import another screenshot scrolled to include them.';
+        holder.appendChild(sk);
     }
-    var removeBtn = document.createElement('button');
-    removeBtn.className = 'col-auto deleteBtn me-2';
-    removeBtn.innerText = 'X';
-    removeBtn.title = 'Remove this army from the draft';
-    removeBtn.onclick = function () {
-        draft.armies.splice(ai, 1);
-        renderArmyImportReview();
-    };
-    titleRow.appendChild(removeBtn);
-    card.appendChild(titleRow);
 
-    if (army.duplicateOf != undefined) {
-        var dup = document.createElement('div');
-        dup.className = 'px-2 armyImportFlagged';
-        dup.innerText = 'Duplicate of army #' + (army.duplicateOf + 1) + ' above — keep one, remove the other.';
-        card.appendChild(dup);
-    }
-    (army.warnings || []).forEach(function (w) {
-        var warn = document.createElement('div');
-        warn.className = 'px-2';
-        warn.style.color = '#ffd7d7';
-        warn.innerText = '⚠ ' + w;
-        card.appendChild(warn);
-    });
-
-    var cmdRow = document.createElement('div');
-    cmdRow.className = 'row px-2 pb-1';
-    var cmdLabel = document.createElement('span');
-    cmdLabel.className = 'col-auto my-auto';
-    cmdLabel.style.color = 'white';
-    cmdLabel.innerText = 'Commander:';
-    cmdRow.appendChild(cmdLabel);
-    var cmdSelect = document.createElement('select');
-    cmdSelect.className = 'col';
-    var noneOpt = document.createElement('option');
-    noneOpt.value = '';
-    noneOpt.innerText = '(none)';
-    cmdSelect.appendChild(noneOpt);
-    if (typeof Nobles !== 'undefined') {
-        for (var nkey in Nobles) {
-            var o = document.createElement('option');
-            o.value = nkey;
-            o.innerText = nkey;
-            cmdSelect.appendChild(o);
-        }
-    }
-    cmdSelect.value = army.commander || '';
-    cmdSelect.onchange = function (e) { army.commander = e.target.value || null; };
-    cmdRow.appendChild(cmdSelect);
-    card.appendChild(cmdRow);
-
-    army.troops.forEach(function (troop, ti) {
-        card.appendChild(buildArmyImportTroopReview(draft, army, troop, ti));
-    });
-    return card;
-}
-
-function buildArmyImportTroopReview(draft, army, troop, ti) {
-    var row = document.createElement('div');
-    row.className = 'row armyCardBattalionHolder mb-1 px-1';
-    function flag(el, field) {
-        if ((troop.flags || []).indexOf(field) >= 0) el.classList.add('armyImportFlagged');
-        return el;
-    }
-    // Display icon: the unit's Info-popup portrait where one has been
-    // supplied for this (class, tier); otherwise the glyph crop the
-    // importer actually read from this screenshot.
-    var iconImg = document.createElement('img');
-    iconImg.className = 'armyTroopIcon col-auto px-0';
-    function refreshReviewIcon() {
-        var portrait = (typeof armyTroopPortraitUrl === 'function') ? armyTroopPortraitUrl(troop) : null;
-        if (portrait) {
-            iconImg.src = portrait;
-            iconImg.title = armyTroopLabel(troop) + ' portrait';
-        } else if (troop.crops && troop.crops.glyph) {
-            iconImg.src = troop.crops.glyph;
-            iconImg.title = 'Unit glyph as read from the screenshot';
-        } else {
-            iconImg.src = armyTroopIconUrl(troop);
-            iconImg.title = armyTroopLabel(troop);
-        }
-    }
-    refreshReviewIcon();
-    row.appendChild(iconImg);
-    var classSel = document.createElement('select');
-    classSel.className = 'col-3 armyCardBattalion';
-    var classOpts = [{ v: '', label: 'Unknown' }].concat(armyClassOptions(troop.unitClass).map(function (c) { return { v: c.id, label: c.label }; }));
-    classOpts.push({ v: '__custom', label: 'Name it…' });
-    fillSelect(classSel, classOpts, troop.unitClass || '');
-    flag(classSel, 'unitClass');
-    classSel.onchange = function (e) {
-        if (e.target.value === '__custom') {
-            var name = prompt('Name this unit class (as it appears in game):');
-            if (name && name.trim()) {
-                troop.unitClass = 'custom:' + name.trim();
-                renderArmyImportReview();
-            } else {
-                e.target.value = troop.unitClass || '';
+    // Annotated screenshot — detection squares, mirroring the noble
+    // parser's debug display (boxes + name/score labels on the image).
+    if (report.sourceCanvas) {
+        var canvas = document.createElement('canvas');
+        canvas.id = 'armyReportCanvas';
+        canvas.className = 'armyReportCanvas';
+        var scale = Math.min(1, 945 / report.sourceCanvas.width);
+        canvas.width = Math.round(report.sourceCanvas.width * scale);
+        canvas.height = Math.round(report.sourceCanvas.height * scale);
+        var ctx2 = canvas.getContext('2d');
+        ctx2.drawImage(report.sourceCanvas, 0, 0, canvas.width, canvas.height);
+        var colors = { panel: '#ffffff', tile: '#ff00ff', glyph: '#ffe600', numeral: '#00e5ff', count: '#69f0ae', strip: '#ff9100' };
+        ctx2.lineWidth = 2;
+        ctx2.font = 'bold 19px sans-serif';
+        report.boxes.forEach(function (entry) {
+            var b = entry.box, color = colors[entry.kind] || '#ffffff';
+            var x = b.x * scale, y = b.y * scale, w = b.w * scale, h = b.h * scale;
+            ctx2.strokeStyle = color;
+            ctx2.strokeRect(x, y, w, h);
+            if (entry.label) {
+                var ly = y - 5 < 14 ? y + h + 16 : y - 5;
+                ctx2.fillStyle = '#000000';
+                ctx2.fillText(entry.label, x + 2, ly + 1);
+                ctx2.fillStyle = color;
+                ctx2.fillText(entry.label, x + 1, ly);
             }
-        } else {
-            troop.unitClass = e.target.value || null;
-            fillReviewTierOptions();
-            refreshReviewIcon();
-        }
-    };
-    row.appendChild(classSel);
-
-    var tierSel = document.createElement('select');
-    tierSel.className = 'col-2 armyCardBattalion';
-    function fillReviewTierOptions() {
-        var tierOpts = [{ v: '', label: '—' }];
-        var tiers = armyClassTiers(troop.unitClass);
-        if (troop.tier && tiers.indexOf(troop.tier) < 0) tiers = tiers.concat([troop.tier]).sort();
-        tiers.forEach(function (t) { tierOpts.push({ v: String(t), label: ARMY_ROMAN[t - 1] }); });
-        fillSelect(tierSel, tierOpts, troop.tier ? String(troop.tier) : '');
-    }
-    fillReviewTierOptions();
-    flag(tierSel, 'tier');
-    tierSel.onchange = function (e) { troop.tier = e.target.value ? parseInt(e.target.value, 10) : null; refreshReviewIcon(); };
-    row.appendChild(tierSel);
-
-    var count = document.createElement('input');
-    count.type = 'number';
-    count.min = '0';
-    count.className = 'col-2 armyCardBattalionInput text-center';
-    count.value = troop.count || 0;
-    flag(count, 'count');
-    count.oninput = function (e) { troop.count = parseInt(e.target.value, 10) || 0; troop.countApprox = false; };
-    row.appendChild(count);
-    if (troop.countApprox) {
-        var approx = document.createElement('span');
-        approx.className = 'col-auto my-auto px-0';
-        approx.style.color = 'white';
-        approx.innerText = '≈';
-        row.appendChild(approx);
+        });
+        canvas.dataset.boxCount = String(report.boxes.length);
+        canvas.dataset.tileBoxes = String(report.boxes.filter(function (e) { return e.kind === 'tile'; }).length);
+        holder.appendChild(canvas);
     }
 
-    var wSel = document.createElement('select');
-    wSel.className = 'col armyCardBattalion';
-    wSel.title = 'Weapon element';
-    fillSelect(wSel, elementSelectOptions(troop.weaponElement, true).map(function (o) { return { v: o.v, label: o.v === '' ? '—' : '⚔ ' + o.label }; }), troop.weaponElement);
-    flag(wSel, 'weaponElement');
-    wSel.onchange = function (e) { troop.weaponElement = e.target.value || null; };
-    row.appendChild(wSel);
-
-    var aSel = document.createElement('select');
-    aSel.className = 'col armyCardBattalion';
-    aSel.title = 'Armor element';
-    fillSelect(aSel, elementSelectOptions(troop.armorElement, true).map(function (o) { return { v: o.v, label: o.v === '' ? '—' : '🛡 ' + o.label }; }), troop.armorElement);
-    flag(aSel, 'armorElement');
-    aSel.onchange = function (e) { troop.armorElement = e.target.value || null; };
-    row.appendChild(aSel);
-    return row;
-}
-
-function saveArmyImportDraft() {
-    if (!ArmyImportDraft) return;
-    var name = (ArmyImportDraft.name || '').trim();
-    if (!name) { alert('Give the template a name first.'); return; }
-    if (!ArmyImportDraft.armies.length) { alert('There are no armies in this draft.'); return; }
-    var armies = ArmyImportDraft.armies.slice(0, ARMY_TEMPLATE_MAX_ARMIES);
-    if (ArmyImportDraft.armies.length > armies.length) {
-        alert('Only the first ' + ARMY_TEMPLATE_MAX_ARMIES + ' armies fit in one template — the rest were not saved.');
+    // Template gallery — the art the matcher searches for, labelled,
+    // so it can be eyeballed against the screenshot (mirrors the
+    // noble sheet's search-icon display).
+    var galleryTitle = document.createElement('div');
+    galleryTitle.className = 'armyReportSub';
+    galleryTitle.innerText = 'What the matcher searches for:';
+    holder.appendChild(galleryTitle);
+    var gallery = document.createElement('div');
+    gallery.className = 'armyReportGallery';
+    function galleryItem(art, label) {
+        var item = document.createElement('div');
+        item.className = 'armyReportTemplate';
+        var img = document.createElement('img');
+        img.className = 'armyReportTemplateImg';
+        img.src = ARMY_IMPORT_ART[art];
+        img.alt = label;
+        item.appendChild(img);
+        var lab = document.createElement('div');
+        lab.innerText = label;
+        item.appendChild(lab);
+        gallery.appendChild(item);
     }
-    var template = createArmyTemplate(name, 'import');
-    if (!template) return;
-    template.armies = armies.map(function (a) {
-        return {
-            name: a.name || 'Unnamed Army',
-            commander: a.commander || null,
-            power: a.power || null,
-            troops: a.troops.map(function (t) {
-                return {
-                    unitClass: t.unitClass || null,
-                    tier: t.tier || null,
-                    count: t.count || 0,
-                    countApprox: !!t.countApprox,
-                    weaponElement: t.weaponElement,
-                    armorElement: t.armorElement
-                };
-            }),
-            champions: { Level25: null, Level40: null, Level60: null, Level80: null },
-            banners: { Level45: null, Level100: null }
-        };
+    ARMY_GLYPH_IDS.forEach(function (gid) { galleryItem(gid, armyClassLabel(gid)); });
+    galleryItem('numeral-IV', 'Tier IV');
+    galleryItem('numeral-VI', 'Tier VI');
+    galleryItem('elem-fire', 'Fire');
+    galleryItem('elem-ice', 'Ice');
+    galleryItem('elem-lightning', 'Lightning');
+    galleryItem('elem-shield', 'Armor shield form');
+    holder.appendChild(gallery);
+
+    // Per-slot listing; low-confidence slots carry their crops.
+    report.armies.forEach(function (armyRep) {
+        var h = document.createElement('div');
+        h.className = 'armyReportArmyName';
+        h.innerText = (armyRep.name || 'Unnamed Army') + (armyRep.power ? ' — ⚔ ' + armyRep.power : '');
+        holder.appendChild(h);
+        armyRep.troops.forEach(function (t) {
+            var row = document.createElement('div');
+            row.className = 'armyReportRow' + (t.lowConfidence ? ' armyReportLow' : '');
+            var txt = document.createElement('span');
+            txt.innerText = t.slot + '. ' + (t.unitClass ? armyClassLabel(t.unitClass) : 'Unknown')
+                + ' · tier ' + (t.tier ? ARMY_ROMAN[t.tier - 1] : '?')
+                + ' · ' + (t.count || 0) + (t.countApprox ? '≈' : '')
+                + ' · weapon ' + t.weaponElement + ' · armor ' + t.armorElement
+                + ' · glyph ' + (t.glyphScore != null ? Number(t.glyphScore).toFixed(2) : '—');
+            row.appendChild(txt);
+            if (t.lowConfidence && t.crops) {
+                var crops = document.createElement('div');
+                crops.className = 'armyReportCrops';
+                if (t.crops.tile) {
+                    var tileImg = document.createElement('img');
+                    tileImg.className = 'armyReportCrop armyReportCropTile';
+                    tileImg.src = t.crops.tile;
+                    tileImg.title = 'Troop tile as read from the screenshot';
+                    crops.appendChild(tileImg);
+                }
+                if (t.crops.glyph) {
+                    var glyphImg = document.createElement('img');
+                    glyphImg.className = 'armyReportCrop armyReportCropGlyph';
+                    glyphImg.src = t.crops.glyph;
+                    glyphImg.title = 'Green-banner glyph, zoomed';
+                    crops.appendChild(glyphImg);
+                }
+                row.appendChild(crops);
+            }
+            holder.appendChild(row);
+        });
     });
-    template.updatedAt = Date.now();
-    saveArmyTemplates();
-    ArmyImportDraft = null;
-    renderArmyImportReview();
-    hideArmyImport();
-    renderArmyTemplateBar();
-    renderArmyTemplateCards();
-    alert('Saved template "' + name + '" with ' + template.armies.length + (template.armies.length === 1 ? ' army.' : ' armies.'));
+
+    // Plain-text summary to copy/share back.
+    var ta = document.createElement('textarea');
+    ta.id = 'armyReportText';
+    ta.className = 'armyReportText';
+    ta.readOnly = true;
+    ta.rows = 10;
+    ta.value = report.text;
+    holder.appendChild(ta);
+    var copyBtn = document.createElement('button');
+    copyBtn.className = 'armyCardButton armyReportCopy';
+    copyBtn.innerText = 'Copy report text';
+    copyBtn.onclick = function () {
+        ta.select();
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(report.text);
+        else document.execCommand('copy');
+    };
+    holder.appendChild(copyBtn);
 }
 
 // Exposed for the army-tests harness.
 window.ArmyImport = {
     parseImage: parseArmyListImage,
-    getDraft: function () { return ArmyImportDraft; },
-    setDraft: function (d) { ArmyImportDraft = d; },
-    renderReview: renderArmyImportReview,
-    saveDraft: saveArmyImportDraft,
-    handleFile: handleArmyImportFile
+    handleFile: handleArmyImportFile,
+    getReport: function () { return ArmyImportReport; },
+    renderReport: renderArmyImportReport
 };

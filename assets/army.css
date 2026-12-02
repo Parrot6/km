@@ -408,3 +408,101 @@ select.armyCardBattalion.t4 {
     font-size: 14px;
     line-height: 1;
 }
+
+/* Detection report (debug view shown after an import; informational
+   only, dismissible, never gates the import). */
+#armyImportReport {
+    background: #14263f;
+    border: 1px solid #3f6186;
+    border-radius: 6px;
+    margin: 6px 2px;
+    padding: 8px;
+    color: #e8eef5;
+    text-align: left;
+}
+.armyReportHead {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: bold;
+    font-size: 15px;
+}
+.armyReportSub {
+    font-size: 12px;
+    color: #b9c9da;
+    margin: 4px 0;
+}
+.armyReportNote {
+    color: #ffd7d7;
+    font-size: 13px;
+    margin: 2px 0;
+}
+.armyReportCanvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    margin: 6px 0;
+    border: 1px solid #3f6186;
+}
+.armyReportGallery {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 4px 0 8px 0;
+}
+.armyReportTemplate {
+    text-align: center;
+    font-size: 10px;
+    color: #b9c9da;
+    width: 56px;
+}
+.armyReportTemplateImg {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    background: #4a7c2f;
+    border: 1px solid #3f6186;
+    border-radius: 4px;
+}
+.armyReportArmyName {
+    font-weight: bold;
+    margin-top: 8px;
+}
+.armyReportRow {
+    font-size: 13px;
+    padding: 2px 0 2px 8px;
+}
+.armyReportLow {
+    background: rgba(255, 82, 82, 0.12);
+    border-left: 3px solid #ff5252;
+    padding-left: 6px;
+}
+.armyReportCrops {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin: 4px 0 6px 0;
+}
+.armyReportCropTile {
+    height: 190px;
+    width: auto;
+    border: 1px solid #ffe600;
+}
+.armyReportCropGlyph {
+    height: 110px;
+    width: auto;
+    border: 1px solid #ffe600;
+    image-rendering: auto;
+}
+.armyReportText {
+    width: 100%;
+    margin-top: 8px;
+    font-size: 11px;
+    background: #0d1a2b;
+    color: #e8eef5;
+    border: 1px solid #3f6186;
+    border-radius: 4px;
+}
+.armyReportCopy {
+    margin-top: 4px;
+}

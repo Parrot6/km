@@ -7,19 +7,41 @@ node screenshot-tests/army/run.mjs
 ```
 
 Serves the repo locally, loads the real app in headless Chromium, and runs
-three phases against the supplied armies-list screenshot
-(`fixtures/armies-list-icefire.jpg`, 945×2048):
+these phases:
 
-- **Phase A — parse accuracy.** `ArmyImport.parseImage` on the fixture is
-  compared field-by-field with `expected.json` (3 complete armies —
-  Birdie's, Lorie's, DaveDidNineElvn's — plus the incomplete 4th panel,
-  which must be skipped). 126 fields: names, power labels, helmet totals,
-  and per troop: class glyph, tier, count, count-approximation flag,
-  weapon element, armour element.
-- **Phase B — draft flow.** The fixture is fed through the real
-  `#armyImportFile` input; the review screen must show 3 army cards,
-  portrait icons for wired classes, and "Save as Template" must persist
-  the draft as a template while `SavedArmyConfigs` stays absent.
+- **Phase A — parse accuracy (fixture 1).** `ArmyImport.parseImage` on
+  `fixtures/armies-list-icefire.jpg` (945×2048) is compared field-by-field
+  with `expected.json` (3 complete armies — Birdie's, Lorie's,
+  DaveDidNineElvn's — plus the incomplete 4th panel, which must be
+  skipped). 126 fields: names, power labels, helmet totals, and per
+  troop: class glyph, tier, count, count-approximation flag, weapon
+  element, armour element.
+- **Phase A2 — transformed variants.** The fixture rescaled (0.75×,
+  1.33×) and JPEG-recompressed (quality 55; 1.33× at quality 70) must
+  still classify AND tier all 21 troops correctly. These variants exist
+  because v1.167's matcher passed the pristine fixture 126/126 yet
+  failed every class on Matthew's real phone import.
+- **Phase A3 — second phone fixture.** `fixtures/armies-list-icefire-2.jpg`
+  is Matthew's second real list screenshot, compared field-by-field
+  with `expected2.json`: Deena's Army (7 troops), Lorie's Army (**six**
+  troops — the game spreads 6 tiles at a wider pitch), Disappointment's
+  Army (7 troops with Swordsmen heater-shields), and Paz's Army cut off
+  at the bottom (must be skipped). Class accuracy must be 100%, overall
+  field accuracy ≥ 95%.
+- **Phase B — immediate import + detection report.** The fixture is fed
+  through the real `#armyImportFile` input. There is NO review/accept
+  state (removed in v1.168 at Matthew's order): the import must show
+  the fullscreen spinner ("Importing armies…"), land the armies
+  straight into a template, render the template cards, and present the
+  detection report — one row per imported slot (21), an annotated
+  screenshot canvas with a labelled box per detected troop tile (plus
+  panel/glyph/numeral/count/strip boxes), the matcher template gallery
+  (8 glyph + 2 numeral + 4 element images), and a copyable plain-text
+  summary.
+- **Phase B2 — corrupted glyph.** `fixtures/armies-list-corrupt-glyph.jpg`
+  is fixture 1 with Birdie tile 5's banner glyph painted out. The slot
+  must import as Unknown, and the report must flag it low-confidence
+  and show its tile crop and zoomed glyph crop.
 - **Phase C — store behaviour.** Template CRUD and limits (10 templates,
   15 armies, duplicate names refused), champion uniqueness
   (refuse-on-cancel / move-on-confirm), per-class tier sets and game tier
@@ -38,6 +60,60 @@ three phases against the supplied armies-list screenshot
   class combo), 4 champion selects, banner select, and 3 equipment
   slots under every combo (weapon element art, armor element art with
   the shield badge, third empty). Tapping an element slot cycles it.
+
+## How detection works (v1.168)
+
+The v1.167 matcher read each troop from FIXED geometry (7 slots at a
+fixed pitch, one fixed crop scored by whole-image correlation). On a
+real phone screenshot that failed globally for classes while tiers
+survived. Two root causes, both reproduced on fixture 2 with the old
+matcher before the rework:
+
+1. **Armies with fewer than 7 troops lay their tiles out at a wider
+   pitch.** Lorie's 6 tags in fixture 2 sit ~105px apart, not at the
+   fixed 77px pitch, so the fixed crops read the navy between her tags
+   (old-matcher scores 0.07–0.42, all null).
+2. **Per-panel vertical jitter.** The panel anchor moves a few px per
+   panel; a single fixed crop with no offset search clips glyphs
+   (Disappointment's panel read 0.25–0.51, all null). The numeral
+   reader survived because it searches vertical offsets.
+
+The v1.168 matcher therefore finds the green tags themselves
+(HSV threshold + contours inside the panel) and anchors everything to
+the measured tag box: the glyph zone sits on the tag, the numeral crop
+hangs off the tag's height, the element strip and count box are
+relative to the tag. The relative offsets were measured from the
+fixtures, not assumed: strip icons occupy tag.y−26..tag.y−5 and the
+count digits tag.y+88..tag.y+102, identically on every panel of both
+fixtures. Two calibration traps cost real debugging time: the strip
+box must END above the tag (tag green itself passes the strip
+classifier's icon-pixel test and floods it), and the old banner-top
+offsets do not transfer to tag-relative ones (tag.y − bannerTop is
+231, not the 225 the old slot geometry implied, and it jitters per
+panel). The strip classifier separates shield (armor) forms from bare
+glyphs by fill AND width together: ice shields are the fragile case
+(pale body near the saturation threshold; fill 0.49–0.54 depending on
+the JPEG decoder), flames are the near-miss on fill (≤0.50) but are
+narrower (30–31 vs 36–39 at the 2× strip scale). The helmet total is
+read from two crops (full pill + label alone) and the troop count sum
+arbitrates, which also corrects a dropped decimal point ("13.1k"
+read as "131k" is exactly 10× the sum). One known OCR limitation:
+fixture 2's first banner title ("Deena's Army") returns blank from
+Tesseract at every scale/PSM/prep tried while the other titles read
+fine — the import falls back to "Unnamed Army". Armies with 0
+detected tags fall back to the old fixed geometry. Glyph classification compares BINARY bright-pixel
+shapes by Dice overlap (2|A∩B|/(|A|+|B|), computed exactly with a
+TM_CCORR correlation numerator and an integral-image patch sum) over 5
+scales — whole-crop grayscale correlation saturated on similar shapes
+(coin vs triple-arrows tied), Dice does not. The four templates that
+were cropped from noisy list art in v1.166 (triplearrows,
+heatershield, trebuchet, ram) were re-extracted in v1.168 from the
+clean green tags on the Info-popup screenshots Matthew supplied
+(component-filtered bright-shape crops), and their holder images carry
+`?v=2`. Note the two shield glyphs are DIFFERENT classes: the tall
+slab-fill shield with a ring centre is Cavalry (`glyph-shield`); the
+rounded crescent-fill shield with a solid dot is Swordsmen
+(`glyph-heatershield`) — fixture 2 contains both.
 
 ## D10 numeral benchmark (recorded result)
 
@@ -64,4 +140,4 @@ list screenshots containing them are supplied.
   populate from the jsdelivr `tesseract.js` / `@tesseract.js-data/eng`
   packages if missing).
 - The app must be served over HTTP (the service worker / module paths
-  assume it); the runner starts its own static server on port 8937.
+  assume it); the runner starts its own static server on port 8938.
