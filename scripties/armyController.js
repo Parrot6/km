@@ -2,6 +2,7 @@ function initializeArmyScreen() {
     loadState();
     loadArmies();
     buildArmyCards();
+    if (typeof initializeArmyTemplates === 'function') initializeArmyTemplates();
 }
 var Armies = {
     NobleName: {
@@ -862,122 +863,11 @@ function inCol4(element) {
 
 var isArmySelectEnabled = false;
 
-function showSaveConfig(nobleName) {
-    console.log(nobleName)
-    $('#saveArmyConfigPopup').show();
-    document.getElementById('saveArmyConfigPopupTitle').innerText = "Save \n" + nobleName + "'s Configuration?"
-    document.getElementById('saveArmyConfigPopupInput').value = getAvailableSaveConfigName(nobleName);
-    document.getElementById('saveArmyConfigPopupInput').setAttribute('data-id', nobleName);
-    document.getElementById('saveArmyConfigPopupDesc').value = Armies[nobleName].Description;
-}
-function getAvailableSaveConfigName(nobleName) {
-    var invalidName = true;
-    var count = 1;
-    while (invalidName) {
-        if (SavedArmyConfigs[nobleName + "Configuration" + count] == undefined) {
-            return nobleName + "Configuration" + count;
-        } else {
-            count++;
-        }
-    }
-}
-function showLoadConfig(targetArmy) {
-    $('#loadArmyConfigPopup').show();
-    var holder = document.getElementById('loadArmyConfigButtonHolder');
-    var title = document.getElementById('loadArmyConfigPopupTitle');
-    title.innerHTML = "Select a saved <br>army configuration."
-    holder.innerHTML = "";
-    for (key in SavedArmyConfigs) {
-        var thisConfig = document.createElement('button');
-        thisConfig.classList = "loadConfigArmyOption"
-        thisConfig.innerText = key;
-        thisConfig.setAttribute('data-target', targetArmy);
-        thisConfig.setAttribute('data-source', key);
-        thisConfig.onclick = (e) => {
-            hideLoadConfig();
-            var target = e.target.getAttribute('data-target');
-            var source = e.target.getAttribute('data-source');
-            Armies[target] = SavedArmyConfigs[source];
-            updateNoblesArmy(target);
-            initializeArmyScreen();
-        }
-        holder.prepend(thisConfig);
-    }
-}
-function showManageSavedConfig() {
-    $('#loadArmyConfigPopup').show();
-    var holder = document.getElementById('loadArmyConfigButtonHolder');
-    holder.innerHTML = "";
-    var title = document.getElementById('loadArmyConfigPopupTitle');
-    title.innerHTML = "Manage Saved Configs."
-    for (key in SavedArmyConfigs) {
-        var thisConfig = document.createElement('button');
-        var deleteConfig = document.createElement('button');
-        deleteConfig.classList = "col-2 deleteBtn";
-        deleteConfig.innerText = "X";
-        thisConfig.classList = "col-10"
-        thisConfig.innerText = key;
-        deleteConfig.setAttribute('data-source', key);
-        deleteConfig.onclick = (e) => {
-            hideLoadConfig();
-            var source = e.target.getAttribute('data-source');
-            delete (SavedArmyConfigs[source]);
-            showManageSavedConfig();
-            saveArmyConfigurations();
-        }
-        holder.prepend(deleteConfig);
-        holder.prepend(thisConfig);
-    }
-}
-function hideSaveConfig() {
-    $('#saveArmyConfigPopup').hide();
-}
-function hideLoadConfig() {
-    $('#loadArmyConfigPopup').hide();
-}
-var SavedArmyConfigs = {};
-function saveConfig() {
-    hideSaveConfig();
-    var name = document.getElementById('saveArmyConfigPopupInput').value;
-    var key = document.getElementById('saveArmyConfigPopupInput').getAttribute('data-id');
-    SavedArmyConfigs[name] = Armies[key];
-    SavedArmyConfigs[name].Description = document.getElementById('saveArmyConfigPopupDesc').value;
-    SavedArmyConfigs[name].Role = Nobles[key].Role ?? "Unknown";
-    saveArmyConfigurations();
-}
-
 //************DISCORD SHARE***********************/
 var SavedDiscordWebHooks = {
     "Parrot6 Test Channel": "https://discordapp.com/api/webhooks/1179951124816613456/3gzgWz2OwJC7xKf6CNZ9j-_CFOgHADi2_VahMV-eOYsO6Z21zNl67ELK_OYxqHJNaquM"
 };
 
-function showShareArmyDiscord(targetArmy) {
-    $('#shareDiscordPopup').show();
-    var holder = document.getElementById('shareDiscordPopupHolder');
-    var message = document.getElementById('optionalShareDiscordMessage');
-    $(message).show();
-    $(message).prev().show();
-    message.value = "";
-    document.getElementById('optionalShareDiscordTitle').value = "";
-    holder.innerHTML = "";
-    for (key in SavedDiscordWebHooks) {
-        var thisConfig = document.createElement('button');
-        thisConfig.classList = "loadConfigArmyOption"
-        thisConfig.innerText = "Share to " + key;
-        thisConfig.setAttribute('data-target', targetArmy);
-        thisConfig.setAttribute('data-source', key);
-        thisConfig.onclick = (e) => {
-            hideLoadConfig();
-            var target = e.target.getAttribute('data-target');
-            var source = e.target.getAttribute('data-source');
-            var optionalMessage = document.getElementById('optionalShareDiscordMessage').value;
-            var optionalTitle = document.getElementById('optionalShareDiscordTitle').value;
-            printArmy(target, SavedDiscordWebHooks[source], optionalMessage, optionalTitle);
-            hideShareDiscordPopup();
-        }
-        holder.prepend(thisConfig);
-    }
-}
 function hideShareDiscordPopup(){
     $('#shareDiscordPopup').hide();
 }
@@ -1001,7 +891,6 @@ function showSaveDiscordWebhook() {
         thisConfig.innerText = key;
         deleteConfig.setAttribute('data-source', key);
         deleteConfig.onclick = (e) => {
-            hideLoadConfig();
             var source = e.target.getAttribute('data-source');
             delete (SavedDiscordWebHooks[source]);
             showSaveDiscordWebhook();
@@ -1050,28 +939,6 @@ function getButtonCard(key = "NobleName") {
         btn1.textContent = "Select";
         outer.appendChild(btn1);
     }
-    var btn2 = document.createElement('button');
-    btn2.classList = "col-auto mx-auto armyCardButton";
-    btn2.textContent = "Save Config";
-    btn2.onclick = () => {
-        showSaveConfig(key);
-    }
-    outer.appendChild(btn2);
-
-    var btn3 = document.createElement('button');
-    btn3.classList = "col-auto mx-auto armyCardButton";
-    btn3.textContent = "Load Config";
-    btn3.onclick = () => {
-        showLoadConfig(key);
-    }
-    outer.appendChild(btn3);
-
-    var Share = document.createElement('img');
-    Share.src = "assets/Icons/discord.png";
-    Share.onclick = () => { showShareArmyDiscord(key); };
-    Share.classList = "col-auto mx-auto shareBtn";
-    outer.appendChild(Share);
-
     var desc = document.createElement('div');
     desc.classList = "mt-1 armyDescription";
     desc.innerText = Armies[key]?.Description ?? "No Description";
@@ -1367,10 +1234,6 @@ function hideChampPreview(champName, e) {
     var popupPreview = document.getElementById('previewChampion');
     popupPreview.style.display = "none";
 }
-function saveArmyConfigurations() {
-    localStorage['SavedArmyConfigs'] = JSON.stringify(SavedArmyConfigs);
-}
-
 function showBannerPicker(e) {
     var champPickerContainer = document.getElementById('champPickerContainer');
     champPickerContainer.innerHTML = "";
@@ -1504,21 +1367,3 @@ function hideChampPicker(e) {
     var champPickerContainer = document.getElementById('champPickerContainer');
     champPickerContainer.style.display = "none";
 }
-
-function printArmy(key, targetWebhook, optionalMessage, optionalTitle){
-    var targ = $("#" + key + "ArmyHolder")[0];
-    $('.armyCardButtonHolder > .armyCardButton').hide();
-    $('.armyCardButtonHolder > .shareBtn').hide();
-    html2canvas(targ, { 
-        useCORS: true, //By passing this option in function Cross origin images will be rendered properly in the downloaded version of the PDF
-        onrendered: function (canvas) {
-         //your functions here
-        }
-        }).then((canvas) => {
-            upload(canvas, targetWebhook, optionalMessage, optionalTitle);
-    }).finally(()=>{
-        $('.armyCardButtonHolder > .armyCardButton').show();
-        $('.armyCardButtonHolder > .shareBtn').show();
-    });
-}
-

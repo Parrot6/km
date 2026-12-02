@@ -24,7 +24,7 @@
                 'IsHelpShown', 'mapHomeX', 'mapHomeY', 'keywordColoringDic',
                 'SavedDiscordWebHooks', 'BuilderSeparateClassTraits', 'NoblesCompactView']
         },
-        army: { keys: ['SavedArmyConfigs'] },
+        army: { keys: ['ArmyTemplates', 'ActiveArmyTemplate'] },
         trading: {
             keys: ['CurrentTradePayout', 'CurrentTradeCosts', 'CurrentXPBonus',
                 'CurrentTradeSpeed', 'NoblePayouts', 'Events', 'Resources']
@@ -604,8 +604,10 @@
                     MapHome.Y = entries.mapHomeY;
                 }
             }
-            if (stateKey === 'army' && entries.SavedArmyConfigs !== undefined && typeof SavedArmyConfigs !== 'undefined') {
-                SavedArmyConfigs = JSON.parse(entries.SavedArmyConfigs || '{}');
+            if (stateKey === 'army' && typeof loadArmyTemplates === 'function') {
+                // localStorage already holds the applied values (above);
+                // refresh the live globals the army sheet reads.
+                loadArmyTemplates();
             }
             if (stateKey === 'nursery') {
                 if (entries.RecordedBabyCouples !== undefined && typeof RecordedBabyCouples !== 'undefined') {

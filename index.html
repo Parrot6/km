@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="assets/multiSim.css?v=12">
     <link rel="stylesheet" href="assets/noblesOnline.css">
     <link rel="stylesheet" href="assets/alliancePortal.css?v=10">
-    <link rel="stylesheet" href="assets/army.css?v=3">
+    <link rel="stylesheet" href="assets/army.css?v=4">
     <link rel="stylesheet" href="assets/contactMe.css">
     <link rel="stylesheet" href="assets/alliance.css">
     <link rel="stylesheet" href="assets/navigation.css?v=45">
@@ -700,25 +700,37 @@
         </div>
     </div>
     <div class="sheet container-fluid" id="armySheet">
-        <div class="row g-0 armyTopButtons">
-            <button class="col-auto" onclick="window.location.href='#tools/armyGuides'">Army Guides</button>
-            <button class="col-auto ms-1" onclick="showManageSavedConfig()">Manage Saved Configs</button>
-            <button class="col-auto p-0 px-1" onclick="showSaveDiscordWebhook()"
-                style="border-bottom-left-radius: 8px !important; border-bottom-right-radius: 8px !important;"><img
-                    style="height: 30px;" src="assets/Icons/discord.png" /></button>
+        <div class="row g-0 armyTopButtons" id="armyTemplateBar">
+        </div>
+        <div id="armyImportSection" style="display: none;">
+            <input type="file" id="armyImportFile" accept="image/*" style="display: none;"
+                onchange="if (this.files && this.files[0]) { handleArmyImportFile(this.files[0]); this.value=''; }" />
+            <div id="armyImportTemplateHolder" style="display: none;">
+                <img data-art="glyph-coin" src="assets/ArmyTemplates/glyph-coin.png" />
+                <img data-art="glyph-boulder" src="assets/ArmyTemplates/glyph-boulder.png" />
+                <img data-art="glyph-shield" src="assets/ArmyTemplates/glyph-shield.png" />
+                <img data-art="glyph-arrows" src="assets/ArmyTemplates/glyph-arrows.png" />
+                <img data-art="glyph-triplearrows" src="assets/ArmyTemplates/glyph-triplearrows.png" />
+                <img data-art="glyph-trebuchet" src="assets/ArmyTemplates/glyph-trebuchet.png" />
+                <img data-art="glyph-heatershield" src="assets/ArmyTemplates/glyph-heatershield.png" />
+                <img data-art="glyph-ram" src="assets/ArmyTemplates/glyph-ram.png" />
+                <img data-art="numeral-IV" src="assets/ArmyTemplates/numeral-IV.png" />
+                <img data-art="numeral-VI" src="assets/ArmyTemplates/numeral-VI.png" />
+                <img data-art="elem-fire" src="assets/ArmyTemplates/elem-fire.png" />
+                <img data-art="elem-lightning" src="assets/ArmyTemplates/elem-lightning.png" />
+                <img data-art="elem-ice" src="assets/ArmyTemplates/elem-ice.png" />
+                <img data-art="elem-shield" src="assets/ArmyTemplates/elem-shield.png" />
+            </div>
+            <div id="armyImportReview" style="display: none;"></div>
         </div>
         <div class="row">
-            <div id="armyHolder" class="row mx-0 px-0 mt-1 justify-content-around">
+            <div id="armyTemplateHolder" class="row mx-0 px-0 mt-1 justify-content-around">
             </div>
         </div>
-        <div id="saveArmyConfigPopup" class="col-6 px-auto">
-            <button class="closeSaveArmy" onclick="hideSaveConfig()">X</button>
-            <div id="saveArmyConfigPopupTitle">
-                <!---Title Here -->
+        <div class="row mt-2">
+            <h5 class="text-center" style="color: white;">Noble Army Cards</h5>
+            <div id="armyHolder" class="row mx-0 px-0 mt-1 justify-content-around">
             </div>
-            <input id="saveArmyConfigPopupInput" type="text" class="row" />
-            <textarea id="saveArmyConfigPopupDesc" type="text" placeholder="Description/Notes" class="row"></textarea>
-            <button id="saveArmyConfigPopupSubmit" class="editBtn" onclick="saveConfig()">Save</button>
         </div>
         <div id="champPickerContainer" class="col-12 g-0">
             <button class="closeLoadArmy" onclick="hideChampPicker()">X</button>
@@ -1483,65 +1495,6 @@
                 </div>
             </div>
         </div>
-        <div class="toolSheet row g-0" id="armyGuides">
-            <button class="toolSheetClose" onclick="window.location='#tools'">X</button>
-            <h1 class="text-center mb-2 pb-1 toolTitleRow">Army Guides</h1>
-            <div id="armyGuidesCreateBrowseButtons" class="col-12 text-center">
-                <button id="browseArmyGuidesOption" class="col-auto armyGuideOptions"
-                    onclick="selectBrowseArmyGuide()">Browse Guides</button>
-                <button id="createArmyGuidesOption" class="col-auto armyGuideOptions"
-                    onclick="selectCreateArmyGuide()">Create Guides</button>
-            </div>
-            <div id="armyGuideSelectionButtonHolder" class="col-12">
-                <div class="row gx-4 mx-auto justify-content-center">
-                    <div class="col-auto">
-                        <label>Faction:</label>
-                        <select id="armyGuideFactionSelect"></select>
-                    </div>
-                    <div class="col-auto">
-                        <label>Type:</label>
-                        <select id="armyGuideTypeSelect"></select>
-                    </div>
-                    <div class="col-auto">
-                        <label>Level:</label>
-                        <select id="armyGuideLevelSelect"></select>
-                    </div>
-                    <div class="col-auto">
-                        <label>Attack Style:</label>
-                        <select id="armyGuideAttackStyleSelect"></select>
-                    </div>
-                    <div id="armyGuidesBrowseButtons" class="col-auto">
-                        <button class="editBtn" onclick="searchArmyGuides()">Search</button>
-                    </div>
-                </div>
-            </div>
-            <div id="armyGuidesPreview" class="col-12 mt-2 g-3 text-center">
-
-            </div>
-            <div id="browseArmyGuidesPreview" class="row gx-0">
-
-            </div>
-
-            <textarea id="armyGuidesDescription" style="height: 100px;" class="col-12 mt-1 text-left">
-                Instructions
-            </textarea>
-            <div id="armyGuidesButtons" class="col-12 mt-2 g-3 text-center">
-                <button class="col-auto editBtn" onclick="uploadArmyGuide()">Submit</button>
-                <button class="col-auto deleteBtn" onclick="resetArmyGuideSelects()">Reset</button>
-                <button class="col-auto deleteBtn" onclick="deleteArmyGuideArmy()">Clear Army</button>
-            </div>
-
-            <div id="saveBrowseArmyConfigPopup" class="col-6 px-auto">
-                <button class="closeSaveArmy" onclick="hideBrowseSaveConfig()">X</button>
-                <div id="saveBrowseArmyConfigPopupTitle">
-                    <!---Title Here -->
-                </div>
-                <input id="saveBrowseArmyConfigPopupInput" type="text" class="row" />
-                <textarea id="saveBrowseArmyConfigPopupDesc" type="text" placeholder="Description/Notes"
-                    class="row"></textarea>
-                <button id="saveBrowseArmyConfigPopupSubmit" class="editBtn" onclick="saveBrowseConfig()">Save</button>
-            </div>
-        </div>
         <div class="toolSheet row g-0" id="textDecoration">
             <div id="rainbowColoringToolBlock" class="col-12">
                 <h2 id="rainbowTitle" class="text-center col-auto mx-auto">Rainbow Text Generator</h2>
@@ -2121,15 +2074,6 @@
         <br><br>
         Double Click Traits to Add Or Remove Them From Noble.
     </div>
-    <div id="loadArmyConfigPopup" class="col-10 col-lg-6 px-auto">
-        <button class="closeLoadArmy" onclick="hideLoadConfig()">X</button>
-        <div id="loadArmyConfigPopupTitle" class="mb-2">
-            Select a saved <br>army configuration.
-        </div>
-        <div id="loadArmyConfigButtonHolder">
-            <!--- Saved Army Configs Here -->
-        </div>
-    </div>
     <div id="shareDiscordPopup" class="col-10 col-lg-6 px-auto text-center">
         <button class="closeLoadArmy" onclick="hideShareDiscordPopup()">X</button>
         <div id="shareDiscordPopupTitle" class="mb-2">
@@ -2231,7 +2175,7 @@
 
 <script src="scripties/data.js?v=50"></script>
 <script src="scripties/buildingData.js"></script>
-<script src="scripties/mainController.js?v=153"></script>
+<script src="scripties/mainController.js?v=154"></script>
 <script src="scripties/whatsNew.js?v=9"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
@@ -2239,12 +2183,14 @@
 <script src="scripties/allianceController.js"></script>
 <script src="scripties/nurseryController.js?v=73"></script>
 <script src="scripties/baseDesignController.js"></script>
-<script src="scripties/armyController.js"></script>
+<script src="scripties/armyController.js?v=1"></script>
+    <script src="scripties/armyTemplates.js?v=1"></script>
+    <script src="scripties/armyImport.js?v=1"></script>
 <script src="scripties/discordWebHook.js"></script>
 <script src="scripties/upload.js?v=3"></script>
-<script src="scripties/toolsController.js?v=1"></script>
+<script src="scripties/toolsController.js?v=2"></script>
 <script src="scripties/kmAuth.js?v=43"></script>
-<script src="scripties/kmSync.js?v=77"></script>
+<script src="scripties/kmSync.js?v=78"></script>
 <script src="scripties/navigationLogic.js?v=3"></script>
 <script src="scripties/mapController.js"></script>
 <script src="scripties/noblesController.js?v=71"></script>

@@ -78,7 +78,7 @@ function mainControllerEngage() {
         // server cache pins fixed URLs so hard that update checks kept
         // receiving the ancient script and the worker never updated.
         // Bump the query together with the cache name inside sw.js.
-        const swUrl = new URL('sw.js?v=165', window.location.href);
+        const swUrl = new URL('sw.js?v=166', window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {
@@ -798,33 +798,6 @@ Tutorials = {
     tools: {
 
     },
-    armyGuides: {
-        "--Browse Guides--": "",
-        "br1": "",
-        "#1": "To browse available army guides, Select a faction.",
-        "hr1": "",
-        "#2": "Optionally refine the search with Type/Level/Attack Style.",
-        "hr2": "",
-        "#3": "Press [ Search ].",
-        "hr3": "",
-        "#4": "View Results. Press Save Config on any result to load it into your Army Tab later.",
-        "Img1": "armyGuidesStep1",
-        "hr4": "",
-        "--Create Guides--": "",
-        "br2": "",
-        "#1 ": "Select Faction/Type/Level and optionally select Attack Style.",
-        "hr5": "",
-        "#2 ": "Select a saved army configuration for the guide. If you have not created one, first go to the Army Tab and save a Army Config.",
-        "hr6": "",
-        "#3 ": "Add a description of the attack. Style/Drop Locations/etc...",
-        "Img2": "armyGuidesCreateStep1",
-        "hr7": "",
-        "[ Submit ]": "Upload this guide online for others to view and download.",
-        "hr8": "",
-        "[ Reset ]": "Reset all inputs.",
-        "hr9": "",
-        "[ Clear Army ]": "Remove the chosen army so another can be selected.",
-    },
     noblesOnline: {
         "Enable Marketplace Options in Nobles Tab": "Enter a username to attach with your uploaded nobles. I suggest matching your ingame name.",
         "hr0": "",
@@ -873,11 +846,6 @@ function showHelpPopup() {
         case "trading": {
             title.innerText = "Tading Help";
             createHelpDialog(Tutorials.trading);
-            break;
-        }
-        case "tools/armyGuides": {
-            title.innerText = "Army Guides Help";
-            createHelpDialog(Tutorials.armyGuides);
             break;
         }
         case "noblesOnline": {
@@ -1016,7 +984,7 @@ function loadState() {
     MapHome.Y = localStorage['mapHomeY'] ?? 1000;
 
     //Army Tab
-    SavedArmyConfigs = localStorage['SavedArmyConfigs'] != undefined ? JSON.parse(localStorage['SavedArmyConfigs']) : {};
+    if (typeof loadArmyTemplates === 'function') loadArmyTemplates();
     if (localStorage['SavedDiscordWebHooks'] != undefined) SavedDiscordWebHooks = JSON.parse(localStorage['SavedDiscordWebHooks']); //preserve default
 
     //Tools Tab
