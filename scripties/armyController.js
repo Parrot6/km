@@ -1271,6 +1271,7 @@ function showBannerPicker(e) {
         var img = document.createElement('img');
         img.src = Champions[champ]?.Url ?? "assets/Images/empty_champ.png";
         img.setAttribute('data-id', champ);
+        img.setAttribute('data-role', champPickerRoleOf(champ));
         img.classList = "champPickerImage " + (Champions[champ]?.Rarity ?? "t0");
         img.onclick = (e) => {
             var newValue = e.target.getAttribute('data-id');
@@ -1290,6 +1291,7 @@ function showBannerPicker(e) {
     opt.classList = "champPickerImage t0";
     opt.src = "assets/Images/empty_champ.png";
     opt.setAttribute('data-id', "Empty");
+    opt.setAttribute('data-role', "ALL");
     opt.value = "Empty";
     opt.innerHTML = "Empty";
     opt.onclick = (e) => {
@@ -1299,6 +1301,7 @@ function showBannerPicker(e) {
     }
     champPickerContainer.prepend(opt);
     champPickerContainer.prepend(titleRow);
+    titleRow.after(buildChampPickerFilter());
 
     champPickerContainer.style.display = "block";
 }
@@ -1335,6 +1338,7 @@ function showChampPicker(e) {
         var img = document.createElement('img');
         img.src = Champions[champ]?.Url ?? "assets/Images/empty_champ.png";
         img.setAttribute('data-id', champ);
+        img.setAttribute('data-role', champPickerRoleOf(champ));
         img.classList = "champPickerImage " + (Champions[champ]?.Rarity ?? "t0");
         img.onclick = (e) => {
             var newValue = e.target.getAttribute('data-id');
@@ -1354,6 +1358,7 @@ function showChampPicker(e) {
     opt.classList = "champPickerImage t0";
     opt.src = "assets/Images/empty_champ.png";
     opt.setAttribute('data-id', "Empty");
+    opt.setAttribute('data-role', "ALL");
     opt.value = "Empty";
     opt.innerHTML = "Empty";
     opt.onclick = (e) => {
@@ -1363,8 +1368,64 @@ function showChampPicker(e) {
     }
     champPickerContainer.prepend(opt);
     champPickerContainer.prepend(titleRow);
+    titleRow.after(buildChampPickerFilter());
 
     champPickerContainer.style.display = "block";
+}
+// ---------------------------------------------------------------------
+// Champion picker role filter (v1.174), mirroring the game's Assign
+// Champion filter combo: ALL / DPS / TANK / ENGINEER / MINER / TITAN.
+// DATA LIMIT: in the game the filter category is the champion's UNIT
+// SLOT type (catalog, 2026-12-02: Crossbowmen Slot -> DPS, Mining
+// Slot -> MINER, Tank / Medium Tank Slot -> TANK), but the app's
+// Champions records carry NO unit-slot field. The Troop field is buff
+// affinity, not slot type (40 of 68 are "all", 12 more compound
+// "all/X"), so it cannot express the slot. The only field that lines
+// up with a game category by evidence is Class (Officer 51, Miner 9,
+// Engineer 8 of 68): Class Engineer -> ENGINEER, Class Miner ->
+// MINER. DPS, TANK and TITAN therefore match no champion yet (the
+// combo lists them; they show just Empty) and Officers match no
+// category — do not invent role assignments to fill them in. When
+// unit-slot data is collected per champion, map it here: DPS-unit
+// slots (Crossbowmen/Archers/Catapults) -> DPS, Tank slots (Heavy/
+// Medium/Light Tank) -> TANK, Mining Slot -> MINER.
+// ---------------------------------------------------------------------
+var CHAMP_PICKER_ROLES = ['ALL', 'DPS', 'TANK', 'ENGINEER', 'MINER', 'TITAN'];
+function champPickerRoleOf(champName) {
+    if (champName === 'Empty') return 'ALL'; // Empty is always shown
+    var c = (typeof Champions !== 'undefined') ? Champions[champName] : null;
+    if (!c) return 'NONE';
+    if (c.Class === 'Engineer') return 'ENGINEER';
+    if (c.Class === 'Miner') return 'MINER';
+    return 'NONE';
+}
+function applyChampPickerFilter() {
+    var container = document.getElementById('champPickerContainer');
+    var sel = document.getElementById('champPickerFilter');
+    if (!container || !sel) return;
+    var role = sel.value;
+    var imgs = container.querySelectorAll('.champPickerImage');
+    for (var i = 0; i < imgs.length; i++) {
+        var r = imgs[i].getAttribute('data-role');
+        imgs[i].style.display = (role === 'ALL' || r === 'ALL' || r === role) ? '' : 'none';
+    }
+}
+function buildChampPickerFilter() {
+    var row = document.createElement('div');
+    row.classList = 'row text-center champPickerFilterRow';
+    var sel = document.createElement('select');
+    sel.id = 'champPickerFilter';
+    sel.classList = 'champPickerFilter';
+    for (var i = 0; i < CHAMP_PICKER_ROLES.length; i++) {
+        var o = document.createElement('option');
+        o.value = CHAMP_PICKER_ROLES[i];
+        o.innerText = CHAMP_PICKER_ROLES[i];
+        sel.appendChild(o);
+    }
+    sel.value = 'ALL';
+    sel.onchange = applyChampPickerFilter;
+    row.appendChild(sel);
+    return row;
 }
 function hideChampPicker(e) {
     var champPickerContainer = document.getElementById('champPickerContainer');

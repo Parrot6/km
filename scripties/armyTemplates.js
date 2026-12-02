@@ -906,11 +906,13 @@ function openTemplateChampPicker(templateName, armyIdx, slot) {
     title.style.color = 'white';
     titleRow.appendChild(title);
     container.appendChild(titleRow);
+    container.appendChild(buildChampPickerFilter());
 
     function pickerImg(name, url, rarity) {
         var img = document.createElement('img');
         img.src = url;
         img.setAttribute('data-id', name);
+        img.setAttribute('data-role', champPickerRoleOf(name));
         img.className = 'champPickerImage ' + rarity;
         img.onclick = function () {
             setTemplateChampion(templateName, armyIdx, slot, name === 'Empty' ? null : name);

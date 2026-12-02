@@ -148,7 +148,9 @@ select.armyCardBattalion.t4 {
     border: 4px solid black;
     background-color: var(--ActionBackground);
     display: none;
-    z-index: 15;
+    /* Above the champion picker (z-index 200) so the legacy pickers'
+       hover preview is not buried under it. */
+    z-index: 210;
 }
 #loadArmyConfigButtonHolder {
     overflow: auto;
@@ -319,7 +321,33 @@ select.armyCardBattalion.t4 {
     display: none;
     background-image: linear-gradient(var(--NobleBackground), rgb(0, 255, 255) , var(--NobleBackground));
     position: fixed;
-    z-index: 15;
+    /* v1.174: the panel itself is the scroller (was overflow visible, so
+       champions past the first screenful were unreachable), and it must
+       sit above the app's floating chrome (.hamburger is fixed at
+       z-index 100, .menu at 99) instead of under it at 15. */
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    z-index: 200;
+}
+/* The picker's close X (a plain button child in every opener) must stay
+   pinned to the viewport corner while the grid scrolls under it. */
+#champPickerContainer > button {
+    position: fixed !important;
+    z-index: 201;
+}
+/* Role filter combo (v1.174), mirroring the game's Assign Champion
+   filter: ALL / DPS / TANK / ENGINEER / MINER / TITAN. */
+.champPickerFilterRow {
+    justify-content: center;
+    margin: 4px 0 6px;
+}
+.champPickerFilter {
+    min-width: 170px;
+    text-align: center;
+    border-radius: 6px;
+    padding: 3px 6px;
+    font-weight: 600;
 }
 /* Your Armies templates (Phase 1) */
 #armyTemplateBar {
