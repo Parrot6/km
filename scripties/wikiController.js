@@ -245,8 +245,8 @@ function wikiLoadSection(def) {
     s.src = def.custom === 'famindex'
         ? 'scripties/wikiData/fam-index.js?v=1'
         : def.custom === 'inheritance'
-            ? 'scripties/wikiData/breeding.js?v=4'
-            : 'scripties/wikiData/' + def.id + '.js?v=4';
+            ? 'scripties/wikiData/breeding.js?v=5'
+            : 'scripties/wikiData/' + def.id + '.js?v=5';
     s.onload = function () {
         st.loading = false;
         // A fired load event is NOT proof the dataset arrived: the host's

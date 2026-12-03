@@ -86,14 +86,37 @@ const iconsDir = path.join(repoRoot, 'assets', 'Icons');
 const iconFiles = {};
 for (const f of fs.readdirSync(iconsDir)) iconFiles[f.toLowerCase()] = f;
 
-function traitIcon(traitName) {
+// Sprite stems per trait id, from the extracted trait records
+// (~/workspace/km-gamedata/extracted/traits.json). The game's data is
+// not always spelled consistently: etr.inn.char.disin.* has locName
+// "Disingenuous" but sprite "icon_lg_traits_disingenious" — the icon
+// file follows the SPRITE spelling, so a display-name-derived lookup
+// misses it. The sprite stem is the authoritative filename; use it as
+// the fallback whenever the name-derived file does not exist (v1.193).
+const spriteByTraitId = new Map();
+try {
+    const extractedTraits = JSON.parse(fs.readFileSync(
+        process.env.HOME + '/workspace/km-gamedata/extracted/traits.json', 'utf8'));
+    for (const r of extractedTraits) if (r.id && r.sprite) spriteByTraitId.set(r.id, r.sprite);
+    console.log('sprite stems:', spriteByTraitId.size, 'trait records');
+} catch (e) {
+    console.log('sprite stems unavailable (' + e.message + ') — name-derived icons only');
+}
+
+function traitIcon(traitName, traitId) {
     // "Charismatic 2" rolls the Charismatic icon: strip the trailing
     // level number, then apply the app's slug rule.
     const base = traitName.replace(/\s+\d+$/, '');
     const slug = base.toLowerCase().replaceAll('-', '').replaceAll(' ', '')
         .replaceAll('(', '_').replaceAll(')', '').replaceAll('.', '');
     const actual = iconFiles[('icon_lg_traits_' + slug + '_mRes.png').toLowerCase()];
-    return actual ? 'assets/Icons/' + actual : null;
+    if (actual) return 'assets/Icons/' + actual;
+    const sprite = traitId ? spriteByTraitId.get(traitId) : null;
+    if (sprite) {
+        const bySprite = iconFiles[(sprite + '_mRes.png').toLowerCase()];
+        if (bySprite) return 'assets/Icons/' + bySprite;
+    }
+    return null;
 }
 
 const traitIndex = new Map();   // trait_name -> idx
@@ -101,7 +124,7 @@ const traitRows = [];           // [name, icon|null, traitId]
 function traitIdx(name, traitId) {
     if (!traitIndex.has(name)) {
         traitIndex.set(name, traitRows.length);
-        traitRows.push([name, traitIcon(name), traitId]);
+        traitRows.push([name, traitIcon(name, traitId), traitId]);
     }
     return traitIndex.get(name);
 }
