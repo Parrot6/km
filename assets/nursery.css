@@ -238,8 +238,10 @@
 #SelectedXYPreview:has(> .allianceOwnerChip) > .nobleRow {
     margin-bottom: 0 !important;
 }
-/* Pair totals line under the chart: centred, small. */
-#babySummaryTotals {
+/* Pair totals line under the chart: centred, small. The effective
+   inherit-rates line directly under it shares the same style. */
+#babySummaryTotals,
+#babySummaryRates {
     text-align: center;
     font-size: 12px;
     color: white;

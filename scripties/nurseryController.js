@@ -97,6 +97,18 @@ var fliterBabyBy = {
     "Stats Only (Fast)": -2
 }
 var selectedFilterBabyBy = -2;
+// Simulation model for baby generation, chosen in the Filter Babies
+// popup: Classic (per-trait independent rolls at TraitInheretChance —
+// the original engine, and the default) or Pool Rolls (the
+// Multi-Simulator's pool model, reused via multiSimPoolBuildPair /
+// multiSimPoolSimulate with the same on-demand dataset load). The
+// nursery engine is always Monte Carlo; only the model is selectable.
+var nurserySimModel = 'classic'; // 'classic' | 'pool'
+var nurseryPoolVariant = 'combined'; // 'combined' (default) | 'perparent'
+// Effective-rate stats from the most recent Make Babies run, computed
+// from the simulated babies themselves: for each parent trait entry,
+// how often a baby inherited it (plus the average inherited count).
+var NurserySimStats = null;
 var Babies = {};
 var BabyCount = {};
 var TotalBabies = 0;
@@ -128,6 +140,27 @@ function renderNurseryFilterPop() {
         row.appendChild(makeNobleChip(opt.label, selectedFilterBabyBy == opt.value, function () { setNurseryFilter(opt.value); }));
     });
     setResetBtnState('nurseryFilterResetBtn', selectedFilterBabyBy == -2);
+    var modelSel = document.getElementById('nurseryModelSelect');
+    if (modelSel) modelSel.value = nurserySimModel;
+    var variantSel = document.getElementById('nurseryPoolVariantSelect');
+    if (variantSel) {
+        variantSel.value = nurseryPoolVariant;
+        variantSel.style.display = nurserySimModel == 'pool' ? '' : 'none';
+    }
+}
+function setNurserySimModel(value) {
+    nurserySimModel = value == 'pool' ? 'pool' : 'classic';
+    if (nurserySimModel == 'pool' && typeof multiSimEnsurePoolData === 'function') {
+        // Warm the breeding-pool dataset now; a load failure surfaces
+        // properly at Make Babies time.
+        multiSimEnsurePoolData(function () { });
+    }
+    renderNurseryFilterPop();
+    updateNurseryBarStates();
+}
+function setNurseryPoolVariant(value) {
+    nurseryPoolVariant = value == 'perparent' ? 'perparent' : 'combined';
+    renderNurseryFilterPop();
 }
 function setNurseryFilter(value) {
     var wasStatsOnly = DoNotDisplayAnyBabies;
@@ -176,6 +209,7 @@ function nurseryIsDefault() {
         && Object.keys(NoVisibleBabyList).length === 0
         && SelectedXX == null && SelectedXY == null
         && selectedFilterBabyBy == -2
+        && nurserySimModel == 'classic' && nurseryPoolVariant == 'combined'
         && babyNumberInput.value === "";
 }
 function updateNurseryResetState() {
@@ -184,6 +218,32 @@ function updateNurseryResetState() {
 
 var babyNumberInput = document.getElementById('makeBabyInput');
 babyNumberInput.addEventListener('input', updateNurseryResetState);
+// The parent trait entries a simulation run rolls over, per model —
+// the denominator of the effective-rate stats. Classic: every
+// inheritable (non-'Other') entry of both parents, exactly the set the
+// classic loops roll. Pool Rolls: the entries of the two per-parent
+// pools the model builder produces (its own roll universe).
+function nurserySimEntryList(usePool) {
+    var entries = [];
+    if (usePool) {
+        [SelectedXX, SelectedXY].forEach(function (n) {
+            multiSimPoolBuildParent(n).pool.forEach(function (e) {
+                entries.push({ id: e.key, tier: e.tier });
+            });
+        });
+        return entries;
+    }
+    [SelectedXX, SelectedXY].forEach(function (n) {
+        [n.InheretedTraits, n.InnateTraits].forEach(function (list) {
+            for (var id in list) {
+                var t = list[id];
+                if (t.Catagory && t.Catagory.includes('Other')) continue;
+                entries.push({ id: id, tier: t.Tier });
+            }
+        });
+    });
+    return entries;
+}
 function makeBaby() {
     if (SelectedXX != null && SelectedXY != null) {
     } else {
@@ -249,6 +309,24 @@ function makeBaby() {
     };
     
     setTimeout(() => {
+        if (nurserySimModel == 'pool') {
+            // Pool Rolls needs the breeding-pool dataset (loaded on
+            // demand, registration verified — the host's bot-check can
+            // answer a script request with an HTML splash).
+            multiSimEnsurePoolData(function (ok) {
+                if (!ok) {
+                    removeSpinner();
+                    alert("Could not load the breeding pool data — Pool Rolls is unavailable right now.");
+                    return;
+                }
+                runGeneration(true);
+            });
+        } else {
+            runGeneration(false);
+        }
+    }, 10); // 10ms is enough to let the browser render the spinner
+
+    function runGeneration(usePool) {
         var number = babyNumberInput.value;
 
         var mythicRate = {
@@ -348,8 +426,37 @@ function makeBaby() {
             thisCouplesRate[key] = (thisCouplesRate[key] / 2);
         }
 
+        // Pool Rolls setup: build the pair's pool once, plus a lookup
+        // turning the simulated picks back into baby trait objects.
+        var pairPool = null, traitById = null;
+        if (usePool) {
+            pairPool = multiSimPoolBuildPair(SelectedXX, SelectedXY, nurseryPoolVariant);
+            traitById = {};
+            [SelectedXX, SelectedXY].forEach(function (n) {
+                [n.InheretedTraits, n.InnateTraits].forEach(function (list) {
+                    for (var tid in list) { if (!traitById[tid]) traitById[tid] = list[tid]; }
+                });
+            });
+        }
+        // Effective-rate stats for this run (shown in the Stats popup).
+        var simEntries = nurserySimEntryList(usePool);
+        NurserySimStats = {
+            model: usePool ? 'pool' : 'classic',
+            variant: nurseryPoolVariant,
+            babies: 0,
+            totalInherited: 0,
+            entries: simEntries,
+            hits: simEntries.map(function () { return 0; })
+        };
+
         for (let i = 0; i < number; i++) {
             var babyInheretedTraits = []
+            if (usePool) {
+                var simRes = multiSimPoolSimulate(pairPool);
+                simRes.picked.forEach(function (id) {
+                    if (traitById[id]) babyInheretedTraits[id] = traitById[id].copy();
+                });
+            } else {
             for (key in SelectedXX.InheretedTraits) {
                 if (SelectedXX.InheretedTraits[key].Catagory.includes('Other')) continue; // Other is non-inheretable catagory
                 let x = Math.random() * 10000; //100.00%
@@ -378,7 +485,20 @@ function makeBaby() {
                     babyInheretedTraits[key] = SelectedXY.InnateTraits[key].copy();
                 }
             }
-            
+            }
+            // Record this baby in the run's effective-rate stats: an
+            // entry counts as inherited when the baby carries its trait.
+            if (NurserySimStats) {
+                NurserySimStats.babies++;
+                var inhIds = Object.keys(babyInheretedTraits);
+                NurserySimStats.totalInherited += inhIds.length;
+                var inhSet = {};
+                inhIds.forEach(function (id) { inhSet[id] = true; });
+                NurserySimStats.entries.forEach(function (e, ei) {
+                    if (inhSet[e.id]) NurserySimStats.hits[ei]++;
+                });
+            }
+
             let innateTraitCount = 2;
             var rolledTier = TierQuality.Normal;
             //Assumed Leg/Leg
@@ -432,7 +552,7 @@ function makeBaby() {
         if (summaryHolder && summaryHolder.style.display == 'none') {
             showBabySummaryPop();
         }
-    }, 10); // 10ms is enough to let the browser render the spinner
+    }
 }
 
 function drawBabies() {
@@ -600,6 +720,33 @@ function summarizeBabies() {
     var uniques = (totalTraits - matching);
     text += "Unique Traits: " + uniques + "<br>";
     text += "Total Traits: " + totalTraits + "<br>";
+    // Effective inherit rates from the last simulation run itself,
+    // per trait tier: for each tier, the share of simulated breedings
+    // in which an entry of that tier was inherited, averaged across
+    // the entries of that tier — plus the average inherited count.
+    // Shown under the chart in the same centred small-text style as
+    // the pair totals, and included in this copy payload.
+    var ratesText = '';
+    if (NurserySimStats && NurserySimStats.babies > 0) {
+        var simStats = NurserySimStats;
+        var avgInherited = simStats.totalInherited / simStats.babies;
+        var tierParts = [];
+        ['Normal', 'Impressive', 'Exceptional', 'Legendary', 'Mythical'].forEach(function (tierName) {
+            var tierNum = TierQualityNumerical[tierName];
+            var hitSum = 0, entryCount = 0;
+            simStats.entries.forEach(function (e, ei) {
+                if (e.tier == tierNum) { hitSum += simStats.hits[ei]; entryCount++; }
+            });
+            if (entryCount) tierParts.push(tierName + ' ' + (hitSum / entryCount / simStats.babies * 100).toFixed(1) + '%');
+        });
+        ratesText = "Avg Inherited per Baby: " + avgInherited.toFixed(2) + (tierParts.length ? " · " + tierParts.join(' · ') : '');
+        var modelLabel = simStats.model == 'pool'
+            ? "Pool Rolls (" + (simStats.variant == 'perparent' ? "Per-parent pools" : "Combined pool") + ")"
+            : "Classic";
+        text += "Model: " + modelLabel + "<br>";
+        text += "Avg Inherited per Baby: " + avgInherited.toFixed(2) + "<br>";
+        if (tierParts.length) text += "Effective Inherit Rates: " + tierParts.join(', ') + "<br>";
+    }
     for (quants in inhereted) {
         var lineCount = parseInt(quants, 10);
         var line = quants + ": x(" + inhereted[quants] + ") (" + ((inhereted[quants]/TotalBabies)*100).toFixed(3) + "%)";
@@ -610,6 +757,8 @@ function summarizeBabies() {
     // payload above (unique / matching / total across both parents).
     var totalsEl = document.getElementById('babySummaryTotals');
     if (totalsEl) totalsEl.innerText = "Total Unique: " + uniques + " · Total Matching: " + matching + " · Total Traits: " + totalTraits;
+    var ratesEl = document.getElementById('babySummaryRates');
+    if (ratesEl) ratesEl.innerText = ratesText;
     renderBabyChart(inhereted, TotalBabies);
 }
 var BabySummaryTextHtml = '';
@@ -845,6 +994,9 @@ function resetNursery() {
     babyNumberInput.value = "";
     selectedFilterBabyBy = -2;
     DoNotDisplayAnyBabies = true;
+    nurserySimModel = 'classic';
+    nurseryPoolVariant = 'combined';
+    renderNurseryFilterPop();
     hideBabySummaryPop();
     deleteBabies();
 }
@@ -852,6 +1004,7 @@ function deleteBabies() {
     Babies = {};
     BabyCount = {};
     NoVisibleBabyList = {};
+    NurserySimStats = null;
     initializeNurseryScreen();
 }
 function isEqualBaby(Noble1, Noble2) {

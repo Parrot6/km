@@ -545,10 +545,27 @@ function multiSimCancelMonteCarlo() {
 }
 
 // Load a pair into the nursery: defined Female → XX, defined Male → XY,
-// an undefined-gender noble takes the slot that is left.
+// an undefined-gender noble takes the slot that is left. Pair names are
+// ranking keys: a local noble's key is its Nobles key, but an alliance
+// pool noble's key is its pool key ("Name [Owner]") — resolve through
+// nobleByKey (the same lookup the pair building uses), NOT Nobles[]
+// directly, or a pair containing a pool noble silently loads nothing.
+// Pool nobles ride along as borrowed breeders, with the same descriptor
+// the nursery's own breeder picker records for them.
 function multiSimLoadNurseryPair(nameA, nameB) {
-    var A = Nobles[nameA], B = Nobles[nameB];
+    var A = nobleByKey(nameA), B = nobleByKey(nameB);
     if (!A || !B) return;
+    [[A, nameA], [B, nameB]].forEach(function (pair) {
+        var n = pair[0];
+        if (!Nobles[pair[1]] && typeof AlliancePoolNobles !== 'undefined' && AlliancePoolNobles[pair[1]] == n) {
+            n.AllianceBorrowed = {
+                source: 'alliance',
+                alliance_id: n.AllianceId,
+                uuid: n.UUID,
+                owner_display_name: n.AllianceOwner || ''
+            };
+        }
+    });
     var xx = null, xy = null;
     [A, B].forEach(function (n) {
         if (n.Gender == 'Female' && !xx) xx = n;
@@ -559,6 +576,10 @@ function multiSimLoadNurseryPair(nameA, nameB) {
     });
     SelectedXX = xx;
     SelectedXY = xy;
+    if (typeof BorrowedBreederNotes !== 'undefined') {
+        if (xx && xx.AllianceBorrowed) delete BorrowedBreederNotes.XX;
+        if (xy && xy.AllianceBorrowed) delete BorrowedBreederNotes.XY;
+    }
     saveState();
     deleteBabies();
     document.location.href = BaseUrl('#nursery');
