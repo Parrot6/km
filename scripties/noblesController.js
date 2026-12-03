@@ -34,6 +34,30 @@ var nobleView = {
 };
 var SelectedBreedingScore = false;
 
+// Elite trait swap dataset (scripties/swapData.js, generated from the
+// game's con.elite.trait.swap.* consumables by
+// screenshot-tests/gen-rank-swaps.mjs). Loaded lazily the first time a
+// Compare All ranking is drawn; until it arrives, pair results simply
+// have no "Swaps" sections. A splashed or failed load leaves the flag
+// cleared so the next draw retries (same pattern as the wiki datasets).
+var SwapDataLoading = false;
+function ensureSwapData() {
+    if (typeof SwapData !== 'undefined' && SwapData) return;
+    if (SwapDataLoading) return;
+    SwapDataLoading = true;
+    var s = document.createElement('script');
+    s.src = 'scripties/swapData.js?v=1';
+    s.onload = function () {
+        SwapDataLoading = false;
+        if (typeof SwapData !== 'undefined' && SwapData && SwapData.length) {
+            // Re-draw so the pair results gain their Swaps sections.
+            if (nobleView.rankCategory != null && nobleView.compareAll) drawNobles();
+        }
+    };
+    s.onerror = function () { SwapDataLoading = false; };
+    document.head.appendChild(s);
+}
+
 const NobleFilterOptions = {
     Combat: "Rank Combat",
     Exploring: "Rank Exploring",
@@ -1142,6 +1166,26 @@ function rankNobles() {
                         ratio: null
                     }
                 }
+                // Elite trait swaps that would raise this noble's score
+                // against the other noble of the pair (role-restricted
+                // consumables; see swapsThatHelp). Only listed when at
+                // least one swap actually helps.
+                var noble1Swaps = swapsThatHelp(noble1, otherNoble);
+                if (noble1Swaps.length) {
+                    scoreCatagories[noble1.Name + " Swaps"] = {
+                        html: createSwapSkillHtml(noble1Swaps),
+                        score: noble1Swaps.map(function (h) { return h.swap.appTraitId; }).join(' & '),
+                        ratio: null
+                    }
+                }
+                var otherSwaps = swapsThatHelp(otherNoble, noble1);
+                if (otherSwaps.length) {
+                    scoreCatagories[otherNoble.Name + " Swaps"] = {
+                        html: createSwapSkillHtml(otherSwaps),
+                        score: otherSwaps.map(function (h) { return h.swap.appTraitId; }).join(' & '),
+                        ratio: null
+                    }
+                }
 
                 // Scoring formula
                 // totalSoFar would be an exact perfect roll - top end
@@ -1345,6 +1389,103 @@ function rankNobles() {
 
                 return ul;
             }
+
+            // Elite trait swaps that would improve thisNoble against
+            // theOtherNoble, judged with the same getScoreFromTrait the
+            // pair score itself uses: a swap helps when the trait it
+            // grants is one the other noble has and this noble lacks
+            // (a new match), or a higher tier of a trait line this
+            // noble holds lower (scored exactly like an upgrade in
+            // compareTraitToUpgradedVersions: new tier's score minus
+            // the held tier's score, each at its own matching state).
+            // The swap must also be usable on thisNoble's role.
+            function swapsThatHelp(thisNoble, theOtherNoble) {
+                var helps = [];
+                if (typeof SwapData === 'undefined' || !SwapData) return helps;
+                SwapData.forEach(function (sw) {
+                    if (sw.roles && sw.roles.indexOf(thisNoble.Role) < 0) return;
+                    var granted = TraitList[sw.appTraitId];
+                    if (!granted) return;
+                    var heldSameOrBetter = false;
+                    var heldLower = null;
+                    [thisNoble.InheretedTraits, thisNoble.InnateTraits].forEach(function (map) {
+                        for (var k in map) {
+                            var t = map[k];
+                            if (t.Name !== granted.Name) continue;
+                            if (t.Tier >= granted.Tier) heldSameOrBetter = true;
+                            else if (!heldLower || t.Tier > heldLower.Tier) heldLower = t;
+                        }
+                    });
+                    if (heldSameOrBetter) return;
+                    var otherHasGranted = !!(theOtherNoble.InheretedTraits[granted.ID] || theOtherNoble.InnateTraits[granted.ID]);
+                    if (heldLower) {
+                        var otherHasLower = !!(theOtherNoble.InheretedTraits[heldLower.ID] || theOtherNoble.InnateTraits[heldLower.ID]);
+                        var delta = getScoreFromTrait(granted, otherHasGranted) - getScoreFromTrait(heldLower, otherHasLower);
+                        if (delta > 0) {
+                            helps.push({
+                                swap: sw,
+                                delta: delta,
+                                reason: "Upgrades your " + heldLower.Name + " " + NumericalTierQuality[heldLower.Tier] + " → " + NumericalTierQuality[granted.Tier]
+                            });
+                        }
+                    } else if (otherHasGranted) {
+                        var gain = getScoreFromTrait(granted, true);
+                        if (gain > 0) {
+                            helps.push({
+                                swap: sw,
+                                delta: gain,
+                                reason: "Matches " + theOtherNoble.Name + "'s " + granted.Name + " " + NumericalTierQuality[granted.Tier]
+                            });
+                        }
+                    }
+                });
+                helps.sort(function (a, b) { return b.delta - a.delta; });
+                return helps;
+            }
+
+            function createSwapSkillHtml(helps) {
+                var ul = document.createElement('div');
+                ul.style.display = 'flex';
+                ul.style.flexWrap = 'wrap';
+                ul.style.gap = '2px';
+                ul.style.alignItems = 'center';
+                ul.style.padding = '0px';
+
+                helps.forEach(function (h) {
+                    var holder = document.createElement('div');
+                    holder.style.display = 'flex';
+                    holder.style.alignItems = 'center';
+                    holder.style.gap = '4px';
+                    holder.style.padding = '0px 4px';
+                    holder.style.borderRadius = '8px';
+                    holder.style.backgroundColor = '#1e1e1e';
+                    holder.style.border = '1px solid #444';
+                    holder.setAttribute('data-swap-id', h.swap.id);
+
+                    var trait = TraitList[h.swap.appTraitId].copy();
+                    var traitHtml = trait.TraitCardHTML;
+                    traitHtml.querySelectorAll('img').forEach(img => {
+                        img.style.width = '30px';
+                        img.style.height = '30px';
+                        img.style.borderWidth = '2px';
+                    });
+                    traitHtml.querySelectorAll('span').forEach(span => {
+                        span.style.display = 'none';
+                    });
+                    holder.appendChild(traitHtml);
+
+                    var text = document.createElement('div');
+                    text.innerText = h.reason + " (+" + h.delta + " score)";
+                    text.style.color = '#77ffaa';
+                    text.style.marginLeft = '2px';
+                    text.style.fontWeight = '500';
+                    holder.appendChild(text);
+
+                    ul.appendChild(holder);
+                });
+
+                return ul;
+            }
         }
         NoblesByRank.sort((a, b) => { return b.score - a.score; });
         NoblesByRank.forEach((item, index) => {
@@ -1404,6 +1545,7 @@ function drawNobles() {
     updateNobleBarStates();
     syncNobleSearchChrome();
     var ranked = nobleView.rankCategory != null;
+    if (ranked && nobleView.compareAll) ensureSwapData();
     var nobleHolder = document.getElementById('NobleHolder');
     nobleHolder.innerHTML = '';
     if (ranked) {
@@ -1446,10 +1588,10 @@ function drawNobles() {
                 for (var key in NoblesByRank[i].breakdown) {
                     var thisBreakdown = NoblesByRank[i].breakdown[key];
                     var li = document.createElement('li');
-                    if (thisBreakdown.html && key.endsWith(" Upgrades")) {
-                        // "<Name> Upgrades" starts COLLAPSED behind a
-                        // tappable header (alliance tile pattern); the
-                        // upgrade rows only show once it is expanded.
+                    if (thisBreakdown.html && (key.endsWith(" Upgrades") || key.endsWith(" Swaps"))) {
+                        // "<Name> Upgrades" / "<Name> Swaps" start COLLAPSED
+                        // behind a tappable header (alliance tile pattern);
+                        // the rows only show once it is expanded.
                         const upgradeHeader = document.createElement('div');
                         upgradeHeader.classList = "upgradeExpanderHeader";
                         const upgradeTitle = document.createElement('span');
