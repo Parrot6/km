@@ -190,32 +190,136 @@ function stripRank(ln) {
 }
 {
     const units = load('units.json');
-    // Family key from the id: un.inf.arc2b / un.inf.arc2b.inj -> un.inf.arc
-    const familyOf = (id) => id.replace(/\.inj$/, '').replace(/(\.\d+b?|\d+b?)$/, '');
-    const groups = groupBy(units, u => familyOf(u.id));
+    // v1.200: ONE entry per display name. The extraction carries most names
+    // many times over — the player-buildable troop plus NPC / PvE / RPS
+    // shadow copies with slightly different stats, boss scaling variants
+    // (boss1..boss40, .immortal, season copies) and per-level records
+    // (Dragon x340). Grouping by id-family (the pre-v1.200 scheme) showed
+    // those as rows of duplicate cards. Now: group by display name, the
+    // player-buildable record is the primary, and every other record is a
+    // labelled variant inside the detail view. "Injured X" folds into X —
+    // it is a state variant of the same troop. No record is dropped: the
+    // Variants table lists each one (aggregated by context+tier only when
+    // a name has more than 40 records) and the Full Record block carries
+    // every record in the group.
+    const nameOf = (u) => String(u.locName || u.id).trim().replace(/^Injured /, '');
+    const groups = groupBy(units, u => nameOf(u));
+    // A record is the player's version if it is playerBuildable — or it is
+    // the .inj state copy of a playerBuildable record (the injured copies
+    // do not carry the flag themselves).
+    const buildableIds = new Set(units.filter(u => u.playerBuildable).map(u => u.id));
+    const isPlayerRec = (r) => !!r.playerBuildable
+        || (String(r.id).endsWith('.inj') && buildableIds.has(String(r.id).replace(/\.inj$/, '')));
+    function variantLabel(r) {
+        const id = String(r.id);
+        const parts = [];
+        if (isPlayerRec(r)) parts.push('Player');
+        else if (id.includes('.npc.pve.')) parts.push('PvE');
+        else if (id.includes('.npc.rps.')) parts.push('RPS Event');
+        else if (id.includes('.npc.')) parts.push('NPC');
+        else parts.push('Game');
+        const boss = id.match(/\.boss(\d+|[a-z])(?=\.|$)/);
+        if (boss) parts.push('Boss ' + boss[1]);
+        if (id.includes('.immortal')) parts.push('Immortal');
+        const sf = id.match(/[./]sf(\d+)(?=[./]|$)/);
+        if (sf) parts.push('SF' + sf[1]);
+        // NB: r.injuredUnit is NOT a flag — it holds the injured
+        // counterpart's id (or the record's own id). The .inj id suffix
+        // is the injured marker.
+        if (id.endsWith('.inj')) parts.push('Injured');
+        return parts.join(' · ');
+    }
+    function contextRank(r) {
+        if (isPlayerRec(r)) return 0;
+        const id = String(r.id);
+        if (!id.includes('.npc.')) return 1;
+        if (id.includes('.npc.pve.')) return 3;
+        if (id.includes('.npc.rps.')) return 4;
+        return 2;
+    }
+    function primaryOf(recs) {
+        return [...recs].sort((a, b) =>
+            contextRank(a) - contextRank(b)
+            || (b.tier || 0) - (a.tier || 0)
+            || (baseNum(b.power) || 0) - (baseNum(a.power) || 0))[0];
+    }
     const entries = [];
-    for (const [, recs] of groups) {
-        recs.sort((a, b) => (a.tier || 0) - (b.tier || 0) || String(a.locName).localeCompare(String(b.locName)));
-        const top = recs[recs.length - 1];
-        const img = recs.map(unitPortrait).find(Boolean) || null;
-        const rows = recs.map(r => [
-            (r.locName || r.id) + (String(r.id).endsWith('.inj') ? '' : ''),
-            r.tier != null ? 'Tier ' + r.tier : '—',
-            fmtVal(baseNum(r.power)),
-            fmtVal(baseNum(r.weight))
-        ]);
+    for (const [name, recs] of groups) {
+        const disp = [...recs].sort((a, b) =>
+            contextRank(a) - contextRank(b)
+            || (a.tier || 0) - (b.tier || 0)
+            || (a.level || 0) - (b.level || 0)
+            || (baseNum(a.power) || 0) - (baseNum(b.power) || 0)
+            || String(a.id).localeCompare(String(b.id)));
+        const top = primaryOf(recs);
+        const img = disp.map(unitPortrait).find(Boolean) || null;
+        // Summary line: how the records under this name break down.
+        const ctxCounts = {};
+        for (const r of recs) {
+            const c = variantLabel(r).split(' · ')[0];
+            ctxCounts[c] = (ctxCounts[c] || 0) + 1;
+        }
+        const levels = recs.map(r => r.level).filter(v => v != null);
+        const tiers = recs.map(r => r.tier).filter(v => v != null);
+        const summary = recs.length + ' game record' + (recs.length === 1 ? '' : 's') + ' under this name: '
+            + Object.entries(ctxCounts).map(([k, v]) => v + ' ' + k).join(', ') + '.'
+            + (tiers.length ? ' Tiers ' + Math.min(...tiers) + '–' + Math.max(...tiers) + '.' : '')
+            + (levels.length ? ' Levels ' + Math.min(...levels) + '–' + Math.max(...levels) + '.' : '');
+        const det = [{ h: 'Records', txt: summary }];
+        if (recs.length <= 40) {
+            // One row per record. Labels that still collide (same context,
+            // tier and level) get their id tail appended so every row is
+            // distinguishable.
+            const keyOf = (r) => variantLabel(r) + '|' + r.tier + '|' + r.level;
+            const keyCounts = {};
+            for (const r of disp) keyCounts[keyOf(r)] = (keyCounts[keyOf(r)] || 0) + 1;
+            const rows = disp.map(r => [
+                variantLabel(r) + (keyCounts[keyOf(r)] > 1 ? ' · ' + String(r.id) : ''),
+                r.tier != null ? 'Tier ' + r.tier : '—',
+                r.level != null ? String(r.level) : '—',
+                fmtVal(baseNum(r.power)),
+                fmtVal(baseNum(r.hp)),
+                fmtVal(baseNum(r.weight))
+            ]);
+            det.push({ h: 'Variants', tbl: { hd: ['Variant', 'Tier', 'Level', 'Power', 'HP', 'Weight'], rows } });
+        } else {
+            // Per-level style sets (Dragon): aggregate by context + tier,
+            // showing the level span and the power growth across it. Every
+            // record still appears in the Full Record block below.
+            const agg = new Map();
+            for (const r of disp) {
+                const k = variantLabel(r) + '|' + (r.tier != null ? r.tier : '') + '|' + (r.elementalType || '');
+                if (!agg.has(k)) agg.set(k, []);
+                agg.get(k).push(r);
+            }
+            const rows = [...agg.values()].map(rs => {
+                const lv = rs.map(r => r.level).filter(v => v != null);
+                const pw = rs.map(r => baseNum(r.power)).filter(v => v != null);
+                return [
+                    variantLabel(rs[0]) + (rs[0].elementalType && rs[0].elementalType !== top.elementalType
+                        ? ' · ' + titleCase(rs[0].elementalType) : ''),
+                    rs[0].tier != null ? 'Tier ' + rs[0].tier : '—',
+                    lv.length ? Math.min(...lv) + '–' + Math.max(...lv) : '—',
+                    String(rs.length),
+                    pw.length ? fmtVal(Math.min(...pw)) + ' → ' + fmtVal(Math.max(...pw)) : '—',
+                    fmtVal(baseNum(rs[0].weight))
+                ];
+            });
+            det.push({ h: 'Variants', tbl: { hd: ['Variant', 'Tier', 'Levels', 'Records', 'Power (first → last)', 'Weight'], rows } });
+        }
         const tags = [...new Set(recs.flatMap(r => r.combatTags || r.tags || []))].slice(0, 10);
+        if (tags.length) det.push({ h: 'Tags', txt: tags.join(', ') });
+        det.push(fullRecord([...recs].sort((a, b) => String(a.id).localeCompare(String(b.id)))));
+        const hasPlayer = recs.some(r => r.playerBuildable);
         entries.push({
-            n: stripRank(top.locName || top.id),
-            sub: (top.menuCategory || '') + (top.elementalType ? ' · ' + titleCase(top.elementalType) : ''),
-            chips: [titleCase(top.menuCategory || 'unit'), titleCase(top.elementalType || 'normal')],
+            n: name,
+            sub: (top.menuCategory || '') + (top.elementalType ? ' · ' + titleCase(top.elementalType) : '')
+                + (recs.length > 1 ? ' · ' + recs.length + ' variants' : ''),
+            chips: [titleCase(top.menuCategory || 'unit'), titleCase(top.elementalType || 'normal'),
+                ...(hasPlayer ? ['Player Troop'] : [])],
             img,
             fac: { cat: titleCase(top.menuCategory || 'Unit'), elem: titleCase(top.elementalType || 'Normal') },
-            det: [
-                { h: 'Variants', tbl: { hd: ['Variant', 'Tier', 'Power', 'Weight'], rows } },
-                ...(tags.length ? [{ h: 'Tags', txt: tags.join(', ') }] : []),
-                fullRecord(recs)
-            ]
+            det
         });
     }
     entries.sort((a, b) => a.n.localeCompare(b.n));

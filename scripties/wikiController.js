@@ -56,7 +56,7 @@ var WikiSectionDefs = [
     { id: 'champions-specialist', title: 'Specialist Champions', count: 10, facets: [['role', 'All Roles'], ['race', 'All Races']] },
     { id: 'champions-npc', title: 'NPC Champions', count: 27, facets: [['role', 'All Roles'], ['race', 'All Races']] },
     { id: 'champions-boss', title: 'Boss Champions', count: 10, facets: [['role', 'All Roles'], ['race', 'All Races']] },
-    { id: 'units', title: 'Units (Troops)', count: 293, facets: [['cat', 'All Categories'], ['elem', 'All Elements']] },
+    { id: 'units', title: 'Units (Troops)', count: 439, facets: [['cat', 'All Categories'], ['elem', 'All Elements']] },
     { id: 'buildings', title: 'Buildings', count: 70, facets: [['cat', 'All Categories']] },
     { id: 'equipment', title: 'Battle Equipment', count: 338, facets: [['elem', 'All Elements'], ['tier', 'All Tiers']] },
     { id: 'banners', title: 'Banners', count: 76, facets: [['elem', 'All Elements'], ['tier', 'All Tiers']] },
@@ -246,7 +246,7 @@ function wikiLoadSection(def) {
         ? 'scripties/wikiData/fam-index.js?v=1'
         : def.custom === 'inheritance'
             ? 'scripties/wikiData/breeding.js?v=7'
-            : 'scripties/wikiData/' + def.id + '.js?v=7';
+            : 'scripties/wikiData/' + def.id + '.js?v=8';
     s.onload = function () {
         st.loading = false;
         // A fired load event is NOT proof the dataset arrived: the host's
