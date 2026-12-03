@@ -159,6 +159,15 @@ textarea.alliancePortalInput {
 
 textarea.alliancePortalInput {
     height: auto;
+    /* Minimum usable writing height for the alliance summary boxes
+       (v1.189): height:auto alone let the box render squat (62px
+       computed) for a 1,000-character public summary. This rule is
+       shared by the Create Alliance form's #allianceCreateSummary and
+       the Manage form's summary field — both are the same field, so
+       both get the floor. Verified by computed height in
+       alliance-portal-check, not just by the rule's presence (the
+       theme has silently defeated portal rules before). */
+    min-height: 84px;
 }
 
 /* Breathing room between the Browse search row and the first result. */

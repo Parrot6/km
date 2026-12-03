@@ -1725,7 +1725,14 @@ class Noble {
         this.Level = level ?? 0;
         this.ArmyComposition = armyComposition;
         this.Gender = gender;
-        if (this.StatSummaryHTML == "") {
+        // Generate the stats summary whenever none was supplied. This
+        // must catch null as well as "": screenshot-created nobles are
+        // constructed with a null summary (uploadScreenshot.js), and
+        // null == "" is false, so they silently never got stats while
+        // Noble Builder creations (empty string) did. With !, stored
+        // screenshot nobles also self-heal on next load —
+        // rehydrateNobleJson rebuilds them through this constructor.
+        if (!this.StatSummaryHTML) {
             this.StatSummaryHTML = updateStatsPanel(this);
         }
         if (tags != null && Object.keys(tags).length > 0) {
@@ -1778,6 +1785,9 @@ class Noble {
         var statsRow = document.createElement('div');
         statsRow.classList = "row g-0 nobleStatsRow";
         statsRow.style.maxHeight = "200px";
+        // The stats box scrolls itself now that it lives inside the
+        // bottom expander (v1.189) instead of the side column.
+        statsRow.style.overflowY = "auto";
 
 
 
@@ -1845,7 +1855,9 @@ class Noble {
         //BUTTON ROW
         var buttonRow = document.createElement('div');
         buttonRow.classList = "row g-0 mt-1 mb-1 nobleButtonRow"
-        rightCard.appendChild(statsRow);
+        // (The stats row no longer lives in the right card — it moved
+        // into the collapsed Stats expander at the bottom of the sheet,
+        // built below; the right card stays for layout.)
         row.appendChild(mainCard);
         row.appendChild(rightCard);
 
@@ -1956,12 +1968,51 @@ class Noble {
         mainCard.appendChild(buttonRow);
         mainCard.appendChild(hr);
 
+        //Stats expander (v1.189): the stats panel moved from the side
+        //column into a collapsed-by-default expander at the BOTTOM of
+        //the sheet (Matthew's standing rule: secondary sections start
+        //collapsed). Same upgradeExpander pattern as the Compare All
+        //sections; the content is the same StatSummaryHTML the side
+        //panel used to show. Copies (pair previews) hide it entirely.
+        var statsExpander = document.createElement('div');
+        statsExpander.classList = "col-12 g-0 nobleStatsExpander";
+        // The header is a real <button>: the compact list's deselect
+        // branch swallows taps on non-button elements inside a selected
+        // row, so a div header would deselect the noble instead of
+        // toggling (every other sheet control is a button for the same
+        // reason). Button chrome is neutralised inline; the
+        // upgradeExpanderHeader class carries the look.
+        var statsHeader = document.createElement('button');
+        statsHeader.type = "button";
+        statsHeader.classList = "upgradeExpanderHeader";
+        statsHeader.style.cssText = "background:none;border:none;width:100%;color:inherit;";
+        var statsTitle = document.createElement('span');
+        statsTitle.innerText = "Stats";
+        var statsChevron = document.createElement('span');
+        statsChevron.classList = "upgradeExpanderChevron";
+        statsChevron.innerText = "▸";
+        statsHeader.appendChild(statsTitle);
+        statsHeader.appendChild(statsChevron);
+        var statsBody = document.createElement('div');
+        statsBody.classList = "upgradeExpanderBody nobleStatsExpanderBody";
+        statsBody.style.display = 'none';
+        statsBody.appendChild(statsRow);
+        statsHeader.onclick = () => {
+            var collapsed = statsBody.style.display === 'none';
+            statsBody.style.display = collapsed ? '' : 'none';
+            statsChevron.innerText = collapsed ? '▾' : '▸';
+        };
+        statsExpander.appendChild(statsHeader);
+        statsExpander.appendChild(statsBody);
+        row.appendChild(statsExpander);
+
         if (!copy) {
             row.onmousemove = () => { };
             row.onmousedown = () => { };
         } else {
             buttonRow.innerHTML = "";
             statsRow.innerHTML = "";
+            statsExpander.style.display = "none";
             //return noble copy and do not overwrite nobles
             return row;
         }
