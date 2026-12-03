@@ -627,7 +627,7 @@ function multiSimPoolDataReady() {
 }
 
 // Load the Breeding Pools dataset at the same tagged URL the wiki uses
-// (scripties/wikiData/breeding.js?v=3) when it has not been loaded yet.
+// (scripties/wikiData/breeding.js?v=4) when it has not been loaded yet.
 function multiSimEnsurePoolData(done) {
     if (multiSimPoolDataReady()) { multiSimPoolDataState = 'ready'; done(true); return; }
     if (multiSimPoolDataState == 'loading') {
@@ -641,7 +641,7 @@ function multiSimEnsurePoolData(done) {
     }
     multiSimPoolDataState = 'loading';
     var s = document.createElement('script');
-    s.src = 'scripties/wikiData/breeding.js?v=3';
+    s.src = 'scripties/wikiData/breeding.js?v=4';
     s.onload = function () {
         // The host's bot-check can answer a script request with an HTML
         // splash that still fires onload — verify the dataset registered.

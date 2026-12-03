@@ -15,7 +15,8 @@
 // wikiController.js):
 //   WikiSecData.breeding = [ { r: roleId, n: displayName,
 //       f: [ [entry x6 qualities] ], p: [ ... ] } ]
-//       // entry = [traitIdx, tier, pct, tickets]  (tickets added v1.180)
+//       // entry = [traitIdx, tier, pct, tickets]  (tickets added v1.180;
+//       // roleTickets/genericTickets appended v1.191)
 //   WikiBreedTraits = [ [traitName, iconPath | null, traitId], ... ]
 //   WikiBreedQualities = [ 'Runt', 'Normal', ... ]
 // Entries are sorted by chance descending, pct rounded to 2 decimals.
@@ -26,6 +27,18 @@
 // effective_pct), joined on role|paid|quality|trait_id. The generator
 // FAILS if any entry has no CSV row: a missing join would silently ship
 // a table whose chances have no visible source.
+// Sub-table decomposition (v1.191): entry[4]/entry[5] are the trait's
+// tickets in the ROLE sub-table and the GENERIC sub-table respectively
+// (0 when absent from that sub-table), from
+// ~/workspace/your_files/km-breeding-subtables.csv (same join key).
+// The root table drops the two sub-tables at 1 ticket each, so the
+// branch derivation is pct = 0.5*roleTickets/roleTotal +
+// 0.5*genericTickets/genericTotal, with each total the sum over the
+// pool's entries — this is what lets the noble Roll Pool view remove
+// owned traits' tickets and renormalize exactly. (The shipped pct is
+// the resolver's full-chain value; the branch model agrees with it to
+// within 0.03pp — the only difference is the role sub-table's 1-ticket
+// fall-through drop into the generic pool.)
 // Trait icons resolve at generation time against the app's icon library
 // using the app's own name convention (mainController.js:
 // icon_lg_traits_<name>_mRes.png, name lowercased with -/space/()/. stripped),
@@ -53,6 +66,20 @@ for (const line of csvLines.slice(1)) {
     ticketsByKey.set([row.role, row.paid, row.quality, row.trait_id].join('|'), Number(row.tickets));
 }
 console.log('tickets CSV:', ticketsByKey.size, 'rows from', csvPath);
+
+// --- sub-table decomposition join (v1.191) -----------------------------------
+const subPath = process.argv[4] || process.env.HOME + '/workspace/your_files/km-breeding-subtables.csv';
+const subLines = fs.readFileSync(subPath, 'utf8').trim().split('\n');
+const subHead = subLines[0].split(',').map(h => h.trim());
+const subByKey = new Map();
+for (const line of subLines.slice(1)) {
+    const cells = line.split(',').map(c => c.trim());
+    const row = {};
+    subHead.forEach((h, i) => { row[h] = cells[i]; });
+    subByKey.set([row.role, row.paid, row.quality, row.trait_id].join('|'),
+        [Number(row.role_tickets), Number(row.generic_tickets)]);
+}
+console.log('subtables CSV:', subByKey.size, 'rows from', subPath);
 
 // Case-insensitive map of the icon library: lowercased filename -> actual.
 const iconsDir = path.join(repoRoot, 'assets', 'Icons');
@@ -93,7 +120,13 @@ function convertPool(pool, roleId, paidLabel) {
                 joinMisses++;
                 console.error('NO TICKETS ROW for', roleId, paidLabel, q, e.trait_id);
             }
-            return [ti, e.tier, Math.round(e.effective_pct * 100) / 100, tickets === undefined ? null : tickets];
+            const sub = subByKey.get([roleId, paidLabel, String(q), e.trait_id].join('|'));
+            if (sub === undefined || !Number.isFinite(sub[0]) || !Number.isFinite(sub[1])) {
+                joinMisses++;
+                console.error('NO SUBTABLE ROW for', roleId, paidLabel, q, e.trait_id);
+            }
+            return [ti, e.tier, Math.round(e.effective_pct * 100) / 100, tickets === undefined ? null : tickets,
+                sub === undefined ? null : sub[0], sub === undefined ? null : sub[1]];
         });
         conv.sort((a, b) => b[2] - a[2]);
         out.push(conv);

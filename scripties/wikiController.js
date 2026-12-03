@@ -239,8 +239,8 @@ function wikiLoadSection(def) {
     s.src = def.custom === 'famindex'
         ? 'scripties/wikiData/fam-index.js?v=1'
         : def.custom === 'inheritance'
-            ? 'scripties/wikiData/breeding.js?v=3'
-            : 'scripties/wikiData/' + def.id + '.js?v=3';
+            ? 'scripties/wikiData/breeding.js?v=4'
+            : 'scripties/wikiData/' + def.id + '.js?v=4';
     s.onload = function () {
         st.loading = false;
         // A fired load event is NOT proof the dataset arrived: the host's
@@ -492,7 +492,9 @@ function closeWikiDetail() {
 // Breeding Pools (v1.178, custom section). Dataset (wikiData/breeding.js):
 // WikiSecData.breeding = [ { r, n, f: [[entry]x6], p: [[entry]x6] } ] with
 // entry = [traitIdx, tier, pct, tickets] (v1.180 adds the ticket weight
-// behind the chance); WikiBreedTraits = [ [name, icon|null, traitId] ];
+// behind the chance; v1.191 appends entry[4]/entry[5] = the trait's
+// tickets in the role / generic sub-tables, for the Roll Pool view's
+// owned-trait renormalization); WikiBreedTraits = [ [name, icon|null, traitId] ];
 // WikiBreedQualities = the six quality names. One table per quality for the
 // picked role + pool, traits sorted by chance descending (generator order).
 

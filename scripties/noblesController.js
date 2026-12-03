@@ -1949,7 +1949,7 @@ class Noble {
         var edit = document.createElement('button');
         edit.innerText = "Edit";
         edit.onclick = () => { editNoble(this); };
-        edit.classList = "col-12 col-sm-auto mt-1 editBtn"
+        edit.classList = "col-auto mt-1 editBtn"
         buttonHolder3.buttonHolderRow.appendChild(edit);
 
         //delete button
@@ -1958,7 +1958,7 @@ class Noble {
         btn.onclick = () => {
             deleteNoble(this);
         };
-        btn.classList = "col-12 col-sm-auto mt-1 ms-0 ms-sm-1 deleteBtn"
+        btn.classList = "col-auto mt-1 ms-1 deleteBtn"
         buttonHolder3.buttonHolderRow.appendChild(btn);
         buttonRow.appendChild(buttonHolder3.holder);
         
@@ -3256,14 +3256,20 @@ function calculateBestMate(targetNoble) {
 
 
 // ---------------------------------------------------------------------------
-// Noble Roll Pool (v1.188): the traits THIS noble can roll when it gains
-// a new trait — the FREE pool for its own role x quality from the same
-// breeding dataset the wiki's Breeding Pools section renders (loaded on
-// demand with the splash-safe registration check), so the Effective %
-// values match that section exactly for the same role/quality. Free
-// pools only, by design: an existing noble's trait rolls are always the
-// free tables; the paid tables apply only when a noble is bought for
-// money and the game generates its starting traits.
+// Noble Roll Pool (v1.188; reworked v1.191): the traits THIS noble can
+// roll when it gains a new trait — the FREE pool for its own role x
+// quality from the same breeding dataset the wiki's Breeding Pools
+// section renders (loaded on demand with the splash-safe registration
+// check). Free pools only, by design: an existing noble's trait rolls
+// are always the free tables; the paid tables apply only when a noble
+// is bought for money and the game generates its starting traits.
+// v1.191 (Matthew): traits the noble ALREADY HAS are excluded, and the
+// remaining chances are renormalized with the owned traits' tickets
+// removed from both sub-tables — recomputed through the branch
+// derivation (50/50 role-vs-generic branch, ticket-weighted pick in
+// the chosen sub-table) from the dataset's per-entry role/generic
+// ticket split (entry[4]/entry[5]). Display is an icon grid like the
+// game's Traits popup: icon in its rarity frame, % below, no names.
 
 function showNobleRollPool(noble) {
     if (!noble) return;
@@ -3285,13 +3291,31 @@ function renderNobleRollPool(noble, roleRec, qualityIdx) {
     var traits = (typeof WikiBreedTraits !== 'undefined' && WikiBreedTraits) || [];
     var qnames = (typeof WikiBreedQualities !== 'undefined' && WikiBreedQualities)
         || ['Runt', 'Normal', 'Impressive', 'Exceptional', 'Legendary', 'Mythical'];
-    var tierNames = { 2: 'Normal', 3: 'Impressive', 4: 'Exceptional', 5: 'Legendary' };
     var entries = (roleRec.f && roleRec.f[qualityIdx]) || [];
-    var byTier = {};
-    entries.forEach(function (en) {
-        if (!byTier[en[1]]) byTier[en[1]] = [];
-        byTier[en[1]].push(en);
+    // Traits this noble already has (inherited + innate, either stored
+    // shape), keyed the dataset way (lowercase name | level, where the
+    // dataset level is the app tier + 1 — the same key the pool builder
+    // uses). An owned trait leaves the pool AND its tickets leave both
+    // sub-table totals, so the remaining chances renormalize.
+    var ownedKeys = {};
+    multiSimPoolEntriesOf(noble).forEach(function (e) {
+        if (e.name != null && e.tier != null) ownedKeys[e.name.toLowerCase() + '|' + (e.tier + 1)] = true;
     });
+    var roleTotal = 0, genTotal = 0, ownedRole = 0, ownedGen = 0;
+    entries.forEach(function (en) { roleTotal += en[4] || 0; genTotal += en[5] || 0; });
+    var remaining = [];
+    entries.forEach(function (en) {
+        var t = traits[en[0]] || ['?', null, ''];
+        if (ownedKeys[multiSimPoolDatasetKey(t[0])]) { ownedRole += en[4] || 0; ownedGen += en[5] || 0; return; }
+        remaining.push(en);
+    });
+    var roleLeft = roleTotal - ownedRole, genLeft = genTotal - ownedGen;
+    var cells = remaining.map(function (en) {
+        var pct = (roleLeft > 0 ? 0.5 * (en[4] || 0) / roleLeft * 100 : 0)
+            + (genLeft > 0 ? 0.5 * (en[5] || 0) / genLeft * 100 : 0);
+        return { en: en, pct: pct };
+    });
+    cells.sort(function (a, b) { return b.pct - a.pct; });
     var overlay = document.createElement('div');
     overlay.id = 'nobleRollPoolOverlay';
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:3000;display:flex;align-items:center;justify-content:center;';
@@ -3303,7 +3327,7 @@ function renderNobleRollPool(noble, roleRec, qualityIdx) {
     panel.appendChild(title);
     var sub = document.createElement('div');
     sub.style.cssText = 'font-size:12px;opacity:0.85;margin:4px 0 10px;';
-    sub.textContent = 'The traits this noble can roll when it gains a new trait, with each trait\'s Effective % in its own pool. Existing nobles always roll the free pool.';
+    sub.textContent = 'The traits this noble can still roll when it gains a new trait. Traits it already has are left out, and the odds are recalculated without them. Existing nobles always roll the free pool.';
     panel.appendChild(sub);
     var closeBtn = document.createElement('button');
     closeBtn.type = 'button';
@@ -3313,44 +3337,45 @@ function renderNobleRollPool(noble, roleRec, qualityIdx) {
     closeBtn.onclick = function () { overlay.remove(); };
     panel.style.position = 'relative';
     panel.appendChild(closeBtn);
-    [5, 4, 3, 2].forEach(function (tf) {
-        var group = byTier[tf];
-        if (!group || !group.length) return;
-        group = group.slice().sort(function (a, b) { return b[2] - a[2]; });
-        var head = document.createElement('div');
-        head.style.cssText = 'font-size:14px;font-weight:700;margin:10px 0 4px;';
-        head.textContent = tierNames[tf] + ' traits';
-        panel.appendChild(head);
-        var table = document.createElement('table');
-        table.style.cssText = 'width:100%;border-collapse:collapse;font-size:13px;';
-        group.forEach(function (en) {
+    if (!cells.length) {
+        var none = document.createElement('div');
+        none.textContent = entries.length ? 'No traits left to roll' : 'No traits roll from this pool.';
+        panel.appendChild(none);
+    } else {
+        // Icon grid like the game's Traits popup: the trait icon in its
+        // rarity frame (the app's traitIcon / TraitTier classes), the
+        // recalculated % below it, sorted by % descending. No names in
+        // the grid — the name rides on the cell's tooltip.
+        var grid = document.createElement('div');
+        grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px 10px;justify-content:center;';
+        cells.forEach(function (c) {
+            var en = c.en;
             var t = traits[en[0]] || ['?', null, ''];
-            var tr = document.createElement('tr');
-            tr.setAttribute('data-rollpool-trait', t[0]);
-            tr.setAttribute('data-rollpool-pct', String(en[2]));
-            var tdName = document.createElement('td');
-            tdName.style.cssText = 'padding:3px 4px;color:#fff;';
+            var cell = document.createElement('div');
+            cell.setAttribute('data-rollpool-trait', t[0]);
+            cell.setAttribute('data-rollpool-pct', c.pct.toFixed(2));
+            cell.title = t[0];
+            cell.style.cssText = 'width:68px;text-align:center;';
             if (t[1]) {
                 var img = document.createElement('img');
                 img.src = t[1];
-                img.alt = '';
-                img.style.cssText = 'width:24px;height:24px;vertical-align:middle;margin-right:6px;';
-                tdName.appendChild(img);
+                img.alt = t[0];
+                img.className = 'traitIcon TraitTier' + (en[1] - 2);
+                cell.appendChild(img);
+            } else {
+                var tile = document.createElement('div');
+                tile.className = 'traitIcon TraitTier' + (en[1] - 2);
+                tile.style.cssText = 'display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;background:#16283f;box-sizing:border-box;';
+                tile.textContent = (t[0] || '?').charAt(0);
+                cell.appendChild(tile);
             }
-            tdName.appendChild(document.createTextNode(t[0]));
-            var tdPct = document.createElement('td');
-            tdPct.style.cssText = 'padding:3px 4px;color:#fff;text-align:right;white-space:nowrap;';
-            tdPct.textContent = Number(en[2]).toFixed(2) + '%';
-            tr.appendChild(tdName);
-            tr.appendChild(tdPct);
-            table.appendChild(tr);
+            var pctEl = document.createElement('div');
+            pctEl.style.cssText = 'font-size:12.5px;margin-top:3px;color:#fff;';
+            pctEl.textContent = c.pct.toFixed(2) + '%';
+            cell.appendChild(pctEl);
+            grid.appendChild(cell);
         });
-        panel.appendChild(table);
-    });
-    if (!entries.length) {
-        var none = document.createElement('div');
-        none.textContent = 'No traits roll from this pool.';
-        panel.appendChild(none);
+        panel.appendChild(grid);
     }
     overlay.appendChild(panel);
     overlay.addEventListener('click', function (ev) { if (ev.target === overlay) overlay.remove(); });
