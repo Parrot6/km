@@ -521,7 +521,7 @@ function makeBaby() {
                 continue;
             }               
             var name = makeRandomBabyName();
-            Babies[name] = new Noble(name, rolledTier, babyInheretedTraits, null, null, null, 0);
+            Babies[name] = new Noble(name, rolledTier, babyInheretedTraits, null, null, 0);
             Babies[name].Duplicates = 1;
         }
 

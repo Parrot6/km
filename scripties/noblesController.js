@@ -1702,7 +1702,6 @@ class Noble {
     TalentsUpraded = {};
     InheretedTraits = [];
     InnateTraits = [];
-    StatSummaryHTML = '';
     NobleHTML = null;
     Selected = false;
     Gender = null;
@@ -1714,27 +1713,36 @@ class Noble {
         "Imported": false,
         "Alliance": false
     };
-    constructor(name, tier = TierQuality.Normal, inhertedTraits, innateTraits, statSummary, role, level = 1, copy = false, uuid = null, tags = {}, armyComposition = null, gender = null) {
+    constructor(name, tier = TierQuality.Normal, inhertedTraits, innateTraits, role, level = 1, copy = false, uuid = null, tags = {}, armyComposition = null, gender = null) {
         this.Name = name;
         this.Tier = tier ?? TierQuality.Normal;
         this.InheretedTraits = inhertedTraits ?? [];
         this.InnateTraits = innateTraits ?? [];
-        this.StatSummaryHTML = statSummary;
         this.Selected = false;
         this.Role = role;
         this.Level = level ?? 0;
         this.ArmyComposition = armyComposition;
         this.Gender = gender;
-        // Generate the stats summary whenever none was supplied. This
-        // must catch null as well as "": screenshot-created nobles are
-        // constructed with a null summary (uploadScreenshot.js), and
-        // null == "" is false, so they silently never got stats while
-        // Noble Builder creations (empty string) did. With !, stored
-        // screenshot nobles also self-heal on next load —
-        // rehydrateNobleJson rebuilds them through this constructor.
-        if (!this.StatSummaryHTML) {
-            this.StatSummaryHTML = updateStatsPanel(this);
-        }
+        // Stats are DERIVED (Matthew, 2026-12-03): the summary is
+        // computed here, at initialization, from the noble's own
+        // traits — it is never recorded with the noble. The value is
+        // held in a NON-ENUMERABLE property, so it stays readable as
+        // noble.StatSummaryHTML (sheet render, Discord share) but
+        // never enters the serialized record: localStorage saves,
+        // cloud noble_json uploads and marketplace uploads all carry
+        // only the noble's source fields. Older saves that still hold
+        // a stored StatSummaryHTML have it ignored on load (no caller
+        // passes one in any more) and it drops out of the record on
+        // the next save. (Before this, the summary was a stored field:
+        // builder nobles stored the builder preview's HTML and
+        // summary-less nobles — the screenshot path passed null —
+        // self-healed through this same computation on load.)
+        Object.defineProperty(this, 'StatSummaryHTML', {
+            value: updateStatsPanel(this),
+            writable: true,
+            enumerable: false,
+            configurable: true
+        });
         if (tags != null && Object.keys(tags).length > 0) {
             for (key in tags) {
                 this.OnlineTags[key] = tags[key];
@@ -1750,7 +1758,7 @@ class Noble {
         this.UUID = uuid ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
     }
     copy() {
-        return new Noble(this.Name, this.Tier, this.InheretedTraits, this.InnateTraits, this.StatSummaryHTML, this.Role, this.Level, true, this.UUID, this.OnlineTags, this.ArmyComposition, this.Gender)
+        return new Noble(this.Name, this.Tier, this.InheretedTraits, this.InnateTraits, this.Role, this.Level, true, this.UUID, this.OnlineTags, this.ArmyComposition, this.Gender)
     }
     connectToHTML() {
         for (key in this.InheretedTraits) {
@@ -3112,7 +3120,7 @@ function saveNoble() {
         innateCopy[copy.ID] = copy;
     }
 
-    Nobles[name] = new Noble(name, document.getElementById('nobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('statsPreviewContent').innerHTML, document.getElementById('roleTypeSelector').value, 1, false, Nobles[name]?.UUID ?? null, Nobles[name]?.OnlineTags ?? {}, Nobles[name]?.ArmyComposition ?? null, Nobles[name]?.Gender ?? null)
+    Nobles[name] = new Noble(name, document.getElementById('nobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('roleTypeSelector').value, 1, false, Nobles[name]?.UUID ?? null, Nobles[name]?.OnlineTags ?? {}, Nobles[name]?.ArmyComposition ?? null, Nobles[name]?.Gender ?? null)
     editingNobleName = null;
     setAvailableNobleName();
     saveState();

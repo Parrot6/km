@@ -81,9 +81,11 @@
 
     // The meaningful content of a noble: the fields that define the noble
     // itself, as opposed to the runtime/display state that rides along in
-    // the serialized record (StatSummaryHTML, Selected, NobleHTML, and each
+    // the serialized record (Selected, NobleHTML, and each
     // trait's card/runtime fields — a trait's identity is its ID, its only
-    // per-noble state is its MythicTier). Two records with equal
+    // per-noble state is its MythicTier). (The generated StatSummaryHTML
+    // is derived at noble initialization and is not serialized at all.)
+    // Two records with equal
     // projections are the same noble even when their raw JSON differs
     // byte-for-byte. Works on live Noble instances and parsed JSON alike
     // (same field names).

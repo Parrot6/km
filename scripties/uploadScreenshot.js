@@ -228,7 +228,7 @@ function createScreenshotNoble() {
         var copy = TraitList[traitName].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
         innateCopy[copy.ID] = copy;
     })
-    Nobles[name] = new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, null, document.getElementById('screenshotRoleTypeSelector').value, null, null, null, null, null, screenshotGenderValue());
+    Nobles[name] = new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('screenshotRoleTypeSelector').value, null, null, null, null, null, screenshotGenderValue());
     if (Nobles[name].OnlineTags.Online) delistNoble(Nobles[name], true);
     // No automatic upload on creation: a screenshot-created noble is a
     // local noble; cloud sync shares it with alliance members as usual.
@@ -248,7 +248,7 @@ function editScreenshotNoble() {
         var copy = TraitList[name].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
         innateCopy[copy.ID] = copy;
     });
-    editNoble(new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, null, document.getElementById('screenshotRoleTypeSelector').value, null, null, null, null, null, document.getElementById('#screenshotNobleGenderSelector'.value)));
+    editNoble(new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('screenshotRoleTypeSelector').value, null, null, null, null, null, document.getElementById('#screenshotNobleGenderSelector'.value)));
 }
 
 // Builds the cropped template mat and its grayscale copy for a template

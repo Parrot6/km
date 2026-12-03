@@ -910,7 +910,7 @@ function ShowHelpWidget() {
     localStorage['IsHelpShown'] = true;
 }
 function rehydrateNobleJson(thisNoble) {
-    return new Noble(thisNoble.Name, thisNoble.Tier, thisNoble.InheretedTraits, thisNoble.InnateTraits, thisNoble.StatSummaryHTML, thisNoble.Role ?? Roles.Captain, thisNoble.Level ?? 1, false, thisNoble.UUID, thisNoble.OnlineTags, thisNoble.ArmyComposition ?? null, thisNoble.Gender ?? null);
+    return new Noble(thisNoble.Name, thisNoble.Tier, thisNoble.InheretedTraits, thisNoble.InnateTraits, thisNoble.Role ?? Roles.Captain, thisNoble.Level ?? 1, false, thisNoble.UUID, thisNoble.OnlineTags, thisNoble.ArmyComposition ?? null, thisNoble.Gender ?? null);
 }
 function loadState() {
     var stored = localStorage['Nobles'];

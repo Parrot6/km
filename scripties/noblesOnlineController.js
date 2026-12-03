@@ -68,7 +68,7 @@ function loadNobleToCompare(compareID) {
             var nameToDisplay = getAvailableOnlineNobleName(thisNoble.Name, data.player_name);
             var tags = thisNoble.OnlineTags ?? {};
             tags["Imported"] = true;
-            SelectedSuitor = new Noble(nameToDisplay, thisNoble.Tier, thisNoble.InheretedTraits, thisNoble.InnateTraits, thisNoble.StatSummaryHTML, thisNoble.Role ?? Roles.Captain, thisNoble.Level ?? 1, true, null, tags, thisNoble.ArmyComposition, thisNoble.Gender);
+            SelectedSuitor = new Noble(nameToDisplay, thisNoble.Tier, thisNoble.InheretedTraits, thisNoble.InnateTraits, thisNoble.Role ?? Roles.Captain, thisNoble.Level ?? 1, true, null, tags, thisNoble.ArmyComposition, thisNoble.Gender);
             reloadTraits(SelectedSuitor);
             SetSelectedSuitor(SelectedSuitor);
             window.alert("Noble Loaded!");
@@ -285,7 +285,7 @@ function populateOnlineNobles(data) {
         button1.setAttribute("data-id", nameToDisplay);
         var tags = thisNoble.OnlineTags ?? {};
         tags["Imported"] = true;
-        OnlineNobles[nameToDisplay] = new Noble(nameToDisplay, thisNoble.Tier, thisNoble.InheretedTraits, thisNoble.InnateTraits, thisNoble.StatSummaryHTML, thisNoble.Role ?? Roles.Captain, thisNoble.Level ?? 1, true, null, tags, thisNoble.ArmyComposition, thisNoble.Gender);
+        OnlineNobles[nameToDisplay] = new Noble(nameToDisplay, thisNoble.Tier, thisNoble.InheretedTraits, thisNoble.InnateTraits, thisNoble.Role ?? Roles.Captain, thisNoble.Level ?? 1, true, null, tags, thisNoble.ArmyComposition, thisNoble.Gender);
         OnlineNobles[nameToDisplay].DrawNoble(colLeft, true);
         button1.onclick = (button1) => { importOnlineNoble(button1); };
 
