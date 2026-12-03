@@ -1898,6 +1898,20 @@ class Noble {
         levelUp.onclick = () => { this.levelUpNoble(); };
         levelUp.classList = "col-auto mt-1 px-1 selectBtn"
         buttonHolderLevel.buttonHolderRow.appendChild(levelUp);
+        //Roll Pool button (v1.188): this noble's own trait roll pool —
+        //the FREE pool for its role x quality, i.e. what it can roll
+        //when it gains a new trait. (The paid tables only ever apply to
+        //a noble bought for money generating its starting traits, never
+        //to an existing noble, so there is deliberately no pool toggle
+        //here.) Hidden when the role or quality is unknown — never show
+        //a wrong pool.
+        if (this.Role && typeof multiSimPoolQualityIndex !== 'undefined' && multiSimPoolQualityIndex[this.Tier] !== undefined) {
+            var rollPoolBtn = document.createElement('button');
+            rollPoolBtn.innerText = "🎲 Roll Pool";
+            rollPoolBtn.onclick = () => { showNobleRollPool(this); };
+            rollPoolBtn.classList = "col-auto ms-1 mt-1 px-1 selectBtn nobleRollPoolBtn";
+            buttonHolderLevel.buttonHolderRow.appendChild(rollPoolBtn);
+        }
         buttonRow.appendChild(buttonHolderLevel.holder);
 
         //*share buttons
@@ -3189,6 +3203,108 @@ function calculateBestMate(targetNoble) {
     }
 }
 
+
+// ---------------------------------------------------------------------------
+// Noble Roll Pool (v1.188): the traits THIS noble can roll when it gains
+// a new trait — the FREE pool for its own role x quality from the same
+// breeding dataset the wiki's Breeding Pools section renders (loaded on
+// demand with the splash-safe registration check), so the Effective %
+// values match that section exactly for the same role/quality. Free
+// pools only, by design: an existing noble's trait rolls are always the
+// free tables; the paid tables apply only when a noble is bought for
+// money and the game generates its starting traits.
+
+function showNobleRollPool(noble) {
+    if (!noble) return;
+    multiSimEnsurePoolData(function (ok) {
+        if (!ok) { alert('Could not load the breeding pool data — try again in a moment.'); return; }
+        var roleRec = multiSimPoolRoleFor(noble);
+        var qualityIdx = multiSimPoolQualityIndex[noble.Tier];
+        if (!roleRec || qualityIdx === undefined) {
+            alert('No roll pool data for this noble\'s role and quality.');
+            return;
+        }
+        renderNobleRollPool(noble, roleRec, qualityIdx);
+    });
+}
+
+function renderNobleRollPool(noble, roleRec, qualityIdx) {
+    var old = document.getElementById('nobleRollPoolOverlay');
+    if (old) old.remove();
+    var traits = (typeof WikiBreedTraits !== 'undefined' && WikiBreedTraits) || [];
+    var qnames = (typeof WikiBreedQualities !== 'undefined' && WikiBreedQualities)
+        || ['Runt', 'Normal', 'Impressive', 'Exceptional', 'Legendary', 'Mythical'];
+    var tierNames = { 2: 'Normal', 3: 'Impressive', 4: 'Exceptional', 5: 'Legendary' };
+    var entries = (roleRec.f && roleRec.f[qualityIdx]) || [];
+    var byTier = {};
+    entries.forEach(function (en) {
+        if (!byTier[en[1]]) byTier[en[1]] = [];
+        byTier[en[1]].push(en);
+    });
+    var overlay = document.createElement('div');
+    overlay.id = 'nobleRollPoolOverlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:3000;display:flex;align-items:center;justify-content:center;';
+    var panel = document.createElement('div');
+    panel.style.cssText = 'background:#0a1a34;color:#fff;border:1px solid #3d5a80;border-radius:10px;max-width:520px;width:92%;max-height:85vh;overflow-y:auto;padding:14px 16px;';
+    var title = document.createElement('div');
+    title.style.cssText = 'font-size:17px;font-weight:700;padding-right:30px;';
+    title.textContent = noble.Name + ' — ' + roleRec.n + ' · ' + qnames[qualityIdx] + ' Roll Pool';
+    panel.appendChild(title);
+    var sub = document.createElement('div');
+    sub.style.cssText = 'font-size:12px;opacity:0.85;margin:4px 0 10px;';
+    sub.textContent = 'The traits this noble can roll when it gains a new trait, with each trait\'s Effective % in its own pool. Existing nobles always roll the free pool.';
+    panel.appendChild(sub);
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = '✕';
+    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.style.cssText = 'position:absolute;top:8px;right:12px;background:none;border:none;color:#fff;font-size:18px;cursor:pointer;';
+    closeBtn.onclick = function () { overlay.remove(); };
+    panel.style.position = 'relative';
+    panel.appendChild(closeBtn);
+    [5, 4, 3, 2].forEach(function (tf) {
+        var group = byTier[tf];
+        if (!group || !group.length) return;
+        group = group.slice().sort(function (a, b) { return b[2] - a[2]; });
+        var head = document.createElement('div');
+        head.style.cssText = 'font-size:14px;font-weight:700;margin:10px 0 4px;';
+        head.textContent = tierNames[tf] + ' traits';
+        panel.appendChild(head);
+        var table = document.createElement('table');
+        table.style.cssText = 'width:100%;border-collapse:collapse;font-size:13px;';
+        group.forEach(function (en) {
+            var t = traits[en[0]] || ['?', null, ''];
+            var tr = document.createElement('tr');
+            tr.setAttribute('data-rollpool-trait', t[0]);
+            tr.setAttribute('data-rollpool-pct', String(en[2]));
+            var tdName = document.createElement('td');
+            tdName.style.cssText = 'padding:3px 4px;color:#fff;';
+            if (t[1]) {
+                var img = document.createElement('img');
+                img.src = t[1];
+                img.alt = '';
+                img.style.cssText = 'width:24px;height:24px;vertical-align:middle;margin-right:6px;';
+                tdName.appendChild(img);
+            }
+            tdName.appendChild(document.createTextNode(t[0]));
+            var tdPct = document.createElement('td');
+            tdPct.style.cssText = 'padding:3px 4px;color:#fff;text-align:right;white-space:nowrap;';
+            tdPct.textContent = Number(en[2]).toFixed(2) + '%';
+            tr.appendChild(tdName);
+            tr.appendChild(tdPct);
+            table.appendChild(tr);
+        });
+        panel.appendChild(table);
+    });
+    if (!entries.length) {
+        var none = document.createElement('div');
+        none.textContent = 'No traits roll from this pool.';
+        panel.appendChild(none);
+    }
+    overlay.appendChild(panel);
+    overlay.addEventListener('click', function (ev) { if (ev.target === overlay) overlay.remove(); });
+    document.body.appendChild(overlay);
+}
 
 function showCreateBestPartner(targetNoble) {
     $('#createBestPartnerPopup').show();
