@@ -586,7 +586,7 @@ function updateTradeDatatables() {
     //createTradeTableHeader('tradeTableCostHead', costHeaders);
     createTradeTableHeader('modaltradeTableCostHead', costHeaders);
     createTradeTableHeader('currentTradesHead', ["Trade", "Total Payout", "Total Cost", "Time (sec)", "Event Payout", "Actions"]);
-    createTradeTableHeader('eventHead', ["Active", "Name", "Payout Table", "Edit"]);
+    createTradeTableHeader('eventHead', ["Active", "Name", "Payout Table", "Actions"]);
 
     populateTradeDatatable();
 
@@ -841,6 +841,11 @@ function updateTradeCostDatatable(table, costs, count) {
     }
     table.draw();  // At end
 }
+// Live search over the saved events list (v1.213): filters the rendered
+// rows by name/description. Rows keep their true Events[] index in every
+// row action, so toggling / editing / deleting from a filtered view
+// still hits the right record.
+var tpEventsSearchText = '';
 function updateEventsDatatable(dataTable) {
     dataTable.clear();  // Modern clear (removes data, keeps table)
     if (Events == null || Events.length === 0) {
@@ -848,8 +853,14 @@ function updateEventsDatatable(dataTable) {
         return;
     }
 
+    var shown = 0;
     for (var i = 0; i < Events.length; i++) {
         var event = Events[i];
+        if (tpEventsSearchText) {
+            var haystack = (event.Name + ' ' + (event.Description || '')).toLowerCase();
+            if (!haystack.includes(tpEventsSearchText)) continue;
+        }
+        shown++;
         let rowData = [`<input type="checkbox" ${event.isActive ? 'checked' : ''} onclick="toggleEvent(${i})">`];
         rowData.push(event.Name);
 
@@ -865,8 +876,12 @@ function updateEventsDatatable(dataTable) {
         });
         var rewardString = rewardParts.join(", ");
         rowData.push(rewardString || "No rewards");
-        rowData.push(`<button class="btn btn-sm btn-outline-primary" onclick="editEvent(${i})">Edit</button>`);
+        rowData.push(`<button class="btn btn-sm btn-outline-primary" onclick="editEvent(${i})">Edit</button> <button class="btn btn-sm btn-outline-danger" onclick="deleteEvent(${i})">Delete</button>`);
         dataTable.row.add(rowData);  // Modern: Add single row
+    }
+
+    if (tpEventsSearchText && shown === 0) {
+        dataTable.row.add(['', 'No events match your search', '', '']);
     }
 
     // Add new event row
@@ -1155,6 +1170,19 @@ function toggleEvent(index) {
     saveEventsState();
     updateTradeDatatables();
 }
+// Delete a saved event row (v1.213, Matthew's request). Same confirm
+// pattern as the app's other destructive actions; the removal goes
+// through the normal save path (saveEventsState -> localStorage
+// 'Events', which rides the trading sync group), and computeEventPayouts
+// reads the live Events array, so the event stops counting at once.
+function deleteEvent(index) {
+    const event = Events[index];
+    if (!event) return;
+    if (!confirm('Delete the event "' + event.Name + '"? This cannot be undone.')) return;
+    Events.splice(index, 1);
+    saveEventsState();
+    updateTradeDatatables();
+}
 function createEditModal() {
     if ($('#editEventModal').length > 0) return;
 
@@ -1377,7 +1405,7 @@ function saveEventsState() {
 // dataset values, in exactly the shape the manual table uses, and the
 // values stay editable through the existing Edit dialog afterwards.
 var kmEventPayoutState = { loading: false, loaded: false, failed: false };
-var KM_EVENTS_DATA_URL = 'scripties/wikiData/events.json.gz?v=1';
+var KM_EVENTS_DATA_URL = 'scripties/wikiData/events.json.gz?v=2';
 
 async function kmEventsGunzip(buf) {
     var bytes = new Uint8Array(buf);
@@ -1427,14 +1455,43 @@ function buildTpEventFillRow() {
     row.id = 'tpEventFillRow';
     row.className = 'row g-1 mb-2';
     row.innerHTML = '<div class="col-12">Fill payout table from a game event:</div>'
+        + '<div class="col-7"><input type="search" id="tpEventSearch" class="form-control form-control-sm" placeholder="Search game events..."></div>'
+        + '<div class="col-5"><select id="tpEventType" class="form-select form-select-sm"><option value="">All Types</option></select></div>'
         + '<div class="col-7"><select id="tpEventSelect" class="form-select form-select-sm"><option value="">Loading events…</option></select></div>'
-        + '<div class="col-5"><select id="tpEventBandSelect" class="form-select form-select-sm" disabled><option value="">Band…</option></select></div>';
+        + '<div class="col-5"><select id="tpEventBandSelect" class="form-select form-select-sm" disabled><option value="">Band…</option></select></div>'
+        + '<div class="col-12"><input type="search" id="tpEventsSearch" class="form-control form-control-sm" placeholder="Search your events by name or description..."></div>';
     table.parentNode.insertBefore(row, table);
     document.getElementById('tpEventSelect').addEventListener('change', populateTpBandSelector);
     document.getElementById('tpEventBandSelect').addEventListener('change', fillTpEventPayout);
+    document.getElementById('tpEventSearch').addEventListener('input', function () {
+        tpEventSearchText = this.value.toLowerCase();
+        populateTpEventSelectors();
+    });
+    document.getElementById('tpEventType').addEventListener('change', function () {
+        tpEventTypeFilter = this.value;
+        populateTpEventSelectors();
+    });
+    document.getElementById('tpEventsSearch').addEventListener('input', function () {
+        tpEventsSearchText = this.value.toLowerCase();
+        updateEventsDatatable(eventsTable);
+    });
     loadKmEventPayouts();
 }
 
+// Picker search + classification filter (v1.213). The classification is
+// the game data's own event `type` (the ev family's type field, carried
+// into the dataset by gen-wiki-events.mjs) — only the types actually
+// present among the TP-representable events are offered. Filtered-out
+// events keep their dataset index as the option value, so band lookup
+// and filling are unaffected by filtering.
+var tpEventSearchText = '';
+var tpEventTypeFilter = '';
+var TP_EVENT_TYPE_LABELS = {
+    'solo': 'Solo', 'solo-leaderboard': 'Solo Leaderboard',
+    'alliance': 'Alliance', 'alliance-leaderboard': 'Alliance Leaderboard',
+    'battle-pass': 'Battle Pass', 'realm-leaderboard': 'Realm Leaderboard',
+    'realm-milestone': 'Realm Milestone'
+};
 function populateTpEventSelectors() {
     var sel = document.getElementById('tpEventSelect');
     if (!sel) return;
@@ -1444,8 +1501,19 @@ function populateTpEventSelectors() {
         return;
     }
     var data = window.KmEventPayouts || [];
-    sel.innerHTML = '<option value="">Choose an event…</option>' + data.map((e, i) =>
-        `<option value="${i}">${e.n}</option>`).join('');
+    var typeSel = document.getElementById('tpEventType');
+    if (typeSel && typeSel.options.length <= 1 && data.length) {
+        var types = [...new Set(data.map(e => e.ty).filter(Boolean))].sort();
+        typeSel.innerHTML = '<option value="">All Types</option>' + types.map(t =>
+            `<option value="${t}">${TP_EVENT_TYPE_LABELS[t] || t}</option>`).join('');
+        typeSel.value = tpEventTypeFilter;
+    }
+    var prev = sel.value;
+    sel.innerHTML = '<option value="">Choose an event…</option>' + data.map((e, i) => [e, i])
+        .filter(([e]) => (!tpEventTypeFilter || e.ty === tpEventTypeFilter)
+            && (!tpEventSearchText || e.n.toLowerCase().includes(tpEventSearchText)))
+        .map(([e, i]) => `<option value="${i}">${e.n}</option>`).join('');
+    if (prev !== '' && [...sel.options].some(o => o.value === prev)) sel.value = prev;
     sel.disabled = false;
     populateTpBandSelector();
 }

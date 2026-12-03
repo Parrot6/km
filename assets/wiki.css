@@ -525,3 +525,13 @@
 .wikiInheritSpreadRow { display: flex; gap: 10px; color: #fff; font-size: 12px; padding: 1px 0; }
 .wikiInheritSpreadQ { min-width: 76px; font-weight: 600; }
 .wikiInheritTakeaway { color: #fff; font-size: 13px; margin-top: 10px; }
+
+/* Charts (v1.213): the data-viz page's chart styling, scoped to chart
+   section bodies. The `svg text` fill rule is the viz page's own — it is
+   how the page renders (it overrides the charts' fill attributes). */
+.wikiChartBody h2 { font-size: 15px; margin: 0 0 6px; color: #fff; }
+.wikiChartBody h3 { color: #fff; }
+.wikiChartBody .take { color: #aeb4c8; font-size: 13px; margin: 0 0 10px; line-height: 1.45; }
+.wikiChartBody .src { color: #7d8499; font-size: 11px; line-height: 1.5; }
+.wikiChartBody svg { max-width: 100%; height: auto; display: block; }
+.wikiChartBody svg text { fill: #e8eaf2; }

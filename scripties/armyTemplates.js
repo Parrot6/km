@@ -923,9 +923,11 @@ function openTemplateChampPicker(templateName, armyIdx, slot) {
     }
     container.appendChild(pickerImg('Empty', 'assets/Images/empty_champ.png', 't0'));
     if (typeof Champions !== 'undefined') {
-        for (var champ in Champions) {
+        // v1.213: same tier sort as the army champion pickers (rarity tier
+        // descending, name A–Z within a tier) — helper in armyController.js.
+        champPickerSortedNames().forEach(function (champ) {
             container.appendChild(pickerImg(champ, Champions[champ].Url, Champions[champ].Rarity || 't0'));
-        }
+        });
     }
     container.style.display = 'block';
 }

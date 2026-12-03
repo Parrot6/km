@@ -1266,7 +1266,7 @@ function showBannerPicker(e) {
     titleRow.appendChild(title);
     titleRow.appendChild(toSwap);
 
-    for (champ in Champions) {
+    champPickerSortedNames().forEach(function (champ) {
         var imgHolder = document.createElement('div');
         imgHolder.classList = "col-auto"
         var img = document.createElement('img');
@@ -1287,7 +1287,7 @@ function showBannerPicker(e) {
         }
         imgHolder.appendChild(img);
         champPickerContainer.appendChild(img);
-    }
+    });
     var opt = document.createElement('img');
     opt.classList = "champPickerImage t0";
     opt.src = "assets/Images/empty_champ.png";
@@ -1333,7 +1333,7 @@ function showChampPicker(e) {
     titleRow.appendChild(title);
     titleRow.appendChild(toSwap);
 
-    for (champ in Champions) {
+    champPickerSortedNames().forEach(function (champ) {
         var imgHolder = document.createElement('div');
         imgHolder.classList = "col-auto"
         var img = document.createElement('img');
@@ -1354,7 +1354,7 @@ function showChampPicker(e) {
         }
         imgHolder.appendChild(img);
         champPickerContainer.appendChild(img);
-    }
+    });
     var opt = document.createElement('img');
     opt.classList = "champPickerImage t0";
     opt.src = "assets/Images/empty_champ.png";
@@ -1390,6 +1390,22 @@ function showChampPicker(e) {
 // ---------------------------------------------------------------------
 var CHAMP_PICKER_ROLES = ['ALL', 'DPS', 'TANK', 'ENGINEER', 'MINER', 'TITAN'];
 var CHAMP_ROLE_TO_FILTER = { dps: 'DPS', tank: 'TANK', engineer: 'ENGINEER', miner: 'MINER', titan: 'TITAN' };
+// Champion tier sort (v1.213, Matthew's order): the pickers list champions
+// by rarity tier DESCENDING — Mythical (tier 5) first, down through Epic,
+// Rare, Uncommon to Common (tier 1) — then name A–Z within a tier. The
+// rarity names are the game's tiers: Common 1, Uncommon 2, Rare 3,
+// Epic 4, Mythical 5 (verified against the extraction's hero ids).
+var CHAMP_RARITY_TIER = { Mythical: 5, Epic: 4, Rare: 3, Uncommon: 2, Common: 1 };
+function champTierOf(champName) {
+    var c = (typeof Champions !== 'undefined') ? Champions[champName] : null;
+    return (c && CHAMP_RARITY_TIER[c.Rarity]) || 0;
+}
+function champPickerSortedNames() {
+    if (typeof Champions === 'undefined') return [];
+    return Object.keys(Champions).sort(function (a, b) {
+        return (champTierOf(b) - champTierOf(a)) || a.localeCompare(b);
+    });
+}
 function champPickerRoleOf(champName) {
     if (champName === 'Empty') return 'ALL'; // Empty is always shown
     var c = (typeof Champions !== 'undefined') ? Champions[champName] : null;

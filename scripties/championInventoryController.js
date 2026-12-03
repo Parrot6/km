@@ -34,7 +34,7 @@ function loadChampionCostsData() {
     if (championCostsLoading) return;
     championCostsLoading = true;
     var s = document.createElement('script');
-    s.src = 'scripties/championCosts.js?v=1';
+    s.src = 'scripties/championCosts.js?v=2';
     s.onload = function () {
         championCostsLoading = false;
         // A fired load event is NOT proof the dataset arrived: the host's
@@ -172,6 +172,13 @@ function champInvSearch(input) {
 function champPortrait(data) {
     return data.img || 'assets/Images/empty_champ.png';
 }
+// Catalog tier sort (v1.213, Matthew's order): rarity tier DESCENDING —
+// Mythical (tier 5) first, down to Common (tier 1) — then name A–Z within
+// a tier. Same order as the army champion pickers.
+var CHAMP_INV_RARITY_TIER = { Mythical: 5, Epic: 4, Rare: 3, Uncommon: 2, Common: 1 };
+function champInvTierOf(data) {
+    return CHAMP_INV_RARITY_TIER[data.rarity] || 0;
+}
 function champChips(data) {
     return [data.rarity, data.cls, data.role ? data.role.charAt(0).toUpperCase() + data.role.slice(1) : '']
         .filter(Boolean).join(' · ');
@@ -236,7 +243,8 @@ function renderChampCatalog() {
     var q = champInvSearchText.trim().toLowerCase();
     var ids = Object.keys(ChampionCosts)
         .filter(id => !q || ChampionCosts[id].name.toLowerCase().includes(q))
-        .sort((a, b) => ChampionCosts[a].name.localeCompare(ChampionCosts[b].name));
+        .sort((a, b) => (champInvTierOf(ChampionCosts[b]) - champInvTierOf(ChampionCosts[a]))
+            || ChampionCosts[a].name.localeCompare(ChampionCosts[b].name));
     var html = '<div class="ciCatalogGrid">';
     ids.forEach(function (id) {
         var d = ChampionCosts[id];

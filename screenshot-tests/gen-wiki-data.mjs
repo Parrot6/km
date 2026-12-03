@@ -77,19 +77,26 @@ for (let j = braceAt; j < dataJs.length; j++) {
     else if (dataJs[j] === '}') { depth--; if (depth === 0) { end = j; break; } }
 }
 const Champions = vm.runInNewContext('(' + dataJs.slice(braceAt, end + 1) + ')');
-const byFull = {}, byFirst = {};
+const byFull = {}, byFirst = {}, bySquashed = {};
+const squash = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 for (const key of Object.keys(Champions)) {
     byFull[key.toLowerCase()] = Champions[key];
+    bySquashed[squash(key)] = Champions[key];
     const f = key.split(' ')[0].toLowerCase();
     (byFirst[f] = byFirst[f] || []).push(key);
 }
 function portraitFor(displayName) {
-    // The app's empty-champ placeholder is not a portrait: roster entries
-    // added in v1.206 carry it as their Url, and the wiki's no-image
-    // behaviour is the initial-letter tile (img: null).
+    // The app's empty-champ placeholder is not a portrait (img: null ->
+    // initial-letter tile). Since the portrait-wiring build every roster
+    // entry carries a real Url, but keep the guard for any future
+    // placeholder entry.
     const real = u => (u && u !== 'assets/Images/empty_champ.png') ? u : null;
     const dn = String(displayName || '').trim().toLowerCase();
     if (byFull[dn] && real(byFull[dn].Url)) return byFull[dn].Url;
+    // App keys drop the spaces the extraction's display names carry
+    // ('AlkaztheRed' / 'MeiLin' in data.js vs 'Alkaz the Red' / 'Mei Lin').
+    const sq = bySquashed[squash(dn)];
+    if (sq && real(sq.Url)) return sq.Url;
     const first = dn.split(' ')[0];
     // Placeholder-Url entries don't count toward first-name ambiguity:
     // 'Thorvald Ironbolt' (extraction) must still find the portrait the

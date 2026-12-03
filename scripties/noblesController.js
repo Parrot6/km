@@ -1700,6 +1700,14 @@ class Noble {
     Role = Roles.Captain; //nullable
     TalentRank = 1;
     TalentsUpraded = {};
+    // Highest rank each talent has been bought at in the planner, keyed
+    // by talent name (names are unique within a role's classes). Unlike
+    // TalentsUpraded — the current rank's working selection, which the
+    // Promote button clears for the next rank's purchases — this record
+    // is never cleared by a promote, so Talent Stats can total every
+    // talent in effect across all bands. Only the Reset buttons clear it
+    // (they reset the whole plan). v1.213.
+    TalentRanks = {};
     InheretedTraits = [];
     InnateTraits = [];
     NobleHTML = null;
@@ -2554,9 +2562,10 @@ class Noble {
         runningTotalHolder.innerText = 'Total Cost: 0';
         modalContent.appendChild(runningTotalHolder);
 
-        // Talent Stats foldable (v1.202): live totals for the planner's
-        // current talent selections at the current rank — updateModal
-        // refreshes it on every toggle / promote / reset / Max.
+        // Talent Stats foldable (v1.202): live totals for every talent
+        // in effect across all bands, each at its bought rank (v1.213)
+        // — updateModal refreshes it on every toggle / promote / reset
+        // / Max.
         var talentStatsFold = buildTalentStatsExpander(this);
         talentStatsFold.expander.style.marginBottom = '12px';
         talentStatsFold.expander.style.color = '#fff';
@@ -2588,6 +2597,7 @@ class Noble {
         resetBtn.onclick = () => {
             this.TalentRank = 1;
             this.TalentsUpraded = {};
+            this.TalentRanks = {};
             this.Level = 1;
             runningTotal = {};
             updateRunningTotalDisplay();
@@ -2602,6 +2612,7 @@ class Noble {
         fortyOneBtn.onclick = () => {
             this.TalentRank = 1;
             this.TalentsUpraded = {};
+            this.TalentRanks = {};
             this.Level = 41;
             runningTotal = {};
             updateRunningTotalDisplay();
@@ -2617,6 +2628,7 @@ class Noble {
             eightyOneBtn.onclick = () => {
                 this.TalentRank = 1;
                 this.TalentsUpraded = {};
+                this.TalentRanks = {};
                 this.Level = 81;
                 runningTotal = {};
                 updateRunningTotalDisplay();
@@ -2649,6 +2661,10 @@ class Noble {
                     if (!this.TalentsUpraded[talentName]) {
                         addTalentUpgradeCostToTotal(String(idx + 1), false);
                         this.TalentsUpraded[talentName] = true;
+                        if (!this.TalentRanks) this.TalentRanks = {};
+                        if ((this.TalentRanks[talentName] || 0) < this.TalentRank) {
+                            this.TalentRanks[talentName] = this.TalentRank;
+                        }
                     }
                 });
                 const isLastClass = classKey === classKeys[classKeys.length - 1];
@@ -2904,6 +2920,19 @@ class Noble {
                     const isSelected = !!(this.TalentsUpraded[TalentDescriptionKey]);
                     addTalentUpgradeCostToTotal(tierKey, isSelected); // subtract if already selected
                     this.TalentsUpraded[TalentDescriptionKey] = !isSelected;
+                    // Maintain the in-effect record (TalentRanks): buying
+                    // at this rank puts the talent in effect at this rank
+                    // for good (promotes never clear it); un-buying the
+                    // current rank's purchase steps it back one rank.
+                    if (!this.TalentRanks) this.TalentRanks = {};
+                    if (!isSelected) {
+                        if ((this.TalentRanks[TalentDescriptionKey] || 0) < this.TalentRank) {
+                            this.TalentRanks[TalentDescriptionKey] = this.TalentRank;
+                        }
+                    } else if (this.TalentRanks[TalentDescriptionKey] === this.TalentRank) {
+                        if (this.TalentRank <= 1) delete this.TalentRanks[TalentDescriptionKey];
+                        else this.TalentRanks[TalentDescriptionKey] = this.TalentRank - 1;
+                    }
                     updateModal();
                 };
                 iconWrapper.appendChild(icon);
@@ -2996,21 +3025,44 @@ function formatTalentStat(stat) {
     return stat[0] + ': ' + (stat[1] > 0 ? '+' : '') + stat[1] + (stat[2] ? '%' : '');
 }
 
-// Totalled stats from the noble's unlocked (selected) talents of its
-// current class at its current TalentRank: one line per distinct stat,
-// summed, in first-seen order (talents in class order).
+// Totalled stats from every talent the noble has in effect, across ALL
+// of its role's talent classes (bands), each at the highest rank it was
+// bought at (noble.TalentRanks — maintained by the Level Up planner and
+// never cleared by a promote; see the field's note on the Noble class).
+// One line per distinct stat, summed, in first-seen order (bands in
+// progression order, talents in class order).
+// A talent selected in the current band counts at the noble's current
+// TalentRank (see the inline note), which also keeps nobles saved
+// before TalentRanks existed reading exactly as the pre-v1.213 totals
+// read them.
 function computeTalentStatTotals(noble) {
     const classKey = talentClassKeyFor(noble);
     const totals = new Map();
-    if (classKey && typeof TalentDesciptions !== 'undefined' && TalentDesciptions[classKey]) {
-        for (const talentName of Object.keys(TalentDesciptions[classKey])) {
-            if (!noble.TalentsUpraded || !noble.TalentsUpraded[talentName]) continue;
-            const stats = getTalentRankStats(classKey, talentName, noble.TalentRank);
-            if (!stats) continue;
-            for (const stat of stats) {
-                const key = stat[0] + '|' + stat[2];
-                if (!totals.has(key)) totals.set(key, [stat[0], 0, stat[2]]);
-                totals.get(key)[1] += stat[1];
+    if (noble && typeof TalentTiers !== 'undefined' && TalentTiers[noble.Role]
+        && typeof TalentDesciptions !== 'undefined') {
+        for (const bandKey of Object.keys(TalentTiers[noble.Role])) {
+            const byClass = TalentDesciptions[bandKey];
+            if (!byClass) continue;
+            for (const talentName of Object.keys(byClass)) {
+                let rank = noble.TalentRanks ? noble.TalentRanks[talentName] : undefined;
+                if (bandKey === classKey && noble.TalentsUpraded && noble.TalentsUpraded[talentName]) {
+                    // A talent selected in the current band is in effect
+                    // at the noble's current TalentRank: selections are
+                    // only ever made at the current rank, and the flows
+                    // that raise the rank either clear them (Promote) or
+                    // carry them as the new rank's purchases (Max). This
+                    // also covers nobles saved before TalentRanks, whose
+                    // only record is the current band's selection.
+                    rank = Math.max(rank || 0, noble.TalentRank || 0);
+                }
+                if (!rank || rank < 1) continue;
+                const stats = getTalentRankStats(bandKey, talentName, rank);
+                if (!stats) continue;
+                for (const stat of stats) {
+                    const key = stat[0] + '|' + stat[2];
+                    if (!totals.has(key)) totals.set(key, [stat[0], 0, stat[2]]);
+                    totals.get(key)[1] += stat[1];
+                }
             }
         }
     }

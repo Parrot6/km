@@ -133,6 +133,7 @@
             gender: noble.Gender == null ? null : noble.Gender,
             talentRank: noble.TalentRank == null ? null : noble.TalentRank,
             talentsUpgraded: noble.TalentsUpraded || {},
+            talentRanks: noble.TalentRanks || {},
             inherited: traits(noble.InheretedTraits),
             innate: traits(noble.InnateTraits),
             tags: noble.OnlineTags || {},

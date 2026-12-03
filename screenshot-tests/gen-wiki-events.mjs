@@ -320,7 +320,7 @@ for (const g of sortedGroups) {
         if (seen.has(k)) return false;
         seen.add(k); return true;
     });
-    if (deduped.length) { tpOut.push({ n: g.n, bands: deduped }); stats.tpBands += deduped.length; }
+    if (deduped.length) { tpOut.push({ n: g.n, ty: g.ty, bands: deduped }); stats.tpBands += deduped.length; }
 }
 stats.entries = entries.length;
 stats.tpEvents = tpOut.length;
