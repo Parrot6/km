@@ -26,7 +26,30 @@ var KM_PT_COLORS = {
     18: '#800000',
 };
 var KM_PT_FALLBACK = '#aaaaaa';
-var KM_COUNTY_TINTS = ['#a8c48a', '#c4b280', '#96b4a0', '#bca478', '#acc478', '#ccc07c', '#a0b094', '#d8c896'];
+var KM_COUNTY_PALETTE = [
+    [168, 190, 139], [190, 177, 126], [145, 170, 151], [198, 164, 105],
+    [174, 148, 105], [129, 159, 120], [210, 190, 140], [159, 181, 166],
+    [183, 150, 124], [202, 177, 106], [170, 183, 113], [188, 196, 150],
+];
+
+function kmMapStoredPref(key, fallback) {
+    try {
+        var v = localStorage.getItem(key);
+        return v === null ? fallback : v;
+    } catch (e) { return fallback; }
+}
+function kmMapStorePref(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) { /* private mode */ }
+}
+function kmMapHashString(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+}
+function kmMapHexRgb(hex) {
+    var n = parseInt(String(hex).replace('#', ''), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
 
 var kmMapState = {
     built: false,
@@ -36,7 +59,9 @@ var kmMapState = {
     // Base map (fills + borders) on; heavy data layers off by default —
     // on a phone the parcel layer alone is 31–40k hex paths, and having
     // every layer on at open made the map drag before any gesture.
-    layers: { fills: true, borders: true, names: false, capitals: false, parcels: false, legend: false },
+    layers: { fills: true, borders: true, names: false, capitals: false, parcels: false, parcelOutlines: false, legend: false },
+    borderColor: kmMapStoredPref('KmMapBorderColor', '#141414'),
+    borderWidth: parseFloat(kmMapStoredPref('KmMapBorderWidth', '1')) || 1,
     view: { cx: 0, cy: 0, scale: 0.02 },
     fitted: false,
     renderCount: 0,      // paints (blits) of the visible canvas
@@ -93,7 +118,7 @@ function kmMapBuildChrome() {
     var bar = document.getElementById('mapLayerBar');
     bar.innerHTML = '';
     [['fills', 'County fills'], ['borders', 'Borders'], ['names', 'County names'],
-     ['capitals', 'State capitals'], ['parcels', 'Parcels'], ['legend', 'Legend']
+     ['capitals', 'State capitals'], ['parcels', 'Parcels'], ['parcelOutlines', 'Parcel outlines'], ['legend', 'Legend']
     ].forEach(function (pair) {
         var key = pair[0], label = pair[1];
         var lab = document.createElement('label');
@@ -112,6 +137,32 @@ function kmMapBuildChrome() {
         lab.appendChild(document.createTextNode(' ' + label));
         bar.appendChild(lab);
     });
+    var borderControls = document.createElement('div');
+    borderControls.className = 'mapBorderControls';
+    borderControls.innerHTML = '<div class="mapBorderTitle">County border style</div>'
+        + '<label class="mapBorderControl">Colour <input id="mapBorderColor" type="color"></label>'
+        + '<label class="mapBorderControl">Thickness <input id="mapBorderWidth" type="range" min="0.5" max="3" step="0.25">'
+        + '<span id="mapBorderWidthValue" class="mapBorderValue"></span></label>';
+    bar.appendChild(borderControls);
+    var borderColor = document.getElementById('mapBorderColor');
+    borderColor.value = kmMapState.borderColor;
+    borderColor.oninput = function () {
+        kmMapState.borderColor = borderColor.value;
+        kmMapStorePref('KmMapBorderColor', borderColor.value);
+        kmMapState.scene = null;
+        kmMapRender();
+    };
+    var borderWidth = document.getElementById('mapBorderWidth');
+    var borderWidthValue = document.getElementById('mapBorderWidthValue');
+    borderWidth.value = kmMapState.borderWidth;
+    borderWidthValue.textContent = Number(kmMapState.borderWidth).toFixed(2).replace(/0$/, '') + '×';
+    borderWidth.oninput = function () {
+        kmMapState.borderWidth = parseFloat(borderWidth.value) || 1;
+        borderWidthValue.textContent = kmMapState.borderWidth.toFixed(2).replace(/0$/, '') + '×';
+        kmMapStorePref('KmMapBorderWidth', String(kmMapState.borderWidth));
+        kmMapState.scene = null;
+        kmMapRender();
+    };
     kmMapWireCanvas();
 }
 
@@ -213,6 +264,27 @@ function kmMapPrepareDataset(id, d) {
         }
         return [mnx, mny, mxx, mxy];
     });
+    // Deliberate county fills: a curated earthy palette chosen by a stable
+    // name hash (not list order), a small hash-driven shade step, and a
+    // subtle blend toward the county's dominant non-standard parcel type.
+    // Precomputed once here so the cached scene draw stays a grouped fill.
+    d.countyFillStyles = d.counties.map(function (c, i) {
+        var st = d.countyStats[i];
+        var hash = kmMapHashString(c.n || String(i));
+        var base = KM_COUNTY_PALETTE[hash % KM_COUNTY_PALETTE.length].slice();
+        var shade = ((hash >> 5) % 3 - 1) * 7;
+        var dominantPt = null, dominantCount = 0;
+        Object.keys(st.byPt).forEach(function (pt) {
+            if (Number(pt) !== 9 && st.byPt[pt] > dominantCount) { dominantPt = pt; dominantCount = st.byPt[pt]; }
+        });
+        if (dominantPt !== null && st.total && dominantCount / st.total >= 0.02) {
+            var tint = kmMapHexRgb(KM_PT_COLORS[dominantPt] || KM_PT_FALLBACK);
+            for (var ch = 0; ch < 3; ch++) base[ch] = Math.round(base[ch] * 0.84 + tint[ch] * 0.16);
+        }
+        for (var k = 0; k < 3; k++) base[k] = Math.max(0, Math.min(255, base[k] + shade));
+        var alpha = 0.58 + ((hash >> 9) % 3) * 0.05;
+        return 'rgba(' + base.join(',') + ',' + alpha.toFixed(2) + ')';
+    });
     // Spatial hash of parcel pois (cell 300 world units) for tap hit-testing.
     d.parcelGrid = {};
     for (var k = 0; k < meta.length; k += 4) {
@@ -265,7 +337,9 @@ function kmMapScreenToWorld(sx, sy) {
     return [v.cx + (sx - w / 2) / v.scale, v.cy - (sy - h / 2) / v.scale];
 }
 
-function kmMapCountyTint(i) { return KM_COUNTY_TINTS[i % KM_COUNTY_TINTS.length]; }
+function kmMapCountyTint(d, i) {
+    return (d.countyFillStyles && d.countyFillStyles[i]) || 'rgba(168,196,138,0.60)';
+}
 
 // ---------------------------------------------------------------------------
 // Rendering: the vector scene is drawn ONCE into an offscreen canvas that
@@ -277,7 +351,8 @@ function kmMapCountyTint(i) { return KM_COUNTY_TINTS[i % KM_COUNTY_TINTS.length]
 // ---------------------------------------------------------------------------
 function kmMapLayerKey() {
     var L = kmMapState.layers;
-    return [L.fills, L.borders, L.names, L.capitals, L.parcels].map(function (b) { return b ? 1 : 0; }).join('');
+    return [L.fills, L.borders, L.names, L.capitals, L.parcels, L.parcelOutlines].map(function (b) { return b ? 1 : 0; }).join('')
+        + '|' + kmMapState.borderColor + '|' + kmMapState.borderWidth;
 }
 
 function kmMapSceneValid() {
@@ -380,7 +455,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
         var byTint = {};
         d.counties.forEach(function (c, i) {
             if (!countyVisible(i)) return;
-            var t = kmMapCountyTint(i);
+            var t = kmMapCountyTint(d, i);
             (byTint[t] = byTint[t] || []).push(c);
         });
         Object.keys(byTint).forEach(function (t) {
@@ -392,7 +467,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 }
                 ctx.closePath();
             });
-            ctx.fillStyle = t; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1;
+            ctx.fillStyle = t; ctx.fill();
         });
     }
 
@@ -427,6 +502,25 @@ function kmMapDrawScene(ctx, w, h, v, d) {
         });
     }
 
+    if (L.parcelOutlines) {
+        var oMeta = d.parcels.meta, oCorners = d.parcels.corners, oStarts = d.parcels.cornerStart;
+        ctx.strokeStyle = 'rgba(255,241,196,0.62)';
+        ctx.lineWidth = Math.max(0.45, v.scale * 2.2);
+        ctx.lineJoin = 'round';
+        for (var oi = 0; oi < oMeta.length; oi += 4) {
+            if (oMeta[oi] < minWx - 220 || oMeta[oi] > maxWx + 220 || oMeta[oi + 1] < minWy - 220 || oMeta[oi + 1] > maxWy + 220) continue;
+            var opx = oMeta[oi], opy = oMeta[oi + 1], opi = oi / 4;
+            var os0 = oStarts[opi], os1 = oStarts[opi + 1];
+            ctx.beginPath();
+            for (var ok = os0; ok < os1; ok += 2) {
+                var ox = toX(opx + oCorners[ok]), oy = toY(opy + oCorners[ok + 1]);
+                if (ok === os0) ctx.moveTo(ox, oy); else ctx.lineTo(ox, oy);
+            }
+            ctx.closePath();
+            ctx.stroke();
+        }
+    }
+
     if (L.borders) {
         ctx.beginPath();
         d.counties.forEach(function (c, i) {
@@ -437,23 +531,30 @@ function kmMapDrawScene(ctx, w, h, v, d) {
             }
             ctx.closePath();
         });
-        ctx.strokeStyle = 'rgba(20,20,20,0.8)';
-        ctx.lineWidth = Math.max(0.6, v.scale * 14);
+        ctx.strokeStyle = kmMapState.borderColor;
+        ctx.globalAlpha = 0.86;
+        ctx.lineWidth = Math.max(0.5, v.scale * 14 * kmMapState.borderWidth);
         ctx.stroke();
+        ctx.globalAlpha = 1;
     }
 
     // County names: only when they can be legible (a typical county is
     // ~2,500 world units wide; below ~0.028 px/unit labels turn to mush).
     if (L.names && v.scale > 0.028) {
-        ctx.fillStyle = '#14213d';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '11px sans-serif';
+        ctx.font = '600 12px sans-serif';
+        ctx.shadowColor = 'rgba(255,174,0,0.95)';
+        ctx.shadowBlur = 7;
         d.counties.forEach(function (c) {
             if (c.c && L.capitals) return; // capitals drawn emphasised below
             var px = toX(c.poi[0]), py = toY(c.poi[1]);
             if (px < -40 || px > w + 40 || py < -20 || py > h + 20) return;
+            ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(74,42,0,0.62)';
+            ctx.strokeText(c.n, px, py);
+            ctx.fillStyle = '#fff3c4';
             ctx.fillText(c.n, px, py);
         });
+        ctx.shadowBlur = 0;
     }
 
     if (L.capitals) {
@@ -467,10 +568,13 @@ function kmMapDrawScene(ctx, w, h, v, d) {
             ctx.fillStyle = '#d42a2a'; ctx.fill();
             ctx.lineWidth = 1.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
             ctx.font = 'bold 13px sans-serif';
-            ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+            ctx.shadowColor = 'rgba(255,174,0,0.95)';
+            ctx.shadowBlur = 8;
+            ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(74,42,0,0.68)';
             ctx.strokeText(c.n, px + 9, py);
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = '#ffedb0';
             ctx.fillText(c.n, px + 9, py);
+            ctx.shadowBlur = 0;
         });
     }
 }

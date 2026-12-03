@@ -51,6 +51,41 @@
 .mapLayerToggle input {
     accent-color: #7fb2e5;
 }
+.mapBorderControls {
+    border-top: 1px solid rgba(255, 255, 255, 0.25);
+    padding-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.mapBorderTitle {
+    font-size: 13px;
+    font-weight: bold;
+}
+.mapBorderControl {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+}
+.mapBorderControl input[type="color"] {
+    width: 54px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 5px;
+    background: transparent;
+}
+.mapBorderControl input[type="range"] {
+    flex: 1;
+    min-width: 90px;
+    accent-color: #ff9f1c;
+}
+.mapBorderValue {
+    min-width: 34px;
+    text-align: right;
+}
 #mapCanvasWrap {
     position: relative;
     width: 100%;
@@ -65,8 +100,8 @@
 }
 #mapMenuBtn {
     position: absolute;
-    top: 8px;
-    left: 8px;
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
     z-index: 26;
     background: rgba(10, 22, 40, 0.85);
     color: #fff;
@@ -78,8 +113,8 @@
 }
 #mapMenuPanel {
     position: absolute;
-    top: 52px;
-    left: 8px;
+    right: 8px;
+    bottom: calc(52px + env(safe-area-inset-bottom));
     z-index: 25;
     width: min(84vw, 320px);
     max-height: calc(100% - 64px);
