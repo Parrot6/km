@@ -108,6 +108,7 @@ var nurseryPoolVariant = 'combined'; // 'combined' (default) | 'perparent'
 // Effective-rate stats from the most recent Make Babies run, computed
 // from the simulated babies themselves: for each parent trait entry,
 // how often a baby inherited it (plus the average inherited count).
+// The Stats popup averages these per UNIQUE trait (see summarizeBabies).
 var NurserySimStats = null;
 var Babies = {};
 var BabyCount = {};
@@ -721,11 +722,17 @@ function summarizeBabies() {
     text += "Unique Traits: " + uniques + "<br>";
     text += "Total Traits: " + totalTraits + "<br>";
     // Effective inherit rates from the last simulation run itself,
-    // per trait tier: for each tier, the share of simulated breedings
-    // in which an entry of that tier was inherited, averaged across
-    // the entries of that tier — plus the average inherited count.
-    // Shown under the chart in the same centred small-text style as
-    // the pair totals, and included in this copy payload.
+    // per trait tier: for each tier, the average PER-TRAIT inheritance
+    // probability — each unique trait of the pair's union counted once
+    // (a trait both parents carry is one trait; the baby inherits it
+    // or not), its rate being the share of simulated babies that
+    // inherited it, averaged across the tier's unique traits — plus
+    // the average inherited count. This is the per-trait scale of the
+    // measured anchors (Impressive ≈9.5%, Legendary ≈7.5% per trait
+    // under real-game rates), NOT the chance a baby lands at least
+    // one trait of the tier. Shown under the chart in the same centred
+    // small-text style as the pair totals, and included in this copy
+    // payload.
     var ratesText = '';
     if (NurserySimStats && NurserySimStats.babies > 0) {
         var simStats = NurserySimStats;
@@ -733,13 +740,14 @@ function summarizeBabies() {
         var tierParts = [];
         ['Normal', 'Impressive', 'Exceptional', 'Legendary', 'Mythical'].forEach(function (tierName) {
             var tierNum = TierQualityNumerical[tierName];
-            var hitSum = 0, entryCount = 0;
+            var seenIds = {};
+            var hitSum = 0, traitCount = 0;
             simStats.entries.forEach(function (e, ei) {
-                if (e.tier == tierNum) { hitSum += simStats.hits[ei]; entryCount++; }
+                if (e.tier == tierNum && !seenIds[e.id]) { seenIds[e.id] = true; hitSum += simStats.hits[ei]; traitCount++; }
             });
-            if (entryCount) tierParts.push(tierName + ' ' + (hitSum / entryCount / simStats.babies * 100).toFixed(1) + '%');
+            if (traitCount) tierParts.push(tierName + ' ' + (hitSum / traitCount / simStats.babies * 100).toFixed(1) + '%');
         });
-        ratesText = "Avg Inherited per Baby: " + avgInherited.toFixed(2) + (tierParts.length ? " · " + tierParts.join(' · ') : '');
+        ratesText = "Avg Inherited per Baby: " + avgInherited.toFixed(2) + (tierParts.length ? " · per trait — " + tierParts.join(' · ') : '');
         var modelLabel = simStats.model == 'pool'
             ? "Pool Rolls (" + (simStats.variant == 'perparent' ? "Per-parent pools" : "Combined pool") + ")"
             : "Classic";
