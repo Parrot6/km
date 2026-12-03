@@ -26,6 +26,21 @@ var KM_PT_COLORS = {
     18: '#800000',
 };
 var KM_PT_FALLBACK = '#aaaaaa';
+// Parcel-type names identified from the extraction's pl (parcel) family by
+// geometric tests against the developer geometry (2026-12-03): pt4/pt5 form
+// hub-and-spoke hex flowers (every spoke touches exactly one hub, hubs have
+// exactly 6 spokes); pt0 sits exactly once per county and is the centre of
+// every pt18 ring; pt18 rings (exactly 6) occur only around pt0 in state-
+// capital counties; pt13 is a single parcel per world inside the one county
+// dominated by the pt7/pt12 complex. Types without a decisive test stay
+// "Type N" — do not guess labels here.
+var KM_PT_NAMES = {
+    0: 'Capital', 4: 'Mine hub', 5: 'Mine spokes', 9: 'Traversable',
+    13: 'Volcano', 18: 'Capital padding',
+};
+function kmMapPtLabel(pt) {
+    return KM_PT_NAMES[pt] ? KM_PT_NAMES[pt] + ' (Type ' + pt + ')' : 'Type ' + pt;
+}
 var KM_COUNTY_PALETTE = [
     [168, 190, 139], [190, 177, 126], [145, 170, 151], [198, 164, 105],
     [174, 148, 105], [129, 159, 120], [210, 190, 140], [159, 181, 166],
@@ -56,6 +71,7 @@ var kmMapState = {
     currentId: 'continent7',
     datasets: {},        // id -> dataset object (counties resolved)
     loading: {},
+    selected: -1,        // county index highlighted while its info panel is open
     // Base map (fills + borders) on; heavy data layers off by default —
     // on a phone the parcel layer alone is 31–40k hex paths, and having
     // every layer on at open made the map drag before any gesture.
@@ -171,6 +187,21 @@ function kmMapBuildChrome() {
 function kmMapToggleMenu() {
     var p = document.getElementById('mapMenuPanel');
     p.style.display = (p.style.display === 'block') ? 'none' : 'block';
+    if (p.style.display === 'block') kmMapPositionMenuPanel();
+}
+// On phone-width screens the menu (bottom right) must never cover the
+// county info panel (bottom left): when the info panel is open, lift the
+// menu above it and shrink its max-height to fit what remains.
+function kmMapPositionMenuPanel() {
+    var panel = document.getElementById('mapMenuPanel'); if (!panel) return;
+    panel.style.bottom = ''; panel.style.maxHeight = '';
+    if (window.innerWidth > 640) return;
+    var info = document.getElementById('mapInfoPanel');
+    if (!info || info.style.display === 'none') return;
+    var ih = info.offsetHeight || 0;
+    if (ih <= 0) return;
+    panel.style.bottom = 'calc(' + (ih + 62) + 'px + env(safe-area-inset-bottom))';
+    panel.style.maxHeight = 'calc(100% - ' + (ih + 74) + 'px)';
 }
 function kmMapHideMenu() {
     var p = document.getElementById('mapMenuPanel');
@@ -412,6 +443,32 @@ function kmMapPaint() {
     var dx = w / 2 + (s.cx - v.cx) * v.scale - (s.cssW / 2) * r;
     var dy = h / 2 - (s.cy - v.cy) * v.scale - (s.cssH / 2) * r;
     ctx.drawImage(s.canvas, dx, dy, s.cssW * r, s.cssH * r);
+    // Selected-county highlight: an overlay draw (not part of the cached
+    // scene) so it tracks pan/zoom blits for free. Bright parchment fill
+    // matching the county-name treatment, glow OUTSIDE the outline via an
+    // amber shadow on the stroke.
+    var d = kmMapState.datasets[kmMapState.currentId];
+    var ci = kmMapState.selected;
+    if (d && ci >= 0 && d.counties[ci]) {
+        var c = d.counties[ci];
+        ctx.beginPath();
+        for (var j = 0; j < c.poly.length; j += 2) {
+            var sx = w / 2 + (c.poly[j] - v.cx) * v.scale;
+            var sy = h / 2 - (c.poly[j + 1] - v.cy) * v.scale;
+            if (j === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255,226,120,0.35)';
+        ctx.fill();
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,176,0,0.95)';
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = '#ffe97a';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.stroke();
+        ctx.restore();
+    }
 }
 
 // After a gesture ends, re-render the vector scene if the view has drifted
@@ -558,6 +615,26 @@ function kmMapDrawScene(ctx, w, h, v, d) {
     }
 
     if (L.capitals) {
+        // Area glow from each capital county's own outline (the old map's
+        // per-county highlight region), under the dot + name.
+        d.counties.forEach(function (c, i) {
+            if (!c.c || !countyVisible(i)) return;
+            ctx.beginPath();
+            for (var j = 0; j < c.poly.length; j += 2) {
+                var gx = toX(c.poly[j]), gy = toY(c.poly[j + 1]);
+                if (j === 0) ctx.moveTo(gx, gy); else ctx.lineTo(gx, gy);
+            }
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(255,64,64,0.10)';
+            ctx.fill();
+            ctx.save();
+            ctx.shadowColor = 'rgba(255,64,64,0.9)';
+            ctx.shadowBlur = 16;
+            ctx.strokeStyle = 'rgba(255,80,80,0.55)';
+            ctx.lineWidth = Math.max(1, v.scale * 10);
+            ctx.stroke();
+            ctx.restore();
+        });
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         d.counties.forEach(function (c) {
             if (!c.c) return;
@@ -590,7 +667,7 @@ function kmMapBuildLegend() {
     el.innerHTML = '<div class="mapLegendTitle">Parcel types</div>' + pts.map(function (pt) {
         var col = KM_PT_COLORS[pt] || KM_PT_FALLBACK;
         return '<div class="mapLegendRow"><span class="mapLegendSwatch" style="background:' + col + '"></span>'
-            + 'Type ' + pt + ' — ' + d.ptCounts[pt].toLocaleString() + '</div>';
+            + kmMapPtLabel(pt) + ' — ' + d.ptCounts[pt].toLocaleString() + '</div>';
     }).join('');
     kmMapApplyLegendVisibility();
 }
@@ -716,8 +793,9 @@ function kmMapShowCountyInfo(d, ci) {
     var c = d.counties[ci], st = d.countyStats[ci];
     var rows = Object.keys(st.byPt).map(Number).sort(function (a, b) { return a - b; }).map(function (pt) {
         var col = KM_PT_COLORS[pt] || KM_PT_FALLBACK;
-        return '<div class="mapInfoRow"><span class="mapLegendSwatch" style="background:' + col + '"></span>Type ' + pt + ': ' + st.byPt[pt].toLocaleString() + '</div>';
+        return '<div class="mapInfoRow"><span class="mapLegendSwatch" style="background:' + col + '"></span>' + kmMapPtLabel(pt) + ': ' + st.byPt[pt].toLocaleString() + '</div>';
     }).join('');
+    kmMapState.selected = ci;
     kmMapShowInfo('<div class="mapInfoTitle">' + c.n + (c.c ? ' <span class="mapCapitalBadge">State capital</span>' : '')
         + '</div><div class="mapInfoRow">Parcels: ' + st.total.toLocaleString() + '</div>' + rows);
 }
@@ -725,17 +803,22 @@ function kmMapShowParcelInfo(d, pi) {
     var meta = d.parcels.meta;
     var pt = meta[pi * 4 + 2], ci = meta[pi * 4 + 3];
     var col = KM_PT_COLORS[pt] || KM_PT_FALLBACK;
-    kmMapShowInfo('<div class="mapInfoTitle"><span class="mapLegendSwatch" style="background:' + col + '"></span>Parcel — Type ' + pt + '</div>'
+    kmMapState.selected = ci;
+    kmMapShowInfo('<div class="mapInfoTitle"><span class="mapLegendSwatch" style="background:' + col + '"></span>Parcel — ' + kmMapPtLabel(pt) + '</div>'
         + '<div class="mapInfoRow">County: ' + d.counties[ci].n + (d.counties[ci].c ? ' (state capital)' : '') + '</div>');
 }
 function kmMapShowInfo(html) {
     var p = document.getElementById('mapInfoPanel');
     p.innerHTML = html + '<button type="button" class="mapInfoClose" onclick="kmMapHideInfo()">X</button>';
     p.style.display = 'block';
+    kmMapPaint();
+    kmMapPositionMenuPanel();
 }
 function kmMapHideInfo() {
     var p = document.getElementById('mapInfoPanel');
     if (p) p.style.display = 'none';
+    if (kmMapState.selected !== -1) { kmMapState.selected = -1; kmMapPaint(); }
+    kmMapPositionMenuPanel();
 }
 function kmMapShowLoading(msg) {
     var el = document.getElementById('mapLoading');
