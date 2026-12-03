@@ -1390,53 +1390,74 @@ function rankNobles() {
                 return ul;
             }
 
-            // Elite trait swaps that would improve thisNoble against
-            // theOtherNoble, judged with the same getScoreFromTrait the
-            // pair score itself uses: a swap helps when the trait it
-            // grants is one the other noble has and this noble lacks
-            // (a new match), or a higher tier of a trait line this
-            // noble holds lower (scored exactly like an upgrade in
-            // compareTraitToUpgradedVersions: new tier's score minus
-            // the held tier's score, each at its own matching state).
-            // The swap must also be usable on thisNoble's role.
+            // Elite trait swaps judged by NET score. A swap never
+            // adds a trait: it replaces one of thisNoble's INNATE
+            // traits. A swap is only worth suggesting when thisNoble's
+            // actual pair score — the same getScoreFromTrait sum the
+            // ranking itself totals for the noble — goes UP after the
+            // exchange: score after (innates minus the sacrificed one,
+            // plus the granted trait) minus score before. Matching the
+            // other noble's trait is not a criterion on its own; it
+            // only matters through the matching flag inside
+            // getScoreFromTrait. The sacrifice is the best case: the
+            // innate whose removal costs the least score, and the
+            // reason names it. A noble with no innate traits has
+            // nothing to swap out, so it gets no suggestions. The swap
+            // must also be usable on thisNoble's role.
             function swapsThatHelp(thisNoble, theOtherNoble) {
                 var helps = [];
                 if (typeof SwapData === 'undefined' || !SwapData) return helps;
+                var innates = [];
+                for (var ik in thisNoble.InnateTraits) innates.push(thisNoble.InnateTraits[ik]);
+                if (!innates.length) return helps;
+                // Each trait's contribution to thisNoble's pair score,
+                // computed once per trait id with the pair's own
+                // scoring function (matching judged against the other
+                // noble, exactly as the ranking loops above judge it).
+                // Contributions are independent — a trait's matching
+                // flag depends only on the other noble's fixed set —
+                // so before/after sums built from them are the real
+                // before/after scores.
+                var contribCache = {};
+                function contribution(trait) {
+                    if (!(trait.ID in contribCache)) {
+                        var matching = !!(theOtherNoble.InheretedTraits[trait.ID] || theOtherNoble.InnateTraits[trait.ID]);
+                        contribCache[trait.ID] = getScoreFromTrait(trait, matching);
+                    }
+                    return contribCache[trait.ID];
+                }
+                var sacrifice = null;
+                var sacrificeLoss = null;
+                innates.forEach(function (t) {
+                    var c = contribution(t);
+                    if (sacrificeLoss === null || c < sacrificeLoss) {
+                        sacrifice = t;
+                        sacrificeLoss = c;
+                    }
+                });
                 SwapData.forEach(function (sw) {
                     if (sw.roles && sw.roles.indexOf(thisNoble.Role) < 0) return;
                     var granted = TraitList[sw.appTraitId];
                     if (!granted) return;
+                    // Already holding this trait line at the same or a
+                    // higher tier (in either list) — the swap would
+                    // grant nothing new.
                     var heldSameOrBetter = false;
-                    var heldLower = null;
                     [thisNoble.InheretedTraits, thisNoble.InnateTraits].forEach(function (map) {
                         for (var k in map) {
                             var t = map[k];
-                            if (t.Name !== granted.Name) continue;
-                            if (t.Tier >= granted.Tier) heldSameOrBetter = true;
-                            else if (!heldLower || t.Tier > heldLower.Tier) heldLower = t;
+                            if (t.Name === granted.Name && t.Tier >= granted.Tier) heldSameOrBetter = true;
                         }
                     });
                     if (heldSameOrBetter) return;
-                    var otherHasGranted = !!(theOtherNoble.InheretedTraits[granted.ID] || theOtherNoble.InnateTraits[granted.ID]);
-                    if (heldLower) {
-                        var otherHasLower = !!(theOtherNoble.InheretedTraits[heldLower.ID] || theOtherNoble.InnateTraits[heldLower.ID]);
-                        var delta = getScoreFromTrait(granted, otherHasGranted) - getScoreFromTrait(heldLower, otherHasLower);
-                        if (delta > 0) {
-                            helps.push({
-                                swap: sw,
-                                delta: delta,
-                                reason: "Upgrades your " + heldLower.Name + " " + NumericalTierQuality[heldLower.Tier] + " → " + NumericalTierQuality[granted.Tier]
-                            });
-                        }
-                    } else if (otherHasGranted) {
-                        var gain = getScoreFromTrait(granted, true);
-                        if (gain > 0) {
-                            helps.push({
-                                swap: sw,
-                                delta: gain,
-                                reason: "Matches " + theOtherNoble.Name + "'s " + granted.Name + " " + NumericalTierQuality[granted.Tier]
-                            });
-                        }
+                    var net = contribution(granted) - sacrificeLoss;
+                    if (net > 0) {
+                        helps.push({
+                            swap: sw,
+                            delta: net,
+                            sacrifice: sacrifice,
+                            reason: "Gain " + granted.Name + " " + NumericalTierQuality[granted.Tier] + ", replace " + sacrifice.Name + " " + NumericalTierQuality[sacrifice.Tier]
+                        });
                     }
                 });
                 helps.sort(function (a, b) { return b.delta - a.delta; });
@@ -1475,7 +1496,7 @@ function rankNobles() {
                     holder.appendChild(traitHtml);
 
                     var text = document.createElement('div');
-                    text.innerText = h.reason + " (+" + h.delta + " score)";
+                    text.innerText = h.reason + " — net +" + (Math.round(h.delta * 1000) / 1000) + " score";
                     text.style.color = '#77ffaa';
                     text.style.marginLeft = '2px';
                     text.style.fontWeight = '500';
