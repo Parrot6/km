@@ -41,6 +41,31 @@ var KM_PT_NAMES = {
 function kmMapPtLabel(pt) {
     return KM_PT_NAMES[pt] ? KM_PT_NAMES[pt] + ' (Type ' + pt + ')' : 'Type ' + pt;
 }
+// Flat 2D tile icons for the identified parcel types (assets/MapTiles/).
+// Each icon is pre-rendered once to a 96px bitmap; the Parcels layer draws
+// it clipped inside the hex when hexes are big enough on screen to read.
+// Types without an icon — and any icon that fails to load — keep the flat
+// colour fill, so the layer degrades gracefully.
+var KM_PT_ICONS = {
+    0: 'capital', 4: 'minehub', 5: 'minespoke', 9: 'traversable',
+    13: 'volcano', 18: 'capitalpadding',
+};
+var kmMapTileIcons = {}; // pt -> {canvas, ready}
+function kmMapLoadTileIcons() {
+    Object.keys(KM_PT_ICONS).forEach(function (pt) {
+        var img = new Image();
+        img.onload = function () {
+            var c = document.createElement('canvas');
+            c.width = 96; c.height = 96;
+            c.getContext('2d').drawImage(img, 0, 0, 96, 96);
+            kmMapTileIcons[pt] = { canvas: c, ready: true };
+            if (kmMapState.built) { kmMapState.scene = null; kmMapRender(); }
+        };
+        img.onerror = function () { /* flat colour fallback stays */ };
+        img.src = 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.svg';
+    });
+}
+kmMapLoadTileIcons();
 var KM_COUNTY_PALETTE = [
     [168, 190, 139], [190, 177, 126], [145, 170, 151], [198, 164, 105],
     [174, 148, 105], [129, 159, 120], [210, 190, 140], [159, 181, 166],
@@ -295,6 +320,13 @@ function kmMapPrepareDataset(id, d) {
         }
         return [mnx, mny, mxx, mxy];
     });
+    // Hex footprint width (world units), for the tile-icon size gate.
+    var hxMin = 1e18, hxMax = -1e18;
+    for (var hk = 0; hk < d.parcels.corners.length; hk += 2) {
+        if (d.parcels.corners[hk] < hxMin) hxMin = d.parcels.corners[hk];
+        if (d.parcels.corners[hk] > hxMax) hxMax = d.parcels.corners[hk];
+    }
+    d.parcelHexW = hxMax - hxMin;
     // Deliberate county fills: a curated earthy palette chosen by a stable
     // name hash (not list order), a small hash-driven shade step, and a
     // subtle blend toward the county's dominant non-standard parcel type.
@@ -458,13 +490,13 @@ function kmMapPaint() {
             if (j === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
         }
         ctx.closePath();
-        ctx.fillStyle = 'rgba(255,226,120,0.35)';
+        ctx.fillStyle = 'rgba(255,226,120,0.20)';
         ctx.fill();
         ctx.save();
         ctx.shadowColor = 'rgba(255,176,0,0.95)';
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = 18;
         ctx.strokeStyle = '#ffe97a';
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 3.5;
         ctx.stroke();
         ctx.stroke();
         ctx.restore();
@@ -557,6 +589,34 @@ function kmMapDrawScene(ctx, w, h, v, d) {
             });
             ctx.globalAlpha = 1;
         });
+    }
+
+    if (L.parcels) {
+        // Tile icons for the identified types, clipped inside each hex.
+        // Only when a hex is big enough on screen for the icon to read
+        // (at the fitted view a hex is ~10px — flat colour stays there).
+        var hexScreenW = (d.parcelHexW || 500) * v.scale;
+        if (hexScreenW >= 16) {
+            var iMeta = d.parcels.meta, iCorners = d.parcels.corners, iStarts = d.parcels.cornerStart;
+            var iHalf = hexScreenW * 0.36;
+            for (var ii = 0; ii < iMeta.length; ii += 4) {
+                var icon = kmMapTileIcons[iMeta[ii + 2]];
+                if (!icon || !icon.ready) continue;
+                var ipx = iMeta[ii], ipy = iMeta[ii + 1];
+                if (ipx < minWx - 220 || ipx > maxWx + 220 || ipy < minWy - 220 || ipy > maxWy + 220) continue;
+                var is0 = iStarts[ii / 4], is1 = iStarts[ii / 4 + 1];
+                ctx.beginPath();
+                for (var ik = is0; ik < is1; ik += 2) {
+                    var ix = toX(ipx + iCorners[ik]), iy = toY(ipy + iCorners[ik + 1]);
+                    if (ik === is0) ctx.moveTo(ix, iy); else ctx.lineTo(ix, iy);
+                }
+                ctx.closePath();
+                ctx.save();
+                ctx.clip();
+                ctx.drawImage(icon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
+                ctx.restore();
+            }
+        }
     }
 
     if (L.parcelOutlines) {
@@ -832,6 +892,7 @@ function kmMapHideLoading() {
 // Debug/testing handle (used by the kmh harness; harmless in production).
 window.__kmMap = {
     state: kmMapState,
+    tileIcons: kmMapTileIcons,
     switchMap: kmMapSwitch,
     worldToScreen: kmMapWorldToScreen,
     screenToWorld: kmMapScreenToWorld,
