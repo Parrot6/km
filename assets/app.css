@@ -1201,6 +1201,7 @@ input[type=number]::-webkit-outer-spin-button {
 #builderIcon,
 #parrotIcon,
 #multiSimIcon,
+#wikiIcon,
 #moreIcon {
     width: 30px;
     height: 30px;
