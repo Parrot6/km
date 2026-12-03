@@ -366,3 +366,67 @@
     color: white;
     font-weight: bold;
 }
+
+/* Breeding Pools (v1.178) — role picker + free/paid toggle + one table
+   per quality, reusing .wikiTable so the white-text pinning applies. */
+.wikiBreedIntro {
+    font-size: 13px;
+    color: #dbe7fa;
+    line-height: 1.45;
+    margin-bottom: 8px;
+}
+
+.wikiBreedControls {
+    align-items: center;
+}
+
+.wikiBreedPoolToggle {
+    display: inline-flex;
+}
+
+.wikiBreedPoolBtn {
+    background-color: rgba(0, 0, 0, 0.35);
+    color: #dbe7fa;
+    border: 1px solid #4a6ea8;
+    padding: 6px 16px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.wikiBreedPoolBtn:first-child {
+    border-radius: 8px 0 0 8px;
+}
+
+.wikiBreedPoolBtn:last-child {
+    border-radius: 0 8px 8px 0;
+    border-left: none;
+}
+
+.wikiBreedPoolBtn.active {
+    background-color: var(--ActionBackground);
+    color: white;
+    border-color: #00ccff;
+}
+
+.wikiBreedQuality {
+    color: #00ccff;
+    font-size: 14px;
+    margin: 12px 0 4px 0;
+}
+
+.wikiBreedTable {
+    margin-bottom: 6px;
+}
+
+.wikiTraitIcon {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+    vertical-align: -6px;
+    margin-right: 6px;
+}
+
+.wikiBreedEmpty {
+    font-size: 13px;
+    margin-bottom: 6px;
+}
