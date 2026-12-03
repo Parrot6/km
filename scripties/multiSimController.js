@@ -124,8 +124,9 @@ function multiSimBuildPairs() {
         p.expected = multiSimExpected(p.dist);
         p.selected = true;
         p.mcDist = null;
-        p.poolMcDist = null;
-        p.poolPair = null;
+        p.wProbs = null;
+        p.wDist = null;
+        p.wMcDist = null;
     });
     return pairs;
 }
@@ -295,8 +296,12 @@ function multiSimShowResults() {
     document.getElementById('multiSimMain').style.display = 'none';
     document.getElementById('multiSimResults').style.display = 'block';
     renderMultiSimResults();
-    if (multiSimModel == 'pool') {
-        multiSimEnsurePoolData(function (ok) { if (ok) multiSimRunPoolMonteCarlo(); });
+    if (multiSimModel == 'weighted') {
+        multiSimEnsureWeighted(function (ok) {
+            if (!ok) return;
+            renderMultiSimResults();
+            if (multiSimEngine == 'montecarlo') multiSimRunMonteCarlo();
+        });
     } else if (multiSimEngine == 'montecarlo' && multiSimPairs.some(function (p) { return p.selected && !p.mcDist; })) {
         multiSimRunMonteCarlo();
     }
@@ -346,13 +351,15 @@ function multiSimSetCount(k) {
 
 function multiSimSetTrials(trials) {
     multiSimMcTrials = trials;
-    multiSimPairs.forEach(function (p) { p.mcDist = null; p.poolMcDist = null; });
+    multiSimPairs.forEach(function (p) { p.mcDist = null; p.wMcDist = null; });
     renderMultiSimResults();
     if (multiSimEngine == 'montecarlo') multiSimRunMonteCarlo();
 }
 
 function multiSimDistFor(p) {
-    if (multiSimModel == 'pool') return p.poolMcDist || p.dist;
+    if (multiSimModel == 'weighted') {
+        return multiSimEngine == 'montecarlo' && p.wMcDist ? p.wMcDist : (p.wDist || p.dist);
+    }
     return multiSimEngine == 'montecarlo' && p.mcDist ? p.mcDist : p.dist;
 }
 
@@ -368,7 +375,7 @@ function multiSimMetricValue(p) {
 // Monte Carlo percentage values also carry their raw tally: 1,234 [0.001%]
 function multiSimFormatPairValue(p) {
     var v = multiSimMetricValue(p);
-    var mcDist = multiSimModel == 'pool' ? p.poolMcDist : p.mcDist;
+    var mcDist = multiSimModel == 'weighted' ? p.wMcDist : p.mcDist;
     if (multiSimEngine == 'montecarlo' && mcDist && multiSimMetric != 'expected') {
         var prob = multiSimMetric == 'exact'
             ? (mcDist[multiSimCount] || 0)
@@ -405,25 +412,19 @@ function renderMultiSimResults() {
     else if (multiSimCount > maxK) multiSimCount = maxK;
 
     var html = '';
-    // Model switch (Classic <-> Pool Rolls) — Classic is the original
-    // engine and the default; Pool Rolls always simulates.
+    // Model switch (Classic <-> Weighted Rolls) — Classic is the
+    // original engine and the default. Both models feed both engines.
     html += '<div class="multiSimControlRow">'
         + '<span class="multiSimControlLabel">Model</span>'
         + '<select id="multiSimModelSelect" onchange="multiSimSetModel(this.value)">'
         + '<option value="classic"' + (multiSimModel == 'classic' ? ' selected' : '') + '>Classic</option>'
-        + '<option value="pool"' + (multiSimModel == 'pool' ? ' selected' : '') + '>Pool Rolls</option>'
+        + '<option value="weighted"' + (multiSimModel == 'weighted' ? ' selected' : '') + '>Weighted Rolls</option>'
         + '</select>'
-        + (multiSimModel == 'pool'
-            ? '<select id="multiSimPoolVariantSelect" onchange="multiSimSetPoolVariant(this.value)">'
-            + '<option value="combined"' + (multiSimPoolVariant == 'combined' ? ' selected' : '') + '>Combined pool</option>'
-            + '<option value="perparent"' + (multiSimPoolVariant == 'perparent' ? ' selected' : '') + '>Per-parent pools</option>'
-            + '</select>'
-            : '')
         + '</div>';
     // Engine switch (Predictive <-> Monte Carlo)
     html += '<div class="multiSimControlRow">'
         + '<span class="multiSimControlLabel">Predictive</span>'
-        + '<label class="multiSimSwitch"><input type="checkbox" id="multiSimEngineSwitch" onchange="multiSimSetEngine(this.checked ? \'montecarlo\' : \'predictive\')"' + (multiSimEngine == 'montecarlo' ? ' checked' : '') + (multiSimModel == 'pool' ? ' disabled' : '') + '><span class="multiSimSlider"></span></label>'
+        + '<label class="multiSimSwitch"><input type="checkbox" id="multiSimEngineSwitch" onchange="multiSimSetEngine(this.checked ? \'montecarlo\' : \'predictive\')"' + (multiSimEngine == 'montecarlo' ? ' checked' : '') + '><span class="multiSimSlider"></span></label>'
         + '<span class="multiSimControlLabel">Monte Carlo Simulation</span>'
         + '</div>';
     if (multiSimEngine == 'montecarlo') {
@@ -495,18 +496,38 @@ function renderMultiSimResults() {
     });
 }
 
+// The per-unique-trait probabilities the Monte Carlo engine rolls for
+// the current model, and the pair field its finished distribution
+// lands in. Classic: p.probs -> p.mcDist. Weighted: p.wProbs -> p.wMcDist.
+function multiSimActiveProbs(p) {
+    return multiSimModel == 'weighted' ? (p.wProbs || []) : p.probs;
+}
+function multiSimMcDistField() {
+    return multiSimModel == 'weighted' ? 'wMcDist' : 'mcDist';
+}
+
 // Chunked count-only Monte Carlo: each trial rolls once per trait at its
 // exact inheritance probability (equivalent for counts, much faster than
 // rolling every parent entry). Progress + cancel via multiSimMcRunId.
 function multiSimRunMonteCarlo() {
+    // Weighted Rolls needs its per-trait probabilities computed first
+    // (they come from the breeding-pool dataset, loaded on demand).
+    if (multiSimModel == 'weighted' && multiSimPairs.some(function (p) { return p.selected && !p.wDist; })) {
+        multiSimEnsureWeighted(function (ok) {
+            if (ok) { renderMultiSimResults(); multiSimRunMonteCarlo(); }
+        });
+        return;
+    }
     var runId = ++multiSimMcRunId;
-    var targets = multiSimPairs.filter(function (p) { return p.selected && !p.mcDist; });
+    var field = multiSimMcDistField();
+    var targets = multiSimPairs.filter(function (p) { return p.selected && !p[field]; });
     if (!targets.length) { renderMultiSimResults(); return; }
-    var pairIdx = 0, trialsDone = 0, tallies = null;
+    var pairIdx = 0, trialsDone = 0, tallies = null, probs = null;
     var progressEl = function () { return document.getElementById('multiSimProgress'); };
     function startPair() {
         var p = targets[pairIdx];
-        tallies = new Array(p.probs.length + 1).fill(0);
+        probs = multiSimActiveProbs(p);
+        tallies = new Array(probs.length + 1).fill(0);
         trialsDone = 0;
     }
     startPair();
@@ -517,12 +538,12 @@ function multiSimRunMonteCarlo() {
             var p = targets[pairIdx];
             for (var t = 0; t < 400 && trialsDone < multiSimMcTrials; t++) {
                 var c = 0;
-                for (var i = 0; i < p.probs.length; i++) if (Math.random() < p.probs[i]) c++;
+                for (var i = 0; i < probs.length; i++) if (Math.random() < probs[i]) c++;
                 tallies[c]++;
                 trialsDone++;
             }
             if (trialsDone >= multiSimMcTrials) {
-                p.mcDist = tallies.map(function (n) { return n / multiSimMcTrials; });
+                p[field] = tallies.map(function (n) { return n / multiSimMcTrials; });
                 pairIdx++;
                 if (pairIdx >= targets.length) {
                     var el = progressEl(); if (el) el.innerText = '';
@@ -586,34 +607,15 @@ function multiSimLoadNurseryPair(nameA, nameB) {
 }
 
 // ---------------------------------------------------------------------------
-// Pool Rolls model (alternative breeding model, added alongside Classic —
-// the classic engine above is untouched and stays the default).
-// Matthew's spec, two variants under one model (variant switch in the
-// results controls; Combined is the default):
-//  - Combined: the parents' traits merge into ONE pool; a trait+tier on
-//    both parents is a single entry with the two parents' tickets SUMMED.
-//    Total rolls = total trait entries across both parents, all flipped
-//    against the single pool.
-//  - Per-parent: EACH parent rolls from its OWN pool individually — a
-//    parent with E trait entries (Inherited + Innate lists) makes E rolls
-//    against its own traits. A trait+tier the baby already inherited from
-//    the other parent's pool is removed from this parent's pool too — it
-//    can never appear twice on the baby. Parents are processed in pair
-//    order (a, then b).
-// In both, a trait's tickets come from the carrying parent's own role x
-// quality breeding table (the resolved game data in
-// scripties/wikiData/breeding.js, the Breeding Pools wiki dataset), each
-// roll is a 50/50 flip, and on success one trait is picked with
-// probability proportional to its tickets and REMOVED from the pool
-// before the next roll. A carried trait that is missing from the parent's
-// table (or whose parent has no table) counts toward the roll count but
-// contributes 0 tickets, so it can never be picked (probability
-// proportional to tickets).
-var multiSimModel = 'classic'; // 'classic' | 'pool'
-var multiSimPoolVariant = 'combined'; // 'combined' (default) | 'perparent'
+// Breeding-dataset ticket machinery, shared by the noble sheet's Roll
+// Pool view and the Weighted Rolls model below: a carried trait's
+// tickets come from the carrying parent's own role x quality breeding
+// table (the resolved game data in scripties/wikiData/breeding.js, the
+// Breeding Pools wiki dataset), with the established stand-ins for
+// traits the table does not carry (see multiSimPoolBuildParent).
+var multiSimModel = 'classic'; // 'classic' | 'weighted'
 var multiSimPoolDataState = 'idle'; // 'idle' | 'loading' | 'ready' | 'failed'
 var multiSimPoolTableCache = {}; // roleIdx|qualityIdx -> { traitKey: tickets }
-var multiSimPoolRunId = 0;
 
 // Quality source: the noble's stored Tier (its quality). The app's Tier
 // names sit on the game's 1-6 quality scale shifted by one (the app has
@@ -814,169 +816,90 @@ function multiSimPoolBuildParent(noble) {
     return { entries: entries.length, pool: pool, missing: missing, standins: standins, filled: filled };
 }
 
-function multiSimPoolBuildPair(a, b, variant) {
-    var pa = multiSimPoolBuildParent(a);
-    var pb = multiSimPoolBuildParent(b);
-    if (variant == 'perparent') {
-        return { kind: 'perparent', a: pa, b: pb, rolls: pa.entries + pb.entries, missing: pa.missing + pb.missing, standins: pa.standins + pb.standins, filled: pa.filled + pb.filled };
-    }
-    // Combined: one merged pool; a trait+tier on both parents is a single
-    // entry whose tickets are the SUM of the two parents' ticket values.
-    var merged = {};
+// ---------------------------------------------------------------------------
+// Weighted Rolls model (v1.196, replaces Pool Rolls — Matthew's call,
+// 2026-12-03). Each parent is processed SEPARATELY: every trait entry
+// that parent carries gets ONE independent roll whose chance is
+// p = BASE x (tickets / 100), BASE = 6% — the BASE x tickets model
+// fitted to Matthew's measured per-trait inherit rates (Impressive
+// ~9.5%, Legendary ~7.5%; see km-inherit-rate-analysis.md). Tickets are
+// the trait's weight in that parent's own role x quality table (the
+// shared machinery above, stand-ins included: a Mythical trait weighs
+// as its own line's Legendary tickets; an off-table trait weighs the
+// modal tickets for its tier at that quality). A trait both parents
+// carry gets two independent rolls — one per parent, each at that
+// parent's own quality weighting — and the baby inherits it if either
+// succeeds: p = 1 - (1-pA)(1-pB). There is no fixed roll count, no
+// pick competition and no removal. Classic is untouched.
+var TraitWeightedBase = 0.06; // chance per 100 tickets
+
+function multiSimWeightedChance(tickets) {
+    return Math.min(1, tickets * TraitWeightedBase / 100);
+}
+
+// One parent's weighted entries: [{ id, name, tier, tickets, p }].
+function multiSimWeightedParent(noble) {
+    return multiSimPoolBuildParent(noble).pool.map(function (e) {
+        return { id: e.key, name: e.name, tier: e.tier, tickets: e.tickets, p: multiSimWeightedChance(e.tickets) };
+    });
+}
+
+// Combined per-unique-trait probabilities for a pair: { traits, probs }
+// with probs aligned to traits. Feeds both engines — Predictive runs
+// the Poisson-binomial DP over probs; Monte Carlo rolls each trait
+// once at its combined probability.
+function multiSimWeightedPairData(a, b) {
+    var byId = {};
     var order = [];
-    [pa, pb].forEach(function (parent) {
-        parent.pool.forEach(function (e) {
-            if (!merged[e.key]) { merged[e.key] = { key: e.key, name: e.name, tier: e.tier, tickets: 0 }; order.push(e.key); }
-            merged[e.key].tickets += e.tickets;
+    [a, b].forEach(function (n) {
+        multiSimWeightedParent(n).forEach(function (e) {
+            if (!byId[e.id]) {
+                byId[e.id] = { id: e.id, name: e.name, tier: e.tier, p: 0 };
+                order.push(e.id);
+            }
+            var cur = byId[e.id];
+            cur.p = 1 - (1 - cur.p) * (1 - e.p);
         });
     });
-    return { kind: 'combined', pool: order.map(function (k) { return merged[k]; }), rolls: pa.entries + pb.entries, missing: pa.missing + pb.missing, standins: pa.standins + pb.standins, filled: pa.filled + pb.filled };
+    var traits = order.map(function (id) { return byId[id]; });
+    return { traits: traits, probs: traits.map(function (t) { return t.p; }) };
 }
 
-// One simulated baby under the Combined variant: rolls flips against the
-// single merged pool; a successful flip picks one entry by ticket weight
-// and removes it. stats (optional) counts flips/picks for tests.
-function multiSimPoolSimulateCombined(pairPool, stats) {
-    var alive = pairPool.pool.map(function (e) { return { key: e.key, tickets: e.tickets }; });
-    var picked = [];
-    for (var r = 0; r < pairPool.rolls; r++) {
-        if (stats) stats.flips++;
-        if (Math.random() >= 0.5) continue;
-        var total = 0;
-        alive.forEach(function (e) { total += e.tickets; });
-        if (total <= 0) continue;
-        var roll = Math.random() * total;
-        var chosen = null;
-        for (var i = 0; i < alive.length; i++) {
-            if (alive[i].tickets <= 0) continue;
-            roll -= alive[i].tickets;
-            if (roll < 0) { chosen = alive[i]; break; }
-        }
-        if (!chosen) {
-            for (var j = alive.length - 1; j >= 0; j--) {
-                if (alive[j].tickets > 0) { chosen = alive[j]; break; }
-            }
-        }
-        if (chosen) {
-            picked.push(chosen.key);
-            alive.splice(alive.indexOf(chosen), 1);
-            if (stats) stats.picks++;
-        }
-    }
-    return { count: picked.length, picked: picked };
+function multiSimWeightedCompute(p) {
+    var A = nobleByKey(p.a), B = nobleByKey(p.b);
+    if (!A || !B) return;
+    var wd = multiSimWeightedPairData(A, B);
+    p.wTraits = wd.traits;
+    p.wProbs = wd.probs;
+    p.wDist = multiSimDistribution(wd.probs);
 }
 
-// One simulated baby. stats (optional) counts flips/picks for tests.
-// Returns { count, picked: [traitId] } — picked has no duplicates.
-function multiSimPoolSimulate(pairPool, stats) {
-    if (pairPool.kind == 'combined') return multiSimPoolSimulateCombined(pairPool, stats);
-    var inherited = {};
-    var picked = [];
-    [pairPool.a, pairPool.b].forEach(function (parent) {
-        var alive = parent.pool.map(function (e) { return { key: e.key, tickets: e.tickets }; });
-        for (var r = 0; r < parent.entries; r++) {
-            if (stats) stats.flips++;
-            if (Math.random() >= 0.5) continue; // failed flip: nothing happens
-            var total = 0;
-            alive.forEach(function (e) { if (!inherited[e.key]) total += e.tickets; });
-            if (total <= 0) continue; // nothing pickable left with tickets
-            var roll = Math.random() * total;
-            var chosen = null;
-            for (var i = 0; i < alive.length; i++) {
-                var e = alive[i];
-                if (inherited[e.key] || e.tickets <= 0) continue;
-                roll -= e.tickets;
-                if (roll < 0) { chosen = e; break; }
-            }
-            if (!chosen) { // float guard: take the last pickable entry
-                for (var j = alive.length - 1; j >= 0; j--) {
-                    if (!inherited[alive[j].key] && alive[j].tickets > 0) { chosen = alive[j]; break; }
-                }
-            }
-            if (chosen) {
-                inherited[chosen.key] = true;
-                picked.push(chosen.key);
-                alive.splice(alive.indexOf(chosen), 1);
-                if (stats) stats.picks++;
-            }
+// Load the breeding dataset (on demand, registration verified), then
+// compute every pair's weighted probabilities that are still missing.
+function multiSimEnsureWeighted(done) {
+    multiSimEnsurePoolData(function (ok) {
+        if (ok) {
+            multiSimPairs.forEach(function (p) {
+                if (!p.wDist) multiSimWeightedCompute(p);
+            });
         }
+        done(ok);
     });
-    return { count: picked.length, picked: picked };
-}
-
-function multiSimSetPoolVariant(variant) {
-    multiSimPoolVariant = variant;
-    multiSimPoolRunId++;
-    multiSimPairs.forEach(function (p) { p.poolMcDist = null; });
-    renderMultiSimResults();
-    if (multiSimModel == 'pool') multiSimRunPoolMonteCarlo();
 }
 
 function multiSimSetModel(model) {
-    multiSimModel = model;
+    multiSimModel = model == 'weighted' ? 'weighted' : 'classic';
     multiSimMcRunId++;
-    multiSimPoolRunId++;
-    if (model == 'pool') {
-        multiSimEngine = 'montecarlo'; // the pool process has no closed form
-        multiSimEnsurePoolData(function (ok) {
+    if (multiSimModel == 'weighted') {
+        multiSimEnsureWeighted(function (ok) {
             if (!ok) {
                 var el = document.getElementById('multiSimProgress');
-                if (el) el.innerText = 'Could not load the breeding pool data — Pool Rolls unavailable right now.';
+                if (el) el.innerText = 'Could not load the breeding pool data — Weighted Rolls unavailable right now.';
                 return;
             }
             renderMultiSimResults();
-            multiSimRunPoolMonteCarlo();
+            if (multiSimEngine == 'montecarlo') multiSimRunMonteCarlo();
         });
     }
     renderMultiSimResults();
-}
-
-// Chunked Monte Carlo for the pool model, mirroring
-// multiSimRunMonteCarlo's progress/cancel pattern.
-function multiSimRunPoolMonteCarlo() {
-    if (multiSimModel != 'pool' || !multiSimPoolDataReady()) return;
-    var runId = ++multiSimPoolRunId;
-    var targets = multiSimPairs.filter(function (p) { return p.selected && !p.poolMcDist; });
-    if (!targets.length) { renderMultiSimResults(); return; }
-    var pairIdx = 0, trialsDone = 0, tallies = null, pairPool = null;
-    var progressEl = function () { return document.getElementById('multiSimProgress'); };
-    function startPair() {
-        var p = targets[pairIdx];
-        if (!p.poolPair) p.poolPair = {};
-        if (!p.poolPair[multiSimPoolVariant]) {
-            p.poolPair[multiSimPoolVariant] = multiSimPoolBuildPair(nobleByKey(p.a), nobleByKey(p.b), multiSimPoolVariant);
-        }
-        pairPool = p.poolPair[multiSimPoolVariant];
-        var distinct = pairPool.kind == 'combined' ? pairPool.pool.length : pairPool.a.pool.length + pairPool.b.pool.length;
-        var maxK = Math.min(distinct, pairPool.rolls);
-        tallies = new Array(maxK + 1).fill(0);
-        trialsDone = 0;
-    }
-    startPair();
-    function slice() {
-        if (runId != multiSimPoolRunId || multiSimModel != 'pool') return;
-        var deadline = performance.now() + 12;
-        while (performance.now() < deadline) {
-            var p = targets[pairIdx];
-            for (var t = 0; t < 200 && trialsDone < multiSimMcTrials; t++) {
-                var res = multiSimPoolSimulate(pairPool);
-                tallies[res.count]++;
-                trialsDone++;
-            }
-            if (trialsDone >= multiSimMcTrials) {
-                p.poolMcDist = tallies.map(function (n) { return n / multiSimMcTrials; });
-                pairIdx++;
-                if (pairIdx >= targets.length) {
-                    var el = progressEl(); if (el) el.innerText = '';
-                    renderMultiSimResults();
-                    return;
-                }
-                startPair();
-            }
-        }
-        var el2 = progressEl();
-        if (el2) el2.innerText = 'Simulating pair ' + (pairIdx + 1) + ' / ' + targets.length + ' · ' + Math.floor(trialsDone / multiSimMcTrials * 100) + '%';
-        setTimeout(slice, 0);
-    }
-    slice();
 }

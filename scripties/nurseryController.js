@@ -99,12 +99,11 @@ var fliterBabyBy = {
 var selectedFilterBabyBy = -2;
 // Simulation model for baby generation, chosen in the Filter Babies
 // popup: Classic (per-trait independent rolls at TraitInheretChance —
-// the original engine, and the default) or Pool Rolls (the
-// Multi-Simulator's pool model, reused via multiSimPoolBuildPair /
-// multiSimPoolSimulate with the same on-demand dataset load). The
-// nursery engine is always Monte Carlo; only the model is selectable.
-var nurserySimModel = 'classic'; // 'classic' | 'pool'
-var nurseryPoolVariant = 'combined'; // 'combined' (default) | 'perparent'
+// the original engine, and the default) or Weighted Rolls (the
+// Multi-Simulator's weighted model, reused via multiSimWeightedParent
+// with the same on-demand dataset load). The nursery engine is always
+// Monte Carlo; only the model is selectable.
+var nurserySimModel = 'classic'; // 'classic' | 'weighted'
 // Effective-rate stats from the most recent Make Babies run, computed
 // from the simulated babies themselves: for each parent trait entry,
 // how often a baby inherited it (plus the average inherited count).
@@ -143,25 +142,16 @@ function renderNurseryFilterPop() {
     setResetBtnState('nurseryFilterResetBtn', selectedFilterBabyBy == -2);
     var modelSel = document.getElementById('nurseryModelSelect');
     if (modelSel) modelSel.value = nurserySimModel;
-    var variantSel = document.getElementById('nurseryPoolVariantSelect');
-    if (variantSel) {
-        variantSel.value = nurseryPoolVariant;
-        variantSel.style.display = nurserySimModel == 'pool' ? '' : 'none';
-    }
 }
 function setNurserySimModel(value) {
-    nurserySimModel = value == 'pool' ? 'pool' : 'classic';
-    if (nurserySimModel == 'pool' && typeof multiSimEnsurePoolData === 'function') {
+    nurserySimModel = value == 'weighted' ? 'weighted' : 'classic';
+    if (nurserySimModel == 'weighted' && typeof multiSimEnsurePoolData === 'function') {
         // Warm the breeding-pool dataset now; a load failure surfaces
         // properly at Make Babies time.
         multiSimEnsurePoolData(function () { });
     }
     renderNurseryFilterPop();
     updateNurseryBarStates();
-}
-function setNurseryPoolVariant(value) {
-    nurseryPoolVariant = value == 'perparent' ? 'perparent' : 'combined';
-    renderNurseryFilterPop();
 }
 function setNurseryFilter(value) {
     var wasStatsOnly = DoNotDisplayAnyBabies;
@@ -210,7 +200,7 @@ function nurseryIsDefault() {
         && Object.keys(NoVisibleBabyList).length === 0
         && SelectedXX == null && SelectedXY == null
         && selectedFilterBabyBy == -2
-        && nurserySimModel == 'classic' && nurseryPoolVariant == 'combined'
+        && nurserySimModel == 'classic'
         && babyNumberInput.value === "";
 }
 function updateNurseryResetState() {
@@ -222,11 +212,11 @@ babyNumberInput.addEventListener('input', updateNurseryResetState);
 // The parent trait entries a simulation run rolls over, per model —
 // the denominator of the effective-rate stats. Classic: every
 // inheritable (non-'Other') entry of both parents, exactly the set the
-// classic loops roll. Pool Rolls: the entries of the two per-parent
-// pools the model builder produces (its own roll universe).
-function nurserySimEntryList(usePool) {
+// classic loops roll. Weighted Rolls: the entries of the two per-parent
+// weighted lists the model builder produces (its own roll universe).
+function nurserySimEntryList(useWeighted) {
     var entries = [];
-    if (usePool) {
+    if (useWeighted) {
         [SelectedXX, SelectedXY].forEach(function (n) {
             multiSimPoolBuildParent(n).pool.forEach(function (e) {
                 entries.push({ id: e.key, tier: e.tier });
@@ -310,14 +300,14 @@ function makeBaby() {
     };
     
     setTimeout(() => {
-        if (nurserySimModel == 'pool') {
-            // Pool Rolls needs the breeding-pool dataset (loaded on
+        if (nurserySimModel == 'weighted') {
+            // Weighted Rolls needs the breeding-pool dataset (loaded on
             // demand, registration verified — the host's bot-check can
             // answer a script request with an HTML splash).
             multiSimEnsurePoolData(function (ok) {
                 if (!ok) {
                     removeSpinner();
-                    alert("Could not load the breeding pool data — Pool Rolls is unavailable right now.");
+                    alert("Could not load the breeding pool data — Weighted Rolls is unavailable right now.");
                     return;
                 }
                 runGeneration(true);
@@ -327,7 +317,7 @@ function makeBaby() {
         }
     }, 10); // 10ms is enough to let the browser render the spinner
 
-    function runGeneration(usePool) {
+    function runGeneration(useWeighted) {
         var number = babyNumberInput.value;
 
         var mythicRate = {
@@ -427,23 +417,26 @@ function makeBaby() {
             thisCouplesRate[key] = (thisCouplesRate[key] / 2);
         }
 
-        // Pool Rolls setup: build the pair's pool once, plus a lookup
-        // turning the simulated picks back into baby trait objects.
-        var pairPool = null, traitById = null;
-        if (usePool) {
-            pairPool = multiSimPoolBuildPair(SelectedXX, SelectedXY, nurseryPoolVariant);
+        // Weighted Rolls setup: each parent's trait entries with their
+        // per-entry inherit chance (tickets x 0.0006, from
+        // multiSimWeightedParent), plus a lookup turning inherited
+        // trait IDs back into baby trait objects.
+        var weightedParents = null, traitById = null;
+        if (useWeighted) {
             traitById = {};
             [SelectedXX, SelectedXY].forEach(function (n) {
                 [n.InheretedTraits, n.InnateTraits].forEach(function (list) {
                     for (var tid in list) { if (!traitById[tid]) traitById[tid] = list[tid]; }
                 });
             });
+            weightedParents = [SelectedXX, SelectedXY].map(function (n) {
+                return multiSimWeightedParent(n);
+            });
         }
         // Effective-rate stats for this run (shown in the Stats popup).
-        var simEntries = nurserySimEntryList(usePool);
+        var simEntries = nurserySimEntryList(useWeighted);
         NurserySimStats = {
-            model: usePool ? 'pool' : 'classic',
-            variant: nurseryPoolVariant,
+            model: useWeighted ? 'weighted' : 'classic',
             babies: 0,
             totalInherited: 0,
             entries: simEntries,
@@ -452,10 +445,13 @@ function makeBaby() {
 
         for (let i = 0; i < number; i++) {
             var babyInheretedTraits = []
-            if (usePool) {
-                var simRes = multiSimPoolSimulate(pairPool);
-                simRes.picked.forEach(function (id) {
-                    if (traitById[id]) babyInheretedTraits[id] = traitById[id].copy();
+            if (useWeighted) {
+                weightedParents.forEach(function (entries) {
+                    entries.forEach(function (e) {
+                        if (Math.random() < e.p && traitById[e.id]) {
+                            babyInheretedTraits[e.id] = traitById[e.id].copy();
+                        }
+                    });
                 });
             } else {
             for (key in SelectedXX.InheretedTraits) {
@@ -748,9 +744,7 @@ function summarizeBabies() {
             if (traitCount) tierParts.push(tierName + ' ' + (hitSum / traitCount / simStats.babies * 100).toFixed(1) + '%');
         });
         ratesText = "Avg Inherited per Baby: " + avgInherited.toFixed(2) + (tierParts.length ? " · per trait — " + tierParts.join(' · ') : '');
-        var modelLabel = simStats.model == 'pool'
-            ? "Pool Rolls (" + (simStats.variant == 'perparent' ? "Per-parent pools" : "Combined pool") + ")"
-            : "Classic";
+        var modelLabel = simStats.model == 'weighted' ? "Weighted Rolls" : "Classic";
         text += "Model: " + modelLabel + "<br>";
         text += "Avg Inherited per Baby: " + avgInherited.toFixed(2) + "<br>";
         if (tierParts.length) text += "Effective Inherit Rates: " + tierParts.join(', ') + "<br>";
@@ -1003,7 +997,6 @@ function resetNursery() {
     selectedFilterBabyBy = -2;
     DoNotDisplayAnyBabies = true;
     nurserySimModel = 'classic';
-    nurseryPoolVariant = 'combined';
     renderNurseryFilterPop();
     hideBabySummaryPop();
     deleteBabies();
