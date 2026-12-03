@@ -131,9 +131,11 @@
     padding: 20px 0;
 }
 
-/* Champion detail — fixed overlay panel above the sheet, same pattern as
-   the app's other popups. */
-#wikiChampDetail {
+/* Detail overlays — fixed panels above the sheet, same pattern as the
+   app's other popups. #wikiChampDetail is the Champions detail (v1.175);
+   #wikiDetail is the generic section detail (v1.176). */
+#wikiChampDetail,
+#wikiDetail {
     display: none;
     position: fixed;
     top: 4vh;
@@ -212,35 +214,155 @@
     color: #b9c7dd;
 }
 
-.wikiLevelTable {
+/* Wiki tables — WHITE text throughout (v1.176 fix: body cells previously
+   computed to black from the theme and were unreadable on the dark panel).
+   Every state is pinned explicitly: body cells, headers, zebra rows, hover,
+   and the dark row backgrounds that give the white text its contrast. */
+.wikiLevelTable,
+.wikiTable {
     width: 100%;
     border-collapse: collapse;
     font-size: 13px;
+    color: white;
 }
 
 .wikiLevelTable th,
-.wikiLevelTable td {
+.wikiLevelTable td,
+.wikiTable th,
+.wikiTable td {
     border: 1px solid #33507f;
     padding: 3px 8px;
     text-align: right;
+    color: white;
 }
 
 .wikiLevelTable th:first-child,
-.wikiLevelTable td:first-child {
+.wikiLevelTable td:first-child,
+.wikiTable th:first-child,
+.wikiTable td:first-child {
     text-align: left;
 }
 
-.wikiLevelTable thead th {
+.wikiLevelTable thead th,
+.wikiTable thead th {
     background-color: var(--ActionBackground);
     color: white;
 }
 
-.wikiLevelTable tbody tr:nth-child(even) {
-    background-color: rgba(255, 255, 255, 0.05);
+.wikiLevelTable tbody td,
+.wikiTable tbody td {
+    background-color: rgba(10, 26, 52, 0.55);
+    color: white;
+}
+
+.wikiLevelTable tbody tr:nth-child(even) td,
+.wikiTable tbody tr:nth-child(even) td {
+    background-color: rgba(34, 79, 147, 0.35);
+    color: white;
+}
+
+.wikiLevelTable tbody tr:hover td,
+.wikiTable tbody tr:hover td {
+    background-color: rgba(0, 204, 255, 0.14);
+    color: white;
 }
 
 .wikiXpIcon {
     width: 16px;
     height: 16px;
     vertical-align: -3px;
+}
+
+/* Collapsible sections (v1.176) — every section starts collapsed and
+   expands in place. */
+.wikiSection {
+    border: 1px solid #4a6ea8;
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 10px;
+    background: rgba(0, 0, 0, 0.25);
+}
+
+.wikiSectionHead {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--ActionBackground);
+    color: white;
+    border: none;
+    padding: 11px 14px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    text-align: left;
+}
+
+.wikiSectionName {
+    flex: 1;
+}
+
+.wikiSectionMeta {
+    color: #b9c7dd;
+    font-size: 12px;
+    font-weight: normal;
+}
+
+.wikiChevron {
+    color: #aee9ff;
+    font-size: 14px;
+    transition: transform 0.15s ease;
+}
+
+.wikiSection.open .wikiChevron {
+    transform: rotate(90deg);
+}
+
+.wikiSectionBody {
+    padding: 10px;
+}
+
+.wikiMoreBtn {
+    display: block;
+    margin: 4px auto 14px auto;
+    background-color: var(--ActionBackground);
+    color: white;
+    border: 1px solid #4a6ea8;
+    border-radius: 8px;
+    padding: 8px 22px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.wikiDetailList {
+    margin: 0;
+    padding-left: 18px;
+}
+
+.wikiCostRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 0;
+}
+
+.wikiCostIcon {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+}
+
+.wikiCostIconSpacer {
+    width: 18px;
+    min-width: 18px;
+}
+
+.wikiCostName {
+    flex: 1;
+    color: #dbe7fa;
+}
+
+.wikiCostVal {
+    color: white;
+    font-weight: bold;
 }
