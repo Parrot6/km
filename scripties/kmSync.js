@@ -21,7 +21,7 @@
         settings: {
             keys: ['SelectedXX', 'SelectedXY', 'playerNameInput', 'allianceCodeInput',
                 'loadShardInput', 'NobleFilterEfficiencies', 'quickbarLinks',
-                'IsHelpShown', 'mapHomeX', 'mapHomeY', 'keywordColoringDic', 'ResearchPlan',
+                'IsHelpShown', 'mapHomeX', 'mapHomeY', 'keywordColoringDic', 'ResearchPlan', 'ChampionInventory',
                 'SavedDiscordWebHooks', 'BuilderSeparateClassTraits', 'NoblesCompactView']
         },
         army: { keys: ['ArmyTemplates', 'ActiveArmyTemplate'] },
@@ -607,6 +607,11 @@
                 if (entries.mapHomeX !== undefined && typeof MapHome !== 'undefined') {
                     MapHome.X = entries.mapHomeX;
                     MapHome.Y = entries.mapHomeY;
+                }
+                if (entries.ChampionInventory !== undefined && typeof refreshChampionInventoryFromSync === 'function') {
+                    // localStorage already holds the applied value (above);
+                    // reload the in-memory inventory and re-render if open.
+                    refreshChampionInventoryFromSync();
                 }
             }
             if (stateKey === 'army' && typeof loadArmyTemplates === 'function') {

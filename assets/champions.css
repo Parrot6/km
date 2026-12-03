@@ -1,0 +1,152 @@
+/* Champion Inventory — styled after the Research Planner: deep navy
+   panels, pale-blue frames, gold accents. */
+
+#championInventoryContainer {
+    color: #fff;
+    padding-bottom: 24px;
+}
+
+.ciLoading {
+    text-align: center;
+    padding: 32px 12px;
+    font-size: 16px;
+    color: #bcd6f2;
+}
+
+.ciTotalsBar {
+    background: #12283f;
+    border: 1px solid #33587e;
+    border-radius: 8px;
+    padding: 6px 10px;
+    margin: 6px 8px 10px 8px;
+    font-size: 15px;
+    line-height: 1.9;
+    text-align: center;
+}
+.ciTotalsBar .ciTotalsTitle {
+    font-weight: bold;
+    margin-right: 6px;
+}
+.ciTotalsBar .ciTotalsSub {
+    display: block;
+    font-size: 13px;
+    color: #bcd6f2;
+    line-height: 1.4;
+}
+
+.ciSectionTitle {
+    margin: 14px 8px 6px 8px;
+    font-weight: bold;
+}
+
+.ciEmpty {
+    margin: 4px 8px 10px 8px;
+    color: #bcd6f2;
+    font-size: 14px;
+}
+
+/* ---------- owned champions ---------- */
+.ciOwnedList {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 8px;
+}
+.ciOwnedCard {
+    display: flex;
+    gap: 10px;
+    background: #12283f;
+    border: 1px solid #33587e;
+    border-radius: 8px;
+    padding: 8px;
+}
+.ciPortrait {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #6fa8dc;
+    background: #0a1a34;
+    flex: none;
+}
+.ciOwnedMain { flex: 1; min-width: 0; }
+.ciName { font-weight: bold; font-size: 16px; }
+.ciChips { font-size: 12px; color: #bcd6f2; }
+.ciStatLine { font-size: 13px; margin-top: 2px; }
+
+.ciSteppers {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+}
+.ciStepperLabel { font-size: 13px; color: #bcd6f2; margin-left: 6px; }
+.ciStepperLabel:first-child { margin-left: 0; }
+.ciStepBtn {
+    background: linear-gradient(#3d6ea5, #2a4f78);
+    border: 1px solid #6fa8dc;
+    color: #fff;
+    border-radius: 6px;
+    width: 30px;
+    height: 30px;
+    font-weight: bold;
+    font-size: 16px;
+    line-height: 1;
+}
+.ciStepBtn:active { background: #2a4f78; }
+.ciStepVal {
+    min-width: 26px;
+    text-align: center;
+    font-weight: bold;
+    font-size: 15px;
+}
+.ciAddBtn, .ciRemoveBtn {
+    border-radius: 8px;
+    padding: 5px 12px;
+    font-weight: bold;
+    font-size: 13px;
+    color: #fff;
+}
+.ciAddBtn {
+    background: linear-gradient(#3d6ea5, #2a4f78);
+    border: 1px solid #6fa8dc;
+    margin-top: 6px;
+}
+.ciRemoveBtn {
+    background: linear-gradient(#a5503d, #78382a);
+    border: 1px solid #dc8a6f;
+    margin-left: 10px;
+}
+
+/* ---------- catalog ---------- */
+.ciSearch {
+    display: block;
+    width: calc(100% - 16px);
+    margin: 0 8px 10px 8px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid #33587e;
+    background: #0a1a34;
+    color: #fff;
+    font-size: 15px;
+}
+.ciCatalogGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+    margin: 0 8px;
+}
+.ciCatalogCard {
+    background: #12283f;
+    border: 1px solid #33587e;
+    border-radius: 8px;
+    padding: 8px;
+    text-align: center;
+}
+.ciCatalogCard.ciOwned { border-color: #c9a227; }
+.ciCatalogCard .ciPortrait {
+    width: 72px;
+    height: 72px;
+}
+.ciCatalogCard .ciRemoveBtn { margin-left: 0; margin-top: 6px; }

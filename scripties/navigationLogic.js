@@ -12,6 +12,7 @@ var TabRouter = Backbone.Router.extend({
         "nursery": "nursery",
         "multiSim": "multiSim",
         "army": "army",
+        "champions": "champions",
         "base": "base",
         "map": "map",
         "tools/:tool": "tools",
@@ -96,6 +97,14 @@ var TabRouter = Backbone.Router.extend({
         document.getElementById('army').classList.add("active");
         document.getElementById('armySheet').style.display = "block";
         document.getElementById('armySheet').classList.add("active");
+    },
+    champions: function () {
+        resetButtons();
+        initializeChampionInventoryScreen();
+
+        document.getElementById('champions').classList.add("active");
+        document.getElementById('championsSheet').style.display = "block";
+        document.getElementById('championsSheet').classList.add("active");
     },
     map: function () {
         resetButtons();
