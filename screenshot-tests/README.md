@@ -19,6 +19,25 @@ under `~/.cache/ms-playwright`. The jQuery/underscore/backbone CDN
 files are downloaded once into `.cache/` (git-ignored). Each fixture
 takes ~15–30 s of CPU (OpenCV template matching).
 
+## Result states (three-state)
+
+Both screenshot runners (this suite and `army/run.mjs`) report every
+case as **PASS**, **FAIL**, or **NOT RUN**:
+
+- **PASS** — the case executed and matched.
+- **FAIL** — the case executed and genuinely mismatched. Only a FAIL
+  is a test failure.
+- **NOT RUN** — the case could not execute in this environment at
+  all: Chromium launch died, OpenCV never initialised, the fixture
+  file is unreadable, the CDN lib cache could not be fetched, or the
+  parse never started / never finished. Each NOT RUN is listed with
+  its reason. An environment death is never reported as a FAIL — a
+  strangled VM produces NOT RUNs, not a wall of fake failures.
+
+Exit codes: **1** = at least one genuine FAIL; **0** = no FAIL
+(verdict PASS, or PASS WITH NOT RUN when some cases didn't execute);
+**2** = INCOMPLETE (nothing executed at all).
+
 The runner serves the repo root locally, stubs Tesseract with the
 fixture's recorded OCR text (that text is what drives the role /
 category / threshold decisions in `findText`, exactly as real OCR

@@ -6,6 +6,18 @@ Run from the repo root:
 node screenshot-tests/army/run.mjs
 ```
 
+Results are three-state — PASS / FAIL / NOT RUN — under the same
+convention as the noble screenshot suite (see
+`screenshot-tests/README.md`, "Result states"): a phase that cannot
+execute in this environment (browser/OpenCV/Tesseract init died, the
+pipeline probe failed, a phase's page work threw or timed out) is
+NOT RUN with a reason, never a FAIL. The OCR-dependent phases
+(A–B2) are gated on a live pipeline probe (an OpenCV Mat op plus a
+real `armyOcr` read of a synthetic digit canvas); if the pipeline is
+dead they are NOT RUN as a block while the pure-logic phases
+(C/D/E) still run. Exit codes: 1 = a genuine FAIL exists; 0 = no
+FAIL; 2 = INCOMPLETE (nothing executed).
+
 Serves the repo locally, loads the real app in headless Chromium, and runs
 these phases:
 

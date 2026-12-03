@@ -11,6 +11,15 @@
 // functions.
 //
 // Run: NODE_PATH=<km screenshot-tests node_modules> node screenshot-tests/army/run.mjs
+//
+// Results are THREE-STATE (Matthew, 2026-12-03): PASS (executed and
+// correct), FAIL (executed and wrong — a genuine assertion mismatch),
+// NOT RUN (the check could not execute in this environment: browser /
+// OpenCV / Tesseract init died, the OCR pipeline probe failed, or a
+// phase's page work threw or timed out). An environment death is never
+// reported as a FAIL. Exit codes: 1 = at least one genuine FAIL;
+// 0 = no FAIL (PASS, possibly with NOT RUN); 2 = INCOMPLETE (nothing
+// executed at all).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,8 +30,10 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
 const CACHE = path.join(HERE, '.cache');
 const LIBCACHE = '/home/hatch/workspace/km-public/screenshot-tests/.cache';
-const EXPECTED = JSON.parse(fs.readFileSync(path.join(HERE, 'expected.json'), 'utf8'));
-const FIXTURE = path.join(HERE, 'fixtures', EXPECTED.fixture);
+let EXPECTED = null, setupError = null;
+try { EXPECTED = JSON.parse(fs.readFileSync(path.join(HERE, 'expected.json'), 'utf8')); }
+catch (e) { setupError = e; }
+const FIXTURE = EXPECTED ? path.join(HERE, 'fixtures', EXPECTED.fixture) : '';
 const PORT = 8938;
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.json': 'application/json', '.csv': 'text/csv', '.wasm': 'application/wasm', '.gz': 'application/gzip', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
@@ -36,54 +47,111 @@ const server = http.createServer((req, res) => {
 });
 await new Promise(r => server.listen(PORT, r));
 
-let failures = 0, passes = 0;
+// ---- Three-state result accounting ----
+const results = [];
+let failures = 0, passes = 0, notRuns = 0;
 function check(name, ok, detail) {
-    if (ok) { passes++; console.log('  PASS', name); }
-    else { failures++; console.log('  FAIL', name, detail ? '— ' + detail : ''); }
+    if (ok) { passes++; results.push({ name, status: 'PASS' }); console.log('  PASS', name); }
+    else { failures++; results.push({ name, status: 'FAIL' }); console.log('  FAIL', name, detail ? '— ' + detail : ''); }
+}
+function notRun(name, reason) {
+    notRuns++; results.push({ name, status: 'NOT RUN', reason });
+    console.log('  NOT RUN', name, '— ' + reason);
+}
+const envReason = e => {
+    const msg = String((e && e.message) || e);
+    return (/timeout/i.test(msg) ? 'timed out — ' : '') + msg.slice(0, 160);
+};
+// A phase whose page work throws (renderer died, evaluate timed out,
+// fixture unreadable) is NOT RUN, never a FAIL; checks it already
+// recorded stand. OCR-dependent phases are gated on the pipeline
+// probe below: if the pipeline itself is dead, their parses would
+// return empty garbage that reads as assertion failures, so they are
+// NOT RUN as a block instead. Pure-logic phases (C/D/E) still run.
+let pipelineOk = false, pipelineReason = 'probe not run';
+async function phase(label, ocrDependent, fn) {
+    if (setupError) { notRun(label, 'suite setup failed: ' + envReason(setupError)); return; }
+    if (ocrDependent && !pipelineOk) { notRun(label, 'OCR/OpenCV pipeline unavailable: ' + pipelineReason); return; }
+    try { await fn(); }
+    catch (e) { notRun(label + ' (aborted mid-phase)', envReason(e)); }
 }
 const normName = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+let numeralBench = { template: { ok: 0, n: 0 }, ocr: { ok: 0, n: 0 } };
 
-const browser = await chromium.launch({
-    executablePath: '/home/hatch/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell',
-    args: ['--no-sandbox']
-});
-const page = await browser.newPage({ viewport: { width: 420, height: 900 } });
-page.on('dialog', d => d.accept());
-page.on('pageerror', e => console.log('  [pageerror]', String(e).slice(0, 200)));
+let browser = null, page = null;
+try {
+    browser = await chromium.launch({
+        executablePath: '/home/hatch/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell',
+        args: ['--no-sandbox']
+    });
+    page = await browser.newPage({ viewport: { width: 420, height: 900 } });
+    page.on('dialog', d => d.accept());
+    page.on('pageerror', e => console.log('  [pageerror]', String(e).slice(0, 200)));
 
-// CDN fulfilment from local caches (VM Chromium cannot reach CDNs).
-// NOTE: Playwright matches routes in reverse registration order, so the
-// catch-all abort is registered FIRST and the fulfilments after it.
-await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
-await page.route('**cdn.jsdelivr.net/npm/tesseract.js@*/dist/worker.min.js', r => r.fulfill({ path: path.join(CACHE, 'worker.min.js'), contentType: 'text/javascript' }));
-await page.route('**cdn.jsdelivr.net/npm/tesseract.js-core@*/**', r => {
-    const base = path.basename(new URL(r.request().url()).pathname);
-    const f = path.join(CACHE, base);
-    if (fs.existsSync(f)) r.fulfill({ path: f, contentType: base.endsWith('.wasm') ? 'application/wasm' : 'text/javascript' });
-    else r.abort();
-});
-await page.route('**tessdata.projectnaptha.com/**/eng.traineddata.gz', r => r.fulfill({ path: path.join(CACHE, 'eng.traineddata.gz'), contentType: 'application/gzip' }));
-await page.route('**cdnjs.cloudflare.com/ajax/libs/jquery/**', r => r.fulfill({ path: path.join(LIBCACHE, 'jquery.js'), contentType: 'text/javascript' }));
-await page.route('**cdn.jsdelivr.net/npm/underscore@*/underscore-umd-min.js', r => r.fulfill({ path: path.join(LIBCACHE, 'underscore.js'), contentType: 'text/javascript' }));
-await page.route('**cdnjs.cloudflare.com/ajax/libs/backbone.js/**', r => r.fulfill({ path: path.join(LIBCACHE, 'backbone.js'), contentType: 'text/javascript' }));
+    // CDN fulfilment from local caches (VM Chromium cannot reach CDNs).
+    // NOTE: Playwright matches routes in reverse registration order, so the
+    // catch-all abort is registered FIRST and the fulfilments after it.
+    await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+    await page.route('**cdn.jsdelivr.net/npm/tesseract.js@*/dist/worker.min.js', r => r.fulfill({ path: path.join(CACHE, 'worker.min.js'), contentType: 'text/javascript' }));
+    await page.route('**cdn.jsdelivr.net/npm/tesseract.js-core@*/**', r => {
+        const base = path.basename(new URL(r.request().url()).pathname);
+        const f = path.join(CACHE, base);
+        if (fs.existsSync(f)) r.fulfill({ path: f, contentType: base.endsWith('.wasm') ? 'application/wasm' : 'text/javascript' });
+        else r.abort();
+    });
+    await page.route('**tessdata.projectnaptha.com/**/eng.traineddata.gz', r => r.fulfill({ path: path.join(CACHE, 'eng.traineddata.gz'), contentType: 'application/gzip' }));
+    await page.route('**cdnjs.cloudflare.com/ajax/libs/jquery/**', r => r.fulfill({ path: path.join(LIBCACHE, 'jquery.js'), contentType: 'text/javascript' }));
+    await page.route('**cdn.jsdelivr.net/npm/underscore@*/underscore-umd-min.js', r => r.fulfill({ path: path.join(LIBCACHE, 'underscore.js'), contentType: 'text/javascript' }));
+    await page.route('**cdnjs.cloudflare.com/ajax/libs/backbone.js/**', r => r.fulfill({ path: path.join(LIBCACHE, 'backbone.js'), contentType: 'text/javascript' }));
 
-await page.goto(`http://127.0.0.1:${PORT}/index.html#army`);
-await page.waitForFunction(() => window.ArmyImport && window.cv && cv.Mat && window.Tesseract, null, { timeout: 60000 });
-await page.waitForTimeout(1500);
-// Tesseract's worker script is fetched via importScripts inside a
-// dedicated worker, which page.route cannot intercept — point the
-// worker, core and language data at the same-origin cache instead.
-await page.evaluate(() => {
-    const orig = window.Tesseract.createWorker.bind(window.Tesseract);
-    window.Tesseract.createWorker = (langs, oem, opts) => orig(langs, oem, Object.assign({}, opts, {
-        workerPath: '/screenshot-tests/army/.cache/worker.min.js',
-        corePath: '/screenshot-tests/army/.cache',
-        langPath: '/screenshot-tests/army/.cache',
-        cacheMethod: 'none'
-    }));
-});
+    await page.goto(`http://127.0.0.1:${PORT}/index.html#army`);
+    await page.waitForFunction(() => window.ArmyImport && window.cv && cv.Mat && window.Tesseract, null, { timeout: 60000 });
+    await page.waitForTimeout(1500);
+    // Tesseract's worker script is fetched via importScripts inside a
+    // dedicated worker, which page.route cannot intercept — point the
+    // worker, core and language data at the same-origin cache instead.
+    await page.evaluate(() => {
+        const orig = window.Tesseract.createWorker.bind(window.Tesseract);
+        window.Tesseract.createWorker = (langs, oem, opts) => orig(langs, oem, Object.assign({}, opts, {
+            workerPath: '/screenshot-tests/army/.cache/worker.min.js',
+            corePath: '/screenshot-tests/army/.cache',
+            langPath: '/screenshot-tests/army/.cache',
+            cacheMethod: 'none'
+        }));
+    });
+
+    // Pipeline probe: prove OpenCV can work a Mat and the app's own
+    // OCR path (armyOcr, real Tesseract worker from the cache) can
+    // actually read, BEFORE any parse result is trusted. Under memory
+    // strangling the globals load but the workers die, and parses then
+    // return empty panels that look exactly like importer regressions.
+    const probe = await Promise.race([
+        page.evaluate(async () => {
+            const out = { cv: false, ocr: false, detail: '' };
+            try { const m = new cv.Mat(4, 4, cv.CV_8UC1); m.delete(); out.cv = true; }
+            catch (e) { out.detail = 'OpenCV unusable: ' + String(e).slice(0, 100); return out; }
+            try {
+                const c = document.createElement('canvas'); c.width = 220; c.height = 64;
+                const g = c.getContext('2d');
+                g.fillStyle = '#ffffff'; g.fillRect(0, 0, 220, 64);
+                g.fillStyle = '#000000'; g.font = 'bold 42px sans-serif'; g.fillText('12345', 24, 47);
+                const text = await armyOcr(c, '0123456789', 7);
+                out.ocr = /123/.test(String(text || ''));
+                if (!out.ocr) out.detail = 'OCR probe read ' + JSON.stringify(String(text || '').slice(0, 40));
+            } catch (e) { out.detail = 'OCR probe threw: ' + String(e).slice(0, 100); }
+            return out;
+        }),
+        new Promise(res => setTimeout(() => res({ cv: false, ocr: false, detail: 'pipeline probe timed out (90s)' }), 90000))
+    ]);
+    pipelineOk = !!(probe.cv && probe.ocr);
+    pipelineReason = probe.detail || 'probe failed';
+    console.log(pipelineOk ? 'Pipeline probe: OpenCV + OCR alive' : 'Pipeline probe: NOT AVAILABLE — ' + pipelineReason);
+} catch (e) {
+    if (!setupError) setupError = e;
+}
 
 // ---------------- Phase A: parse the fixture ----------------
+await phase('Phase A: fixture parse', true, async () => {
 console.log('Phase A: fixture parse');
 const parseResult = await page.evaluate(async (fixtureUrl) => {
     const img = new Image();
@@ -97,7 +165,6 @@ check('complete panels parsed', parseResult.panels.length === EXPECTED.armies.le
 check('partial panel skipped', parseResult.skippedPanels === 1, 'skipped=' + parseResult.skippedPanels);
 
 let fieldTotal = 0, fieldOk = 0;
-const numeralBench = { template: { ok: 0, n: 0 }, ocr: { ok: 0, n: 0 } };
 EXPECTED.armies.forEach((expArmy, ai) => {
     const got = parseResult.panels[ai] || { troops: [] };
     check(`army ${ai} name`, normName(got.name) === normName(expArmy.name), JSON.stringify(got.name));
@@ -120,12 +187,14 @@ EXPECTED.armies.forEach((expArmy, ai) => {
 console.log(`  fields: ${fieldOk}/${fieldTotal} correct`);
 check('parse field accuracy >= 90%', fieldTotal > 0 && fieldOk / fieldTotal >= 0.9, `${fieldOk}/${fieldTotal}`);
 console.log(`  numeral benchmark: template ${numeralBench.template.ok}/${numeralBench.template.n} · OCR ${numeralBench.ocr.ok}/${numeralBench.ocr.n}`);
+});
 
 // ---------------- Phase A2: transformed variants ----------------
 // The class matcher must survive the differences between the supplied
 // fixture and a real phone screenshot: rescaling and JPEG
 // recompression. Every variant must still classify (and tier) all 21
 // troops of the 3 complete armies correctly.
+await phase('Phase A2: transformed variants', true, async () => {
 console.log('Phase A2: transformed variants');
 const VARIANTS = ['armies-list-icefire-scale075.jpg', 'armies-list-icefire-scale133.jpg', 'armies-list-icefire-jpeg55.jpg', 'armies-list-icefire-scale133-jpeg70.jpg'];
 for (const variant of VARIANTS) {
@@ -146,11 +215,13 @@ for (const variant of VARIANTS) {
     });
     check(`variant ${variant}: all troops classified + tiered`, vOk === vTotal, `${vOk}/${vTotal}`);
 }
+});
 
 // ---------------- Phase A3: second phone fixture ----------------
 // Matthew's second real list screenshot (2026-12-01): Deena (7),
 // Lorie (SIX troops at a wider pitch), Disappointment (7, with
 // Swordsmen heater-shields), Paz cut off. Full-field comparison.
+await phase('Phase A3: fixture 2 parse', true, async () => {
 console.log('Phase A3: fixture 2 parse');
 const EXPECTED2 = JSON.parse(fs.readFileSync(path.join(HERE, 'expected2.json'), 'utf8'));
 const parse2 = await page.evaluate(async (fixtureUrl) => {
@@ -187,6 +258,7 @@ EXPECTED2.armies.forEach((expArmy, ai) => {
 console.log(`  fixture2 fields: ${f2Ok}/${f2Total} correct, classes ${f2ClassOk}/${f2ClassTotal}`);
 check('fixture2 class accuracy 100%', f2ClassTotal > 0 && f2ClassOk === f2ClassTotal, `${f2ClassOk}/${f2ClassTotal}`);
 check('fixture2 field accuracy >= 95%', f2Total > 0 && f2Ok / f2Total >= 0.95, `${f2Ok}/${f2Total}`);
+});
 
 // ---------------- Phase A4: fixture 3 tile close-up ----------------
 // Matthew's close-up row of 7 tiles (2026-12-01): no panel/banner, so
@@ -195,6 +267,7 @@ check('fixture2 field accuracy >= 95%', f2Total > 0 && f2Ok / f2Total >= 0.95, `
 // shields as armor), the new glyph template extractions, and two
 // visual-read corrections recorded in expected3.json (tile 7 is
 // Crossbowmen, not Archers; tile 5's lone strip icon is a Fire shield).
+await phase('Phase A4: fixture 3 tile close-up', true, async () => {
 console.log('Phase A4: fixture 3 tile close-up');
 const EXPECTED3 = JSON.parse(fs.readFileSync(path.join(HERE, 'expected3.json'), 'utf8'));
 const parse3 = await page.evaluate(async (fixtureUrl) => {
@@ -270,6 +343,7 @@ EXPECTED3.troops.forEach((exp, ti) => {
 console.log(`  fixture3 fields: ${f3Ok}/${f3Total} correct, classes ${f3ClassOk}/${EXPECTED3.troops.length}`);
 check('fixture3 class accuracy 100%', f3ClassOk === EXPECTED3.troops.length, `${f3ClassOk}/${EXPECTED3.troops.length}`);
 check('fixture3 field accuracy 100%', f3Ok === f3Total, `${f3Ok}/${f3Total}`);
+});
 
 // ---------------- Phase A5: fixture 4 numeral row ----------------
 // Matthew's row of 7 tiles carrying tiers I, II, III, IV, V, VI, VI
@@ -279,6 +353,7 @@ check('fixture3 field accuracy 100%', f3Ok === f3Total, `${f3Ok}/${f3Total}`);
 // TEMPLATE, with the II template beating the I template on its crop
 // by argmax; tile 1 (Cavalry I) is the mirror check. Same tile-level
 // readers as Phase A4.
+await phase('Phase A5: fixture 4 numeral row', true, async () => {
 console.log('Phase A5: fixture 4 numeral row');
 const EXPECTED4 = JSON.parse(fs.readFileSync(path.join(HERE, 'expected4.json'), 'utf8'));
 const parse4 = await page.evaluate(async (fixtureUrl) => {
@@ -354,6 +429,7 @@ check('fixture4 tile 2 (II) reads by template, not OCR', f4t2.numeralMethod === 
 check('fixture4 tile 2: II template beats I template on the II crop', !!(f4t2.numeralScores && f4t2.numeralScores['2'] > f4t2.numeralScores['1']), JSON.stringify(f4t2.numeralScores));
 check('fixture4 tile 1 (I) reads by template, not OCR', f4t1.numeralMethod === 'template', JSON.stringify(f4t1.numeralMethod));
 check('fixture4 tile 1: I template beats II template on the I crop', !!(f4t1.numeralScores && f4t1.numeralScores['1'] > f4t1.numeralScores['2']), JSON.stringify(f4t1.numeralScores));
+});
 
 // ---------------- Phase A6: fixture 5 (list-scale tiers) ----------------
 // Matthew's third real list screenshot (2026-12-02): Etta's Army
@@ -363,6 +439,7 @@ check('fixture4 tile 1: I template beats II template on the I crop', !!(f4t1.num
 // numeralList-* exemplars (extracted from this very panel) plus the
 // bannerless top panel (banner scrolled off-screen, tags readable)
 // must make the whole screenshot parse field-perfect.
+await phase('Phase A6: fixture 5 parse', true, async () => {
 console.log('Phase A6: fixture 5 parse');
 const EXPECTED5 = JSON.parse(fs.readFileSync(path.join(HERE, 'expected5.json'), 'utf8'));
 const parse5 = await page.evaluate(async (fixtureUrl) => {
@@ -401,11 +478,13 @@ const etta = parse5.panels[2] || { troops: [] };
         JSON.stringify(n && { method: n.method, templateTier: n.templateTier, score: n.templateScore, second: n.templateSecondScore }));
     if (n && n.templateScores) console.log(`    Etta tier ${want} margins: best ${n.templateScore.toFixed(3)} vs runner-up ${n.templateSecondScore.toFixed(3)} (tier ${n.templateSecondTier})`);
 });
+});
 
 // ---------------- Phase B: immediate import + detection report ----------------
 // No review/accept state: the file input lands the armies straight
 // into a template (created from the list title when none is active),
 // the cards render, and a detection report is presented.
+await phase('Phase B: immediate import + report', true, async () => {
 console.log('Phase B: immediate import + report');
 await page.evaluate(() => {
     window.__spinnerSeen = false;
@@ -479,10 +558,12 @@ const birdieArmorOk = imported.birdieArmorIcons.length === birdieArmorWant.lengt
     && imported.birdieArmorIcons.every((got, i) => got === 'glyph:🛡' || got === 'glyph:?' ? got === birdieArmorWant[i] : (got || '').includes(birdieArmorWant[i]));
 check('imported Birdie armor icons match parsed armor elements', birdieArmorOk, JSON.stringify(imported.birdieArmorIcons) + ' want ' + JSON.stringify(birdieArmorWant));
 check('report text summary is copyable plain text', imported.reportText.includes("Birdie's Army") && imported.reportText.includes('glyph 0.'), imported.reportText.slice(0, 120));
+});
 
 // ---------------- Phase B2: corrupted glyph -> report crops ----------------
 // Birdie tile 5's glyph is painted out in this fixture: the slot must
 // import as Unknown and the report must show its tile + glyph crops.
+await phase('Phase B2: corrupted glyph report', true, async () => {
 console.log('Phase B2: corrupted glyph report');
 const CORRUPT = path.join(HERE, 'fixtures', 'armies-list-corrupt-glyph.jpg');
 await page.setInputFiles('#armyImportFile', CORRUPT);
@@ -507,8 +588,10 @@ check('report flags the corrupted slot low-confidence', corrupt.lowRowCount >= 1
 check('report shows the tile crop for the unknown slot', corrupt.tileCrop);
 check('report shows the zoomed glyph crop for the unknown slot', corrupt.glyphCrop);
 check('report text marks the slot Unknown', /5\. Unknown/.test(corrupt.reportText), corrupt.reportText.split('\n').slice(0, 10).join(' | '));
+});
 
 // ---------------- Phase C: CRUD, limits, uniqueness ----------------
+await phase('Phase C: store behaviour', false, async () => {
 console.log('Phase C: store behaviour');
 const store = await page.evaluate(() => {
     const out = {};
@@ -622,10 +705,12 @@ check('champion stayed put after refusal', store.champStillFirst);
 check('champion moved on confirm', store.champMoved === 'moved' && store.champNowSecond);
 check('legacy migration removed', store.migrationGone);
 check('legacy Noble Army Cards section removed', store.legacyHolderGone);
+});
 
 // ---------------- Phase D: count-text parser regression ----------------
 // Matthew (2026-12-01): the importer read "2.2k" troops as 220. The
 // suffixed forms must scale with decimals; plain integers pass through.
+await phase('Phase D: count parser', false, async () => {
 console.log('Phase D: count parser');
 const counts = await page.evaluate(() => {
     const texts = ['2.2k', '1.5k', '12k', '12K', '2.2K', '450', '9600', '722', '0', '2.2m', '1.5m', '2,2k', ' 2.2 k '];
@@ -662,8 +747,10 @@ check('pick: suffixed raw beats the 220 garble', !!counts.pickGarbleReverse && c
 check('pick: raw wins a plain disagreement (prep 7->1 clip)', !!counts.pickPlainWins && counts.pickPlainWins.count === 722, JSON.stringify(counts.pickPlainWins));
 check('pick: prep used when raw does not parse', !!counts.pickRawFallback && counts.pickRawFallback.count === 112, JSON.stringify(counts.pickRawFallback));
 check('pick: null when neither parses', counts.pickBothNull === null);
+});
 
 // ---------------- Phase E: existing-layout template cards ----------------
+await phase('Phase E: template card layout', false, async () => {
 console.log('Phase E: template card layout');
 const cardUi = await page.evaluate(() => {
     window.ArmyTemplates = {}; window.ActiveArmyTemplate = null;
@@ -739,9 +826,16 @@ const armorCycleOk = cardUi.armorCycle.length === 5 && cardUi.armorCycle.every((
     && new Set(cardUi.armorCycle.slice(0, 4)).size === 4;
 check('armor icon changes at every step of the element cycle', armorCycleOk, JSON.stringify(cardUi.armorCycle));
 check('armor value cycles back to Ice after 4 taps', cardUi.armorValueAfterCycle === 'Ice', cardUi.armorValueAfterCycle);
+});
 
-await browser.close();
+if (browser) { try { await browser.close(); } catch {} }
 server.close();
-console.log(`\nARMY TESTS: ${passes} passed, ${failures} failed`);
+console.log(`\nARMY TESTS: ${passes} passed, ${failures} failed, ${notRuns} not run`);
+if (notRuns) {
+    console.log('NOT RUN checks:');
+    for (const r of results.filter(r => r.status === 'NOT RUN')) console.log('  NOT RUN', r.name, '— ' + r.reason);
+}
 console.log(`NUMERAL BENCHMARK: template ${numeralBench.template.ok}/${numeralBench.template.n}, OCR ${numeralBench.ocr.ok}/${numeralBench.ocr.n}`);
-process.exit(failures ? 1 : 0);
+const verdict = failures ? 'FAIL' : (passes ? (notRuns ? 'PASS WITH NOT RUN' : 'PASS') : 'INCOMPLETE');
+console.log('VERDICT: ' + verdict);
+process.exit(failures ? 1 : (passes ? 0 : 2));

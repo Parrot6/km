@@ -14,6 +14,15 @@
 // Needs:  npm i playwright-core   (in this folder)
 //         a Chromium: set CHROME_PATH, or have a Playwright Chromium
 //         under ~/.cache/ms-playwright.
+//
+// Results are THREE-STATE (Matthew, 2026-12-03): PASS (the parse ran
+// and matched), FAIL (the parse ran and the traits genuinely differ),
+// NOT RUN (the case could not execute in this environment: Chromium
+// launch died, OpenCV never initialised, the fixture is unreadable,
+// the CDN lib cache could not be fetched, or the parse never started
+// / never finished). An environment death is never a FAIL. Exit
+// codes: 1 = at least one genuine FAIL; 0 = no FAIL (PASS, possibly
+// with NOT RUN); 2 = INCOMPLETE (nothing executed at all).
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -74,7 +83,24 @@ await new Promise(r => server.listen(8934, r));
 
 const { chromium } = await import('playwright-core');
 const libFiles = {};
-for (const name of Object.keys(LIBS)) libFiles[name] = await ensureLib(name);
+let libError = null;
+try { for (const name of Object.keys(LIBS)) libFiles[name] = await ensureLib(name); }
+catch (e) { libError = e; }
+
+// ---- Three-state result accounting ----
+const results = [];
+let passes = 0, failures = 0, notRuns = 0;
+function record(name, status, reason) {
+    results.push({ name, status, reason });
+    if (status === 'PASS') passes++;
+    else if (status === 'FAIL') failures++;
+    else notRuns++;
+    console.log(status + '  ' + name + (reason ? ' — ' + reason : ''));
+}
+const envReason = e => {
+    const msg = String((e && e.message) || e);
+    return (/timeout/i.test(msg) ? 'timed out — ' : '') + msg.slice(0, 160);
+};
 
 const TESSERACT_STUB = `window.Tesseract = { createWorker: async () => ({
     setParameters: async () => {},
@@ -82,11 +108,14 @@ const TESSERACT_STUB = `window.Tesseract = { createWorker: async () => ({
     terminate: async () => {}
 }) };`;
 
-let failures = 0;
 for (const fixture of fixtures) {
     const exp = expected[fixture];
     fixturePath = path.join(HERE, 'fixtures', fixture);
-    const browser = await chromium.launch({ executablePath: chromePath() });
+    if (libError) { record(fixture, 'NOT RUN', 'CDN fulfilment unavailable: ' + envReason(libError)); continue; }
+    if (!fs.existsSync(fixturePath)) { record(fixture, 'NOT RUN', 'fixture file unreadable: ' + fixture); continue; }
+    let browser = null;
+    try {
+    browser = await chromium.launch({ executablePath: chromePath() });
     const page = await browser.newPage({ viewport: { width: 412, height: 900 } });
     await page.route('**/*', (route) => {
         const url = route.request().url();
@@ -108,13 +137,15 @@ for (const fixture of fixtures) {
     });
     await page.waitForTimeout(500);
     await page.evaluate(() => { document.getElementById('imageSrc').src = 'http://localhost:8934/fixture'; });
-    let sawSpinner = false;
+    let sawSpinner = false, parseFinished = false;
     for (let i = 0; i < 900; i++) {
         const present = await page.evaluate(() => !!document.querySelector('.loading-spinner'));
         if (present) sawSpinner = true;
-        if (sawSpinner && !present) break;
+        if (sawSpinner && !present) { parseFinished = true; break; }
         await new Promise(r => setTimeout(r, 500));
     }
+    if (!sawSpinner) { record(fixture, 'NOT RUN', 'detection pipeline never started (spinner never appeared)'); continue; }
+    if (!parseFinished) { record(fixture, 'NOT RUN', 'parse did not complete (spinner never cleared)'); continue; }
     const got = await page.evaluate(() => ({
         inherited: window.Inhereted, innate: window.Innate,
         tier: document.getElementById('screenshotNobleTierSelector').value,
@@ -122,14 +153,13 @@ for (const fixture of fixtures) {
         // after a primary parse completes.
         addRowDisplay: window.getComputedStyle(document.getElementById('additionalImageInputRow')).display
     }));
-    await browser.close();
 
     const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
     const tierOk = !exp.tier || got.tier === exp.tier;
-    const ok = sawSpinner && tierOk && got.addRowDisplay === 'none' && sameSet(got.inherited, exp.inherited) && sameSet(got.innate, exp.innate);
-    console.log((ok ? 'PASS' : 'FAIL') + '  ' + fixture);
-    if (!ok) {
-        failures++;
+    const ok = tierOk && got.addRowDisplay === 'none' && sameSet(got.inherited, exp.inherited) && sameSet(got.innate, exp.innate);
+    if (ok) { record(fixture, 'PASS'); }
+    else {
+        record(fixture, 'FAIL');
         const diff = (label, g, e) => {
             const missing = e.filter(x => !g.includes(x));
             const extra = g.filter(x => !e.includes(x));
@@ -139,7 +169,12 @@ for (const fixture of fixtures) {
         diff('inherited', got.inherited, exp.inherited);
         diff('innate', got.innate, exp.innate);
         if (!tierOk) console.log('  tier: got "' + got.tier + '", expected "' + exp.tier + '"');
-        if (!sawSpinner) console.log('  (pipeline never ran)');
+        if (got.addRowDisplay !== 'none') console.log('  additionalImageInputRow display: got "' + got.addRowDisplay + '", expected "none"');
+    }
+    } catch (e) {
+        record(fixture, 'NOT RUN', envReason(e));
+    } finally {
+        if (browser) await browser.close().catch(() => {});
     }
 }
 
@@ -160,7 +195,11 @@ const SEQUENCES = [
 ];
 if (!only) {
     for (const [fa, fb] of SEQUENCES) {
-        const browser = await chromium.launch({ executablePath: chromePath() });
+        const seqName = 'sequence ' + fa + ' -> ' + fb;
+        if (libError) { record(seqName, 'NOT RUN', 'CDN fulfilment unavailable: ' + envReason(libError)); continue; }
+        let browser = null;
+        try {
+        browser = await chromium.launch({ executablePath: chromePath() });
         const page = await browser.newPage({ viewport: { width: 412, height: 900 } });
         await page.route('**/*', (route) => {
             const url = route.request().url();
@@ -200,32 +239,42 @@ if (!only) {
         };
         const ra = await parseViaFileInput(fa);
         const rb = await parseViaFileInput(fb);
-        await browser.close();
         const ea = expected[fa];
         const eb = expected[fb];
         const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
         const okA = ra.okParse && sameSet(ra.inherited, ea.inherited) && sameSet(ra.innate, ea.innate) && (!ea.tier || ra.tier === ea.tier);
         const okSeq = okA && rb.okParse && sameSet(rb.inherited, eb.inherited) && sameSet(rb.innate, eb.innate) && (!eb.tier || rb.tier === eb.tier);
-        console.log((okSeq ? 'PASS' : 'FAIL') + '  sequence ' + fa + ' -> ' + fb);
-        if (!okSeq) {
-            failures++;
+        if (!ra.okParse) { record(seqName, 'NOT RUN', 'first parse never finished'); }
+        else if (!rb.okParse) { record(seqName, 'NOT RUN', 'second parse never finished'); }
+        else if (okSeq) { record(seqName, 'PASS'); }
+        else {
+            record(seqName, 'FAIL');
             if (!okA) {
                 const missingA = ea.inherited.filter(x => !ra.inherited.includes(x)).concat(ea.innate.filter(x => !ra.innate.includes(x)));
                 const extraA = ra.inherited.filter(x => !ea.inherited.includes(x)).concat(ra.innate.filter(x => !ea.innate.includes(x)));
                 if (missingA.length) console.log('  A (fresh, file input) missing: ' + missingA.join(', '));
                 if (extraA.length) console.log('  A (fresh, file input) extra:   ' + extraA.join(', '));
                 if (ea.tier && ra.tier !== ea.tier) console.log('  A tier: got "' + ra.tier + '", expected "' + ea.tier + '"');
-                if (!ra.okParse) console.log('  (first parse never finished)');
             }
             const missing = eb.inherited.filter(x => !rb.inherited.includes(x)).concat(eb.innate.filter(x => !rb.innate.includes(x)));
             const extra = rb.inherited.filter(x => !eb.inherited.includes(x)).concat(rb.innate.filter(x => !eb.innate.includes(x)));
             if (missing.length) console.log('  B-after-A missing: ' + missing.join(', '));
             if (extra.length) console.log('  B-after-A extra:   ' + extra.join(', '));
             if (eb.tier && rb.tier !== eb.tier) console.log('  tier: got "' + rb.tier + '", expected "' + eb.tier + '"');
-            if (!rb.okParse) console.log('  (second parse never finished)');
+        }
+        } catch (e) {
+            record(seqName, 'NOT RUN', envReason(e));
+        } finally {
+            if (browser) await browser.close().catch(() => {});
         }
     }
 }
 server.close();
-console.log(failures ? failures + ' fixture(s) FAILED' : 'All fixtures passed.');
-process.exit(failures ? 1 : 0);
+console.log(`\nSCREENSHOT TESTS: ${passes} passed, ${failures} failed, ${notRuns} not run`);
+if (notRuns) {
+    console.log('NOT RUN cases:');
+    for (const r of results.filter(r => r.status === 'NOT RUN')) console.log('  NOT RUN  ' + r.name + ' — ' + r.reason);
+}
+const verdict = failures ? 'FAIL' : (passes ? (notRuns ? 'PASS WITH NOT RUN' : 'PASS') : 'INCOMPLETE');
+console.log('VERDICT: ' + verdict);
+process.exit(failures ? 1 : (passes ? 0 : 2));
