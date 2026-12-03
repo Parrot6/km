@@ -69,7 +69,8 @@ var WikiSectionDefs = [
     { id: 'quests', title: 'Quest Lines', count: 156, facets: [['type', 'All Types']] },
     { id: 'families', title: 'Noble Families', count: 156, facets: [['tier', 'All Tiers']] },
     { id: 'glossary', title: 'Stats Glossary', count: 1173, facets: [['type', 'All Types']] },
-    { id: 'famindex', title: 'All Game Data — Every Family', count: 214, meta: '214 families · 802,600 records', facets: [], custom: 'famindex' }
+    { id: 'famindex', title: 'All Game Data — Every Family', count: 140, meta: '140 families · 801,714 records', facets: [], custom: 'famindex' },
+    { id: 'famjunk', title: 'Junk Data', count: 74, meta: '74 families · 886 records', facets: [], custom: 'famindex' }
 ];
 
 var wikiSecState = {};   // id -> { loaded, loading, search, fac: {}, shown }
@@ -98,19 +99,24 @@ function buildWikiSections() {
             + '<span class="wikiSectionMeta" id="wikiSecMeta-' + def.id + '">' + (def.meta || (def.count + ' entries')) + '</span>'
             + '<span class="wikiChevron">▸</span></button>';
         if (def.custom === 'famindex') {
+            var fp = def.id === 'famjunk' ? 'wikiJunk' : 'wikiFam';
+            var famNote = def.id === 'famjunk'
+                ? 'Junk families, separated out of All Game Data.'
+                : 'Player-relevant and support families only — the junk families live in the Junk Data section below.';
             html += '<div class="wikiSectionBody" id="wikiSecBody-' + def.id + '" style="display:none">'
-                + '<div id="wikiFamIndexView">'
-                + '<div class="wikiFilters"><input type="search" id="wikiFamSearch" placeholder="Search families..."></div>'
-                + '<div class="wikiCount" id="wikiFamIndexCount">Loading…</div>'
-                + '<div id="wikiFamList"></div>'
+                + '<div id="' + fp + 'IndexView">'
+                + '<div class="wikiFamNote">' + famNote + '</div>'
+                + '<div class="wikiFilters"><input type="search" id="' + fp + 'Search" placeholder="Search families..."></div>'
+                + '<div class="wikiCount" id="' + fp + 'IndexCount">Loading…</div>'
+                + '<div id="' + fp + 'List"></div>'
                 + '</div>'
-                + '<div id="wikiFamView" style="display:none">'
-                + '<button type="button" class="wikiFamBack" id="wikiFamBack">← All families</button>'
-                + '<div class="wikiFamTitle" id="wikiFamTitle"></div>'
-                + '<div class="wikiFilters"><input type="search" id="wikiFamRecSearch" placeholder="Search records in this family..."></div>'
-                + '<div class="wikiCount" id="wikiFamCount">Loading…</div>'
-                + '<div id="wikiFamTableWrap"></div>'
-                + '<button class="wikiMoreBtn" id="wikiFamMore" style="display:none">Show more</button>'
+                + '<div id="' + fp + 'View" style="display:none">'
+                + '<button type="button" class="wikiFamBack" id="' + fp + 'Back">← All families</button>'
+                + '<div class="wikiFamTitle" id="' + fp + 'Title"></div>'
+                + '<div class="wikiFilters"><input type="search" id="' + fp + 'RecSearch" placeholder="Search records in this family..."></div>'
+                + '<div class="wikiCount" id="' + fp + 'Count">Loading…</div>'
+                + '<div id="' + fp + 'TableWrap"></div>'
+                + '<button class="wikiMoreBtn" id="' + fp + 'More" style="display:none">Show more</button>'
                 + '</div>'
                 + '</div></div>';
             return;
@@ -152,28 +158,31 @@ function buildWikiSections() {
     holder.innerHTML = html;
     WikiSectionDefs.forEach(function (def) {
         if (def.custom === 'famindex') {
-            document.getElementById('wikiFamSearch').addEventListener('input', function () {
-                wikiFamIndexQuery = this.value.toLowerCase();
-                wikiRenderFamIndex();
+            var fb = wikiFamBrowser(def.id);
+            var fbp = fb.prefix;
+            document.getElementById(fbp + 'Search').addEventListener('input', function () {
+                fb.query = this.value.toLowerCase();
+                wikiRenderFamIndexB(fb);
             });
-            document.getElementById('wikiFamList').addEventListener('click', function (ev) {
+            document.getElementById(fbp + 'List').addEventListener('click', function (ev) {
                 var row = ev.target.closest('[data-fam-open]');
                 if (row) wikiFamOpen(row.getAttribute('data-fam-open'));
             });
-            document.getElementById('wikiFamBack').addEventListener('click', function () {
-                document.getElementById('wikiFamView').style.display = 'none';
-                document.getElementById('wikiFamIndexView').style.display = 'block';
+            document.getElementById(fbp + 'Back').addEventListener('click', function () {
+                document.getElementById(fbp + 'View').style.display = 'none';
+                document.getElementById(fbp + 'IndexView').style.display = 'block';
             });
-            document.getElementById('wikiFamRecSearch').addEventListener('input', function () {
-                wikiFamSearch(this.value.toLowerCase());
+            document.getElementById(fbp + 'RecSearch').addEventListener('input', function () {
+                wikiFamActiveBrowser = fb;
+                wikiFamSearchB(fb, this.value.toLowerCase());
             });
-            document.getElementById('wikiFamTableWrap').addEventListener('click', function (ev) {
+            document.getElementById(fbp + 'TableWrap').addEventListener('click', function (ev) {
                 var tr = ev.target.closest('[data-fam-idx]');
-                if (tr) wikiOpenFamRecord(wikiFamState.fam, Number(tr.getAttribute('data-fam-idx')));
+                if (tr) wikiOpenFamRecord(fb.state.fam, Number(tr.getAttribute('data-fam-idx')));
             });
-            document.getElementById('wikiFamMore').addEventListener('click', function () {
-                wikiFamState.shown += WIKI_PAGE_SIZE * 2;
-                wikiRenderFamTable();
+            document.getElementById(fbp + 'More').addEventListener('click', function () {
+                fb.state.shown += WIKI_PAGE_SIZE * 2;
+                wikiRenderFamTableB(fb);
             });
             return;
         }
@@ -242,7 +251,7 @@ function wikiLoadSection(def) {
     st.loading = true;
     var s = document.createElement('script');
     s.src = def.custom === 'famindex'
-        ? 'scripties/wikiData/fam-index.js?v=1'
+        ? wikiFamBrowser(def.id).url
         : def.custom === 'inheritance'
             ? 'scripties/wikiData/breeding.js?v=7'
             : def.custom === 'breeding'
@@ -260,7 +269,7 @@ function wikiLoadSection(def) {
         // if the dataset actually registered; otherwise fail openly and
         // leave the section unloaded so the next expand retries.
         var ok = def.custom === 'famindex'
-            ? (typeof WikiFamIndex !== 'undefined' && WikiFamIndex.length > 0)
+            ? (wikiFamBrowser(def.id).index() !== null && wikiFamBrowser(def.id).index().length > 0)
             : def.custom === 'inheritance'
                 ? (typeof WikiSecData !== 'undefined' && WikiSecData.breeding && WikiSecData.breeding.length > 0)
                 : (typeof WikiSecData !== 'undefined' && WikiSecData[def.id] && WikiSecData[def.id].length > 0);
@@ -292,7 +301,7 @@ function wikiLoadFailed(def) {
     st.loading = false;
     st.loaded = false;
     var countEl = document.getElementById('wikiSecCount-' + def.id)
-        || (def.custom === 'famindex' ? document.getElementById('wikiFamIndexCount') : null);
+        || (def.custom === 'famindex' ? document.getElementById(wikiFamBrowser(def.id).prefix + 'IndexCount') : null);
     if (countEl) countEl.textContent = 'Could not load this section\'s data — collapse and expand to try again.';
 }
 
@@ -709,41 +718,79 @@ function wikiRenderInheritance(def) {
 }
 
 // ---------------------------------------------------------------------------
-// All Game Data — Every Family (v1.180, complete-coverage layer).
-// WikiFamIndex (scripties/wikiData/fam-index.js, generated by
-// screenshot-tests/gen-wiki-families.mjs) lists all 214 prototype families
-// with record counts. Opening a family fetches its gzipped chunks
-// (scripties/wikiData/fam/<fam>.<i>.gz?v=1), decompresses them with
-// DecompressionStream and parses them chunk-by-chunk: the records stay in
-// their packed columnar form ({$k,$r}) and rows are reconstructed on
-// demand, so even the 641k-record lt family never materialises as objects.
-// Search scans the packed rows (scalar cells + stringified nested cells).
-// A chunk that arrives splashed (the host's bot-check HTML) or otherwise
-// fails fails the family load openly; going back and reopening retries.
+// All Game Data — Every Family (v1.180, complete-coverage layer) and, since
+// v1.205, Junk Data: the same generic family browser over two index files.
+// WikiFamIndex (scripties/wikiData/fam-index.js) lists the 140 player-
+// relevant + support families; WikiFamJunkIndex (fam-junk-index.js) lists
+// the 74 junk families — both generated by
+// screenshot-tests/gen-wiki-families.mjs, split by the data-map triage.
+// Together they still cover all 214 prototype families. Opening a family
+// fetches its gzipped chunks (scripties/wikiData/fam/<fam>.<i>.gz?v=1),
+// decompresses them with DecompressionStream and parses them chunk-by-
+// chunk: the records stay in their packed columnar form ({$k,$r}) and rows
+// are reconstructed on demand, so even the 641k-record lt family never
+// materialises as objects. Search scans the packed rows (scalar cells +
+// stringified nested cells). A chunk that arrives splashed (the host's
+// bot-check HTML) or otherwise fails fails the family load openly; going
+// back and reopening retries.
+//
+// Each section gets a "browser" (element-id prefix, index global, own view
+// state); the main section's state stays in wikiFamState for compatibility.
 
 var WikiFamStore = {};   // fam -> { keys, chunks: [{rows}], rowCounts, total, loaded, loading }
-var wikiFamIndexQuery = '';
 var wikiFamState = { fam: null, shown: 96, matches: null, capped: false, scanToken: 0 };
+var wikiFamActiveBrowser = null;   // browser of the most recently opened family
 
-function wikiFamDef(famId) {
-    if (typeof WikiFamIndex === 'undefined') return null;
-    for (var i = 0; i < WikiFamIndex.length; i++) if (WikiFamIndex[i].f === famId) return WikiFamIndex[i];
+var WikiFamBrowsers = {};
+function wikiFamBrowser(secId) {
+    if (!WikiFamBrowsers[secId]) {
+        var isJunk = secId === 'famjunk';
+        WikiFamBrowsers[secId] = {
+            secId: secId,
+            prefix: isJunk ? 'wikiJunk' : 'wikiFam',
+            url: isJunk ? 'scripties/wikiData/fam-junk-index.js?v=1' : 'scripties/wikiData/fam-index.js?v=2',
+            query: '',
+            state: isJunk ? { fam: null, shown: 96, matches: null, capped: false, scanToken: 0 } : wikiFamState,
+            index: isJunk
+                ? function () { return typeof WikiFamJunkIndex !== 'undefined' ? WikiFamJunkIndex : null; }
+                : function () { return typeof WikiFamIndex !== 'undefined' ? WikiFamIndex : null; }
+        };
+    }
+    return WikiFamBrowsers[secId];
+}
+function wikiFamEl(b, suffix) { return document.getElementById(b.prefix + suffix); }
+function wikiFamBrowserOwning(famId) {
+    var ids = ['famindex', 'famjunk'];
+    for (var i = 0; i < ids.length; i++) {
+        var b = wikiFamBrowser(ids[i]);
+        if (wikiFamDefB(b, famId)) return b;
+    }
+    return null;
+}
+
+function wikiFamDefB(b, famId) {
+    var idx = b.index();
+    if (!idx) return null;
+    for (var i = 0; i < idx.length; i++) if (idx[i].f === famId) return idx[i];
     return null;
 }
 
 function wikiInitFamIndex(def) {
+    var b = wikiFamBrowser(def.id);
+    var idx = b.index();
     var meta = document.getElementById('wikiSecMeta-' + def.id);
-    if (meta) meta.textContent = WikiFamIndex.length + ' families · '
-        + wikiFmt(WikiFamIndex.reduce(function (s, f) { return s + f.n; }, 0)) + ' records';
-    wikiRenderFamIndex();
+    if (meta && idx) meta.textContent = idx.length + ' families · '
+        + wikiFmt(idx.reduce(function (s, f) { return s + f.n; }, 0)) + ' records';
+    wikiRenderFamIndexB(b);
 }
 
-function wikiRenderFamIndex() {
-    var list = document.getElementById('wikiFamList');
-    var countEl = document.getElementById('wikiFamIndexCount');
-    if (!list || typeof WikiFamIndex === 'undefined') return;
-    var fams = WikiFamIndex.filter(function (f) {
-        return !wikiFamIndexQuery || f.f.toLowerCase().indexOf(wikiFamIndexQuery) >= 0;
+function wikiRenderFamIndexB(b) {
+    var list = wikiFamEl(b, 'List');
+    var countEl = wikiFamEl(b, 'IndexCount');
+    var idx = b.index();
+    if (!list || !idx) return;
+    var fams = idx.filter(function (f) {
+        return !b.query || f.f.toLowerCase().indexOf(b.query) >= 0;
     });
     list.innerHTML = fams.map(function (f) {
         return '<button type="button" class="wikiFamRow" data-fam-open="' + wikiEsc(f.f) + '">'
@@ -751,26 +798,34 @@ function wikiRenderFamIndex() {
             + '<span class="wikiFamRowCount">' + wikiFmt(f.n) + ' records</span>'
             + '<span class="wikiChevron">▸</span></button>';
     }).join('') || '<div class="wikiEmpty">No families match that search.</div>';
-    if (countEl) countEl.textContent = fams.length + ' of ' + WikiFamIndex.length + ' families';
+    if (countEl) countEl.textContent = fams.length + ' of ' + idx.length + ' families';
 }
 
+function wikiRenderFamIndex() { wikiRenderFamIndexB(wikiFamBrowser('famindex')); }
+
 function wikiFamOpen(famId) {
-    var def = wikiFamDef(famId);
+    var b = wikiFamBrowserOwning(famId);
+    if (b) wikiFamOpenB(b, famId);
+}
+
+function wikiFamOpenB(b, famId) {
+    var def = wikiFamDefB(b, famId);
     if (!def) return;
-    wikiFamState.fam = famId;
-    wikiFamState.shown = 96;
-    wikiFamState.matches = null;
-    wikiFamState.capped = false;
-    wikiFamState.scanToken++;
-    var recSearch = document.getElementById('wikiFamRecSearch');
+    wikiFamActiveBrowser = b;
+    b.state.fam = famId;
+    b.state.shown = 96;
+    b.state.matches = null;
+    b.state.capped = false;
+    b.state.scanToken++;
+    var recSearch = wikiFamEl(b, 'RecSearch');
     if (recSearch) recSearch.value = '';
-    document.getElementById('wikiFamIndexView').style.display = 'none';
-    document.getElementById('wikiFamView').style.display = 'block';
-    document.getElementById('wikiFamTitle').textContent = famId + ' — ' + wikiFmt(def.n) + ' records';
-    document.getElementById('wikiFamTableWrap').innerHTML = '';
+    wikiFamEl(b, 'IndexView').style.display = 'none';
+    wikiFamEl(b, 'View').style.display = 'block';
+    wikiFamEl(b, 'Title').textContent = famId + ' — ' + wikiFmt(def.n) + ' records';
+    wikiFamEl(b, 'TableWrap').innerHTML = '';
     var store = WikiFamStore[famId];
-    if (store && store.loaded) { wikiRenderFamTable(); return; }
-    wikiFamLoad(famId, def);
+    if (store && store.loaded) { wikiRenderFamTableB(b); return; }
+    wikiFamLoad(b, famId, def);
 }
 
 async function wikiFamGunzip(buf) {
@@ -787,12 +842,12 @@ async function wikiFamGunzip(buf) {
     return new TextDecoder().decode(buf);
 }
 
-async function wikiFamLoad(famId, def) {
-    var countEl = document.getElementById('wikiFamCount');
+async function wikiFamLoad(b, famId, def) {
+    var countEl = wikiFamEl(b, 'Count');
     var store = WikiFamStore[famId] = { keys: null, chunks: [], rowCounts: def.chunks, total: def.n, loaded: false, loading: true };
     try {
         for (var i = 0; i < def.chunks.length; i++) {
-            if (countEl && wikiFamState.fam === famId) {
+            if (countEl && b.state.fam === famId) {
                 countEl.textContent = 'Loading part ' + (i + 1) + ' of ' + def.chunks.length + '…';
             }
             var res = await fetch('scripties/wikiData/fam/' + famId + '.' + i + '.gz?v=1');
@@ -806,12 +861,12 @@ async function wikiFamLoad(famId, def) {
         }
         store.loaded = true;
         store.loading = false;
-        if (wikiFamState.fam === famId) wikiRenderFamTable();
+        if (b.state.fam === famId) wikiRenderFamTableB(b);
     } catch (err) {
         store.loading = false;
         store.loaded = false;
         delete WikiFamStore[famId];
-        if (countEl && wikiFamState.fam === famId) {
+        if (countEl && b.state.fam === famId) {
             countEl.textContent = 'Could not load this family\'s data — go back and open it again to retry.';
         }
     }
@@ -850,22 +905,22 @@ function wikiFamCellText(v) {
     return '{' + Object.keys(u).length + ' fields}';
 }
 
-function wikiRenderFamTable() {
-    var famId = wikiFamState.fam;
-    var def = wikiFamDef(famId);
+function wikiRenderFamTableB(b) {
+    var famId = b.state.fam;
+    var def = wikiFamDefB(b, famId);
     var store = WikiFamStore[famId];
-    var wrap = document.getElementById('wikiFamTableWrap');
-    var countEl = document.getElementById('wikiFamCount');
-    var moreBtn = document.getElementById('wikiFamMore');
+    var wrap = wikiFamEl(b, 'TableWrap');
+    var countEl = wikiFamEl(b, 'Count');
+    var moreBtn = wikiFamEl(b, 'More');
     if (!def || !store || !store.loaded || !wrap) return;
-    var total = wikiFamState.matches ? wikiFamState.matches.length : store.total;
-    var visible = Math.min(wikiFamState.shown, total);
+    var total = b.state.matches ? b.state.matches.length : store.total;
+    var visible = Math.min(b.state.shown, total);
     var keyIdx = def.cols.map(function (c) { return store.keys.indexOf(c); });
     var html = '<table class="wikiTable wikiFamTable"><thead><tr><th>#</th>' + def.cols.map(function (c) {
         return '<th>' + wikiEsc(c) + '</th>';
     }).join('') + '</tr></thead><tbody>';
     for (var vi = 0; vi < visible; vi++) {
-        var g = wikiFamState.matches ? wikiFamState.matches[vi] : vi;
+        var g = b.state.matches ? b.state.matches[vi] : vi;
         var loc = wikiFamLocate(store, g);
         var row = loc[0].rows[loc[1]];
         html += '<tr data-fam-idx="' + g + '"><td>' + (g + 1) + '</td>' + keyIdx.map(function (ki) {
@@ -875,23 +930,31 @@ function wikiRenderFamTable() {
     html += '</tbody></table>';
     wrap.innerHTML = html;
     if (countEl) {
-        countEl.textContent = wikiFamState.matches
-            ? (total + (wikiFamState.capped ? '+' : '') + ' matching records in ' + famId + ' · tap a row for the full record')
+        countEl.textContent = b.state.matches
+            ? (total + (b.state.capped ? '+' : '') + ' matching records in ' + famId + ' · tap a row for the full record')
             : (wikiFmt(store.total) + ' records in ' + famId + ' · showing ' + visible + ' · tap a row for the full record');
     }
     if (moreBtn) moreBtn.style.display = total > visible ? 'block' : 'none';
 }
 
+function wikiRenderFamTable() {
+    wikiRenderFamTableB(wikiFamActiveBrowser || wikiFamBrowser('famindex'));
+}
+
 async function wikiFamSearch(query) {
-    var famId = wikiFamState.fam;
+    wikiFamSearchB(wikiFamActiveBrowser || wikiFamBrowser('famindex'), query);
+}
+
+async function wikiFamSearchB(b, query) {
+    var famId = b.state.fam;
     var store = WikiFamStore[famId];
-    var countEl = document.getElementById('wikiFamCount');
-    var token = ++wikiFamState.scanToken;
-    wikiFamState.shown = 96;
+    var countEl = wikiFamEl(b, 'Count');
+    var token = ++b.state.scanToken;
+    b.state.shown = 96;
     if (!query) {
-        wikiFamState.matches = null;
-        wikiFamState.capped = false;
-        wikiRenderFamTable();
+        b.state.matches = null;
+        b.state.capped = false;
+        wikiRenderFamTableB(b);
         return;
     }
     if (!store || !store.loaded) return;
@@ -914,11 +977,11 @@ async function wikiFamSearch(query) {
             }
         }
         await new Promise(function (resolve) { setTimeout(resolve, 0); });
-        if (token !== wikiFamState.scanToken || wikiFamState.fam !== famId) return; // superseded
+        if (token !== b.state.scanToken || b.state.fam !== famId) return; // superseded
     }
-    wikiFamState.matches = matches;
-    wikiFamState.capped = capped;
-    wikiRenderFamTable();
+    b.state.matches = matches;
+    b.state.capped = capped;
+    wikiRenderFamTableB(b);
 }
 
 function wikiOpenFamRecord(famId, globalIdx) {

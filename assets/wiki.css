@@ -493,6 +493,9 @@
 }
 
 /* All Game Data — family index + generic family browser (v1.180). */
+.wikiFamNote {
+    color: #d7e3f4; font-size: 13px; margin: 0 0 8px 0;
+}
 .wikiFamRow {
     display: flex; align-items: center; gap: 8px; width: 100%;
     background: #2b2f36; border: 1px solid #4c4f57; border-radius: 6px;
