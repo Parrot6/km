@@ -942,7 +942,7 @@ function wikiRenderFamTable() {
 }
 
 async function wikiFamSearch(query) {
-    wikiFamSearchB(wikiFamActiveBrowser || wikiFamBrowser('famindex'), query);
+    return wikiFamSearchB(wikiFamActiveBrowser || wikiFamBrowser('famindex'), query);
 }
 
 async function wikiFamSearchB(b, query) {
