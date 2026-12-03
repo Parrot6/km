@@ -42,24 +42,6 @@ function ApiUrl(path) {
 
 // START ENGINES
 function mainControllerEngage() {
-    // Map Stitcher menu entry — the stitcher is a kmtest-only dev tool (its
-    // mapstitcher/ folder is excluded from the live promotion mirror), so the
-    // entry is built here and ONLY when the app is served from a /kmtest
-    // path. On live /km it never enters the DOM at all.
-    if (/\/kmtest(\/|$)/.test(window.location.pathname)) {
-        const researchItem = document.querySelector('a[href="#tools/researchTree"]');
-        if (researchItem && researchItem.parentElement && !document.getElementById('mapStitcherMenuItem')) {
-            const item = document.createElement('li');
-            item.id = 'mapStitcherMenuItem';
-            const link = document.createElement('a');
-            link.className = 'fullscreenMenuItem';
-            link.href = 'mapstitcher/';
-            link.textContent = 'Map Stitcher';
-            item.appendChild(link);
-            researchItem.parentElement.after(item);
-        }
-    }
-
     //Trait Builder Tab
     initializeTraitScreen();
 
@@ -96,7 +78,7 @@ function mainControllerEngage() {
         // server cache pins fixed URLs so hard that update checks kept
         // receiving the ancient script and the worker never updated.
         // Bump the query together with the cache name inside sw.js.
-        const swUrl = new URL('sw.js?v=218', window.location.href);
+        const swUrl = new URL('sw.js?v=219', window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {
