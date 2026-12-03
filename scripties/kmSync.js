@@ -27,7 +27,7 @@
         army: { keys: ['ArmyTemplates', 'ActiveArmyTemplate'] },
         trading: {
             keys: ['CurrentTradePayout', 'CurrentTradeCosts', 'CurrentXPBonus',
-                'CurrentTradeSpeed', 'NoblePayouts', 'Events', 'Resources']
+                'CurrentTradeSpeed', 'NoblePayouts', 'Events', 'Resources', 'MyResources']
         },
         base: { prefix: 'baseDesignState:', extraKeys: ['baseDesignSaveNames'] },
         nursery: { keys: ['RecordedBabyCouples', 'currentUploadBabyConfig'] }

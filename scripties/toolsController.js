@@ -140,7 +140,17 @@ function updateBuildingCostsTotal(input) {
             stringSoFar += "<br>";
         }
     });
-    document.getElementById('totalbuildingCostsContainer').innerHTML = totalSoFar == {} ? "No Costs" : "Total Costs: <br>" + stringSoFar;
+    var stockString = "";
+    if (typeof resourceStockFor === 'function') {
+        var stockParts = [];
+        Object.keys(totalSoFar).forEach((key) => {
+            var stockKey = resourceStockKeyForBuilding(key);
+            var html = resourceStockHtml(stockKey, totalSoFar[key]);
+            if (html) stockParts.push(GetStringOrResource(stockKey) + html);
+        });
+        if (stockParts.length) stockString = "<br>Your Stock: <br>" + stockParts.join("&nbsp;&nbsp;&nbsp;&nbsp;");
+    }
+    document.getElementById('totalbuildingCostsContainer').innerHTML = totalSoFar == {} ? "No Costs" : "Total Costs: <br>" + stringSoFar + stockString;
 }
 function capitalizeFirstLetter(val) {
     return String(val).charAt(0).toUpperCase() + String(val).slice(1);
@@ -150,6 +160,7 @@ function showTool(id) {
     $('.toolSheet').hide();
     document.getElementById(id).style.display = "flex";
     if (id === 'researchTree' && typeof initializeResearchTree === 'function') initializeResearchTree();
+    if (id === 'myResources' && typeof initializeMyResources === 'function') initializeMyResources();
 }
 
 function uploadPlayerUserData(){

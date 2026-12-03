@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="assets/alliancePortal.css?v=11">
     <link rel="stylesheet" href="assets/wiki.css?v=7">
     <link rel="stylesheet" href="assets/research.css?v=1">
+    <link rel="stylesheet" href="assets/resources.css?v=1">
     <link rel="stylesheet" href="assets/champions.css?v=1">
     <link rel="stylesheet" href="assets/army.css?v=9">
     <link rel="stylesheet" href="assets/contactMe.css">
@@ -124,6 +125,7 @@
             </a></li>
         <li><a class="fullscreenMenuItem" href="#tools/buildingCosts">Building Cost Calculator</a></li>
         <li><a class="fullscreenMenuItem" href="#tools/researchTree">Research Tree Planner</a></li>
+        <li><a class="fullscreenMenuItem" href="#tools/myResources">My Resources</a></li>
         <h6 class="hrAbove d-none">Alliance</h6>
         <li class="d-none"><a class="fullscreenMenuItem" href="#alliance">
                 <img id="mapIcon" src="assets/Images/army.png">
@@ -1538,6 +1540,20 @@
             <h1 class="text-center mb-1 pb-1 toolTitleRow">Research Tree Planner</h1>
             <div class="col-12" id="researchTreeContainer"></div>
         </div>
+        <div class="toolSheet row g-0" id="myResources">
+            <button class="toolSheetClose" onclick="window.location='#tools'">X</button>
+            <h1 class="text-center mb-1 pb-1 toolTitleRow">My Resources</h1>
+            <div class="col-12 text-center">
+                <div id="resourceStockAsOf" class="mb-2"></div>
+                <div>
+                    <label class="resSaveBtn" for="resourceImportInput" style="cursor: pointer;">Import Resources Screenshots</label>
+                    <input type="file" id="resourceImportInput" accept="image/*" multiple style="display: none;">
+                </div>
+                <div id="resourceImportStatus" class="mt-2"></div>
+                <div id="resourceReviewContainer"></div>
+                <div id="resourceStockContainer" class="mt-2"></div>
+            </div>
+        </div>
         <div id="researchPopup" onclick="if(event.target===this)closeResearchPopup()">
             <div class="rtPopupPanel" id="researchPopupPanel"></div>
         </div>
@@ -2228,7 +2244,7 @@
 <script src="scripties/data.js?v=55"></script>
 <script src="scripties/talentStatsData.js?v=1"></script>
 <script src="scripties/buildingData.js?v=1"></script>
-<script src="scripties/mainController.js?v=195"></script>
+<script src="scripties/mainController.js?v=196"></script>
 <script src="scripties/whatsNew.js?v=9"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
@@ -2240,13 +2256,14 @@
 <script src="scripties/armyController.js?v=5"></script>
     <script src="scripties/armyTemplates.js?v=6"></script>
     <script src="scripties/armyImport.js?v=7"></script>
+    <script src="scripties/resourceImport.js?v=1"></script>
 <script src="scripties/discordWebHook.js"></script>
 <script src="scripties/upload.js?v=3"></script>
-<script src="scripties/toolsController.js?v=3"></script>
-<script src="scripties/researchController.js?v=2"></script>
+<script src="scripties/toolsController.js?v=4"></script>
+<script src="scripties/researchController.js?v=3"></script>
 <script src="scripties/championInventoryController.js?v=2"></script>
 <script src="scripties/kmAuth.js?v=43"></script>
-<script src="scripties/kmSync.js?v=84"></script>
+<script src="scripties/kmSync.js?v=85"></script>
 <script src="scripties/navigationLogic.js?v=5"></script>
 <script src="scripties/mapController.js"></script>
 <script src="scripties/noblesController.js?v=81"></script>

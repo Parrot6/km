@@ -222,6 +222,23 @@ function researchTotalsHtml(cat, title) {
         (parts.length ? parts.join('&nbsp;&nbsp;&nbsp;') : 'Nothing planned yet') +
         '<span class="rtTime">' + t.levels + ' research levels' +
         (t.time ? ' · total research time ' + researchFmtTime(t.time) : '') + '</span></div>';
+    // Have / shortfall against the player's recorded stock (My
+    // Resources), when any is recorded for a planned resource.
+    if (typeof resourceStockFor === 'function' && typeof resourceStockKeyForResearch === 'function') {
+        var stockParts = [];
+        ResearchData.resources.forEach(function (res) {
+            var amt = t.totals[res.id];
+            if (!amt) return;
+            var stockKey = resourceStockKeyForResearch(res.id);
+            if (!stockKey) return;
+            var stockHtml = resourceStockHtml(stockKey, amt);
+            if (stockHtml) stockParts.push(GetResourceIconHTML(res.icon, res.name) + stockHtml);
+        });
+        if (stockParts.length) {
+            html += '<div class="rtTotalsBar rtStockBar"><span class="rtTotalsTitle">Your Stock:</span>' +
+                stockParts.join('&nbsp;&nbsp;&nbsp;') + '</div>';
+        }
+    }
     return html;
 }
 
