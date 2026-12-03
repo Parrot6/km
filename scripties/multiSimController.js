@@ -727,6 +727,40 @@ function multiSimPoolEntriesOf(noble) {
     return out;
 }
 
+// Modal ticket weights per (quality, dataset tier field), derived from
+// the whole breeding dataset: for each quality, the ticket value the
+// game gives MOST traits of that tier (the lt.traits weight matrix —
+// e.g. Legendary-quality tables weigh most level-4 traits at 175).
+// Computed once from WikiSecData.breeding; null until the dataset loads.
+var multiSimPoolModalCache = null;
+function multiSimPoolModalTickets() {
+    if (multiSimPoolModalCache) return multiSimPoolModalCache;
+    if (typeof WikiSecData === 'undefined' || !WikiSecData.breeding) return null;
+    var counts = {}; // qualityIdx -> tierField -> tickets -> n
+    WikiSecData.breeding.forEach(function (role) {
+        for (var q = 0; q < 6; q++) {
+            (role.f[q] || []).forEach(function (en) {
+                if (!counts[q]) counts[q] = {};
+                if (!counts[q][en[1]]) counts[q][en[1]] = {};
+                counts[q][en[1]][en[3]] = (counts[q][en[1]][en[3]] || 0) + 1;
+            });
+        }
+    });
+    var modal = {};
+    for (var q in counts) {
+        modal[q] = {};
+        for (var tf in counts[q]) {
+            var best = null, bestN = -1;
+            for (var t in counts[q][tf]) {
+                if (counts[q][tf][t] > bestN) { bestN = counts[q][tf][t]; best = Number(t); }
+            }
+            modal[q][tf] = best;
+        }
+    }
+    multiSimPoolModalCache = modal;
+    return modal;
+}
+
 // One parent's pool: its own trait entries (deduped by trait ID — the
 // same trait+tier never appears twice on one noble), each with the
 // tickets it carries in this parent's own role x quality table.
@@ -740,6 +774,7 @@ function multiSimPoolBuildParent(noble) {
     var pool = [];
     var missing = 0;
     var standins = 0;
+    var filled = 0;
     entries.forEach(function (e) {
         if (seen[e.id]) return;
         seen[e.id] = true;
@@ -753,17 +788,37 @@ function multiSimPoolBuildParent(noble) {
             tickets = table[e.name.toLowerCase() + '|4'];
             standins++;
         }
+        else if (table && e.name != null && e.tier != null) {
+            // Matrix fallback (v1.187): a carried trait that is absent
+            // from this parent's own role x quality table has no weight
+            // of its own in the game data, but the baby must still be
+            // able to inherit it — the pool is the parents' trait union.
+            // Weigh it with the modal tickets for its tier at this
+            // quality (the lt.traits weight matrix: the value the game
+            // gives most traits of that tier in that quality's tables).
+            // Mythical traits fall back to the Legendary-tier modal,
+            // matching the stand-in rule above. Before this fallback
+            // such traits weighed 0 and could NEVER be picked, which
+            // capped every baby's inherited count at the number of
+            // in-table traits and piled the whole tail of the
+            // distribution onto that one bucket.
+            var modal = multiSimPoolModalTickets();
+            var tf = e.tier == 4 ? 5 : e.tier + 2;
+            var mt = modal && modal[qualityIdx] ? modal[qualityIdx][tf] : undefined;
+            if (mt !== undefined && mt !== null) { tickets = mt; filled++; }
+            else missing++;
+        }
         else missing++;
         pool.push({ key: e.id, name: e.name, tier: e.tier, tickets: tickets });
     });
-    return { entries: entries.length, pool: pool, missing: missing, standins: standins };
+    return { entries: entries.length, pool: pool, missing: missing, standins: standins, filled: filled };
 }
 
 function multiSimPoolBuildPair(a, b, variant) {
     var pa = multiSimPoolBuildParent(a);
     var pb = multiSimPoolBuildParent(b);
     if (variant == 'perparent') {
-        return { kind: 'perparent', a: pa, b: pb, rolls: pa.entries + pb.entries, missing: pa.missing + pb.missing, standins: pa.standins + pb.standins };
+        return { kind: 'perparent', a: pa, b: pb, rolls: pa.entries + pb.entries, missing: pa.missing + pb.missing, standins: pa.standins + pb.standins, filled: pa.filled + pb.filled };
     }
     // Combined: one merged pool; a trait+tier on both parents is a single
     // entry whose tickets are the SUM of the two parents' ticket values.
@@ -775,7 +830,7 @@ function multiSimPoolBuildPair(a, b, variant) {
             merged[e.key].tickets += e.tickets;
         });
     });
-    return { kind: 'combined', pool: order.map(function (k) { return merged[k]; }), rolls: pa.entries + pb.entries, missing: pa.missing + pb.missing, standins: pa.standins + pb.standins };
+    return { kind: 'combined', pool: order.map(function (k) { return merged[k]; }), rolls: pa.entries + pb.entries, missing: pa.missing + pb.missing, standins: pa.standins + pb.standins, filled: pa.filled + pb.filled };
 }
 
 // One simulated baby under the Combined variant: rolls flips against the

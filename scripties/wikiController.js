@@ -62,6 +62,7 @@ var WikiSectionDefs = [
     { id: 'banners', title: 'Banners', count: 76, facets: [['elem', 'All Elements'], ['tier', 'All Tiers']] },
     { id: 'traits', title: 'Traits', count: 205, facets: [['inf', 'All Traits']] },
     { id: 'breeding', title: 'Breeding Pools', count: 18, meta: '18 roles', facets: [], custom: 'breeding' },
+    { id: 'inheritance', title: 'Effective Inheritance', count: 4, meta: '4 trait levels · 6 parent qualities', facets: [], custom: 'inheritance' },
     { id: 'talents', title: 'Elite Talents', count: 112, facets: [] },
     { id: 'materials', title: 'Materials & Resources', count: 881, facets: [['cat', 'All Categories']] },
     { id: 'dungeons', title: 'Dungeons', count: 80, facets: [['kind', 'All Kinds']] },
@@ -115,6 +116,17 @@ function buildWikiSections() {
                 + '</div></div>';
             return;
         }
+        if (def.custom === 'inheritance') {
+            html += '<div class="wikiSectionBody" id="wikiSecBody-' + def.id + '" style="display:none">'
+                + '<div class="wikiBreedIntro">The Breeding Pools tables above show one role at a time. This section averages every role\'s FREE pools together: for each trait level, the mean Effective % of its traits at each parent quality — the chance a single roll lands on a trait of that level, whoever the parents are.</div>'
+                + '<div class="wikiCount" id="wikiSecCount-' + def.id + '">Loading…</div>'
+                + '<div id="wikiInheritChart"></div>'
+                + '<h5 class="wikiBreedQuality">Level 3 traits — spread per quality</h5>'
+                + '<div id="wikiInheritSpread"></div>'
+                + '<div class="wikiInheritTakeaway">Low-tier traits get diluted as parent quality rises; high-tier traits climb.</div>'
+                + '</div></div>';
+            return;
+        }
         if (def.custom === 'breeding') {
             html += '<div class="wikiSectionBody" id="wikiSecBody-' + def.id + '" style="display:none">'
                 + '<div class="wikiBreedIntro">Babies are born with inherited traits only, and every trait is rolled from a pool set by the parent\'s role and quality. Pick a role to see its pools — each quality has its own table, and the higher the quality, the more the odds shift toward higher-tier traits. Paid pools are smaller, hand-picked subsets of the free pools.<br><br>Where does Chance come from? From Tickets. A roll first flips between the role\'s own pool and the shared generic pool, then picks a trait by ticket weight inside the chosen pool — so a trait\'s chance is its tickets as a share of its pool\'s total tickets, adjusted for that opening flip.</div>'
@@ -164,6 +176,9 @@ function buildWikiSections() {
                 wikiRenderFamTable();
             });
             return;
+        }
+        if (def.custom === 'inheritance') {
+            return; // chart section: no controls to wire
         }
         if (def.custom === 'breeding') {
             document.getElementById('wikiBreedRole').addEventListener('change', function () {
@@ -223,7 +238,9 @@ function wikiLoadSection(def) {
     var s = document.createElement('script');
     s.src = def.custom === 'famindex'
         ? 'scripties/wikiData/fam-index.js?v=1'
-        : 'scripties/wikiData/' + def.id + '.js?v=3';
+        : def.custom === 'inheritance'
+            ? 'scripties/wikiData/breeding.js?v=3'
+            : 'scripties/wikiData/' + def.id + '.js?v=3';
     s.onload = function () {
         st.loading = false;
         // A fired load event is NOT proof the dataset arrived: the host's
@@ -237,13 +254,17 @@ function wikiLoadSection(def) {
         // leave the section unloaded so the next expand retries.
         var ok = def.custom === 'famindex'
             ? (typeof WikiFamIndex !== 'undefined' && WikiFamIndex.length > 0)
-            : (typeof WikiSecData !== 'undefined' && WikiSecData[def.id] && WikiSecData[def.id].length > 0);
+            : def.custom === 'inheritance'
+                ? (typeof WikiSecData !== 'undefined' && WikiSecData.breeding && WikiSecData.breeding.length > 0)
+                : (typeof WikiSecData !== 'undefined' && WikiSecData[def.id] && WikiSecData[def.id].length > 0);
         if (ok) {
             st.loaded = true;
             if (def.custom === 'famindex') {
                 wikiInitFamIndex(def);
             } else if (def.custom === 'breeding') {
                 wikiInitBreeding(def);
+            } else if (def.custom === 'inheritance') {
+                wikiInitInheritance(def);
             } else {
                 wikiBuildSectionControls(def);
                 wikiRenderSection(def);
@@ -525,6 +546,128 @@ function wikiRenderBreeding() {
     }
     holder.innerHTML = html;
     if (countEl) countEl.textContent = role.n + ' · ' + (wikiBreedState.paid ? 'Paid' : 'Free') + ' pools · ' + total + ' trait entries';
+}
+
+// ---------------------------------------------------------------------------
+// Effective Inheritance (v1.187, custom section directly under Breeding
+// Pools). Aggregates the SAME breeding dataset (loaded above at the
+// breeding section's tagged URL): for each trait level (level = dataset
+// tier - 1) and each parent quality, the mean Effective % across every
+// role's FREE pool entries of that level — plus, for level 3, the
+// per-quality spread (median + range). Free pools only: these are the
+// pools an existing noble's rolls draw from.
+
+function wikiInheritCompute() {
+    var data = (typeof WikiSecData !== 'undefined' && WikiSecData.breeding) || [];
+    var sums = {}, counts = {}, total = 0;
+    var lvl3 = [[], [], [], [], [], []];
+    data.forEach(function (role) {
+        for (var q = 0; q < 6; q++) {
+            (role.f[q] || []).forEach(function (en) {
+                var lvl = en[1] - 1;
+                if (lvl < 1 || lvl > 4) return;
+                if (!sums[lvl]) { sums[lvl] = [0, 0, 0, 0, 0, 0]; counts[lvl] = [0, 0, 0, 0, 0, 0]; }
+                sums[lvl][q] += en[2];
+                counts[lvl][q]++;
+                total++;
+                if (lvl === 3) lvl3[q].push(en[2]);
+            });
+        }
+    });
+    var means = {};
+    for (var lvl in sums) {
+        means[lvl] = sums[lvl].map(function (s, q) { return counts[lvl][q] ? s / counts[lvl][q] : null; });
+    }
+    var spread = lvl3.map(function (vals) {
+        if (!vals.length) return null;
+        var sorted = vals.slice().sort(function (a, b) { return a - b; });
+        var mid = Math.floor(sorted.length / 2);
+        var median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+        return { median: median, min: sorted[0], max: sorted[sorted.length - 1], n: sorted.length };
+    });
+    return { means: means, spread: spread, total: total, roles: data.length };
+}
+
+var WIKI_INHERIT_LEVEL_STYLE = {
+    1: { label: 'Level 1', color: '#bdbdbd' },
+    2: { label: 'Level 2', color: '#7cb342' },
+    3: { label: 'Level 3', color: '#2ea39a' },
+    4: { label: 'Level 4', color: '#b07fd4' }
+};
+
+function wikiInitInheritance(def) {
+    var chartEl = document.getElementById('wikiInheritChart');
+    var spreadEl = document.getElementById('wikiInheritSpread');
+    if (!chartEl || !spreadEl) return;
+    var qnames = (typeof WikiBreedQualities !== 'undefined' && WikiBreedQualities)
+        || ['Runt', 'Normal', 'Impressive', 'Exceptional', 'Legendary', 'Mythical'];
+    var res = wikiInheritCompute();
+    var countEl = document.getElementById('wikiSecCount-' + def.id);
+    if (countEl) countEl.textContent = 'Mean Effective % by parent quality · ' + res.roles + ' roles · free pools · ' + wikiFmt(res.total) + ' trait entries';
+
+    // Line chart: x = parent quality (Runt..Mythical), y = mean Effective %.
+    var W = 360, H = 216, padL = 34, padR = 8, padT = 12, padB = 30;
+    var plotW = W - padL - padR, plotH = H - padT - padB;
+    var yMax = 0;
+    [1, 2, 3, 4].forEach(function (lvl) {
+        (res.means[lvl] || []).forEach(function (v) { if (v != null && v > yMax) yMax = v; });
+    });
+    yMax = Math.ceil(yMax * 1.15 * 10) / 10;
+    var x = function (q) { return padL + plotW * q / 5; };
+    var y = function (v) { return padT + plotH * (1 - v / yMax); };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="wikiInheritSvg" role="img" aria-label="Mean effective inheritance percent by parent quality and trait level">';
+    for (var gy = 0; gy <= 4; gy++) {
+        var gv = yMax * gy / 4, gyPx = y(gv);
+        svg += '<line x1="' + padL + '" y1="' + gyPx + '" x2="' + (W - padR) + '" y2="' + gyPx + '" class="wikiInheritGrid"/>'
+            + '<text x="' + (padL - 4) + '" y="' + (gyPx + 3) + '" class="wikiInheritAxis" text-anchor="end">' + gv.toFixed(1) + '%</text>';
+    }
+    for (var q = 0; q < 6; q++) {
+        svg += '<text x="' + x(q) + '" y="' + (H - 8) + '" class="wikiInheritAxis" text-anchor="middle">' + wikiEsc(qnames[q].slice(0, 4)) + '</text>';
+    }
+    [1, 2, 3, 4].forEach(function (lvl) {
+        var st = WIKI_INHERIT_LEVEL_STYLE[lvl];
+        var pts = [];
+        (res.means[lvl] || []).forEach(function (v, q) { if (v != null) pts.push(x(q).toFixed(1) + ',' + y(v).toFixed(1)); });
+        svg += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + st.color + '" stroke-width="2"/>';
+        (res.means[lvl] || []).forEach(function (v, q) {
+            if (v == null) return;
+            svg += '<circle cx="' + x(q).toFixed(1) + '" cy="' + y(v).toFixed(1) + '" r="3" fill="' + st.color + '" data-level="' + lvl + '" data-quality="' + q + '" data-value="' + v.toFixed(3) + '"><title>' + st.label + ' · ' + wikiEsc(qnames[q]) + ': ' + v.toFixed(2) + '%</title></circle>';
+        });
+    });
+    svg += '</svg>';
+    var legend = '<div class="wikiInheritLegend">'
+        + [1, 2, 3, 4].map(function (lvl) {
+            var st = WIKI_INHERIT_LEVEL_STYLE[lvl];
+            return '<span class="wikiInheritLegendItem"><span class="wikiInheritSwatch" style="background:' + st.color + '"></span>' + st.label + '</span>';
+        }).join('') + '</div>';
+    chartEl.innerHTML = legend + svg;
+
+    // Level-3 spread: one row per quality — a range track (min..max on a
+    // shared scale) with a median marker, plus the numbers as text.
+    var sMax = 0;
+    res.spread.forEach(function (s) { if (s && s.max > sMax) sMax = s.max; });
+    var SW = 360, rowH = 26, sPadL = 64, sPadR = 8;
+    var sPlotW = SW - sPadL - sPadR;
+    var sx = function (v) { return sPadL + sPlotW * (sMax ? v / sMax : 0); };
+    var ssvg = '<svg viewBox="0 0 ' + SW + ' ' + (rowH * 6 + 4) + '" class="wikiInheritSvg" role="img" aria-label="Level 3 trait effective percent spread per quality">';
+    res.spread.forEach(function (s, q) {
+        if (!s) return;
+        var cy = q * rowH + rowH / 2 + 2;
+        ssvg += '<g data-spread-quality="' + q + '" data-median="' + s.median.toFixed(3) + '" data-min="' + s.min.toFixed(3) + '" data-max="' + s.max.toFixed(3) + '">'
+            + '<text x="' + (sPadL - 6) + '" y="' + (cy + 3) + '" class="wikiInheritAxis" text-anchor="end">' + wikiEsc(qnames[q].slice(0, 4)) + '</text>'
+            + '<line x1="' + sx(s.min).toFixed(1) + '" y1="' + cy + '" x2="' + sx(s.max).toFixed(1) + '" y2="' + cy + '" class="wikiInheritRange"/>'
+            + '<circle cx="' + sx(s.min).toFixed(1) + '" cy="' + cy + '" r="2.5" class="wikiInheritRangeDot"/>'
+            + '<circle cx="' + sx(s.max).toFixed(1) + '" cy="' + cy + '" r="2.5" class="wikiInheritRangeDot"/>'
+            + '<rect x="' + (sx(s.median) - 1.5).toFixed(1) + '" y="' + (cy - 6) + '" width="3" height="12" class="wikiInheritMedian"/>'
+            + '</g>';
+    });
+    ssvg += '</svg>';
+    var sText = res.spread.map(function (s, q) {
+        if (!s) return '';
+        return '<div class="wikiInheritSpreadRow"><span class="wikiInheritSpreadQ">' + wikiEsc(qnames[q]) + '</span>'
+            + '<span>median ' + s.median.toFixed(2) + '% · range ' + s.min.toFixed(2) + '–' + s.max.toFixed(2) + '%</span></div>';
+    }).join('');
+    spreadEl.innerHTML = ssvg + sText;
 }
 
 // ---------------------------------------------------------------------------

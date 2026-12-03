@@ -507,3 +507,18 @@
 }
 .wikiFamTitle { color: #fff; font-size: 16px; font-weight: bold; margin: 0 0 8px 0; word-break: break-all; }
 .wikiFamTable tbody tr { cursor: pointer; }
+
+/* Effective Inheritance (v1.187): chart text stays white on the dark
+   theme like the rest of the wiki tables. */
+.wikiInheritSvg { width: 100%; height: auto; display: block; }
+.wikiInheritSvg text { fill: #fff; }
+.wikiInheritAxis { font-size: 9px; }
+.wikiInheritGrid { stroke: rgba(255, 255, 255, 0.15); stroke-width: 1; }
+.wikiInheritLegend { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 6px; color: #fff; font-size: 12px; }
+.wikiInheritSwatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+.wikiInheritRange { stroke: #2ea39a; stroke-width: 3; }
+.wikiInheritRangeDot { fill: #2ea39a; }
+.wikiInheritMedian { fill: #fff; }
+.wikiInheritSpreadRow { display: flex; gap: 10px; color: #fff; font-size: 12px; padding: 1px 0; }
+.wikiInheritSpreadQ { min-width: 76px; font-weight: 600; }
+.wikiInheritTakeaway { color: #fff; font-size: 13px; margin-top: 10px; }
