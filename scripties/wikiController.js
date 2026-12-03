@@ -130,12 +130,12 @@ function buildWikiSections() {
         }
         if (def.custom === 'breeding') {
             html += '<div class="wikiSectionBody" id="wikiSecBody-' + def.id + '" style="display:none">'
-                + '<div class="wikiBreedIntro">Babies are born with inherited traits only, and every trait is rolled from a pool set by the parent\'s role and quality. Pick a role to see its pools — each quality has its own table, and the higher the quality, the more the odds shift toward higher-tier traits. Paid pools are smaller, hand-picked subsets of the free pools.<br><br>Where does Chance come from? From Tickets. A roll first flips between the role\'s own pool and the shared generic pool, then picks a trait by ticket weight inside the chosen pool — so a trait\'s chance is its tickets as a share of its pool\'s total tickets, adjusted for that opening flip.</div>'
+                + '<div class="wikiBreedIntro">Babies are born with inherited traits only, and every trait is rolled from a pool set by the parent\'s role and quality. Pick a role to see its pools — each quality has its own table, and the higher the quality, the more the odds shift toward higher-tier traits. Gold pools are smaller, hand-picked subsets of the free pools.<br><br>Where does Chance come from? From Tickets. A roll first flips between the role\'s own pool and the shared generic pool, then picks a trait by ticket weight inside the chosen pool — so a trait\'s chance is its tickets as a share of its pool\'s total tickets, adjusted for that opening flip.</div>'
                 + '<div class="wikiFilters wikiBreedControls">'
                 + '<select id="wikiBreedRole" aria-label="Role"></select>'
                 + '<span class="wikiBreedPoolToggle" role="group" aria-label="Pool">'
                 + '<button type="button" class="wikiBreedPoolBtn active" data-breed-pool="free">Free</button>'
-                + '<button type="button" class="wikiBreedPoolBtn" data-breed-pool="paid">Paid</button>'
+                + '<button type="button" class="wikiBreedPoolBtn" data-breed-pool="paid">Gold</button>'
                 + '</span></div>'
                 + '<div class="wikiCount" id="wikiSecCount-' + def.id + '">Loading…</div>'
                 + '<div id="wikiBreedTables"></div>'
@@ -245,8 +245,8 @@ function wikiLoadSection(def) {
     s.src = def.custom === 'famindex'
         ? 'scripties/wikiData/fam-index.js?v=1'
         : def.custom === 'inheritance'
-            ? 'scripties/wikiData/breeding.js?v=6'
-            : 'scripties/wikiData/' + def.id + '.js?v=6';
+            ? 'scripties/wikiData/breeding.js?v=7'
+            : 'scripties/wikiData/' + def.id + '.js?v=7';
     s.onload = function () {
         st.loading = false;
         // A fired load event is NOT proof the dataset arrived: the host's
@@ -553,7 +553,7 @@ function wikiRenderBreeding() {
             }).join('') + '</tbody></table>';
     }
     holder.innerHTML = html;
-    if (countEl) countEl.textContent = role.n + ' · ' + (wikiBreedState.paid ? 'Paid' : 'Free') + ' pools · ' + total + ' trait entries';
+    if (countEl) countEl.textContent = role.n + ' · ' + (wikiBreedState.paid ? 'Gold' : 'Free') + ' pools · ' + total + ' trait entries';
 }
 
 // ---------------------------------------------------------------------------

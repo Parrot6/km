@@ -3256,20 +3256,21 @@ function calculateBestMate(targetNoble) {
 
 
 // ---------------------------------------------------------------------------
-// Noble Roll Pool (v1.188; reworked v1.191): the traits THIS noble can
-// roll when it gains a new trait — the FREE pool for its own role x
-// quality from the same breeding dataset the wiki's Breeding Pools
-// section renders (loaded on demand with the splash-safe registration
-// check). Free pools only, by design: an existing noble's trait rolls
-// are always the free tables; the paid tables apply only when a noble
-// is bought for money and the game generates its starting traits.
-// v1.191 (Matthew): traits the noble ALREADY HAS are excluded, and the
-// remaining chances are renormalized with the owned traits' tickets
-// removed from both sub-tables — recomputed through the branch
-// derivation (50/50 role-vs-generic branch, ticket-weighted pick in
-// the chosen sub-table) from the dataset's per-entry role/generic
-// ticket split (entry[4]/entry[5]). Display is an icon grid like the
-// game's Traits popup: icon in its rarity frame, % below, no names.
+// Noble Roll Pool (v1.188; reworked v1.191; Free/Gold toggle v1.195):
+// the traits THIS noble can roll when it gains a new trait — the pools
+// for its own role x quality from the same breeding dataset the wiki's
+// Breeding Pools section renders (loaded on demand with the splash-safe
+// registration check). v1.191 (Matthew): traits the noble ALREADY HAS
+// are excluded, and the remaining chances are renormalized with the
+// owned traits' tickets removed from both sub-tables — recomputed
+// through the branch derivation (50/50 role-vs-generic branch,
+// ticket-weighted pick in the chosen sub-table) from the dataset's
+// per-entry role/generic ticket split (entry[4]/entry[5]). Display is
+// an icon grid like the game's Traits popup: icon in its rarity frame,
+// % below, no names. v1.195 (Matthew): a Free / Gold toggle — Free is
+// the free-roll pool (the default, exactly the v1.191 view); Gold is
+// the paid reroll pool (Trait Reroll Coin rolls), given the same
+// exclusion + renormalization treatment from the paid sub-tables.
 
 function showNobleRollPool(noble) {
     if (!noble) return;
@@ -3291,43 +3292,29 @@ function renderNobleRollPool(noble, roleRec, qualityIdx) {
     var traits = (typeof WikiBreedTraits !== 'undefined' && WikiBreedTraits) || [];
     var qnames = (typeof WikiBreedQualities !== 'undefined' && WikiBreedQualities)
         || ['Runt', 'Normal', 'Impressive', 'Exceptional', 'Legendary', 'Mythical'];
-    var entries = (roleRec.f && roleRec.f[qualityIdx]) || [];
     // Traits this noble already has (inherited + innate, either stored
     // shape), keyed the dataset way (lowercase name | level, where the
     // dataset level is the app tier + 1 — the same key the pool builder
     // uses). An owned trait leaves the pool AND its tickets leave both
-    // sub-table totals, so the remaining chances renormalize.
+    // sub-table totals, so the remaining chances renormalize. The same
+    // owned set applies to both the Free and the Gold pool.
     var ownedKeys = {};
     multiSimPoolEntriesOf(noble).forEach(function (e) {
         if (e.name != null && e.tier != null) ownedKeys[e.name.toLowerCase() + '|' + (e.tier + 1)] = true;
     });
-    var roleTotal = 0, genTotal = 0, ownedRole = 0, ownedGen = 0;
-    entries.forEach(function (en) { roleTotal += en[4] || 0; genTotal += en[5] || 0; });
-    var remaining = [];
-    entries.forEach(function (en) {
-        var t = traits[en[0]] || ['?', null, ''];
-        if (ownedKeys[multiSimPoolDatasetKey(t[0])]) { ownedRole += en[4] || 0; ownedGen += en[5] || 0; return; }
-        remaining.push(en);
-    });
-    var roleLeft = roleTotal - ownedRole, genLeft = genTotal - ownedGen;
-    var cells = remaining.map(function (en) {
-        var pct = (roleLeft > 0 ? 0.5 * (en[4] || 0) / roleLeft * 100 : 0)
-            + (genLeft > 0 ? 0.5 * (en[5] || 0) / genLeft * 100 : 0);
-        return { en: en, pct: pct };
-    });
-    cells.sort(function (a, b) { return b.pct - a.pct; });
     var overlay = document.createElement('div');
     overlay.id = 'nobleRollPoolOverlay';
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:3000;display:flex;align-items:center;justify-content:center;';
     var panel = document.createElement('div');
     panel.style.cssText = 'background:#0a1a34;color:#fff;border:1px solid #3d5a80;border-radius:10px;max-width:520px;width:92%;max-height:85vh;overflow-y:auto;padding:14px 16px;';
+    panel.style.position = 'relative';
     var title = document.createElement('div');
     title.style.cssText = 'font-size:17px;font-weight:700;padding-right:30px;';
     title.textContent = noble.Name + ' — ' + roleRec.n + ' · ' + qnames[qualityIdx] + ' Roll Pool';
     panel.appendChild(title);
     var sub = document.createElement('div');
     sub.style.cssText = 'font-size:12px;opacity:0.85;margin:4px 0 10px;';
-    sub.textContent = 'The traits this noble can still roll when it gains a new trait. Traits it already has are left out, and the odds are recalculated without them. Existing nobles always roll the free pool.';
+    sub.textContent = 'The traits this noble can still roll when it gains a new trait. Traits it already has are left out, and the odds are recalculated without them.';
     panel.appendChild(sub);
     var closeBtn = document.createElement('button');
     closeBtn.type = 'button';
@@ -3335,18 +3322,68 @@ function renderNobleRollPool(noble, roleRec, qualityIdx) {
     closeBtn.setAttribute('aria-label', 'Close');
     closeBtn.style.cssText = 'position:absolute;top:8px;right:12px;background:none;border:none;color:#fff;font-size:18px;cursor:pointer;';
     closeBtn.onclick = function () { overlay.remove(); };
-    panel.style.position = 'relative';
     panel.appendChild(closeBtn);
-    if (!cells.length) {
-        var none = document.createElement('div');
-        none.textContent = entries.length ? 'No traits left to roll' : 'No traits roll from this pool.';
-        panel.appendChild(none);
-    } else {
+    // Free / Gold toggle (v1.195): Free = free rolls, Gold = gold rolls
+    // (the paid reroll pool). Same exclusion + renormalization either way.
+    var toggleRow = document.createElement('div');
+    toggleRow.style.cssText = 'display:flex;gap:8px;margin:0 0 12px;';
+    var freeBtn = document.createElement('button');
+    freeBtn.type = 'button';
+    freeBtn.textContent = 'Free';
+    freeBtn.className = 'nobleRollPoolToggleBtn';
+    freeBtn.setAttribute('data-rollpool-kind', 'free');
+    var goldBtn = document.createElement('button');
+    goldBtn.type = 'button';
+    goldBtn.textContent = 'Gold';
+    goldBtn.className = 'nobleRollPoolToggleBtn';
+    goldBtn.setAttribute('data-rollpool-kind', 'gold');
+    toggleRow.appendChild(freeBtn);
+    toggleRow.appendChild(goldBtn);
+    panel.appendChild(toggleRow);
+    var body = document.createElement('div');
+    body.id = 'nobleRollPoolBody';
+    panel.appendChild(body);
+    function styleToggle(activeKind) {
+        [freeBtn, goldBtn].forEach(function (b) {
+            var active = b.getAttribute('data-rollpool-kind') === activeKind;
+            b.style.cssText = 'flex:1;padding:7px 0;font-size:14px;font-weight:700;border-radius:8px;cursor:pointer;'
+                + (active
+                    ? 'background:#3d5a80;color:#fff;border:1px solid #7fa8d9;'
+                    : 'background:#101f38;color:#9db8d6;border:1px solid #2c4562;');
+        });
+    }
+    function renderPool(kind) {
+        body.innerHTML = '';
+        var entries = (kind === 'gold'
+            ? (roleRec.p && roleRec.p[qualityIdx])
+            : (roleRec.f && roleRec.f[qualityIdx])) || [];
+        var roleTotal = 0, genTotal = 0, ownedRole = 0, ownedGen = 0;
+        entries.forEach(function (en) { roleTotal += en[4] || 0; genTotal += en[5] || 0; });
+        var remaining = [];
+        entries.forEach(function (en) {
+            var t = traits[en[0]] || ['?', null, ''];
+            if (ownedKeys[multiSimPoolDatasetKey(t[0])]) { ownedRole += en[4] || 0; ownedGen += en[5] || 0; return; }
+            remaining.push(en);
+        });
+        var roleLeft = roleTotal - ownedRole, genLeft = genTotal - ownedGen;
+        var cells = remaining.map(function (en) {
+            var pct = (roleLeft > 0 ? 0.5 * (en[4] || 0) / roleLeft * 100 : 0)
+                + (genLeft > 0 ? 0.5 * (en[5] || 0) / genLeft * 100 : 0);
+            return { en: en, pct: pct };
+        });
+        cells.sort(function (a, b) { return b.pct - a.pct; });
+        if (!cells.length) {
+            var none = document.createElement('div');
+            none.textContent = entries.length ? 'No traits left to roll' : 'No traits roll from this pool.';
+            body.appendChild(none);
+            return;
+        }
         // Icon grid like the game's Traits popup: the trait icon in its
         // rarity frame (the app's traitIcon / TraitTier classes), the
         // recalculated % below it, sorted by % descending. No names in
         // the grid — the name rides on the cell's tooltip.
         var grid = document.createElement('div');
+        grid.setAttribute('data-rollpool-grid', kind);
         grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px 10px;justify-content:center;';
         cells.forEach(function (c) {
             var en = c.en;
@@ -3375,8 +3412,12 @@ function renderNobleRollPool(noble, roleRec, qualityIdx) {
             cell.appendChild(pctEl);
             grid.appendChild(cell);
         });
-        panel.appendChild(grid);
+        body.appendChild(grid);
     }
+    freeBtn.onclick = function () { styleToggle('free'); renderPool('free'); };
+    goldBtn.onclick = function () { styleToggle('gold'); renderPool('gold'); };
+    styleToggle('free');
+    renderPool('free');
     overlay.appendChild(panel);
     overlay.addEventListener('click', function (ev) { if (ev.target === overlay) overlay.remove(); });
     document.body.appendChild(overlay);
