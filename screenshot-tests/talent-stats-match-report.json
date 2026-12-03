@@ -1,0 +1,870 @@
+{
+ "exact": [
+  {
+   "class": "Captain",
+   "talent": "Fundamental Enforcer",
+   "etal": "etal.feat.captain",
+   "etalName": "Fundamental Enforcer",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Captain",
+   "talent": "Combat Focus (Medium)",
+   "etal": "etal.combatfocus.medium",
+   "etalName": "Combat Focus (Medium)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Captain",
+   "talent": "Martial Focus (Threaten)",
+   "etal": "etal.martialfocus.threaten",
+   "etalName": "Martial Focus (Threaten)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Captain",
+   "talent": "Logistics (Combat)",
+   "etal": "etal.logistics.combat",
+   "etalName": "Logistics (Combat)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Marshall",
+   "talent": "Improved Enforcer",
+   "etal": "etal.feat.marshal",
+   "etalName": "Improved Enforcer",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Marshall",
+   "talent": "Combat Focus (Arrow)",
+   "etal": "etal.combatfocus.arrow",
+   "etalName": "Combat Focus (Arrow)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Marshall",
+   "talent": "Martial Focus (Assault)",
+   "etal": "etal.martialfocus.assault",
+   "etalName": "Martial Focus (Assault)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Marshall",
+   "talent": "Battalion Support (Enforcer)",
+   "etal": "etal.battalionsupport.enforcer",
+   "etalName": "Battalion Support (Enforcer)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Marshall",
+   "talent": "Warrant Officer",
+   "etal": "etal.warrantofficer",
+   "etalName": "Warrant Officer",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Justicar",
+   "talent": "Refined Enforcer",
+   "etal": "etal.feat.justicar",
+   "etalName": "Refined Enforcer",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Justicar",
+   "talent": "Combat Specialization (Arrow)",
+   "etal": "etal.combatspecialization.arrow",
+   "etalName": "Combat Specialization (Arrow)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Justicar",
+   "talent": "Combat Specialization (Medium)",
+   "etal": "etal.combatspecialization.medium",
+   "etalName": "Combat Specialization (Medium)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Justicar",
+   "talent": "Ratcatcher",
+   "etal": "etal.ratcatcher",
+   "etalName": "Ratcatcher",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Justicar",
+   "talent": "Stalwart",
+   "etal": "etal.stalwart",
+   "etalName": "Stalwart",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Justicar",
+   "talent": "Watchful Eye",
+   "etal": "etal.watchfuleye",
+   "etalName": "Watchful Eye",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Knight",
+   "talent": "Fundamental Guardian",
+   "etal": "etal.feat.knight",
+   "etalName": "Fundamental Guardian",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Knight",
+   "talent": "Combat Focus (Heavy)",
+   "etal": "etal.combatfocus.heavy",
+   "etalName": "Combat Focus (Heavy)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Knight",
+   "talent": "Martial Focus (Threaten)",
+   "etal": "etal.martialfocus.threaten",
+   "etalName": "Martial Focus (Threaten)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Knight",
+   "talent": "Logistics (Combat)",
+   "etal": "etal.logistics.combat",
+   "etalName": "Logistics (Combat)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Paladin",
+   "talent": "Improved Guardian",
+   "etal": "etal.feat.paladin",
+   "etalName": "Improved Guardian",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Paladin",
+   "talent": "Combat Focus (Bolt)",
+   "etal": "etal.combatfocus.bolt",
+   "etalName": "Combat Focus (Bolt)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Paladin",
+   "talent": "Martial Focus (Assault)",
+   "etal": "etal.martialfocus.assault",
+   "etalName": "Martial Focus (Assault)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Paladin",
+   "talent": "Battalion Support (Guardian)",
+   "etal": "etal.battalionsupport.guardian",
+   "etalName": "Battalion Support (Guardian)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Paladin",
+   "talent": "Honor and Valor",
+   "etal": "etal.honorandvalor",
+   "etalName": "Honor and Valor",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Sentinel",
+   "talent": "Refined Guardian",
+   "etal": "etal.feat.sentinel",
+   "etalName": "Refined Guardian",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Sentinel",
+   "talent": "Combat Specialization (Bolt)",
+   "etal": "etal.combatspecialization.bolt",
+   "etalName": "Combat Specialization (Bolt)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Sentinel",
+   "talent": "Combat Specialization (Heavy)",
+   "etal": "etal.combatspecialization.heavy",
+   "etalName": "Combat Specialization (Heavy)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Sentinel",
+   "talent": "Catch and Release",
+   "etal": "etal.catchandrelease",
+   "etalName": "Catch and Release",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Sentinel",
+   "talent": "Esteemed",
+   "etal": "etal.esteemed",
+   "etalName": "Esteemed",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Sentinel",
+   "talent": "Watchful Eye",
+   "etal": "etal.watchfuleye",
+   "etalName": "Watchful Eye",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Subjugator",
+   "talent": "Fundamental Harbinger",
+   "etal": "etal.feat.rogue",
+   "etalName": "Fundamental Harbinger",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Subjugator",
+   "talent": "Combat Focus (Light)",
+   "etal": "etal.combatfocus.light",
+   "etalName": "Combat Focus (Light)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Subjugator",
+   "talent": "Martial Focus (Threaten)",
+   "etal": "etal.martialfocus.threaten",
+   "etalName": "Martial Focus (Threaten)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Subjugator",
+   "talent": "Logistics (Combat)",
+   "etal": "etal.logistics.combat",
+   "etalName": "Logistics (Combat)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Conquerer",
+   "talent": "Improved Harbinger",
+   "etal": "etal.feat.executioner",
+   "etalName": "Improved Harbinger",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Conquerer",
+   "talent": "Combat Focus (Boulder)",
+   "etal": "etal.combatfocus.boulder",
+   "etalName": "Combat Focus (Boulder)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Conquerer",
+   "talent": "Martial Focus (Assault)",
+   "etal": "etal.martialfocus.assault",
+   "etalName": "Martial Focus (Assault)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Conquerer",
+   "talent": "Battalion Support (Harbinger)",
+   "etal": "etal.battalionsupport.harbinger",
+   "etalName": "Battalion Support (Harbinger)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Conquerer",
+   "talent": "Crime and Punishment",
+   "etal": "etal.crimeandpunishment",
+   "etalName": "Crime and Punishment",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Vanquisher",
+   "talent": "Refined Harbinger",
+   "etal": "etal.feat.vanquisher",
+   "etalName": "Refined Harbinger",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Vanquisher",
+   "talent": "Combat Specialization (Boulder)",
+   "etal": "etal.combatspecialization.boulder",
+   "etalName": "Combat Specialization (Boulder)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Vanquisher",
+   "talent": "Combat Specialization (Light)",
+   "etal": "etal.combatspecialization.light",
+   "etalName": "Combat Specialization (Light)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Vanquisher",
+   "talent": "Intimidation",
+   "etal": "etal.intimidation",
+   "etalName": "Intimidation",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Vanquisher",
+   "talent": "Menacing Presence",
+   "etal": "etal.menacingpresence",
+   "etalName": "Menacing Presence",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Vanquisher",
+   "talent": "Watchful Eye",
+   "etal": "etal.watchfuleye",
+   "etalName": "Watchful Eye",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Explorer",
+   "talent": "Delve",
+   "etal": "etal.feat.explorer",
+   "etalName": "Delve",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Explorer",
+   "talent": "Proficient (Exploration)",
+   "etal": "etal.proficient.exploration",
+   "etalName": "Proficient (Exploration)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Explorer",
+   "talent": "Terrestrial",
+   "etal": "etal.terrestrial",
+   "etalName": "Terrestrial",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Explorer",
+   "talent": "Jailbreak",
+   "etal": "etal.jailbreak",
+   "etalName": "Jailbreak",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Explorer",
+   "talent": "Sabotage",
+   "etal": "etal.sabotage",
+   "etalName": "Sabotage",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Ranger",
+   "talent": "Improved Delve",
+   "etal": "etal.feat.ranger",
+   "etalName": "Improved Delve",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Ranger",
+   "talent": "Adv. Proficient (Exploration)",
+   "etal": "etal.adv.proficient.exploration",
+   "etalName": "Adv. Proficient (Exploration)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Ranger",
+   "talent": "Adv. Terrestrial",
+   "etal": "etal.adv.terrestrial",
+   "etalName": "Adv. Terrestrial",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Ranger",
+   "talent": "Home Econ",
+   "etal": "etal.homeecon",
+   "etalName": "Home Econ",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Ranger",
+   "talent": "Adv. Jailbreak",
+   "etal": "etal.adv.jailbreak",
+   "etalName": "Adv. Jailbreak",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Ranger",
+   "talent": "Adv. Sabotage",
+   "etal": "etal.adv.sabotage",
+   "etalName": "Adv. Sabotage",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Merchant",
+   "talent": "Barter",
+   "etal": "etal.feat.merchant",
+   "etalName": "Barter",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Merchant",
+   "talent": "Proficient (Trading)",
+   "etal": "etal.proficient.trading",
+   "etalName": "Proficient (Trading)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Merchant",
+   "talent": "Agrarian",
+   "etal": "etal.agrarian",
+   "etalName": "Agrarian",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Merchant",
+   "talent": "Bribe",
+   "etal": "etal.bribe",
+   "etalName": "Bribe",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Merchant",
+   "talent": "Charm",
+   "etal": "etal.charm",
+   "etalName": "Charm",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Agent",
+   "talent": "Improved Barter",
+   "etal": "etal.feat.agent",
+   "etalName": "Improved Barter",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Agent",
+   "talent": "Adv. Proficient (Trading)",
+   "etal": "etal.adv.proficient.trading",
+   "etalName": "Adv. Proficient (Trading)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Agent",
+   "talent": "Adv. Agrarian",
+   "etal": "etal.adv.agrarian",
+   "etalName": "Adv. Agrarian",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Agent",
+   "talent": "Market Savvy",
+   "etal": "etal.marketsavvy",
+   "etalName": "Market Savvy",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Agent",
+   "talent": "Adv. Bribe",
+   "etal": "etal.adv.bribe",
+   "etalName": "Adv. Bribe",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Agent",
+   "talent": "Adv. Charm",
+   "etal": "etal.adv.charm",
+   "etalName": "Adv. Charm",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Collier",
+   "talent": "Automation",
+   "etal": "etal.feat.collier",
+   "etalName": "Automation",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Collier",
+   "talent": "Logistics (Mining)",
+   "etal": "etal.logistics.mining",
+   "etalName": "Logistics (Mining)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Collier",
+   "talent": "Proficient (Mining)",
+   "etal": "etal.proficient.mining",
+   "etalName": "Proficient (Mining)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Collier",
+   "talent": "Geology (Basic)",
+   "etal": "etal.geology.basic",
+   "etalName": "Geology (Basic)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Collier",
+   "talent": "Extortion",
+   "etal": "etal.blackmail",
+   "etalName": "Extortion",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Prospector",
+   "talent": "Improved Automation",
+   "etal": "etal.feat.prospector",
+   "etalName": "Improved Automation",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Prospector",
+   "talent": "Adv. Logistics (Mining)",
+   "etal": "etal.adv.logistics.mining",
+   "etalName": "Adv. Logistics (Mining)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Prospector",
+   "talent": "Adv. Proficient (Mining)",
+   "etal": "etal.adv.proficient.mining",
+   "etalName": "Adv. Proficient (Mining)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Prospector",
+   "talent": "Geology (Advanced)",
+   "etal": "etal.geology.advanced",
+   "etalName": "Geology (Advanced)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Prospector",
+   "talent": "Geology (Intermediate)",
+   "etal": "etal.geology.intermediate",
+   "etalName": "Geology (Intermediate)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Prospector",
+   "talent": "Adv. Extortion",
+   "etal": "etal.adv.blackmail",
+   "etalName": "Adv. Extortion",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Excavator",
+   "talent": "Refined Automation",
+   "etal": "etal.feat.surveyor",
+   "etalName": "Refined Automation",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Excavator",
+   "talent": "Refined Logistics (Mining)",
+   "etal": "etal.refined.logistics.mining",
+   "etalName": "Refined Logistics (Mining)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Excavator",
+   "talent": "Refined Proficient (Mining)",
+   "etal": "etal.refined.proficient.mining",
+   "etalName": "Refined Proficient (Mining)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Excavator",
+   "talent": "Refined Geology (Advanced)",
+   "etal": "etal.refined.geology.advanced",
+   "etalName": "Refined Geology (Advanced)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Excavator",
+   "talent": "Refined Geology (Intermediate)",
+   "etal": "etal.refined.geology.intermediate",
+   "etalName": "Refined Geology (Intermediate)",
+   "basis": "locName identical"
+  },
+  {
+   "class": "Excavator",
+   "talent": "Refined Extortion",
+   "etal": "etal.refined.blackmail",
+   "etalName": "Refined Extortion",
+   "basis": "locName identical"
+  }
+ ],
+ "assumed": [],
+ "unmatched": [],
+ "matchedNoStats": [
+  {
+   "class": "Merchant",
+   "talent": "Barter",
+   "etal": "etal.feat.merchant"
+  },
+  {
+   "class": "Agent",
+   "talent": "Improved Barter",
+   "etal": "etal.feat.agent"
+  }
+ ],
+ "multiLevelLines": [
+  {
+   "etal": "etal.feat.marshal",
+   "name": "Improved Enforcer",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "usedRanks": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "etal": "etal.feat.paladin",
+   "name": "Improved Guardian",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "usedRanks": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "etal": "etal.feat.executioner",
+   "name": "Improved Harbinger",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "usedRanks": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "etal": "etal.feat.ranger",
+   "name": "Improved Delve",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "usedRanks": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "etal": "etal.feat.agent",
+   "name": "Improved Barter",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "usedRanks": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "etal": "etal.feat.prospector",
+   "name": "Improved Automation",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "usedRanks": [
+    1,
+    2,
+    3,
+    4
+   ]
+  }
+ ],
+ "etalLinesNotInApp": [
+  {
+   "etal": "etal.adv.assault",
+   "name": "Adv. Assault"
+  },
+  {
+   "etal": "etal.adv.boink",
+   "name": "Adv. Boink"
+  },
+  {
+   "etal": "etal.adv.capture",
+   "name": "Adv. Capture"
+  },
+  {
+   "etal": "etal.adv.combatfocus.infantry",
+   "name": "Adv. Combat Focus (Infantry)"
+  },
+  {
+   "etal": "etal.adv.combatfocus.machines",
+   "name": "Adv. Combat Focus (Machines)"
+  },
+  {
+   "etal": "etal.adv.combatfocus.mounted",
+   "name": "Adv. Combat Focus (Mounted)"
+  },
+  {
+   "etal": "etal.adv.combatfocus.ranged",
+   "name": "Adv. Combat Focus (Ranged)"
+  },
+  {
+   "etal": "etal.adv.evict",
+   "name": "Adv. Evict"
+  },
+  {
+   "etal": "etal.adv.geology.advanced",
+   "name": "Adv. Geology (Advanced)"
+  },
+  {
+   "etal": "etal.adv.heist",
+   "name": "Adv. Heist"
+  },
+  {
+   "etal": "etal.adv.homeecon",
+   "name": "Adv. Home Econ"
+  },
+  {
+   "etal": "etal.adv.logistics.field",
+   "name": "Adv. Logistics (Field)"
+  },
+  {
+   "etal": "etal.adv.logistics.siege",
+   "name": "Adv. Logistics (Siege)"
+  },
+  {
+   "etal": "etal.adv.logistics.speed",
+   "name": "Adv. Logistics (Speed)"
+  },
+  {
+   "etal": "etal.adv.marketsavvy",
+   "name": "Adv. Market Savvy"
+  },
+  {
+   "etal": "etal.adv.roomboost",
+   "name": "Adv. Room Boost"
+  },
+  {
+   "etal": "etal.adv.roomguard",
+   "name": "Adv. Room Guard"
+  },
+  {
+   "etal": "etal.adv.roomhelp",
+   "name": "Adv. Room Help"
+  },
+  {
+   "etal": "etal.adv.threaten",
+   "name": "Adv. Threaten"
+  },
+  {
+   "etal": "etal.assault",
+   "name": "Assault"
+  },
+  {
+   "etal": "etal.boink",
+   "name": "Boink"
+  },
+  {
+   "etal": "etal.capture",
+   "name": "Capture"
+  },
+  {
+   "etal": "etal.combatfocus.infantry",
+   "name": "Combat Focus (Infantry)"
+  },
+  {
+   "etal": "etal.combatfocus.machines",
+   "name": "Combat Focus (Machines)"
+  },
+  {
+   "etal": "etal.combatfocus.mounted",
+   "name": "Combat Focus (Mounted)"
+  },
+  {
+   "etal": "etal.combatfocus.ranged",
+   "name": "Combat Focus (Ranged)"
+  },
+  {
+   "etal": "etal.evict",
+   "name": "Evict"
+  },
+  {
+   "etal": "etal.heist",
+   "name": "Heist"
+  },
+  {
+   "etal": "etal.logistics.field",
+   "name": "Logistics (Field)"
+  },
+  {
+   "etal": "etal.logistics.siege",
+   "name": "Logistics (Siege)"
+  },
+  {
+   "etal": "etal.logistics.speed",
+   "name": "Logistics (Speed)"
+  },
+  {
+   "etal": "etal.roomboost",
+   "name": "Room Boost"
+  },
+  {
+   "etal": "etal.roomguard",
+   "name": "Room Guard"
+  },
+  {
+   "etal": "etal.roomhelp",
+   "name": "Room Help"
+  },
+  {
+   "etal": "etal.threaten",
+   "name": "Threaten"
+  }
+ ]
+}

@@ -237,7 +237,8 @@ input {
 .noblesCompact .nobleRow:not(.selected) .nobleStatsRow,
 .noblesCompact .nobleRow:not(.selected) .nobleButtonRow,
 .noblesCompact .nobleRow:not(.selected) .nobleDividerRow,
-.noblesCompact .nobleRow:not(.selected) .nobleStatsExpander {
+.noblesCompact .nobleRow:not(.selected) .nobleStatsExpander,
+.noblesCompact .nobleRow:not(.selected) .nobleTalentStatsExpander {
     display: none !important;
 }
 

@@ -2006,6 +2006,13 @@ class Noble {
         statsExpander.appendChild(statsBody);
         row.appendChild(statsExpander);
 
+        //Talent Stats expander (v1.202): the second foldable, directly
+        //under Stats — the totalled stats from this noble's unlocked
+        //talents at its saved rank/class. Starts collapsed like every
+        //secondary section; copies hide it along with the Stats expander.
+        var talentStats = buildTalentStatsExpander(this);
+        row.appendChild(talentStats.expander);
+
         if (!copy) {
             row.onmousemove = () => { };
             row.onmousedown = () => { };
@@ -2013,6 +2020,7 @@ class Noble {
             buttonRow.innerHTML = "";
             statsRow.innerHTML = "";
             statsExpander.style.display = "none";
+            talentStats.expander.style.display = "none";
             //return noble copy and do not overwrite nobles
             return row;
         }
@@ -2538,6 +2546,14 @@ class Noble {
         runningTotalHolder.innerText = 'Total Cost: 0';
         modalContent.appendChild(runningTotalHolder);
 
+        // Talent Stats foldable (v1.202): live totals for the planner's
+        // current talent selections at the current rank — updateModal
+        // refreshes it on every toggle / promote / reset / Max.
+        var talentStatsFold = buildTalentStatsExpander(this);
+        talentStatsFold.expander.style.marginBottom = '12px';
+        talentStatsFold.expander.style.color = '#fff';
+        modalContent.appendChild(talentStatsFold.expander);
+
         // Reset buttons container
         let resetBtnsContainer = document.createElement('div');
         resetBtnsContainer.style.display = 'flex';
@@ -2600,6 +2616,59 @@ class Noble {
             };
             resetBtnsContainer.appendChild(eightyOneBtn);
         }
+
+        // Max button (v1.202, Matthew): plan everything maxed. It walks
+        // the exact steps the talent toggles and the Promote button take
+        // — select every talent of the current class at the current rank
+        // (each adding its upgrade cost), promote through ranks 2-4 and
+        // across class boundaries (adding each promote cost) — then
+        // raises the level to the final class band's cap, adding XP
+        // costs the same way the level input does. Planner-only, like
+        // the Resets: it writes nothing they don't (Level / TalentRank /
+        // TalentsUpraded on the noble, saved when the window closes).
+        let maxBtn = document.createElement('button');
+        maxBtn.innerText = 'Max';
+        maxBtn.classList = "deleteBtn";
+        maxBtn.onclick = () => {
+            const tiers = TalentTiers[this.Role];
+            if (!tiers) return;
+            const classKeys = Object.keys(tiers);
+            let guard = 0;
+            while (guard++ < 20) {
+                const classKey = talentClassKeyFor(this);
+                if (!classKey || !TalentDesciptions[classKey]) break;
+                Object.keys(TalentDesciptions[classKey]).forEach((talentName, idx) => {
+                    if (!this.TalentsUpraded[talentName]) {
+                        addTalentUpgradeCostToTotal(String(idx + 1), false);
+                        this.TalentsUpraded[talentName] = true;
+                    }
+                });
+                const isLastClass = classKey === classKeys[classKeys.length - 1];
+                if (this.TalentRank < 4) {
+                    const fromRank = this.TalentRank;
+                    this.TalentRank++;
+                    addPromoteCostToTotal(fromRank, classKey);
+                } else if (!isLastClass) {
+                    addPromoteCostToTotal(this.TalentRank, classKey);
+                    this.TalentRank = 1;
+                    this.TalentsUpraded = {};
+                    this.Level = classKey === classKeys[0] ? 41 : 81;
+                } else {
+                    break;
+                }
+            }
+            const finalCap = classKeys.length >= 3 ? 120 : 80;
+            if (this.Level < finalCap) {
+                if (!runningTotal["Noble XP"]) runningTotal["Noble XP"] = 0;
+                for (let i = this.Level + 1; i <= finalCap; i++) {
+                    runningTotal["Noble XP"] += XPcosts[i];
+                }
+                this.Level = finalCap;
+            }
+            updateRunningTotalDisplay();
+            updateModal();
+        };
+        resetBtnsContainer.appendChild(maxBtn);
 
         modalContent.appendChild(resetBtnsContainer);
 
@@ -2785,18 +2854,25 @@ class Noble {
                     } else {
                         costHtml = 'N/A';
                     }
-                    /*let statsHtml = '';
-                    if (stats && typeof stats === 'object') {
-                        statsHtml = '<ul style="margin:0 0 0 1em;padding:0;">';
-                        for (let statKey in stats) {
-                            statsHtml += `<li class='talentTooltipLi' style='margin:0;padding:0;'>${statKey}: <b>${stats[statKey]}</b></li>`;
+                    // Stats (v1.202): the talent's real effects from the
+                    // game data (TalentRankStats) at the planner's current
+                    // rank, plus the next rank's when there is one. The
+                    // old tierData.stats path was placeholder data and
+                    // never shipped; this replaces it.
+                    let statsHtml = '';
+                    const curStats = getTalentRankStats(currentRole, TalentDescriptionKey, this.TalentRank);
+                    if (curStats && curStats.length) {
+                        statsHtml = '<b>Stats:</b> <ul style="margin:0 0 0 1em;padding:0;">'
+                            + curStats.map(s => `<li class='talentTooltipLi' style='margin:0;padding:0;'>${formatTalentStat(s)}</li>`).join('')
+                            + '</ul>';
+                        const nextStats = this.TalentRank < 4 ? getTalentRankStats(currentRole, TalentDescriptionKey, this.TalentRank + 1) : null;
+                        if (nextStats && nextStats.length) {
+                            statsHtml += '<b>Next rank:</b> <ul style="margin:0 0 0 1em;padding:0;">'
+                                + nextStats.map(s => `<li class='talentTooltipLi' style='margin:0;padding:0;'>${formatTalentStat(s)}</li>`).join('')
+                                + '</ul>';
                         }
-                        statsHtml += '</ul>';
-                    } else if (stats) {
-                        statsHtml = `<div>${stats}</div>`;
                     }
-                    tooltip.innerHTML = `<div style='color: goldenrod; font-weight: bold; margin-bottom: -4px;'>${TalentDescriptionKey}</div><b>Cost:</b> ${costHtml}<b>Stats:</b> ${statsHtml}`;*/
-                    tooltip.innerHTML = `<div style='color: goldenrod; font-weight: bold; margin-bottom: -4px;'>${TalentDescriptionKey}</div><b>Cost:</b> ${costHtml}`;
+                    tooltip.innerHTML = `<div style='color: goldenrod; font-weight: bold; margin-bottom: -4px;'>${TalentDescriptionKey}</div><b>Cost:</b> ${costHtml}` + statsHtml;
                     // Position tooltip near mouse
                     let mouseX = e.clientX;
                     let mouseY = e.clientY;
@@ -2872,6 +2948,7 @@ class Noble {
             } else {
                 levelDisplay.style.background = "#1a1a1a";
             }
+            talentStatsFold.refresh();
         };
 
         updateModal();
@@ -2882,6 +2959,107 @@ class Noble {
         document.body.appendChild(modal);
     }
 }
+// --- Elite talent stats (v1.202) ---------------------------------------
+// TalentRankStats (scripties/talentStatsData.js, generated from the game
+// extraction by screenshot-tests/gen-talent-stats.mjs) maps
+// class -> talent -> rank -> [[statName, value, isPct], ...]. Each rank's
+// list is that talent's CUMULATIVE effect at that rank (the etal record
+// for a level carries the full mod set), and percent values are
+// pre-scaled (10 means +10%).
+
+// The noble's current talent class, resolved exactly the way the Level
+// Up planner resolves it (level band over TalentTiers[Role]'s keys).
+function talentClassKeyFor(noble) {
+    if (typeof TalentTiers === 'undefined' || !noble || !TalentTiers[noble.Role]) return null;
+    const keys = Object.keys(TalentTiers[noble.Role]);
+    let idx = noble.Level <= 40 ? 0 : noble.Level <= 80 ? 1 : 2;
+    if (idx > keys.length - 1) idx = keys.length - 1;
+    return keys[idx];
+}
+
+function getTalentRankStats(classKey, talentName, rank) {
+    if (typeof TalentRankStats === 'undefined' || !classKey) return null;
+    const byTalent = TalentRankStats[classKey];
+    const byRank = byTalent && byTalent[talentName];
+    return (byRank && byRank[rank]) || null;
+}
+
+function formatTalentStat(stat) {
+    return stat[0] + ': ' + (stat[1] > 0 ? '+' : '') + stat[1] + (stat[2] ? '%' : '');
+}
+
+// Totalled stats from the noble's unlocked (selected) talents of its
+// current class at its current TalentRank: one line per distinct stat,
+// summed, in first-seen order (talents in class order).
+function computeTalentStatTotals(noble) {
+    const classKey = talentClassKeyFor(noble);
+    const totals = new Map();
+    if (classKey && typeof TalentDesciptions !== 'undefined' && TalentDesciptions[classKey]) {
+        for (const talentName of Object.keys(TalentDesciptions[classKey])) {
+            if (!noble.TalentsUpraded || !noble.TalentsUpraded[talentName]) continue;
+            const stats = getTalentRankStats(classKey, talentName, noble.TalentRank);
+            if (!stats) continue;
+            for (const stat of stats) {
+                const key = stat[0] + '|' + stat[2];
+                if (!totals.has(key)) totals.set(key, [stat[0], 0, stat[2]]);
+                totals.get(key)[1] += stat[1];
+            }
+        }
+    }
+    const lines = [...totals.values()].map(l => [l[0], Math.round(l[1] * 100) / 100, l[2]]);
+    return { classKey, lines };
+}
+
+// The collapsed-by-default "Talent Stats" foldable (same pattern as the
+// v1.189 Stats expander: a real <button> header so compact-list taps
+// toggle it instead of deselecting the noble). refresh() re-reads the
+// noble's CURRENT talent state, so the Level Up planner calls it on
+// every updateModal while the sheet's instance shows the saved state.
+function buildTalentStatsExpander(noble) {
+    var expander = document.createElement('div');
+    expander.classList = "col-12 g-0 nobleTalentStatsExpander";
+    var header = document.createElement('button');
+    header.type = "button";
+    header.classList = "upgradeExpanderHeader";
+    header.style.cssText = "background:none;border:none;width:100%;color:inherit;";
+    var title = document.createElement('span');
+    title.innerText = "Talent Stats";
+    var chevron = document.createElement('span');
+    chevron.classList = "upgradeExpanderChevron";
+    chevron.innerText = "▸";
+    header.appendChild(title);
+    header.appendChild(chevron);
+    var body = document.createElement('div');
+    body.classList = "upgradeExpanderBody nobleTalentStatsExpanderBody";
+    body.style.display = 'none';
+    header.onclick = () => {
+        var collapsed = body.style.display === 'none';
+        body.style.display = collapsed ? '' : 'none';
+        chevron.innerText = collapsed ? '▾' : '▸';
+    };
+    expander.appendChild(header);
+    expander.appendChild(body);
+    var refresh = () => {
+        const { lines } = computeTalentStatTotals(noble);
+        body.innerHTML = '';
+        if (!lines.length) {
+            var empty = document.createElement('div');
+            empty.classList = "talentStatsEmpty";
+            empty.innerText = "No talents unlocked yet.";
+            body.appendChild(empty);
+        } else {
+            lines.forEach(l => {
+                var line = document.createElement('div');
+                line.classList = "talentStatsLine";
+                line.innerText = formatTalentStat(l);
+                body.appendChild(line);
+            });
+        }
+    };
+    refresh();
+    return { expander, refresh };
+}
+
 function SetSelectedSuitor(noble) {
     SelectedSuitor = noble;
     if (noble) {
