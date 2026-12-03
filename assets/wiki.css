@@ -1,0 +1,246 @@
+/* Wiki subsection (v1.175) — styled to sit with the app's existing views:
+   NobleBackground panels, ActionBackground accents, parchment-style cards. */
+
+#wikiSheet {
+    color: white;
+}
+
+.wikiTitle {
+    text-align: center;
+    margin: 10px 0 2px 0;
+    color: #00ccff;
+    text-shadow: 0 0 6px rgba(0, 204, 255, 0.35);
+}
+
+.wikiSubtitle {
+    text-align: center;
+    color: #b9c7dd;
+    font-size: 13px;
+    margin-bottom: 10px;
+}
+
+.wikiFilters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    margin-bottom: 6px;
+}
+
+.wikiFilters input,
+.wikiFilters select {
+    background-color: var(--ActionBackground);
+    color: white;
+    border: 1px solid #4a6ea8;
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 14px;
+    max-width: 46vw;
+}
+
+.wikiCount {
+    text-align: center;
+    color: #b9c7dd;
+    font-size: 12px;
+    margin-bottom: 8px;
+}
+
+.wikiChampGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 8px;
+    padding-bottom: 24px;
+}
+
+.wikiChampCard {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    background: linear-gradient(160deg, var(--ActionBackground), rgba(0, 0, 0, 0.45));
+    border: 1px solid #4a6ea8;
+    border-radius: 12px;
+    padding: 8px;
+    cursor: pointer;
+}
+
+.wikiChampCard:active {
+    border-color: #00ccff;
+}
+
+.wikiChampPortrait {
+    width: 56px;
+    height: 56px;
+    min-width: 56px;
+    border-radius: 10px;
+    object-fit: cover;
+    background-color: var(--NobleBackground);
+}
+
+.wikiInitialTile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    font-weight: bold;
+    color: #9fc3ff;
+    border: 1px solid #4a6ea8;
+}
+
+.wikiChampCardBody {
+    min-width: 0;
+}
+
+.wikiChampName {
+    font-weight: bold;
+    font-size: 15px;
+    line-height: 1.2;
+}
+
+.wikiChipRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.wikiChip {
+    background-color: rgba(0, 0, 0, 0.4);
+    border: 1px solid #4a6ea8;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 11px;
+    color: #dbe7fa;
+    white-space: nowrap;
+}
+
+.wikiChipRole {
+    border-color: #00ccff;
+    color: #aee9ff;
+}
+
+.wikiChampSlot {
+    font-size: 12px;
+    color: #b9c7dd;
+    margin-top: 4px;
+}
+
+.wikiEmpty {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: #b9c7dd;
+    padding: 20px 0;
+}
+
+/* Champion detail — fixed overlay panel above the sheet, same pattern as
+   the app's other popups. */
+#wikiChampDetail {
+    display: none;
+    position: fixed;
+    top: 4vh;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(680px, 94vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    background: linear-gradient(165deg, #14305e, var(--NobleBackground));
+    border: 2px solid #4a6ea8;
+    border-radius: 14px;
+    padding: 14px;
+    z-index: 210;
+    color: white;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.65);
+}
+
+.wikiDetailClose {
+    position: sticky;
+    top: 0;
+    float: right;
+    background-color: var(--ActionBackground);
+    color: white;
+    border: 1px solid #4a6ea8;
+    border-radius: 8px;
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+    z-index: 1;
+}
+
+.wikiDetailHead {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.wikiDetailPortrait {
+    width: 84px;
+    height: 84px;
+    min-width: 84px;
+    border-radius: 12px;
+    object-fit: cover;
+    background-color: var(--NobleBackground);
+    font-size: 38px;
+}
+
+.wikiDetailName {
+    font-size: 20px;
+    font-weight: bold;
+    line-height: 1.2;
+}
+
+.wikiDetailPower {
+    color: #ffd97a;
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+.wikiDetailSection {
+    margin-top: 12px;
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.wikiDetailSection h5 {
+    color: #00ccff;
+    font-size: 14px;
+    margin-bottom: 4px;
+}
+
+.wikiMuted {
+    color: #b9c7dd;
+}
+
+.wikiLevelTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.wikiLevelTable th,
+.wikiLevelTable td {
+    border: 1px solid #33507f;
+    padding: 3px 8px;
+    text-align: right;
+}
+
+.wikiLevelTable th:first-child,
+.wikiLevelTable td:first-child {
+    text-align: left;
+}
+
+.wikiLevelTable thead th {
+    background-color: var(--ActionBackground);
+    color: white;
+}
+
+.wikiLevelTable tbody tr:nth-child(even) {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.wikiXpIcon {
+    width: 16px;
+    height: 16px;
+    vertical-align: -3px;
+}

@@ -16,6 +16,7 @@ var TabRouter = Backbone.Router.extend({
         "map": "map",
         "tools/:tool": "tools",
         "noblesOnline": "noblesOnline",
+        "wiki": "wiki",
         "uploadProfile": "uploadProfile",
         "shardStats": "shardStats",
         "contactMe": "contactMe",
@@ -141,6 +142,13 @@ var TabRouter = Backbone.Router.extend({
         document.getElementById('noblesOnlineSheet').style.display = "block";
         document.getElementById('noblesOnlineSheet').classList.add("active");
 
+    },
+    wiki: function(){
+        resetButtons();
+        if (typeof initializeWikiScreen === 'function') initializeWikiScreen();
+        document.getElementById('wiki').classList.add("active");
+        document.getElementById('wikiSheet').style.display = "block";
+        document.getElementById('wikiSheet').classList.add("active");
     },
     advancedSettings: function(){
         resetButtons();

@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="assets/multiSim.css?v=12">
     <link rel="stylesheet" href="assets/noblesOnline.css">
     <link rel="stylesheet" href="assets/alliancePortal.css?v=10">
+    <link rel="stylesheet" href="assets/wiki.css?v=1">
     <link rel="stylesheet" href="assets/army.css?v=8">
     <link rel="stylesheet" href="assets/contactMe.css">
     <link rel="stylesheet" href="assets/alliance.css">
@@ -123,6 +124,11 @@
                     data-href="#alliance" />
             </a></li>
         <h6 class="hrAbove">Other</h6>
+        <li><a class="fullscreenMenuItem" href="#wiki">
+                <img id="wikiIcon" src="assets/Icons/globe.png?v=1">
+                Wiki
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#wiki" />
+            </a></li>
         <li><a class="fullscreenMenuItem" href="#map">
                 <img id="mapIcon" src="assets/Images/mapIcon.png?v=1">
                 Interactive Map
@@ -165,6 +171,8 @@
                     href="#uploadProfile"><img id="groupIcon" src="assets/Icons/globe.png?v=1"></a></div>
             <div id="noblesOnline" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a
                     href="#noblesOnline" title="Alliance Portal" aria-label="Alliance Portal"><img id="alliancePortalIcon" src="assets/Icons/alliancePortal.png?v=4"></a></div>
+            <div id="wiki" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#wiki"
+                    title="Wiki" aria-label="Wiki"><img id="wikiIcon" src="assets/Icons/globe.png?v=1"></a></div>
             <div id="nursery" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#nursery"><img
                         id="sexIcon" src="assets/Images/sex.png"></a>
             </div>
@@ -1848,6 +1856,18 @@
         </div>
 
     </div>
+    <div class="sheet container-fluid" id="wikiSheet">
+        <h2 class="wikiTitle">Wiki</h2>
+        <div class="wikiSubtitle">Champions — stats, abilities, unit slots and level progression from the game's own data.</div>
+        <div class="wikiFilters">
+            <input id="wikiSearch" type="search" placeholder="Search champions...">
+            <select id="wikiRoleFilter"><option value="">All Roles</option></select>
+            <select id="wikiRaceFilter"><option value="">All Races</option></select>
+        </div>
+        <div class="wikiCount" id="wikiChampCount"></div>
+        <div class="wikiChampGrid" id="wikiChampList"></div>
+        <div id="wikiChampDetail"></div>
+    </div>
     <div class="sheet container-fluid" id="contactMeSheet">
         <div class="row">
             <div id="outerCardHolder" class="col-11 col-md-6 col-xl-4 mx-auto g-0">
@@ -2183,7 +2203,7 @@
 
 <script src="scripties/data.js?v=50"></script>
 <script src="scripties/buildingData.js"></script>
-<script src="scripties/mainController.js?v=161"></script>
+<script src="scripties/mainController.js?v=162"></script>
 <script src="scripties/whatsNew.js?v=9"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
@@ -2199,13 +2219,15 @@
 <script src="scripties/toolsController.js?v=2"></script>
 <script src="scripties/kmAuth.js?v=43"></script>
 <script src="scripties/kmSync.js?v=80"></script>
-<script src="scripties/navigationLogic.js?v=3"></script>
+<script src="scripties/navigationLogic.js?v=4"></script>
 <script src="scripties/mapController.js"></script>
 <script src="scripties/noblesController.js?v=71"></script>
 <script src="scripties/multiSimController.js?v=14"></script>
 <script src="scripties/uploadScreenshot.js?v=110"></script>
 <script src="scripties/noblesOnlineController.js?v=3"></script>
 <script src="scripties/alliancePortalController.js?v=20"></script>
+<script src="scripties/wikiData.js?v=1"></script>
+<script src="scripties/wikiController.js?v=1"></script>
 <script src="scripties/uploadProfile.js?v=1"></script>
 <script src="scripties/shardStats.js?v=1"></script>
 <script src="scripties/contactMe.js"></script>
