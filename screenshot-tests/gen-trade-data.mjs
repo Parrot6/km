@@ -643,6 +643,16 @@ const NEW_RESOURCE_ALLOWLIST = new Set(['Wood', 'Food',
     'Protected Food', 'Protected Stone', 'Protected Wood', 'Protected Silver',
     '1 Minute Build', '1 Minute General', 'Exceptional Noble Underwear']);
 
+// Resources with trade-card display art outside resourceToImage (the
+// controller's tradeResourceImage map in tradingPostController.js —
+// keep the two in sync): Food / Wood carry their own app icons and the
+// Protected variants show the base resource's icon. A resource in
+// this set counts as icon-bearing for the card-icon derivation below,
+// so a trade whose headline resource is one of these shows that
+// resource's art instead of falling back to a generic icon.
+const TRADE_DISPLAY_ART = new Set(['Food', 'Wood',
+    'Protected Food', 'Protected Stone', 'Protected Wood', 'Protected Silver']);
+
 function gameDisplayName(id) {
     const n = (loc[id] || '').replace('Trade-Down', 'Trade Down').replace('Sulfur', 'Sulphur');
     if (!n) throw new Error(id + ': no loc display name');
@@ -681,12 +691,13 @@ function addNewFamily(kind, recs, describe, opts) {
         };
         if (typeof rec.level === 'number') entry.level = rec.level;
         // Card icon: derived from payoutPrimary unless that resource has
-        // no icon in the app's table — then the first trade resource
-        // that does (outputs, then inputs; the XP/merit riders every
-        // trade carries are never a trade's identity), else Silver.
-        if (!rtiKeys.has(entry.payoutPrimary)) {
+        // no icon in the app's tables (resourceToImage or the trade-card
+        // display map) — then the first trade resource that does
+        // (outputs, then inputs; the XP/merit riders every trade carries
+        // are never a trade's identity), else Silver.
+        if (!rtiKeys.has(entry.payoutPrimary) && !TRADE_DISPLAY_ART.has(entry.payoutPrimary)) {
             const cand = [...t.outputs, ...t.inputs].map(io => io.resource)
-                .find(r => rtiKeys.has(r) && r !== 'Noble XP' && r !== 'Barter Merit');
+                .find(r => (rtiKeys.has(r) || TRADE_DISPLAY_ART.has(r)) && r !== 'Noble XP' && r !== 'Barter Merit');
             entry.iconResource = cand || 'Silver';
         }
         if (opts.type) entry.type = opts.type;

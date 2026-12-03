@@ -3654,8 +3654,7 @@ var TradeData = [
    }
   ],
   "payoutPrimary": "Food",
-  "level": 20,
-  "iconResource": "Silver"
+  "level": 20
  },
  {
   "id": "et.tp.bulk.fd.30",
@@ -3689,8 +3688,7 @@ var TradeData = [
    }
   ],
   "payoutPrimary": "Food",
-  "level": 30,
-  "iconResource": "Silver"
+  "level": 30
  },
  {
   "id": "et.tp.bulk.stn.20",
@@ -3792,8 +3790,7 @@ var TradeData = [
    }
   ],
   "payoutPrimary": "Wood",
-  "level": 20,
-  "iconResource": "Silver"
+  "level": 20
  },
  {
   "id": "et.tp.bulk.wd.30",
@@ -3827,8 +3824,7 @@ var TradeData = [
    }
   ],
   "payoutPrimary": "Wood",
-  "level": 30,
-  "iconResource": "Silver"
+  "level": 30
  },
  {
   "id": "et.tp.sell.ex.fd.pfd.1",
@@ -3858,7 +3854,6 @@ var TradeData = [
   ],
   "payoutPrimary": "Protected Food",
   "level": 1,
-  "iconResource": "Silver",
   "type": "Wandering"
  },
  {
@@ -3889,7 +3884,6 @@ var TradeData = [
   ],
   "payoutPrimary": "Protected Food",
   "level": 2,
-  "iconResource": "Silver",
   "type": "Wandering"
  },
  {
@@ -3920,7 +3914,6 @@ var TradeData = [
   ],
   "payoutPrimary": "Protected Food",
   "level": 3,
-  "iconResource": "Silver",
   "type": "Wandering"
  },
  {
@@ -3951,7 +3944,6 @@ var TradeData = [
   ],
   "payoutPrimary": "Protected Stone",
   "level": 1,
-  "iconResource": "Stone",
   "type": "Wandering"
  },
  {
@@ -3982,7 +3974,6 @@ var TradeData = [
   ],
   "payoutPrimary": "Protected Stone",
   "level": 2,
-  "iconResource": "Stone",
   "type": "Wandering"
  },
  {
@@ -4013,7 +4004,6 @@ var TradeData = [
   ],
   "payoutPrimary": "Protected Stone",
   "level": 3,
-  "iconResource": "Stone",
   "type": "Wandering"
  },
  {
@@ -4044,7 +4034,6 @@ var TradeData = [
   ],
   "payoutPrimary": "Protected Silver",
   "level": 1,
-  "iconResource": "Silver",
   "type": "Wandering"
  },
  {
@@ -4075,7 +4064,6 @@ var TradeData = [
   ],
   "payoutPrimary": "Protected Silver",
   "level": 2,
-  "iconResource": "Silver",
   "type": "Wandering"
  },
  {
@@ -4106,7 +4094,6 @@ var TradeData = [
   ],
   "payoutPrimary": "Protected Silver",
   "level": 3,
-  "iconResource": "Silver",
   "type": "Wandering"
  },
  {
@@ -4137,7 +4124,6 @@ var TradeData = [
   ],
   "payoutPrimary": "Protected Wood",
   "level": 1,
-  "iconResource": "Silver",
   "type": "Wandering"
  },
  {
@@ -4168,7 +4154,6 @@ var TradeData = [
   ],
   "payoutPrimary": "Protected Wood",
   "level": 2,
-  "iconResource": "Silver",
   "type": "Wandering"
  },
  {
@@ -4199,7 +4184,6 @@ var TradeData = [
   ],
   "payoutPrimary": "Protected Wood",
   "level": 3,
-  "iconResource": "Silver",
   "type": "Wandering"
  },
  {
@@ -4268,8 +4252,7 @@ var TradeData = [
    }
   ],
   "payoutPrimary": "Wood",
-  "level": 1,
-  "iconResource": "Silver"
+  "level": 1
  },
  {
   "id": "et.tp.sell.ex.stn.fd.1",
@@ -4303,8 +4286,7 @@ var TradeData = [
    }
   ],
   "payoutPrimary": "Food",
-  "level": 1,
-  "iconResource": "Stone"
+  "level": 1
  },
  {
   "id": "et.tp.sell.ex.stn.wd.1",
@@ -4338,8 +4320,7 @@ var TradeData = [
    }
   ],
   "payoutPrimary": "Wood",
-  "level": 1,
-  "iconResource": "Stone"
+  "level": 1
  },
  {
   "id": "et.tp.sell.ex.wd.fd.1",
@@ -4373,8 +4354,7 @@ var TradeData = [
    }
   ],
   "payoutPrimary": "Food",
-  "level": 1,
-  "iconResource": "Silver"
+  "level": 1
  },
  {
   "id": "et.tp.sell.ex.wd.stn.1",
@@ -4442,8 +4422,7 @@ var TradeData = [
    }
   ],
   "payoutPrimary": "Food",
-  "level": 1,
-  "iconResource": "Silver"
+  "level": 1
  },
  {
   "id": "et.tp.sell.sm.stn.1",
@@ -4511,8 +4490,7 @@ var TradeData = [
    }
   ],
   "payoutPrimary": "Wood",
-  "level": 1,
-  "iconResource": "Silver"
+  "level": 1
  },
  {
   "id": "et.tp.gem.b1.down.unmod.20",

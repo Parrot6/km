@@ -252,14 +252,14 @@ function printTradeRewardsWithMultipliers(Rewards, Quantity) {
     var stringSoFar = "";
     for (key in Rewards) {
         if (key == "Barter Merit") {
-            stringSoFar += col12this(GetStringOrResource(key) + key + ": " + getTradeRewardsWithMultipliers(Rewards[key], 100, 0, Quantity));
+            stringSoFar += col12this(GetTradeResourcePrefix(key) + key + ": " + getTradeRewardsWithMultipliers(Rewards[key], 100, 0, Quantity));
             continue;
         }
         if (key == "Noble XP") {
-            stringSoFar += col12this(GetStringOrResource(key) + key + ": " + getTradeRewardsWithMultipliers(Rewards[key], CurrentXPBonus, 0, Quantity));
+            stringSoFar += col12this(GetTradeResourcePrefix(key) + key + ": " + getTradeRewardsWithMultipliers(Rewards[key], CurrentXPBonus, 0, Quantity));
             continue;
         }
-        stringSoFar += col12this(GetStringOrResource(key) + key + ": " + getTradeRewardsWithMultipliers(Rewards[key], CurrentTradePayout, -CurrentTradePayoutOffset, Quantity));
+        stringSoFar += col12this(GetTradeResourcePrefix(key) + key + ": " + getTradeRewardsWithMultipliers(Rewards[key], CurrentTradePayout, -CurrentTradePayoutOffset, Quantity));
     }
     return stringSoFar;
 
@@ -275,7 +275,7 @@ function printTradeCostsWithMultipliers(Cost, Quantity) {
         var required = getCostWithMultipliers(thisCost, CurrentTradeCosts, 0, Quantity);
         var available = getResource ? getResource(key) : null;
         var isInsufficient = (available !== null && available < required);
-        var content = GetStringOrResource(key) + key + ": " + required;
+        var content = GetTradeResourcePrefix(key) + key + ": " + required;
         if (isInsufficient) {
             stringSoFar += `<div class="col-12" style="color:lightcoral;">${content}</div>`;
         } else {
@@ -925,6 +925,14 @@ function GetStringOrResource(resourceKey) {
         return resourceKey + ": ";
     }
 }
+// Icon-only prefix for trade card lines. The card printers append the
+// resource name themselves ("<prefix><name>: <qty>"), so a resource
+// without art gets an empty prefix — GetStringOrResource's text
+// fallback ("<name>: ") would print the name twice on those lines.
+function GetTradeResourcePrefix(resourceKey) {
+    var iconPath = tradeResourceIconPath(resourceKey);
+    return iconPath ? GetResourceIconHTML(iconPath, resourceKey) : "";
+}
 function GetResourceIconHTML(path, resourceTooltip) {
     return '<img class="resourceIcon" title="' + resourceTooltip + '" src="' + BaseUrl('assets/' + path) + '"> ';
 }
@@ -1134,6 +1142,26 @@ var WMTradeCatagories = {
 // hand-edit trade numbers here; refresh the extraction and re-run the
 // generator instead. The built shape is the one this file has always
 // consumed: Cost/Payout maps keyed by resource name, Time in seconds.
+// Trade-card display art for the resources resourceToImage does not
+// carry (Food, Wood and the Protected variants). resourceToImage also
+// drives the event reward editor, so those keys are deliberately NOT
+// added there — this map is read only by Trading Post card rendering
+// (the card icon below and the card cost/reward lines). The Protected
+// variants have no distinct game art (protection is a state of the
+// base resource), so they show the base resource's icon. The trade
+// dataset generator (screenshot-tests/gen-trade-data.mjs) treats the
+// same set as icon-bearing when it derives each trade's iconResource.
+var tradeResourceImage = {
+    'Food': 'Icons/Foodicon.webp',
+    'Wood': 'Icons/Woodicon.webp',
+    'Protected Food': 'Icons/Foodicon.webp',
+    'Protected Wood': 'Icons/Woodicon.webp',
+    'Protected Stone': 'Icons/Stoneicon.webp',
+    'Protected Silver': 'Icons/Silver.webp'
+};
+function tradeResourceIconPath(resourceKey) {
+    return resourceToImage[resourceKey] || tradeResourceImage[resourceKey] || null;
+}
 var AvailableTrades = {};
 TradeData.forEach(function (trade) {
     var cost = {};
@@ -1144,7 +1172,7 @@ TradeData.forEach(function (trade) {
     var entry = {
         Description: trade.description,
         Cost: cost,
-        Icon: trade.icon ?? BaseUrl('assets/' + resourceToImage[trade.iconResource ?? trade.payoutPrimary]),
+        Icon: trade.icon ?? BaseUrl('assets/' + (tradeResourceIconPath(trade.iconResource ?? trade.payoutPrimary) || resourceToImage['Silver'])),
         Payout: payout,
         PayoutPrimary: trade.payoutPrimary
     };
