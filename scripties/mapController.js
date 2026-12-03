@@ -97,12 +97,13 @@ var kmMapState = {
     datasets: {},        // id -> dataset object (counties resolved)
     loading: {},
     selected: -1,        // county index highlighted while its info panel is open
-    // Base map (fills + borders) on; heavy data layers off by default —
-    // on a phone the parcel layer alone is 31–40k hex paths, and having
-    // every layer on at open made the map drag before any gesture.
-    layers: { fills: true, borders: true, names: false, capitals: false, parcels: false, parcelOutlines: false, legend: false },
+    // ALL layers on by default (Matthew, 2026-12-03: "by default I want
+    // all the settings on") — the cached-scene renderer carries it:
+    // gestures blit the cached scene, only settles re-render vectors.
+    layers: { fills: true, borders: true, names: true, capitals: true, parcels: true, parcelOutlines: true, legend: true },
     borderColor: kmMapStoredPref('KmMapBorderColor', '#141414'),
     borderWidth: parseFloat(kmMapStoredPref('KmMapBorderWidth', '1')) || 1,
+    outlineOpacity: parseFloat(kmMapStoredPref('KmMapOutlineOpacity', '0.5')) || 0.5,
     view: { cx: 0, cy: 0, scale: 0.02 },
     fitted: false,
     renderCount: 0,      // paints (blits) of the visible canvas
@@ -178,6 +179,26 @@ function kmMapBuildChrome() {
         lab.appendChild(document.createTextNode(' ' + label));
         bar.appendChild(lab);
     });
+    // Parcel-outline opacity, grouped with the Parcel outlines toggle.
+    var outlineControls = document.createElement('div');
+    outlineControls.className = 'mapBorderControls';
+    outlineControls.innerHTML = '<div class="mapBorderTitle">Parcel outlines</div>'
+        + '<label class="mapBorderControl"><span>Opacity</span>'
+        + '<input type="range" id="mapOutlineOpacity" min="0.1" max="1" step="0.05">'
+        + '<span class="mapBorderValue" id="mapOutlineOpacityValue"></span></label>';
+    bar.appendChild(outlineControls);
+    var outlineOpacity = document.getElementById('mapOutlineOpacity');
+    var outlineOpacityValue = document.getElementById('mapOutlineOpacityValue');
+    outlineOpacity.value = kmMapState.outlineOpacity;
+    outlineOpacityValue.textContent = Math.round(kmMapState.outlineOpacity * 100) + '%';
+    outlineOpacity.oninput = function () {
+        kmMapState.outlineOpacity = parseFloat(outlineOpacity.value) || 0.5;
+        outlineOpacityValue.textContent = Math.round(kmMapState.outlineOpacity * 100) + '%';
+        kmMapStorePref('KmMapOutlineOpacity', String(kmMapState.outlineOpacity));
+        kmMapState.scene = null;
+        kmMapRender();
+    };
+
     var borderControls = document.createElement('div');
     borderControls.className = 'mapBorderControls';
     borderControls.innerHTML = '<div class="mapBorderTitle">County border style</div>'
@@ -621,7 +642,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
 
     if (L.parcelOutlines) {
         var oMeta = d.parcels.meta, oCorners = d.parcels.corners, oStarts = d.parcels.cornerStart;
-        ctx.strokeStyle = 'rgba(255,241,196,0.62)';
+        ctx.strokeStyle = 'rgba(255,241,196,' + kmMapState.outlineOpacity + ')';
         ctx.lineWidth = Math.max(0.45, v.scale * 2.2);
         ctx.lineJoin = 'round';
         for (var oi = 0; oi < oMeta.length; oi += 4) {
