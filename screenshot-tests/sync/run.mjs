@@ -407,7 +407,16 @@ console.log('Part 2 C: first sync, claimed legacy row adopted by substance');
     check('C: sync completes', mode === 'idle', 'mode=' + mode);
     check('C: zero copies minted', postedCopies.length === 0 && Object.keys(nobles).length === 1,
         'roster=' + Object.keys(nobles).join(','));
-    check('C: local noble untouched (no cloud install)', nobles.Legacy && nobles.Legacy.StatSummaryHTML === '<div>runtime</div>');
+    // v1.211: StatSummaryHTML is derived at noble initialization and
+    // never recorded, so the save cycle the sync drives strips the
+    // fixture's stored marker instead of preserving it (pre-v1.211 this
+    // assertion read the marker back verbatim). "Untouched" is now
+    // judged on substance: the stored record still projects exactly
+    // the local fixture's meaningful fields (not the cloud row's), and
+    // the derived field is gone from the record.
+    check('C: local noble untouched (no cloud install)', nobles.Legacy && nobles.Legacy.Level === 20
+        && Pure.nobleProjectionString(nobles.Legacy) === Pure.nobleProjectionString(localLegacy));
+    check('C: derived StatSummaryHTML stripped from the local record', nobles.Legacy && !('StatSummaryHTML' in nobles.Legacy));
     check('C: marker holds the legacy uuid', !!marker && (marker.nobleVersions || {})['uuid-legacy'] === 4);
     await ctx.close();
 }
