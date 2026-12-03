@@ -273,6 +273,67 @@
     vertical-align: -3px;
 }
 
+/* Full Record blocks (v1.180) — the complete extracted record for an entry,
+   rendered as labelled field rows with nested groups indented. White text
+   on the detail panel like the rest of the wiki; keys in the wiki's neon
+   blue so fields scan like a developer overview. Long values (formula
+   strings, id lists) wrap instead of overflowing the phone screen. */
+.wikiRawRoot {
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: white;
+    word-break: break-word;
+}
+
+.wikiRawObj {
+    border-left: 2px solid #33507f;
+    padding-left: 8px;
+    margin: 2px 0;
+}
+
+.wikiRawRoot > .wikiRawObj {
+    border-left: none;
+    padding-left: 0;
+}
+
+.wikiRawRow {
+    margin: 1px 0;
+}
+
+.wikiRawKey {
+    color: #00ccff;
+    font-weight: 600;
+    margin-right: 6px;
+}
+
+.wikiRawKey::after {
+    content: ':';
+}
+
+.wikiRawVal {
+    color: white;
+}
+
+.wikiRawArr {
+    margin: 2px 0;
+}
+
+.wikiRawItem {
+    margin: 3px 0;
+}
+
+.wikiRawIdx {
+    color: #ffd97a;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* Breeding Pools: the trait's game id under its name (v1.180). */
+.wikiBreedTraitId {
+    color: #b9c7dd;
+    font-size: 10.5px;
+}
+
 /* Collapsible sections (v1.176) — every section starts collapsed and
    expands in place. */
 .wikiSection {
@@ -430,3 +491,19 @@
     font-size: 13px;
     margin-bottom: 6px;
 }
+
+/* All Game Data — family index + generic family browser (v1.180). */
+.wikiFamRow {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    background: #2b2f36; border: 1px solid #4c4f57; border-radius: 6px;
+    color: #fff; padding: 10px 12px; margin: 0 0 6px 0; cursor: pointer;
+    font-size: 14px; text-align: left; box-sizing: border-box;
+}
+.wikiFamRowName { font-weight: bold; color: #00ccff; word-break: break-all; }
+.wikiFamRowCount { color: #d7e3f4; margin-left: auto; white-space: nowrap; }
+.wikiFamBack {
+    background: #2b2f36; border: 1px solid #4c4f57; border-radius: 6px;
+    color: #00ccff; padding: 8px 12px; margin: 0 0 8px 0; cursor: pointer; font-size: 14px;
+}
+.wikiFamTitle { color: #fff; font-size: 16px; font-weight: bold; margin: 0 0 8px 0; word-break: break-all; }
+.wikiFamTable tbody tr { cursor: pointer; }

@@ -23,15 +23,45 @@ const extractedDir = process.argv[2] || process.env.HOME + '/workspace/km-gameda
 
 const champions = JSON.parse(fs.readFileSync(path.join(extractedDir, 'champions.json'), 'utf8'));
 
-// --- ability text: highest-level locDesc per ability base id ---
+// --- ability records: highest-level locDesc per ability base id, plus the
+// full per-level records (they ship in each champion's Full Record block) ---
 const abilityDesc = {};
+const abilityRecords = {};
 for (const line of fs.readFileSync(path.join(extractedDir, 'abilities-full.jsonl'), 'utf8').split('\n')) {
     if (!line.trim()) continue;
     let rec; try { rec = JSON.parse(line); } catch { continue; }
-    if (!rec.name || !rec.locDesc) continue;
+    if (!rec.name) continue;
+    (abilityRecords[rec.name] = abilityRecords[rec.name] || []).push(rec);
+    if (!rec.locDesc) continue;
     if (!abilityDesc[rec.name] || (rec.level || 0) > abilityDesc[rec.name].level) {
         abilityDesc[rec.name] = { level: rec.level || 0, desc: cleanLoc(rec.locDesc) };
     }
+}
+for (const list of Object.values(abilityRecords)) list.sort((a, b) => (a.level || 0) - (b.level || 0));
+
+// --- Full-record packing (v1.180; same scheme as gen-wiki-sections.mjs) ---
+// Arrays of plain objects ship as { $k: [field names], $r: [[cells]] } with
+// '\u0000' marking a field a record does not carry; wikiController's
+// wikiUnpack restores the plain value losslessly at render time.
+const PACK_MISSING = '\u0000';
+function packVal(v) {
+    if (Array.isArray(v)) {
+        if (v.length && v.every(x => x && typeof x === 'object' && !Array.isArray(x))) {
+            const keys = [];
+            const seen = new Set();
+            for (const o of v) for (const k of Object.keys(o)) {
+                if (!seen.has(k)) { seen.add(k); keys.push(k); }
+            }
+            return { $k: keys, $r: v.map(o => keys.map(k => (k in o) ? packVal(o[k]) : PACK_MISSING)) };
+        }
+        return v.map(packVal);
+    }
+    if (v && typeof v === 'object') {
+        const o = {};
+        for (const [k, val] of Object.entries(v)) o[k] = packVal(val);
+        return o;
+    }
+    return v;
 }
 function cleanLoc(s) {
     return String(s).replace(/<color=[^>]*>/gi, '').replace(/<\/color>/gi, '');
@@ -129,6 +159,10 @@ function toEntry(c) {
             tbl: { hd: ['Level', 'Power', 'Champion XP'], rows: c.levels.map(l => [String(l.level), fmt(l.power), fmt(l.points)]) }
         });
     }
+    // Full Record (v1.180): the complete extracted champion record plus its
+    // complete per-level ability records — nothing curated out.
+    const rawPayload = [c, ...(c.abilityBase && abilityRecords[c.abilityBase] ? abilityRecords[c.abilityBase] : [])];
+    det.push({ h: 'Full Record', raw: packVal(rawPayload) });
     return {
         n: String(c.displayName || '').trim(),
         sub: slots.join(' · '),

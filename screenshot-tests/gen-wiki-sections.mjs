@@ -10,6 +10,13 @@
 //     fac: { facetKey: 'value' }, det: [ detail blocks ] }
 // Detail blocks: { h, txt } | { h, list: [..] } | { h, costs: [{r, v, i}] }
 //              | { h, tbl: { hd: [..], rows: [[..]] } }
+//              | { h: 'Full Record', raw: <packed record(s)> }
+// v1.180 (developer-overview direction): every entry's detail ends with a
+// Full Record block carrying the COMPLETE extracted record(s) it was built
+// from — every field, unformatted (ids, coding/tags, formula strings,
+// sprite names, mod keys/values, merged blueprint/recipe records). Records
+// are packed by packVal below to keep the datasets small; wikiController's
+// wikiUnpack restores them losslessly at render time.
 // Costs carry a resource-icon filename (assets/Icons/<i>) where the app's
 // resource icon library has one for that resource.
 //
@@ -112,6 +119,36 @@ function writeSection(id, entries) {
     console.log(id + ': ' + entries.length + ' entries, ' + (body.length / 1024).toFixed(0) + ' KB');
 }
 
+// --- Full-record packing (v1.180) -------------------------------------------
+// Arrays of plain objects (the common case: variant/level record sets) are
+// stored as { $k: [union of field names], $r: [[cell, ...], ...] } so the
+// field names ship once per record set instead of once per record; a cell
+// of '\u0000' means that record does not carry the field. Everything else
+// is packed recursively as-is. wikiUnpack in wikiController.js reverses it.
+const PACK_MISSING = '\u0000';
+function packVal(v) {
+    if (Array.isArray(v)) {
+        if (v.length && v.every(x => x && typeof x === 'object' && !Array.isArray(x))) {
+            const keys = [];
+            const seen = new Set();
+            for (const o of v) for (const k of Object.keys(o)) {
+                if (!seen.has(k)) { seen.add(k); keys.push(k); }
+            }
+            return { $k: keys, $r: v.map(o => keys.map(k => (k in o) ? packVal(o[k]) : PACK_MISSING)) };
+        }
+        return v.map(packVal);
+    }
+    if (v && typeof v === 'object') {
+        const o = {};
+        for (const [k, val] of Object.entries(v)) o[k] = packVal(val);
+        return o;
+    }
+    return v;
+}
+function fullRecord(payload) {
+    return { h: 'Full Record', raw: packVal(payload) };
+}
+
 // --- Units ------------------------------------------------------------------
 const RANK_TIER = { Militia: 1, Trained: 2, Senior: 3, Veteran: 4, Campaign: 5, Royal: 6, Elite: 7 };
 const LINE_PORTRAIT = { Cavalry: 'cavalry', Archer: 'archers', Archers: 'archers', Swordsman: 'swordsmen', Swordsmen: 'swordsmen', Crossbowman: 'crossbowmen', Crossbowmen: 'crossbowmen', Axeman: 'axemen', Axemen: 'axemen' };
@@ -176,7 +213,8 @@ function stripRank(ln) {
             fac: { cat: titleCase(top.menuCategory || 'Unit'), elem: titleCase(top.elementalType || 'Normal') },
             det: [
                 { h: 'Variants', tbl: { hd: ['Variant', 'Tier', 'Power', 'Weight'], rows } },
-                ...(tags.length ? [{ h: 'Tags', txt: tags.join(', ') }] : [])
+                ...(tags.length ? [{ h: 'Tags', txt: tags.join(', ') }] : []),
+                fullRecord(recs)
             ]
         });
     }
@@ -203,6 +241,7 @@ function stripRank(ln) {
         const det = [{ h: 'Levels', tbl: { hd: ['Level', 'Power', 'HP', 'Pop', 'Size', 'Build Cost'], rows } }];
         const costs = costList(top.cost);
         if (costs.length) det.push({ h: 'Build Cost — Level ' + top.level, costs });
+        det.push(fullRecord(recs));
         entries.push({
             n: top.locName || top.id,
             sub: titleCase(top.menuCategory || 'building') + ' · ' + recs.length + ' levels',
@@ -251,6 +290,17 @@ function equipmentEntries(file) {
             if (costs.length) det.push({ h: 'Craft Cost', costs });
         }
         if (top.maxEquip != null) det.push({ h: 'Equip Limit', txt: 'Up to ' + top.maxEquip + ' equipped per battalion.' });
+        // Full Record: every variant record plus the blueprint and craft
+        // recipe records that reference ANY variant in this group (the
+        // curated blocks above only surface the top variant's).
+        const extra = [];
+        const seenExtra = new Set();
+        for (const r of recs) {
+            for (const x of [bpByUnlock[r.id], recipeByOutput[r.id]]) {
+                if (x && !seenExtra.has(x.id)) { seenExtra.add(x.id); extra.push(x); }
+            }
+        }
+        det.push(fullRecord([...recs, ...extra]));
         entries.push({
             n: top.locName || top.id,
             sub: recs.length + ' variants · ' + (top.elementalType ? titleCase(top.elementalType) : 'Normal'),
@@ -290,7 +340,7 @@ writeSection('banners', equipmentEntries('banners.json'));
             chips: [top.influence === 'neg' ? 'Negative' : 'Positive'],
             img,
             fac: { inf: top.influence === 'neg' ? 'Negative' : 'Positive' },
-            det: [{ h: 'Tiers', tbl: { hd: ['Tier', 'Effects'], rows } }]
+            det: [{ h: 'Tiers', tbl: { hd: ['Tier', 'Effects'], rows } }, fullRecord(recs)]
         });
     }
     entries.sort((a, b) => a.n.localeCompare(b.n));
@@ -323,7 +373,7 @@ writeSection('banners', equipmentEntries('banners.json'));
             chips: ['Elite Talent'],
             img,
             fac: {},
-            det: [{ h: 'Levels', tbl: { hd: ['Level', 'Power', 'Effects'], rows } }]
+            det: [{ h: 'Levels', tbl: { hd: ['Level', 'Power', 'Effects'], rows } }, fullRecord(recs)]
         });
     }
     entries.sort((a, b) => a.n.localeCompare(b.n));
@@ -339,7 +389,7 @@ writeSection('banners', equipmentEntries('banners.json'));
         chips: ['Tier ' + (m.tier != null ? m.tier : '—')],
         img: null,
         fac: { cat: titleCase((m.coding && m.coding[1]) || 'Resource') },
-        det: [{ h: 'Details', txt: 'Game id: ' + m.id + ' · Tier ' + (m.tier != null ? m.tier : '—') + ' · Category: ' + titleCase((m.coding && m.coding[1]) || 'resource') + '.' }]
+        det: [{ h: 'Details', txt: 'Game id: ' + m.id + ' · Tier ' + (m.tier != null ? m.tier : '—') + ' · Category: ' + titleCase((m.coding && m.coding[1]) || 'resource') + '.' }, fullRecord(m)]
     }));
     entries.sort((a, b) => a.n.localeCompare(b.n));
     writeSection('materials', entries);
@@ -368,7 +418,7 @@ writeSection('banners', equipmentEntries('banners.json'));
             chips: ['Dungeon'],
             img: null,
             fac: { kind: titleCase((top.coding && top.coding[1]) || 'Dungeon') },
-            det: [{ h: 'Levels', tbl: { hd: ['Level', 'Waves', 'Biome', 'Player Rewards (total)'], rows } }]
+            det: [{ h: 'Levels', tbl: { hd: ['Level', 'Waves', 'Biome', 'Player Rewards (total)'], rows } }, fullRecord(recs)]
         });
     }
     entries.sort((a, b) => a.n.localeCompare(b.n));
@@ -392,7 +442,7 @@ writeSection('banners', equipmentEntries('banners.json'));
             chips: [titleCase((top.coding && top.coding[1]) || 'Army')],
             img: null,
             fac: { race: titleCase((top.coding && top.coding[1]) || 'Army') },
-            det: [{ h: 'Levels', tbl: { hd: ['Level', 'Power'], rows } }]
+            det: [{ h: 'Levels', tbl: { hd: ['Level', 'Power'], rows } }, fullRecord(recs)]
         });
     }
     entries.sort((a, b) => a.n.localeCompare(b.n));
@@ -412,7 +462,7 @@ writeSection('banners', equipmentEntries('banners.json'));
             chips: [titleCase(type)],
             img: null,
             fac: { type: titleCase(type) },
-            det: [{ h: 'Details', txt: recs.length + ' objective records of type "' + type + '" sit under this quest line in the game data.' }]
+            det: [{ h: 'Details', txt: recs.length + ' objective records of type "' + type + '" sit under this quest line in the game data.' }, fullRecord(recs)]
         });
     }
     entries.sort((a, b) => a.n.localeCompare(b.n));
@@ -435,7 +485,7 @@ writeSection('banners', equipmentEntries('banners.json'));
             chips: ['Tier ' + (s.tier != null ? s.tier : '—')],
             img: null,
             fac: { tier: 'Tier ' + (s.tier != null ? s.tier : '—') },
-            det: [{ h: 'Members', list }]
+            det: [{ h: 'Members', list }, fullRecord(s)]
         };
     });
     entries.sort((a, b) => a.n.localeCompare(b.n));
@@ -450,7 +500,7 @@ writeSection('banners', equipmentEntries('banners.json'));
         chips: [m.displayType === '%' ? 'Percent' : (m.displayType || 'Value')],
         img: null,
         fac: { type: m.displayType === '%' ? 'Percent' : 'Flat / Other' },
-        det: [{ h: 'Details', txt: 'Game id: ' + m.id + ' · Display: ' + (m.displayType || 'value') + (m.modType ? ' · Type: ' + m.modType : '') + '.' }]
+        det: [{ h: 'Details', txt: 'Game id: ' + m.id + ' · Display: ' + (m.displayType || 'value') + (m.modType ? ' · Type: ' + m.modType : '') + '.' }, fullRecord(m)]
     }));
     entries.sort((a, b) => a.n.localeCompare(b.n));
     writeSection('glossary', entries);
