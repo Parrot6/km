@@ -118,7 +118,8 @@ function buildWikiSections() {
         }
         if (def.custom === 'inheritance') {
             html += '<div class="wikiSectionBody" id="wikiSecBody-' + def.id + '" style="display:none">'
-                + '<div class="wikiBreedIntro">The Breeding Pools tables above show one role at a time. This section averages every role\'s FREE pools together: for each trait level, the mean Effective % of its traits at each parent quality — the chance a single roll lands on a trait of that level, whoever the parents are.</div>'
+                + '<div class="wikiBreedIntro">The Breeding Pools tables above show one role at a time. This section charts the same FREE pools: for each trait level, the mean Effective % of its traits at each parent quality — the chance a single roll lands on a trait of that level. Pick a role to see that role\'s own pool, or keep All roles for the average across every role.</div>'
+                + '<div class="wikiFilters wikiBreedControls"><select id="wikiInheritRole" aria-label="Role"></select></div>'
                 + '<div class="wikiCount" id="wikiSecCount-' + def.id + '">Loading…</div>'
                 + '<div id="wikiInheritChart"></div>'
                 + '<h5 class="wikiBreedQuality">Level 3 traits — spread per quality</h5>'
@@ -178,7 +179,12 @@ function buildWikiSections() {
             return;
         }
         if (def.custom === 'inheritance') {
-            return; // chart section: no controls to wire
+            var inheritRoleSel = document.getElementById('wikiInheritRole');
+            if (inheritRoleSel) inheritRoleSel.addEventListener('change', function () {
+                wikiInheritState.role = Number(this.value);
+                wikiRenderInheritance(wikiDefById('inheritance'));
+            });
+            return;
         }
         if (def.custom === 'breeding') {
             document.getElementById('wikiBreedRole').addEventListener('change', function () {
@@ -554,16 +560,21 @@ function wikiRenderBreeding() {
 // Effective Inheritance (v1.187, custom section directly under Breeding
 // Pools). Aggregates the SAME breeding dataset (loaded above at the
 // breeding section's tagged URL): for each trait level (level = dataset
-// tier - 1) and each parent quality, the mean Effective % across every
-// role's FREE pool entries of that level — plus, for level 3, the
-// per-quality spread (median + range). Free pools only: these are the
-// pools an existing noble's rolls draw from.
+// tier - 1) and each parent quality, the mean Effective % across the
+// FREE pool entries of that level — plus, for level 3, the per-quality
+// spread (median + range). Free pools only: these are the pools an
+// existing noble's rolls draw from. v1.192 (Matthew): a role combo box
+// scopes the chart and the spread to ONE role's free pools; the
+// default "All roles (average)" is the original every-role aggregate.
 
-function wikiInheritCompute() {
+var wikiInheritState = { role: -1 }; // -1 = all roles (average)
+
+function wikiInheritCompute(roleIdx) {
     var data = (typeof WikiSecData !== 'undefined' && WikiSecData.breeding) || [];
     var sums = {}, counts = {}, total = 0;
     var lvl3 = [[], [], [], [], [], []];
-    data.forEach(function (role) {
+    data.forEach(function (role, ri) {
+        if (roleIdx >= 0 && ri !== roleIdx) return;
         for (var q = 0; q < 6; q++) {
             (role.f[q] || []).forEach(function (en) {
                 var lvl = en[1] - 1;
@@ -598,14 +609,38 @@ var WIKI_INHERIT_LEVEL_STYLE = {
 };
 
 function wikiInitInheritance(def) {
+    // Populate the role combo once (All roles + the 18 dataset roles).
+    var sel = document.getElementById('wikiInheritRole');
+    if (sel && !sel.options.length) {
+        var data = (typeof WikiSecData !== 'undefined' && WikiSecData.breeding) || [];
+        var all = document.createElement('option');
+        all.value = '-1';
+        all.textContent = 'All roles (average)';
+        sel.appendChild(all);
+        data.forEach(function (r, i) {
+            var op = document.createElement('option');
+            op.value = String(i);
+            op.textContent = r.n;
+            sel.appendChild(op);
+        });
+        sel.value = String(wikiInheritState.role);
+    }
+    wikiRenderInheritance(def);
+}
+
+function wikiRenderInheritance(def) {
     var chartEl = document.getElementById('wikiInheritChart');
     var spreadEl = document.getElementById('wikiInheritSpread');
     if (!chartEl || !spreadEl) return;
+    var data = (typeof WikiSecData !== 'undefined' && WikiSecData.breeding) || [];
+    if (!data.length) return;
     var qnames = (typeof WikiBreedQualities !== 'undefined' && WikiBreedQualities)
         || ['Runt', 'Normal', 'Impressive', 'Exceptional', 'Legendary', 'Mythical'];
-    var res = wikiInheritCompute();
+    var res = wikiInheritCompute(wikiInheritState.role);
+    var scopeName = wikiInheritState.role >= 0 && data[wikiInheritState.role]
+        ? data[wikiInheritState.role].n : 'All roles (average)';
     var countEl = document.getElementById('wikiSecCount-' + def.id);
-    if (countEl) countEl.textContent = 'Mean Effective % by parent quality · ' + res.roles + ' roles · free pools · ' + wikiFmt(res.total) + ' trait entries';
+    if (countEl) countEl.textContent = 'Mean Effective % by parent quality · ' + scopeName + ' · free pools · ' + wikiFmt(res.total) + ' trait entries';
 
     // Line chart: x = parent quality (Runt..Mythical), y = mean Effective %.
     var W = 360, H = 216, padL = 34, padR = 8, padT = 12, padB = 30;
