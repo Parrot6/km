@@ -133,16 +133,37 @@ function wikiLoadSection(def) {
     s.src = 'scripties/wikiData/' + def.id + '.js?v=1';
     s.onload = function () {
         st.loading = false;
-        st.loaded = true;
-        wikiBuildSectionControls(def);
-        wikiRenderSection(def);
+        // A fired load event is NOT proof the dataset arrived: the host's
+        // bot check can answer a script request with its HTML splash page
+        // (HTTP 200, text/html). The browser reports that as a load — the
+        // splash's '<' surfaces as a syntax error on window.onerror, not
+        // as this element's error event — so an unverified onload latched
+        // the section "loaded" with no data and rendered an empty
+        // "0 of 0 entries" that could never recover. Trust the load only
+        // if the dataset actually registered; otherwise fail openly and
+        // leave the section unloaded so the next expand retries.
+        var data = (typeof WikiSecData !== 'undefined' && WikiSecData[def.id]) || null;
+        if (data && data.length) {
+            st.loaded = true;
+            wikiBuildSectionControls(def);
+            wikiRenderSection(def);
+        } else {
+            wikiLoadFailed(def);
+        }
     };
     s.onerror = function () {
         st.loading = false;
-        var countEl = document.getElementById('wikiSecCount-' + def.id);
-        if (countEl) countEl.textContent = 'Could not load this section\'s data.';
+        wikiLoadFailed(def);
     };
     document.head.appendChild(s);
+}
+
+function wikiLoadFailed(def) {
+    var st = wikiSecSt(def.id);
+    st.loading = false;
+    st.loaded = false;
+    var countEl = document.getElementById('wikiSecCount-' + def.id);
+    if (countEl) countEl.textContent = 'Could not load this section\'s data — collapse and expand to try again.';
 }
 
 function wikiBuildSectionControls(def) {
