@@ -21,7 +21,7 @@
         settings: {
             keys: ['SelectedXX', 'SelectedXY', 'playerNameInput', 'allianceCodeInput',
                 'loadShardInput', 'NobleFilterEfficiencies', 'quickbarLinks',
-                'IsHelpShown', 'mapHomeX', 'mapHomeY', 'keywordColoringDic',
+                'IsHelpShown', 'mapHomeX', 'mapHomeY', 'keywordColoringDic', 'ResearchPlan',
                 'SavedDiscordWebHooks', 'BuilderSeparateClassTraits', 'NoblesCompactView']
         },
         army: { keys: ['ArmyTemplates', 'ActiveArmyTemplate'] },

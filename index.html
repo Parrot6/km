@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="assets/noblesOnline.css">
     <link rel="stylesheet" href="assets/alliancePortal.css?v=11">
     <link rel="stylesheet" href="assets/wiki.css?v=5">
+    <link rel="stylesheet" href="assets/research.css?v=1">
     <link rel="stylesheet" href="assets/army.css?v=8">
     <link rel="stylesheet" href="assets/contactMe.css">
     <link rel="stylesheet" href="assets/alliance.css">
@@ -116,6 +117,7 @@
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#trading" />
             </a></li>
         <li><a class="fullscreenMenuItem" href="#tools/buildingCosts">Building Cost Calculator</a></li>
+        <li><a class="fullscreenMenuItem" href="#tools/researchTree">Research Tree Planner</a></li>
         <h6 class="hrAbove d-none">Alliance</h6>
         <li class="d-none"><a class="fullscreenMenuItem" href="#alliance">
                 <img id="mapIcon" src="assets/Images/army.png">
@@ -1514,10 +1516,18 @@
                             
                     </div>
                     <div class="col-12 mt-0 mb-3" id="totalbuildingCostsContainer">
-                            
+
                     </div>
                 </div>
             </div>
+        </div>
+        <div class="toolSheet row g-0" id="researchTree">
+            <button class="toolSheetClose" onclick="window.location='#tools'">X</button>
+            <h1 class="text-center mb-1 pb-1 toolTitleRow">Research Tree Planner</h1>
+            <div class="col-12" id="researchTreeContainer"></div>
+        </div>
+        <div id="researchPopup" onclick="if(event.target===this)closeResearchPopup()">
+            <div class="rtPopupPanel" id="researchPopupPanel"></div>
         </div>
         <div class="toolSheet row g-0" id="textDecoration">
             <div id="rainbowColoringToolBlock" class="col-12">
@@ -2219,9 +2229,10 @@
     <script src="scripties/armyImport.js?v=7"></script>
 <script src="scripties/discordWebHook.js"></script>
 <script src="scripties/upload.js?v=3"></script>
-<script src="scripties/toolsController.js?v=2"></script>
+<script src="scripties/toolsController.js?v=3"></script>
+<script src="scripties/researchController.js?v=1"></script>
 <script src="scripties/kmAuth.js?v=43"></script>
-<script src="scripties/kmSync.js?v=80"></script>
+<script src="scripties/kmSync.js?v=81"></script>
 <script src="scripties/navigationLogic.js?v=4"></script>
 <script src="scripties/mapController.js"></script>
 <script src="scripties/noblesController.js?v=79"></script>

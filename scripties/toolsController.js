@@ -149,6 +149,7 @@ function showTool(id) {
     document.getElementById('toolSheetOptions').style.display = "none";
     $('.toolSheet').hide();
     document.getElementById(id).style.display = "flex";
+    if (id === 'researchTree' && typeof initializeResearchTree === 'function') initializeResearchTree();
 }
 
 function uploadPlayerUserData(){
