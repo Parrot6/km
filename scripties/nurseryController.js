@@ -99,11 +99,12 @@ var fliterBabyBy = {
 var selectedFilterBabyBy = -2;
 // Simulation model for baby generation, chosen in the Filter Babies
 // popup: Classic (per-trait independent rolls at TraitInheretChance —
-// the original engine, and the default) or Weighted Rolls (the
-// Multi-Simulator's weighted model, reused via multiSimWeightedParent
-// with the same on-demand dataset load). The nursery engine is always
+// the original engine, and the default) or Recorded (the
+// Multi-Simulator's recorded model, reused via multiSimRecordedParent:
+// per-parent independent rolls at the flat per-tier rates fitted to
+// the recorded-babies table). The nursery engine is always
 // Monte Carlo; only the model is selectable.
-var nurserySimModel = 'classic'; // 'classic' | 'weighted'
+var nurserySimModel = 'classic'; // 'classic' | 'recorded'
 // Effective-rate stats from the most recent Make Babies run, computed
 // from the simulated babies themselves: for each parent trait entry,
 // how often a baby inherited it (plus the average inherited count).
@@ -144,12 +145,7 @@ function renderNurseryFilterPop() {
     if (modelSel) modelSel.value = nurserySimModel;
 }
 function setNurserySimModel(value) {
-    nurserySimModel = value == 'weighted' ? 'weighted' : 'classic';
-    if (nurserySimModel == 'weighted' && typeof multiSimEnsurePoolData === 'function') {
-        // Warm the breeding-pool dataset now; a load failure surfaces
-        // properly at Make Babies time.
-        multiSimEnsurePoolData(function () { });
-    }
+    nurserySimModel = value == 'recorded' ? 'recorded' : 'classic';
     renderNurseryFilterPop();
     updateNurseryBarStates();
 }
@@ -212,14 +208,14 @@ babyNumberInput.addEventListener('input', updateNurseryResetState);
 // The parent trait entries a simulation run rolls over, per model —
 // the denominator of the effective-rate stats. Classic: every
 // inheritable (non-'Other') entry of both parents, exactly the set the
-// classic loops roll. Weighted Rolls: the entries of the two per-parent
-// weighted lists the model builder produces (its own roll universe).
-function nurserySimEntryList(useWeighted) {
+// classic loops roll. Recorded: the entries of the two per-parent
+// recorded lists the model builder produces (its own roll universe).
+function nurserySimEntryList(useRecorded) {
     var entries = [];
-    if (useWeighted) {
+    if (useRecorded) {
         [SelectedXX, SelectedXY].forEach(function (n) {
-            multiSimPoolBuildParent(n).pool.forEach(function (e) {
-                entries.push({ id: e.key, tier: e.tier });
+            multiSimRecordedParent(n).forEach(function (e) {
+                entries.push({ id: e.id, tier: e.tier });
             });
         });
         return entries;
@@ -300,24 +296,12 @@ function makeBaby() {
     };
     
     setTimeout(() => {
-        if (nurserySimModel == 'weighted') {
-            // Weighted Rolls needs the breeding-pool dataset (loaded on
-            // demand, registration verified — the host's bot-check can
-            // answer a script request with an HTML splash).
-            multiSimEnsurePoolData(function (ok) {
-                if (!ok) {
-                    removeSpinner();
-                    alert("Could not load the breeding pool data — Weighted Rolls is unavailable right now.");
-                    return;
-                }
-                runGeneration(true);
-            });
-        } else {
-            runGeneration(false);
-        }
+        // Recorded needs no dataset load — its flat per-tier rates are
+        // constants, so generation starts immediately either way.
+        runGeneration(nurserySimModel == 'recorded');
     }, 10); // 10ms is enough to let the browser render the spinner
 
-    function runGeneration(useWeighted) {
+    function runGeneration(useRecorded) {
         var number = babyNumberInput.value;
 
         var mythicRate = {
@@ -417,26 +401,26 @@ function makeBaby() {
             thisCouplesRate[key] = (thisCouplesRate[key] / 2);
         }
 
-        // Weighted Rolls setup: each parent's trait entries with their
-        // per-entry inherit chance (tickets x 0.0006, from
-        // multiSimWeightedParent), plus a lookup turning inherited
-        // trait IDs back into baby trait objects.
-        var weightedParents = null, traitById = null;
-        if (useWeighted) {
+        // Recorded setup: each parent's trait entries with their
+        // per-entry inherit chance (the flat per-tier recorded rates,
+        // from multiSimRecordedParent), plus a lookup turning
+        // inherited trait IDs back into baby trait objects.
+        var recordedParents = null, traitById = null;
+        if (useRecorded) {
             traitById = {};
             [SelectedXX, SelectedXY].forEach(function (n) {
                 [n.InheretedTraits, n.InnateTraits].forEach(function (list) {
                     for (var tid in list) { if (!traitById[tid]) traitById[tid] = list[tid]; }
                 });
             });
-            weightedParents = [SelectedXX, SelectedXY].map(function (n) {
-                return multiSimWeightedParent(n);
+            recordedParents = [SelectedXX, SelectedXY].map(function (n) {
+                return multiSimRecordedParent(n);
             });
         }
         // Effective-rate stats for this run (shown in the Stats popup).
-        var simEntries = nurserySimEntryList(useWeighted);
+        var simEntries = nurserySimEntryList(useRecorded);
         NurserySimStats = {
-            model: useWeighted ? 'weighted' : 'classic',
+            model: useRecorded ? 'recorded' : 'classic',
             babies: 0,
             totalInherited: 0,
             entries: simEntries,
@@ -445,8 +429,8 @@ function makeBaby() {
 
         for (let i = 0; i < number; i++) {
             var babyInheretedTraits = []
-            if (useWeighted) {
-                weightedParents.forEach(function (entries) {
+            if (useRecorded) {
+                recordedParents.forEach(function (entries) {
                     entries.forEach(function (e) {
                         if (Math.random() < e.p && traitById[e.id]) {
                             babyInheretedTraits[e.id] = traitById[e.id].copy();
@@ -744,7 +728,7 @@ function summarizeBabies() {
             if (traitCount) tierParts.push(tierName + ' ' + (hitSum / traitCount / simStats.babies * 100).toFixed(1) + '%');
         });
         ratesText = "Avg Inherited per Baby: " + avgInherited.toFixed(2) + (tierParts.length ? " · per trait — " + tierParts.join(' · ') : '');
-        var modelLabel = simStats.model == 'weighted' ? "Weighted Rolls" : "Classic";
+        var modelLabel = simStats.model == 'recorded' ? "Recorded" : "Classic";
         text += "Model: " + modelLabel + "<br>";
         text += "Avg Inherited per Baby: " + avgInherited.toFixed(2) + "<br>";
         if (tierParts.length) text += "Effective Inherit Rates: " + tierParts.join(', ') + "<br>";
