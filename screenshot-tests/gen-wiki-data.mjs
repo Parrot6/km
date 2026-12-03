@@ -1,6 +1,6 @@
-// Generates the Wiki Champions datasets (scripties/wikiData/champions-*.js,
-// one per tag-derived category: playable / specialist / npc / boss) in the
-// generic wiki-engine shape, from the Kingdom Maker build extraction.
+// Generates the Wiki Champions datasets (scripties/wikiData/champions.js
+// and champions-npc.js) in the generic wiki-engine shape, from the
+// Kingdom Maker build extraction.
 // NOT part of the app runtime: run manually when the extraction is refreshed.
 //
 //   node screenshot-tests/gen-wiki-data.mjs [extractedDir]
@@ -84,11 +84,19 @@ for (const key of Object.keys(Champions)) {
     (byFirst[f] = byFirst[f] || []).push(key);
 }
 function portraitFor(displayName) {
+    // The app's empty-champ placeholder is not a portrait: roster entries
+    // added in v1.206 carry it as their Url, and the wiki's no-image
+    // behaviour is the initial-letter tile (img: null).
+    const real = u => (u && u !== 'assets/Images/empty_champ.png') ? u : null;
     const dn = String(displayName || '').trim().toLowerCase();
-    if (byFull[dn] && byFull[dn].Url) return byFull[dn].Url;
+    if (byFull[dn] && real(byFull[dn].Url)) return byFull[dn].Url;
     const first = dn.split(' ')[0];
-    const hits = byFirst[first] || [];
-    if (hits.length === 1 && Champions[hits[0]].Url) return Champions[hits[0]].Url;
+    // Placeholder-Url entries don't count toward first-name ambiguity:
+    // 'Thorvald Ironbolt' (extraction) must still find the portrait the
+    // app carries on 'Thorvald Uronbol', as it did before v1.206 added
+    // the placeholder-Url Ironbolt entry to data.js.
+    const hits = (byFirst[first] || []).filter(k => real(Champions[k].Url));
+    if (hits.length === 1) return Champions[hits[0]].Url;
     return null;
 }
 
@@ -126,27 +134,37 @@ function slotLabel(id) {
 const RACES = { hum: 'Human', elf: 'Elf', orc: 'Orc', und: 'Undead', titan: 'Titan' };
 const title = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 
-// v1.176 final form: champions ship as FOUR independent generic-engine
-// datasets (scripties/wikiData/champions-<cat>.js), split by record tags:
-//   playable   — no sp/npc/boss tag (166)
-//   specialist — tag sp1, sp2 or sp (10)
-//   npc        — tag npc (27)
-//   boss       — tag boss (10)
-// A champion with multiple category tags appears in each of its lists.
+// v1.206 form (Matthew's ruling, 2026-12-03): champions ship as TWO
+// independent generic-engine datasets:
+//   champions     — the real 107-champion roster (the only champions the
+//                   game actually fields): has a sprite, has a tags list,
+//                   not npc-tagged, and not a placeholder (OLD Rowan /
+//                   OLD Julia / Officer 1-4 / Engineer 1-4) or one of the
+//                   two tag-less legacy records (Vogi Icecrasher, The
+//                   Grave Queen). Specialist-tagged champions are regular
+//                   roster members and live here.
+//   champions-npc — the 27 npc-tagged records; the 10 boss-tagged among
+//                   them are marked with a Boss chip + detail block.
+// The dead content (57 spriteless, placeholders, legacy) ships in NO
+// curated list; it stays reachable through All Game Data (famindex).
+const PLACEHOLDER_NAMES = new Set(['OLD Rowan', 'OLD Julia', 'Officer 1', 'Officer 2', 'Officer 3', 'Officer 4', 'Engineer 1', 'Engineer 2', 'Engineer 3', 'Engineer 4']);
+const LEGACY_NAMES = new Set(['Vogi Icecrasher', 'The Grave Queen']);
 function categoriesOf(c) {
-    const tags = new Set(c.tags || []);
-    const cats = [];
-    if (tags.has('sp1') || tags.has('sp2') || tags.has('sp')) cats.push('specialist');
-    if (tags.has('npc')) cats.push('npc');
-    if (tags.has('boss')) cats.push('boss');
-    return cats.length ? cats : ['playable'];
+    const tags = c.tags || null;
+    if (tags && tags.includes('npc')) return ['npc'];
+    if (!c.sprite || !tags) return [];
+    const n = String(c.displayName || '').trim();
+    if (PLACEHOLDER_NAMES.has(n) || LEGACY_NAMES.has(n)) return [];
+    return ['champions'];
 }
+const isBoss = c => !!(c.tags && c.tags.includes('boss'));
 const fmt = (v) => v == null ? '—' : Number(v).toLocaleString('en-US');
 function toEntry(c) {
     const slots = (c.slots || []).map(s => slotLabel(s.id));
     const role = c.role ? title(c.role) : '';
     const race = c.race ? (RACES[c.race] || title(c.race)) : '';
     const det = [];
+    if (isBoss(c)) det.push({ h: 'Boss', txt: 'This NPC appears as a boss encounter.' });
     if (slots.length) det.push({ h: 'Unit Slot', txt: slots.join(' · ') });
     if (c.description) det.push({ h: 'About', html: c.description });
     if (c.abilityName) {
@@ -166,24 +184,33 @@ function toEntry(c) {
     return {
         n: String(c.displayName || '').trim(),
         sub: slots.join(' · '),
-        chips: [role, race, c.tier ? 'Tier ' + c.tier : '', c.elementalType ? title(c.elementalType) : ''].filter(Boolean),
+        chips: [isBoss(c) ? 'Boss' : '', role, race, c.tier ? 'Tier ' + c.tier : '', c.elementalType ? title(c.elementalType) : ''].filter(Boolean),
         img: portraitFor(c.displayName),
         fac: { role, race },
         det
     };
 }
-const byCat = { playable: [], specialist: [], npc: [], boss: [] };
+const byCat = { champions: [], npc: [] };
 for (const c of champions) for (const cat of categoriesOf(c)) byCat[cat].push(toEntry(c));
+// Roster assertions (v1.206): the extraction this generator was verified
+// against yields exactly 107 roster + 27 NPC entries. A refreshed
+// extraction that drifts from those counts should surface loudly here
+// rather than silently shipping a different roster.
+if (byCat.champions.length !== 107) throw new Error('roster assertion failed: champions = ' + byCat.champions.length + ' (expected 107)');
+if (byCat.npc.length !== 27) throw new Error('roster assertion failed: npc = ' + byCat.npc.length + ' (expected 27)');
+const bossCount = byCat.npc.filter(e => e.chips.includes('Boss')).length;
+if (bossCount !== 10) throw new Error('roster assertion failed: boss-marked npc = ' + bossCount + ' (expected 10)');
 const outDir2 = path.join(repoRoot, 'scripties', 'wikiData');
 fs.mkdirSync(outDir2, { recursive: true });
 let withImg = 0;
 for (const [cat, entries] of Object.entries(byCat)) {
     entries.sort((a, b) => a.n.localeCompare(b.n));
     withImg += entries.filter(e => e.img).length;
+    const fileId = cat === 'npc' ? 'champions-npc' : 'champions';
     const body = '/* GENERATED by screenshot-tests/gen-wiki-data.mjs — do not hand-edit. */\n'
         + 'var WikiSecData = WikiSecData || {};\n'
-        + 'WikiSecData["champions-' + cat + '"] = ' + JSON.stringify(entries) + ';\n';
-    fs.writeFileSync(path.join(outDir2, 'champions-' + cat + '.js'), body);
-    console.log('champions-' + cat + ': ' + entries.length + ' entries, ' + (body.length / 1024).toFixed(0) + ' KB');
+        + 'WikiSecData["' + fileId + '"] = ' + JSON.stringify(entries) + ';\n';
+    fs.writeFileSync(path.join(outDir2, fileId + '.js'), body);
+    console.log(fileId + ': ' + entries.length + ' entries, ' + (body.length / 1024).toFixed(0) + ' KB');
 }
 console.log('portrait imagery on', withImg, 'category entries');

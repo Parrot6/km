@@ -96,6 +96,10 @@ select.armyCardBattalion.t4 {
     color: var(--Legendary);
     border-color: var(--Legendary) !important;
 }
+#previewChampion.Mythical, .Mythical {
+    color: var(--Mythic);
+    border-color: var(--Mythic) !important;
+}
 .armyCardChampion {
     background-color: gray;
 }
@@ -306,6 +310,9 @@ select.armyCardBattalion.t4 {
 }
 .champPickerImage.Epic {
     background-color: var(--Legendary);
+}
+.champPickerImage.Mythical {
+    background-color: var(--Mythic);
 }
 #champPickerContainer {
     width: 100%;

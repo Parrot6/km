@@ -1052,6 +1052,7 @@ function getChampCard(champName = "Arga", type = "Swordsmen", battalionSize = 0,
         temp2.classList.remove("Uncommon");
         temp2.classList.remove("Rare");
         temp2.classList.remove("Epic");
+        temp2.classList.remove("Mythical");
         var rarity = Champions[e.target.value]?.Rarity ?? "t0";
         var value = e.target.value
         console.log(e.target.value)
@@ -1375,26 +1376,25 @@ function showChampPicker(e) {
 // ---------------------------------------------------------------------
 // Champion picker role filter (v1.174), mirroring the game's Assign
 // Champion filter combo: ALL / DPS / TANK / ENGINEER / MINER / TITAN.
-// DATA LIMIT: in the game the filter category is the champion's UNIT
-// SLOT type (catalog, 2026-12-02: Crossbowmen Slot -> DPS, Mining
-// Slot -> MINER, Tank / Medium Tank Slot -> TANK), but the app's
-// Champions records carry NO unit-slot field. The Troop field is buff
-// affinity, not slot type (40 of 68 are "all", 12 more compound
-// "all/X"), so it cannot express the slot. The only field that lines
-// up with a game category by evidence is Class (Officer 51, Miner 9,
-// Engineer 8 of 68): Class Engineer -> ENGINEER, Class Miner ->
-// MINER. DPS, TANK and TITAN therefore match no champion yet (the
-// combo lists them; they show just Empty) and Officers match no
-// category — do not invent role assignments to fill them in. When
-// unit-slot data is collected per champion, map it here: DPS-unit
-// slots (Crossbowmen/Archers/Catapults) -> DPS, Tank slots (Heavy/
-// Medium/Light Tank) -> TANK, Mining Slot -> MINER.
+// v1.206: data.js now carries the full real 107-champion roster from
+// the game-data extraction, and every roster entry carries its real
+// game Role (plus Race and unit Slots) — classification reads Role:
+// dps -> DPS, tank -> TANK, engineer -> ENGINEER, miner -> MINER,
+// titan -> TITAN. Any other role (garrison) matches no category and
+// shows under ALL only. The two app-only legacy entries with no
+// extraction record (Farrah Silverstar, Thorvald Uronbol) carry no
+// Role and fall back to the v1.174 Class rule below.
+// (History: v1.174 classified from Class alone — Officer 51 / Miner 9
+// / Engineer 8 of the old 68 — because no role data existed yet; DPS,
+// TANK and TITAN matched nothing. The extraction supplied the roles.)
 // ---------------------------------------------------------------------
 var CHAMP_PICKER_ROLES = ['ALL', 'DPS', 'TANK', 'ENGINEER', 'MINER', 'TITAN'];
+var CHAMP_ROLE_TO_FILTER = { dps: 'DPS', tank: 'TANK', engineer: 'ENGINEER', miner: 'MINER', titan: 'TITAN' };
 function champPickerRoleOf(champName) {
     if (champName === 'Empty') return 'ALL'; // Empty is always shown
     var c = (typeof Champions !== 'undefined') ? Champions[champName] : null;
     if (!c) return 'NONE';
+    if (c.Role) return CHAMP_ROLE_TO_FILTER[c.Role] || 'NONE';
     if (c.Class === 'Engineer') return 'ENGINEER';
     if (c.Class === 'Miner') return 'MINER';
     return 'NONE';
