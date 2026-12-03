@@ -6,8 +6,15 @@
    time. payoutPrimary is the material the trade exists to produce.
    icon is present only where the tool uses an external icon; otherwise
    the controller derives it from iconResource (present where the old
-   table keyed the icon off the input resource) or payoutPrimary.
-   type "Wandering" marks the Wandering Merchant trades. */
+   table keyed the icon off the input resource, or where payoutPrimary
+   has no icon of its own) or payoutPrimary.
+   type "Wandering" marks the Wandering Merchant trades. kind is the
+   trade family (trade-down / refine / mysterious for the original set;
+   sell / bulk / protected / barter / unmodded / mysterious-sm / special
+   for the v1.215 families) and drives the filter's family sections.
+   Levelled families carry their record level in the level field: each
+   level is its own game record with its own values — there is no
+   scaling formula in the data. */
 var TradeData = [
  {
   "id": "et.tp.gem.b1.down.20",
@@ -1982,5 +1989,3523 @@ var TradeData = [
   "payoutPrimary": "Uncommon Salt",
   "iconResource": "Common Salt",
   "type": "Wandering"
+ },
+ {
+  "id": "et.tp.sell.fd.1",
+  "name": "Small Food Trade (Lv 1)",
+  "description": "Sell Food for Silver — level 1 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 3600,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 44
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 78
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 102
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 3
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 1
+ },
+ {
+  "id": "et.tp.sell.fd.11",
+  "name": "Small Food Trade (Lv 11)",
+  "description": "Sell Food for Silver — level 11 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 10800,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 561
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 705
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 372
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 9
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 11
+ },
+ {
+  "id": "et.tp.sell.fd.13",
+  "name": "Food Trade (Lv 13)",
+  "description": "Sell Food for Silver — level 13 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 21600,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 1122
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 1248
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 699
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 16
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 13
+ },
+ {
+  "id": "et.tp.sell.fd.18",
+  "name": "Food Trade (Lv 18)",
+  "description": "Sell Food for Silver — level 18 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 28800,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 2504
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 2313
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1015
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 20
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 18
+ },
+ {
+  "id": "et.tp.sell.fd.20",
+  "name": "Large Food Trade (Lv 20)",
+  "description": "Sell Food for Silver — level 20 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 43200,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 3756
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 3231
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1488
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 29
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 20
+ },
+ {
+  "id": "et.tp.sell.fd.23",
+  "name": "Food Trade (Lv 23)",
+  "description": "Sell Food for Silver — level 23 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 36000,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 5660
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 5405
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1369
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 25
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 23
+ },
+ {
+  "id": "et.tp.sell.fd.25",
+  "name": "Large Food Trade (Lv 25)",
+  "description": "Sell Food for Silver — level 25 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 64800,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 10188
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 8775
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 2320
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 42
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 25
+ },
+ {
+  "id": "et.tp.sell.fd.28",
+  "name": "Food Trade (Lv 28)",
+  "description": "Sell Food for Silver — level 28 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 43200,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 13716
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 10407
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1763
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 29
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 28
+ },
+ {
+  "id": "et.tp.sell.fd.30",
+  "name": "Large Food Trade (Lv 30)",
+  "description": "Sell Food for Silver — level 30 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 86400,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 27432
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 18431
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 3241
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 54
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 30
+ },
+ {
+  "id": "et.tp.sell.fd.33",
+  "name": "Food Trade (Lv 33)",
+  "description": "Sell Food for Silver — level 33 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 43200,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 33732
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 21568
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 3896
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 63
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 33
+ },
+ {
+  "id": "et.tp.sell.fd.35",
+  "name": "Large Food Trade (Lv 35)",
+  "description": "Sell Food for Silver — level 35 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 86400,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 40438
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 25047
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 4525
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 74
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 35
+ },
+ {
+  "id": "et.tp.sell.fd.38",
+  "name": "Food Trade (Lv 38)",
+  "description": "Sell Food for Silver — level 38 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 43200,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 47346
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 28526
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 5153
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 84
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 38
+ },
+ {
+  "id": "et.tp.sell.fd.40",
+  "name": "Large Food Trade (Lv 40)",
+  "description": "Sell Food for Silver — level 40 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 86400,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 54435
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 32004
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 5781
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 94
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 40
+ },
+ {
+  "id": "et.tp.sell.fd.6",
+  "name": "Small Food Trade (Lv 6)",
+  "description": "Sell Food for Silver — level 6 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 7200,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 216
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 244
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 223
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 6
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 6
+ },
+ {
+  "id": "et.tp.sell.stn.1",
+  "name": "Small Stone Trade (Lv 1)",
+  "description": "Sell Stone for Silver — level 1 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 3600,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 304
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 78
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 102
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 3
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 1
+ },
+ {
+  "id": "et.tp.sell.stn.11",
+  "name": "Small Stone Trade (Lv 11)",
+  "description": "Sell Stone for Silver — level 11 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 10800,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 3771
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 705
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 372
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 9
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 11
+ },
+ {
+  "id": "et.tp.sell.stn.13",
+  "name": "Stone Trade (Lv 13)",
+  "description": "Sell Stone for Silver — level 13 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 21600,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 7542
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 1248
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 699
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 16
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 13
+ },
+ {
+  "id": "et.tp.sell.stn.18",
+  "name": "Stone Trade (Lv 18)",
+  "description": "Sell Stone for Silver — level 18 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 28800,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 15984
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 2313
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1015
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 20
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 18
+ },
+ {
+  "id": "et.tp.sell.stn.20",
+  "name": "Large Stone Trade (Lv 20)",
+  "description": "Sell Stone for Silver — level 20 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 43200,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 23976
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 3231
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1488
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 29
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 20
+ },
+ {
+  "id": "et.tp.sell.stn.23",
+  "name": "Stone Trade (Lv 23)",
+  "description": "Sell Stone for Silver — level 23 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 36000,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 33700
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 5405
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1369
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 25
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 23
+ },
+ {
+  "id": "et.tp.sell.stn.25",
+  "name": "Large Stone Trade (Lv 25)",
+  "description": "Sell Stone for Silver — level 25 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 64800,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 60660
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 8775
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 2320
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 42
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 25
+ },
+ {
+  "id": "et.tp.sell.stn.28",
+  "name": "Stone Trade (Lv 28)",
+  "description": "Sell Stone for Silver — level 28 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 43200,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 74544
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 10407
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1763
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 29
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 28
+ },
+ {
+  "id": "et.tp.sell.stn.30",
+  "name": "Large Stone Trade (Lv 30)",
+  "description": "Sell Stone for Silver — level 30 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 86400,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 149088
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 18431
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 3241
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 54
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 30
+ },
+ {
+  "id": "et.tp.sell.stn.33",
+  "name": "Stone Trade (Lv 33)",
+  "description": "Sell Stone for Silver — level 33 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 43200,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 185034
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 20038
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 3620
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 59
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 33
+ },
+ {
+  "id": "et.tp.sell.stn.35",
+  "name": "Large Stone Trade (Lv 35)",
+  "description": "Sell Stone for Silver — level 35 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 86400,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 223549
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 23377
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 4223
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 69
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 35
+ },
+ {
+  "id": "et.tp.sell.stn.38",
+  "name": "Stone Trade (Lv 38)",
+  "description": "Sell Stone for Silver — level 38 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 43200,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 263337
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 26717
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 4826
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 78
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 38
+ },
+ {
+  "id": "et.tp.sell.stn.40",
+  "name": "Large Stone Trade (Lv 40)",
+  "description": "Sell Stone for Silver — level 40 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 86400,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 346251
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 33396
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 6033
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 98
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 40
+ },
+ {
+  "id": "et.tp.sell.stn.6",
+  "name": "Small Stone Trade (Lv 6)",
+  "description": "Sell Stone for Silver — level 6 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 7200,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 1539
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 244
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 223
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 6
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 6
+ },
+ {
+  "id": "et.tp.sell.wd.1",
+  "name": "Small Wood Trade (Lv 1)",
+  "description": "Sell Wood for Silver — level 1 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 3600,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 12
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 78
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 102
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 3
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 1
+ },
+ {
+  "id": "et.tp.sell.wd.11",
+  "name": "Small Wood Trade (Lv 11)",
+  "description": "Sell Wood for Silver — level 11 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 10800,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 144
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 705
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 372
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 9
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 11
+ },
+ {
+  "id": "et.tp.sell.wd.13",
+  "name": "Wood Trade (Lv 13)",
+  "description": "Sell Wood for Silver — level 13 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 21600,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 288
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 1248
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 699
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 16
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 13
+ },
+ {
+  "id": "et.tp.sell.wd.18",
+  "name": "Wood Trade (Lv 18)",
+  "description": "Sell Wood for Silver — level 18 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 28800,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 616
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 2313
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1015
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 20
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 18
+ },
+ {
+  "id": "et.tp.sell.wd.20",
+  "name": "Large Wood Trade (Lv 20)",
+  "description": "Sell Wood for Silver — level 20 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 43200,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 924
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 3231
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1488
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 29
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 20
+ },
+ {
+  "id": "et.tp.sell.wd.23",
+  "name": "Wood Trade (Lv 23)",
+  "description": "Sell Wood for Silver — level 23 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 36000,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 1290
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 5405
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1369
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 25
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 23
+ },
+ {
+  "id": "et.tp.sell.wd.25",
+  "name": "Large Wood Trade (Lv 25)",
+  "description": "Sell Wood for Silver — level 25 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 64800,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 2322
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 8775
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 2320
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 42
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 25
+ },
+ {
+  "id": "et.tp.sell.wd.28",
+  "name": "Wood Trade (Lv 28)",
+  "description": "Sell Wood for Silver — level 28 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 43200,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 2856
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 10407
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1763
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 29
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 28
+ },
+ {
+  "id": "et.tp.sell.wd.30",
+  "name": "Large Wood Trade (Lv 30)",
+  "description": "Sell Wood for Silver — level 30 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 86400,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 5712
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 18431
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 3241
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 54
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 30
+ },
+ {
+  "id": "et.tp.sell.wd.33",
+  "name": "Wood Trade (Lv 33)",
+  "description": "Sell Wood for Silver — level 33 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 43200,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 7014
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 22264
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 4022
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 65
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 33
+ },
+ {
+  "id": "et.tp.sell.wd.35",
+  "name": "Large Wood Trade (Lv 35)",
+  "description": "Sell Wood for Silver — level 35 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 86400,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 8364
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 25743
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 4650
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 76
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 35
+ },
+ {
+  "id": "et.tp.sell.wd.38",
+  "name": "Wood Trade (Lv 38)",
+  "description": "Sell Wood for Silver — level 38 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 43200,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 9754
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 29221
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 5279
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 86
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 38
+ },
+ {
+  "id": "et.tp.sell.wd.40",
+  "name": "Large Wood Trade (Lv 40)",
+  "description": "Sell Wood for Silver — level 40 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 86400,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 11180
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 32700
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 5907
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 96
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 40
+ },
+ {
+  "id": "et.tp.sell.wd.6",
+  "name": "Small Wood Trade (Lv 6)",
+  "description": "Sell Wood for Silver — level 6 trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 7200,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 60
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 244
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 223
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 6
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 6
+ },
+ {
+  "id": "et.tp.sell.fd.scap.23",
+  "name": "Food Trade (Scap Lv 23)",
+  "description": "Sell Food for Silver — level 23 Scap trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 14400,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 2988
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 2923
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 2112
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 16
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 23
+ },
+ {
+  "id": "et.tp.sell.fd.scap.30",
+  "name": "Large Food Trade (Scap Lv 30)",
+  "description": "Sell Food for Silver — level 30 Scap trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 14400,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 5359
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 4731
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 3419
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 26
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 30
+ },
+ {
+  "id": "et.tp.sell.stn.scap.23",
+  "name": "Stone Trade (Scap Lv 23)",
+  "description": "Sell Stone for Silver — level 23 Scap trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 14400,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 21812
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 2923
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 2112
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 16
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 23
+ },
+ {
+  "id": "et.tp.sell.stn.scap.30",
+  "name": "Large Stone Trade (Scap Lv 30)",
+  "description": "Sell Stone for Silver — level 30 Scap trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 14400,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 39390
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 4731
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 3419
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 26
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 30
+ },
+ {
+  "id": "et.tp.sell.wd.scap.23",
+  "name": "Wood Trade (Scap Lv 23)",
+  "description": "Sell Wood for Silver — level 23 Scap trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 14400,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 598
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 2923
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 2112
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 16
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 23
+ },
+ {
+  "id": "et.tp.sell.wd.scap.30",
+  "name": "Large Wood Trade (Scap Lv 30)",
+  "description": "Sell Wood for Silver — level 30 Scap trade.",
+  "kind": "sell",
+  "menu": "mnu.tradepost.trades.common",
+  "durationSeconds": 14400,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 1073
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 4731
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 3419
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 26
+   }
+  ],
+  "payoutPrimary": "Silver",
+  "level": 30
+ },
+ {
+  "id": "et.tp.bulk.fd.20",
+  "name": "Bulk Food Trade (Lv 20)",
+  "description": "Buy Food in bulk with Silver — level 20 trade.",
+  "kind": "bulk",
+  "menu": "mnu.tradepost.trades.bulk",
+  "durationSeconds": 57600,
+  "inputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 60000
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 90000
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 5000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 100
+   }
+  ],
+  "payoutPrimary": "Food",
+  "level": 20,
+  "iconResource": "Silver"
+ },
+ {
+  "id": "et.tp.bulk.fd.30",
+  "name": "Bulk Food Trade (Lv 30)",
+  "description": "Buy Food in bulk with Silver — level 30 trade.",
+  "kind": "bulk",
+  "menu": "mnu.tradepost.trades.bulk",
+  "durationSeconds": 57600,
+  "inputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 100000
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 150000
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 5000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 200
+   }
+  ],
+  "payoutPrimary": "Food",
+  "level": 30,
+  "iconResource": "Silver"
+ },
+ {
+  "id": "et.tp.bulk.stn.20",
+  "name": "Bulk Stone Trade (Lv 20)",
+  "description": "Buy Stone in bulk with Silver — level 20 trade.",
+  "kind": "bulk",
+  "menu": "mnu.tradepost.trades.bulk",
+  "durationSeconds": 57600,
+  "inputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 60000
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 400000
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 5000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 100
+   }
+  ],
+  "payoutPrimary": "Stone",
+  "level": 20
+ },
+ {
+  "id": "et.tp.bulk.stn.30",
+  "name": "Bulk Stone Trade (Lv 30)",
+  "description": "Buy Stone in bulk with Silver — level 30 trade.",
+  "kind": "bulk",
+  "menu": "mnu.tradepost.trades.bulk",
+  "durationSeconds": 57600,
+  "inputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 100000
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 700000
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 5000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 200
+   }
+  ],
+  "payoutPrimary": "Stone",
+  "level": 30
+ },
+ {
+  "id": "et.tp.bulk.wd.20",
+  "name": "Bulk Wood Trade (Lv 20)",
+  "description": "Buy Wood in bulk with Silver — level 20 trade.",
+  "kind": "bulk",
+  "menu": "mnu.tradepost.trades.bulk",
+  "durationSeconds": 57600,
+  "inputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 60000
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 20000
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 5000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 100
+   }
+  ],
+  "payoutPrimary": "Wood",
+  "level": 20,
+  "iconResource": "Silver"
+ },
+ {
+  "id": "et.tp.bulk.wd.30",
+  "name": "Bulk Wood Trade (Lv 30)",
+  "description": "Buy Wood in bulk with Silver — level 30 trade.",
+  "kind": "bulk",
+  "menu": "mnu.tradepost.trades.bulk",
+  "durationSeconds": 57600,
+  "inputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 100000
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 40000
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 5000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 200
+   }
+  ],
+  "payoutPrimary": "Wood",
+  "level": 30,
+  "iconResource": "Silver"
+ },
+ {
+  "id": "et.tp.sell.ex.fd.pfd.1",
+  "name": "Small Protected Food Trade",
+  "description": "Convert Food into Protected Food (Wandering Merchant protected trade).",
+  "kind": "protected",
+  "menu": "mnu.wandering.protected",
+  "durationSeconds": 1800,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 12310
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 42
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "food.prot",
+    "resource": "Protected Food",
+    "quantity": 12865
+   }
+  ],
+  "payoutPrimary": "Protected Food",
+  "level": 1,
+  "iconResource": "Silver",
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.sell.ex.fd.pfd.2",
+  "name": "Medium Protected Food Trade",
+  "description": "Convert Food into Protected Food (Wandering Merchant protected trade).",
+  "kind": "protected",
+  "menu": "mnu.wandering.protected",
+  "durationSeconds": 3600,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 28529
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 83
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "food.prot",
+    "resource": "Protected Food",
+    "quantity": 29815
+   }
+  ],
+  "payoutPrimary": "Protected Food",
+  "level": 2,
+  "iconResource": "Silver",
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.sell.ex.fd.pfd.3",
+  "name": "Large Protected Food Trade",
+  "description": "Convert Food into Protected Food (Wandering Merchant protected trade).",
+  "kind": "protected",
+  "menu": "mnu.wandering.protected",
+  "durationSeconds": 7200,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 66119
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 165
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "food.prot",
+    "resource": "Protected Food",
+    "quantity": 69100
+   }
+  ],
+  "payoutPrimary": "Protected Food",
+  "level": 3,
+  "iconResource": "Silver",
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.sell.ex.stn.pstn.1",
+  "name": "Small Protected Stone Trade",
+  "description": "Convert Stone into Protected Stone (Wandering Merchant protected trade).",
+  "kind": "protected",
+  "menu": "mnu.wandering.protected",
+  "durationSeconds": 1800,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 91354
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 42
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "stone.prot",
+    "resource": "Protected Stone",
+    "quantity": 95522
+   }
+  ],
+  "payoutPrimary": "Protected Stone",
+  "level": 1,
+  "iconResource": "Stone",
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.sell.ex.stn.pstn.2",
+  "name": "Medium Protected Stone Trade",
+  "description": "Convert Stone into Protected Stone (Wandering Merchant protected trade).",
+  "kind": "protected",
+  "menu": "mnu.wandering.protected",
+  "durationSeconds": 3600,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 213796
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 83
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "stone.prot",
+    "resource": "Protected Stone",
+    "quantity": 223549
+   }
+  ],
+  "payoutPrimary": "Protected Stone",
+  "level": 2,
+  "iconResource": "Stone",
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.sell.ex.stn.pstn.3",
+  "name": "Large Protected Stone Trade",
+  "description": "Convert Stone into Protected Stone (Wandering Merchant protected trade).",
+  "kind": "protected",
+  "menu": "mnu.wandering.protected",
+  "durationSeconds": 7200,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 500346
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 165
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "stone.prot",
+    "resource": "Protected Stone",
+    "quantity": 523173
+   }
+  ],
+  "payoutPrimary": "Protected Stone",
+  "level": 3,
+  "iconResource": "Stone",
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.sell.ex.svr.psvr.1",
+  "name": "Small Protected Silver Trade",
+  "description": "Convert Silver into Protected Silver (Wandering Merchant protected trade).",
+  "kind": "protected",
+  "menu": "mnu.wandering.protected.slvr",
+  "durationSeconds": 1800,
+  "inputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 6262
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 42
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver.prot",
+    "resource": "Protected Silver",
+    "quantity": 6494
+   }
+  ],
+  "payoutPrimary": "Protected Silver",
+  "level": 1,
+  "iconResource": "Silver",
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.sell.ex.svr.psvr.2",
+  "name": "Medium Protected Silver Trade",
+  "description": "Convert Silver into Protected Silver (Wandering Merchant protected trade).",
+  "kind": "protected",
+  "menu": "mnu.wandering.protected.slvr",
+  "durationSeconds": 3600,
+  "inputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 12524
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 83
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver.prot",
+    "resource": "Protected Silver",
+    "quantity": 12988
+   }
+  ],
+  "payoutPrimary": "Protected Silver",
+  "level": 2,
+  "iconResource": "Silver",
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.sell.ex.svr.psvr.3",
+  "name": "Large Protected Silver Trade",
+  "description": "Convert Silver into Protected Silver (Wandering Merchant protected trade).",
+  "kind": "protected",
+  "menu": "mnu.wandering.protected.slvr",
+  "durationSeconds": 7200,
+  "inputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 25047
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 165
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "silver.prot",
+    "resource": "Protected Silver",
+    "quantity": 25975
+   }
+  ],
+  "payoutPrimary": "Protected Silver",
+  "level": 3,
+  "iconResource": "Silver",
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.sell.ex.wd.pwd.1",
+  "name": "Small Protected Wood Trade",
+  "description": "Convert Wood into Protected Wood (Wandering Merchant protected trade).",
+  "kind": "protected",
+  "menu": "mnu.wandering.protected",
+  "durationSeconds": 1800,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 2463
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 42
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "wood.prot",
+    "resource": "Protected Wood",
+    "quantity": 2574
+   }
+  ],
+  "payoutPrimary": "Protected Wood",
+  "level": 1,
+  "iconResource": "Silver",
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.sell.ex.wd.pwd.2",
+  "name": "Medium Protected Wood Trade",
+  "description": "Convert Wood into Protected Wood (Wandering Merchant protected trade).",
+  "kind": "protected",
+  "menu": "mnu.wandering.protected",
+  "durationSeconds": 3600,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 5708
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 83
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "wood.prot",
+    "resource": "Protected Wood",
+    "quantity": 5966
+   }
+  ],
+  "payoutPrimary": "Protected Wood",
+  "level": 2,
+  "iconResource": "Silver",
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.sell.ex.wd.pwd.3",
+  "name": "Large Protected Wood Trade",
+  "description": "Convert Wood into Protected Wood (Wandering Merchant protected trade).",
+  "kind": "protected",
+  "menu": "mnu.wandering.protected",
+  "durationSeconds": 7200,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 13229
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 165
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "wood.prot",
+    "resource": "Protected Wood",
+    "quantity": 13826
+   }
+  ],
+  "payoutPrimary": "Protected Wood",
+  "level": 3,
+  "iconResource": "Silver",
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.sell.ex.fd.stn.1",
+  "name": "Trade Food for Stone",
+  "description": "Trade Food for Stone — Trading Post barter exchange.",
+  "kind": "barter",
+  "menu": "mnu.tradepost.barter",
+  "durationSeconds": 14400,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 8555
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 31213
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 378
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 4
+   }
+  ],
+  "payoutPrimary": "Stone",
+  "level": 1
+ },
+ {
+  "id": "et.tp.sell.ex.fd.wd.1",
+  "name": "Trade Food for Lumber",
+  "description": "Trade Food for Lumber — Trading Post barter exchange.",
+  "kind": "barter",
+  "menu": "mnu.tradepost.barter",
+  "durationSeconds": 14400,
+  "inputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 8555
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 852
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 378
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 4
+   }
+  ],
+  "payoutPrimary": "Wood",
+  "level": 1,
+  "iconResource": "Silver"
+ },
+ {
+  "id": "et.tp.sell.ex.stn.fd.1",
+  "name": "Trade Stone for Food",
+  "description": "Trade Stone for Food — Trading Post barter exchange.",
+  "kind": "barter",
+  "menu": "mnu.tradepost.barter",
+  "durationSeconds": 14400,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 63219
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 5312
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 453
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 4
+   }
+  ],
+  "payoutPrimary": "Food",
+  "level": 1,
+  "iconResource": "Stone"
+ },
+ {
+  "id": "et.tp.sell.ex.stn.wd.1",
+  "name": "Trade Stone for Lumber",
+  "description": "Trade Stone for Lumber — Trading Post barter exchange.",
+  "kind": "barter",
+  "menu": "mnu.tradepost.barter",
+  "durationSeconds": 14400,
+  "inputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 63219
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 852
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 378
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 4
+   }
+  ],
+  "payoutPrimary": "Wood",
+  "level": 1,
+  "iconResource": "Stone"
+ },
+ {
+  "id": "et.tp.sell.ex.wd.fd.1",
+  "name": "Trade Lumber for Food",
+  "description": "Trade Lumber for Food — Trading Post barter exchange.",
+  "kind": "barter",
+  "menu": "mnu.tradepost.barter",
+  "durationSeconds": 14400,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 1712
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 2604
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 252
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 3
+   }
+  ],
+  "payoutPrimary": "Food",
+  "level": 1,
+  "iconResource": "Silver"
+ },
+ {
+  "id": "et.tp.sell.ex.wd.stn.1",
+  "name": "Trade Lumber for Stone",
+  "description": "Trade Lumber for Stone — Trading Post barter exchange.",
+  "kind": "barter",
+  "menu": "mnu.tradepost.barter",
+  "durationSeconds": 14400,
+  "inputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 1712
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 2636
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 51
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 1
+   }
+  ],
+  "payoutPrimary": "Stone",
+  "level": 1
+ },
+ {
+  "id": "et.tp.sell.sm.fd.1",
+  "name": "Trade Silver for Food",
+  "description": "Trade Silver for Food — Trading Post barter exchange.",
+  "kind": "barter",
+  "menu": "mnu.tradepost.barter",
+  "durationSeconds": 14400,
+  "inputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 4639
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "food",
+    "resource": "Food",
+    "quantity": 4258
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 378
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 4
+   }
+  ],
+  "payoutPrimary": "Food",
+  "level": 1,
+  "iconResource": "Silver"
+ },
+ {
+  "id": "et.tp.sell.sm.stn.1",
+  "name": "Trade Silver for Stone",
+  "description": "Trade Silver for Stone — Trading Post barter exchange.",
+  "kind": "barter",
+  "menu": "mnu.tradepost.barter",
+  "durationSeconds": 14400,
+  "inputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 4639
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "stone",
+    "resource": "Stone",
+    "quantity": 31213
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 378
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 4
+   }
+  ],
+  "payoutPrimary": "Stone",
+  "level": 1
+ },
+ {
+  "id": "et.tp.sell.sm.wd.1",
+  "name": "Trade Silver for Lumber",
+  "description": "Trade Silver for Lumber — Trading Post barter exchange.",
+  "kind": "barter",
+  "menu": "mnu.tradepost.barter",
+  "durationSeconds": 14400,
+  "inputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 4639
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "wood",
+    "resource": "Wood",
+    "quantity": 852
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 378
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 4
+   }
+  ],
+  "payoutPrimary": "Wood",
+  "level": 1,
+  "iconResource": "Silver"
+ },
+ {
+  "id": "et.tp.gem.b1.down.unmod.20",
+  "name": "Common Emerald Trade Down (Unmodded)",
+  "description": "Trade Down Common Emerald into Common Ruby — unmodded: fixed cost, payout and time; noble trade modifiers do not apply.",
+  "kind": "unmodded",
+  "menu": "mnu.tradepost.unmodded",
+  "durationSeconds": 3600,
+  "inputs": [
+   {
+    "resourceId": "mat.gem.b.1",
+    "resource": "Common Emerald",
+    "quantity": 15
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.gem.a.1",
+    "resource": "Common Ruby",
+    "quantity": 28
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 453
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 4
+   }
+  ],
+  "payoutPrimary": "Common Ruby",
+  "level": 20
+ },
+ {
+  "id": "et.tp.gem.b2.down.unmod.20",
+  "name": "Uncommon Emerald Trade Down (Unmodded)",
+  "description": "Trade Down Uncommon Emerald into Uncommon Ruby — unmodded: fixed cost, payout and time; noble trade modifiers do not apply.",
+  "kind": "unmodded",
+  "menu": "mnu.tradepost.unmodded",
+  "durationSeconds": 5400,
+  "inputs": [
+   {
+    "resourceId": "mat.gem.b.2",
+    "resource": "Uncommon Emerald",
+    "quantity": 10
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.gem.a.2",
+    "resource": "Uncommon Ruby",
+    "quantity": 19
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 6033
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 53
+   }
+  ],
+  "payoutPrimary": "Uncommon Ruby",
+  "level": 20
+ },
+ {
+  "id": "et.tp.gem.c1.down.unmod.30",
+  "name": "Common Sapphire Trade Down (Unmodded)",
+  "description": "Trade Down Common Sapphire into Common Emerald — unmodded: fixed cost, payout and time; noble trade modifiers do not apply.",
+  "kind": "unmodded",
+  "menu": "mnu.tradepost.unmodded",
+  "durationSeconds": 3600,
+  "inputs": [
+   {
+    "resourceId": "mat.gem.c.1",
+    "resource": "Common Sapphire",
+    "quantity": 30
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.gem.b.1",
+    "resource": "Common Emerald",
+    "quantity": 50
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1207
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 11
+   }
+  ],
+  "payoutPrimary": "Common Emerald",
+  "level": 30
+ },
+ {
+  "id": "et.tp.gem.c2.down.unmod.30",
+  "name": "Uncommon Sapphire Trade Down (Unmodded)",
+  "description": "Trade Down Uncommon Sapphire into Uncommon Emerald — unmodded: fixed cost, payout and time; noble trade modifiers do not apply.",
+  "kind": "unmodded",
+  "menu": "mnu.tradepost.unmodded",
+  "durationSeconds": 5400,
+  "inputs": [
+   {
+    "resourceId": "mat.gem.c.2",
+    "resource": "Uncommon Sapphire",
+    "quantity": 10
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.gem.b.2",
+    "resource": "Uncommon Emerald",
+    "quantity": 17
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 8043
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 70
+   }
+  ],
+  "payoutPrimary": "Uncommon Emerald",
+  "level": 30
+ },
+ {
+  "id": "et.tp.metal.b1.down.unmod.20",
+  "name": "Common Iron Trade Down (Unmodded)",
+  "description": "Trade Down Common Iron into Common Bronze — unmodded: fixed cost, payout and time; noble trade modifiers do not apply.",
+  "kind": "unmodded",
+  "menu": "mnu.tradepost.unmodded",
+  "durationSeconds": 3600,
+  "inputs": [
+   {
+    "resourceId": "mat.metal.b.1",
+    "resource": "Common Iron",
+    "quantity": 15
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.metal.a.1",
+    "resource": "Common Bronze",
+    "quantity": 28
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 453
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 4
+   }
+  ],
+  "payoutPrimary": "Common Bronze",
+  "level": 20
+ },
+ {
+  "id": "et.tp.metal.b2.down.unmod.20",
+  "name": "Uncommon Iron Trade Down (Unmodded)",
+  "description": "Trade Down Uncommon Iron into Uncommon Bronze — unmodded: fixed cost, payout and time; noble trade modifiers do not apply.",
+  "kind": "unmodded",
+  "menu": "mnu.tradepost.unmodded",
+  "durationSeconds": 5400,
+  "inputs": [
+   {
+    "resourceId": "mat.metal.b.2",
+    "resource": "Uncommon Iron",
+    "quantity": 10
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.metal.a.2",
+    "resource": "Uncommon Bronze",
+    "quantity": 19
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 6033
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 53
+   }
+  ],
+  "payoutPrimary": "Uncommon Bronze",
+  "level": 20
+ },
+ {
+  "id": "et.tp.metal.c1.down.unmod.30",
+  "name": "Common Steel Trade Down (Unmodded)",
+  "description": "Trade Down Common Steel into Common Iron — unmodded: fixed cost, payout and time; noble trade modifiers do not apply.",
+  "kind": "unmodded",
+  "menu": "mnu.tradepost.unmodded",
+  "durationSeconds": 3600,
+  "inputs": [
+   {
+    "resourceId": "mat.metal.c.1",
+    "resource": "Common Steel",
+    "quantity": 30
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.metal.b.1",
+    "resource": "Common Iron",
+    "quantity": 50
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1207
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 11
+   }
+  ],
+  "payoutPrimary": "Common Iron",
+  "level": 30
+ },
+ {
+  "id": "et.tp.metal.c2.down.unmod.30",
+  "name": "Uncommon Steel Trade Down (Unmodded)",
+  "description": "Trade Down Uncommon Steel into Uncommon Iron — unmodded: fixed cost, payout and time; noble trade modifiers do not apply.",
+  "kind": "unmodded",
+  "menu": "mnu.tradepost.unmodded",
+  "durationSeconds": 5400,
+  "inputs": [
+   {
+    "resourceId": "mat.metal.c.2",
+    "resource": "Uncommon Steel",
+    "quantity": 10
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.metal.b.2",
+    "resource": "Uncommon Iron",
+    "quantity": 17
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 8043
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 70
+   }
+  ],
+  "payoutPrimary": "Uncommon Iron",
+  "level": 30
+ },
+ {
+  "id": "et.tp.mineral.b1.down.unmod.20",
+  "name": "Common Sulphur Trade Down (Unmodded)",
+  "description": "Trade Down Common Sulphur into Common Salt — unmodded: fixed cost, payout and time; noble trade modifiers do not apply.",
+  "kind": "unmodded",
+  "menu": "mnu.tradepost.unmodded",
+  "durationSeconds": 3600,
+  "inputs": [
+   {
+    "resourceId": "mat.mineral.b.1",
+    "resource": "Common Sulphur",
+    "quantity": 15
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mineral.a.1",
+    "resource": "Common Salt",
+    "quantity": 28
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 453
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 4
+   }
+  ],
+  "payoutPrimary": "Common Salt",
+  "level": 20
+ },
+ {
+  "id": "et.tp.mineral.b2.down.unmod.20",
+  "name": "Uncommon Sulphur Trade Down (Unmodded)",
+  "description": "Trade Down Uncommon Sulphur into Uncommon Salt — unmodded: fixed cost, payout and time; noble trade modifiers do not apply.",
+  "kind": "unmodded",
+  "menu": "mnu.tradepost.unmodded",
+  "durationSeconds": 5400,
+  "inputs": [
+   {
+    "resourceId": "mat.mineral.b.2",
+    "resource": "Uncommon Sulphur",
+    "quantity": 10
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mineral.a.2",
+    "resource": "Uncommon Salt",
+    "quantity": 19
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 6033
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 53
+   }
+  ],
+  "payoutPrimary": "Uncommon Salt",
+  "level": 20
+ },
+ {
+  "id": "et.tp.mineral.c1.down.unmod.30",
+  "name": "Common Mercury Trade Down (Unmodded)",
+  "description": "Trade Down Common Mercury into Common Sulphur — unmodded: fixed cost, payout and time; noble trade modifiers do not apply.",
+  "kind": "unmodded",
+  "menu": "mnu.tradepost.unmodded",
+  "durationSeconds": 3600,
+  "inputs": [
+   {
+    "resourceId": "mat.mineral.c.1",
+    "resource": "Common Mercury",
+    "quantity": 30
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mineral.b.1",
+    "resource": "Common Sulphur",
+    "quantity": 50
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1207
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 11
+   }
+  ],
+  "payoutPrimary": "Common Sulphur",
+  "level": 30
+ },
+ {
+  "id": "et.tp.mineral.c2.down.unmod.30",
+  "name": "Uncommon Mercury Trade Down (Unmodded)",
+  "description": "Trade Down Uncommon Mercury into Uncommon Sulphur — unmodded: fixed cost, payout and time; noble trade modifiers do not apply.",
+  "kind": "unmodded",
+  "menu": "mnu.tradepost.unmodded",
+  "durationSeconds": 5400,
+  "inputs": [
+   {
+    "resourceId": "mat.mineral.c.2",
+    "resource": "Uncommon Mercury",
+    "quantity": 10
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mineral.b.2",
+    "resource": "Uncommon Sulphur",
+    "quantity": 17
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 8043
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 70
+   }
+  ],
+  "payoutPrimary": "Uncommon Sulphur",
+  "level": 30
+ },
+ {
+  "id": "et.tp.mys.ore.high.highp.1",
+  "name": "Small High-Grade Purification",
+  "description": "Trade impure high-grade Mysterious Ore for pure high-grade Myserious Ore.",
+  "kind": "mysterious-sm",
+  "menu": "mnu.wandering.myst",
+  "durationSeconds": 900,
+  "inputs": [
+   {
+    "resourceId": "mat.mysterious.c.raw",
+    "resource": "Mysterious Ore (High-Grade, Impure)",
+    "quantity": 100
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mysterious.f.raw",
+    "resource": "Mysterious Ore (High-Grade, Pure)",
+    "quantity": 50
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 10
+   }
+  ],
+  "payoutPrimary": "Mysterious Ore (High-Grade, Pure)",
+  "level": 1,
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.mys.ore.high.highp.2",
+  "name": "Medium High-Grade Purification",
+  "description": "Trade impure high-grade Mysterious Ore for pure high-grade Myserious Ore.",
+  "kind": "mysterious-sm",
+  "menu": "mnu.wandering.myst",
+  "durationSeconds": 1800,
+  "inputs": [
+   {
+    "resourceId": "mat.mysterious.c.raw",
+    "resource": "Mysterious Ore (High-Grade, Impure)",
+    "quantity": 500
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mysterious.f.raw",
+    "resource": "Mysterious Ore (High-Grade, Pure)",
+    "quantity": 250
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 2000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 20
+   }
+  ],
+  "payoutPrimary": "Mysterious Ore (High-Grade, Pure)",
+  "level": 2,
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.mys.ore.low.lowp.1",
+  "name": "Small Low-Grade Purification",
+  "description": "Trade impure low-grade Mysterious Ore for pure low-grade Myserious Ore.",
+  "kind": "mysterious-sm",
+  "menu": "mnu.wandering.myst",
+  "durationSeconds": 900,
+  "inputs": [
+   {
+    "resourceId": "mat.mysterious.a.raw",
+    "resource": "Mysterious Ore (Low-Grade, Impure)",
+    "quantity": 100
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mysterious.d.raw",
+    "resource": "Mysterious Ore (Low-Grade, Pure)",
+    "quantity": 50
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 10
+   }
+  ],
+  "payoutPrimary": "Mysterious Ore (Low-Grade, Pure)",
+  "level": 1,
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.mys.ore.low.lowp.2",
+  "name": "Medium Low-Grade Purification",
+  "description": "Trade impure low-grade Mysterious Ore for pure low-grade Myserious Ore.",
+  "kind": "mysterious-sm",
+  "menu": "mnu.wandering.myst",
+  "durationSeconds": 1800,
+  "inputs": [
+   {
+    "resourceId": "mat.mysterious.a.raw",
+    "resource": "Mysterious Ore (Low-Grade, Impure)",
+    "quantity": 500
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mysterious.d.raw",
+    "resource": "Mysterious Ore (Low-Grade, Pure)",
+    "quantity": 250
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 2000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 20
+   }
+  ],
+  "payoutPrimary": "Mysterious Ore (Low-Grade, Pure)",
+  "level": 2,
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.mys.ore.low.midi.1",
+  "name": "Small Impure Mid-Grade Trade",
+  "description": "Trade impure low-grade Mysterious Ore for impure mid-grade Mysterious Ore.",
+  "kind": "mysterious-sm",
+  "menu": "mnu.wandering.myst.cvt.1",
+  "durationSeconds": 900,
+  "inputs": [
+   {
+    "resourceId": "mat.mysterious.a.raw",
+    "resource": "Mysterious Ore (Low-Grade, Impure)",
+    "quantity": 100
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mysterious.b.raw",
+    "resource": "Mysterious Ore (Mid-Grade, Impure)",
+    "quantity": 50
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 10
+   }
+  ],
+  "payoutPrimary": "Mysterious Ore (Mid-Grade, Impure)",
+  "level": 1,
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.mys.ore.low.midi.2",
+  "name": "Medium Impure Mid-Grade Trade",
+  "description": "Trade impure low-grade Mysterious Ore for impure mid-grade Mysterious Ore.",
+  "kind": "mysterious-sm",
+  "menu": "mnu.wandering.myst.cvt.1",
+  "durationSeconds": 1800,
+  "inputs": [
+   {
+    "resourceId": "mat.mysterious.a.raw",
+    "resource": "Mysterious Ore (Low-Grade, Impure)",
+    "quantity": 500
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mysterious.b.raw",
+    "resource": "Mysterious Ore (Mid-Grade, Impure)",
+    "quantity": 250
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 2000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 20
+   }
+  ],
+  "payoutPrimary": "Mysterious Ore (Mid-Grade, Impure)",
+  "level": 2,
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.mys.ore.low.midp.1",
+  "name": "Small Pure Mid-Grade Trade",
+  "description": "Trade pure low-grade Mysterious Ore for pure mid-grade Mysterious Ore.",
+  "kind": "mysterious-sm",
+  "menu": "mnu.wandering.myst.cvt.1",
+  "durationSeconds": 900,
+  "inputs": [
+   {
+    "resourceId": "mat.mysterious.d.raw",
+    "resource": "Mysterious Ore (Low-Grade, Pure)",
+    "quantity": 100
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mysterious.e.raw",
+    "resource": "Mysterious Ore (Mid-Grade, Pure)",
+    "quantity": 50
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 10
+   }
+  ],
+  "payoutPrimary": "Mysterious Ore (Mid-Grade, Pure)",
+  "level": 1,
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.mys.ore.low.midp.2",
+  "name": "Medium Pure Mid-Grade Trade",
+  "description": "Trade pure low-grade Mysterious Ore for pure mid-grade Mysterious Ore.",
+  "kind": "mysterious-sm",
+  "menu": "mnu.wandering.myst.cvt.1",
+  "durationSeconds": 1800,
+  "inputs": [
+   {
+    "resourceId": "mat.mysterious.d.raw",
+    "resource": "Mysterious Ore (Low-Grade, Pure)",
+    "quantity": 500
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mysterious.e.raw",
+    "resource": "Mysterious Ore (Mid-Grade, Pure)",
+    "quantity": 250
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 2000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 20
+   }
+  ],
+  "payoutPrimary": "Mysterious Ore (Mid-Grade, Pure)",
+  "level": 2,
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.mys.ore.mid.highi.1",
+  "name": "Small Impure High-Grade Trade",
+  "description": "Trade impure mid-grade Mysterious Ore for impure high-grade Mysterious Ore.",
+  "kind": "mysterious-sm",
+  "menu": "mnu.wandering.myst.cvt.2",
+  "durationSeconds": 900,
+  "inputs": [
+   {
+    "resourceId": "mat.mysterious.b.raw",
+    "resource": "Mysterious Ore (Mid-Grade, Impure)",
+    "quantity": 100
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mysterious.c.raw",
+    "resource": "Mysterious Ore (High-Grade, Impure)",
+    "quantity": 50
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 10
+   }
+  ],
+  "payoutPrimary": "Mysterious Ore (High-Grade, Impure)",
+  "level": 1,
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.mys.ore.mid.highi.2",
+  "name": "Medium Impure High-Grade Trade",
+  "description": "Trade impure mid-grade Mysterious Ore for impure high-grade Mysterious Ore.",
+  "kind": "mysterious-sm",
+  "menu": "mnu.wandering.myst.cvt.2",
+  "durationSeconds": 1800,
+  "inputs": [
+   {
+    "resourceId": "mat.mysterious.b.raw",
+    "resource": "Mysterious Ore (Mid-Grade, Impure)",
+    "quantity": 500
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mysterious.c.raw",
+    "resource": "Mysterious Ore (High-Grade, Impure)",
+    "quantity": 250
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 2000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 20
+   }
+  ],
+  "payoutPrimary": "Mysterious Ore (High-Grade, Impure)",
+  "level": 2,
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.mys.ore.mid.highp.1",
+  "name": "Small Pure High-Grade Trade",
+  "description": "Trade pure mid-grade Mysterious Ore for pure high-grade Mysterious Ore.",
+  "kind": "mysterious-sm",
+  "menu": "mnu.wandering.myst.cvt.2",
+  "durationSeconds": 900,
+  "inputs": [
+   {
+    "resourceId": "mat.mysterious.e.raw",
+    "resource": "Mysterious Ore (Mid-Grade, Pure)",
+    "quantity": 100
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mysterious.f.raw",
+    "resource": "Mysterious Ore (High-Grade, Pure)",
+    "quantity": 50
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 10
+   }
+  ],
+  "payoutPrimary": "Mysterious Ore (High-Grade, Pure)",
+  "level": 1,
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.mys.ore.mid.highp.2",
+  "name": "Medium Pure High-Grade Trade",
+  "description": "Trade pure mid-grade Mysterious Ore for pure high-grade Mysterious Ore.",
+  "kind": "mysterious-sm",
+  "menu": "mnu.wandering.myst.cvt.2",
+  "durationSeconds": 1800,
+  "inputs": [
+   {
+    "resourceId": "mat.mysterious.e.raw",
+    "resource": "Mysterious Ore (Mid-Grade, Pure)",
+    "quantity": 500
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mysterious.f.raw",
+    "resource": "Mysterious Ore (High-Grade, Pure)",
+    "quantity": 250
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 2000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 20
+   }
+  ],
+  "payoutPrimary": "Mysterious Ore (High-Grade, Pure)",
+  "level": 2,
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.mys.ore.mid.midp.1",
+  "name": "Small Mid-Grade Purification",
+  "description": "Trade impure mid-grade Mysterious Ore for pure mid-grade Myserious Ore.",
+  "kind": "mysterious-sm",
+  "menu": "mnu.wandering.myst",
+  "durationSeconds": 900,
+  "inputs": [
+   {
+    "resourceId": "mat.mysterious.b.raw",
+    "resource": "Mysterious Ore (Mid-Grade, Impure)",
+    "quantity": 100
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mysterious.e.raw",
+    "resource": "Mysterious Ore (Mid-Grade, Pure)",
+    "quantity": 50
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 1000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 10
+   }
+  ],
+  "payoutPrimary": "Mysterious Ore (Mid-Grade, Pure)",
+  "level": 1,
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.mys.ore.mid.midp.2",
+  "name": "Medium Mid-Grade Purification",
+  "description": "Trade impure mid-grade Mysterious Ore for pure mid-grade Myserious Ore.",
+  "kind": "mysterious-sm",
+  "menu": "mnu.wandering.myst",
+  "durationSeconds": 1800,
+  "inputs": [
+   {
+    "resourceId": "mat.mysterious.b.raw",
+    "resource": "Mysterious Ore (Mid-Grade, Impure)",
+    "quantity": 500
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "mat.mysterious.e.raw",
+    "resource": "Mysterious Ore (Mid-Grade, Pure)",
+    "quantity": 250
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 2000
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 20
+   }
+  ],
+  "payoutPrimary": "Mysterious Ore (Mid-Grade, Pure)",
+  "level": 2,
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.elite.uw.exceptional.15",
+  "name": "Exceptional Noble Underwear Trade",
+  "description": "Trade Uncommon Ruby for Exceptional noble underwear (Wandering Merchant special trade).",
+  "kind": "special",
+  "menu": "mnu.wandering.special",
+  "durationSeconds": 10,
+  "inputs": [
+   {
+    "resourceId": "mat.gem.a.2",
+    "resource": "Uncommon Ruby",
+    "quantity": 36
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "ee.uw.t02.exceptional01.1",
+    "resource": "Exceptional Noble Underwear",
+    "quantity": 1
+   }
+  ],
+  "payoutPrimary": "Exceptional Noble Underwear",
+  "level": 15,
+  "iconResource": "Uncommon Ruby",
+  "type": "Wandering"
+ },
+ {
+  "id": "et.tp.speedup.build.t1.1",
+  "name": "10 One-Minute Building Speedups",
+  "description": "Buy 10 × 1 Minute Build speedups with Silver (Trading Post special trade). Limit one (1) per day.",
+  "kind": "special",
+  "menu": "mnu.tradepost.special",
+  "durationSeconds": 2400,
+  "inputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 304
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "con.spd.build.10",
+    "resource": "1 Minute Build",
+    "quantity": 10
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 27
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 1
+   }
+  ],
+  "payoutPrimary": "1 Minute Build",
+  "level": 1,
+  "iconResource": "Silver"
+ },
+ {
+  "id": "et.tp.speedup.gen.t1.1",
+  "name": "20 One-Minute General Speedups",
+  "description": "Buy 20 × 1 Minute General speedups with Silver (Trading Post special trade). Limit one (1) per day.",
+  "kind": "special",
+  "menu": "mnu.tradepost.special",
+  "durationSeconds": 2400,
+  "inputs": [
+   {
+    "resourceId": "silver",
+    "resource": "Silver",
+    "quantity": 304
+   }
+  ],
+  "outputs": [
+   {
+    "resourceId": "con.spd.gen.10",
+    "resource": "1 Minute General",
+    "quantity": 20
+   },
+   {
+    "resourceId": "mat.elite.xp",
+    "resource": "Noble XP",
+    "quantity": 27
+   },
+   {
+    "resourceId": "mat.np.role.vert.barter",
+    "resource": "Barter Merit",
+    "quantity": 1
+   }
+  ],
+  "payoutPrimary": "1 Minute General",
+  "level": 1,
+  "iconResource": "Silver"
  }
 ];

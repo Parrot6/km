@@ -55,7 +55,7 @@ function initializeTradingScreen() {
     buildTpEventFillRow();
 
     for (key in AvailableTrades) {
-        Trades[key] = new Trade(key, AvailableTrades[key].Cost, AvailableTrades[key].Payout, AvailableTrades[key].Description, AvailableTrades[key].Icon, AvailableTrades[key].PayoutPrimary, 1, AvailableTrades[key].Type ?? "");
+        Trades[key] = new Trade(key, AvailableTrades[key].Cost, AvailableTrades[key].Payout, AvailableTrades[key].Description, AvailableTrades[key].Icon, AvailableTrades[key].PayoutPrimary, 1, AvailableTrades[key].Type ?? "", AvailableTrades[key].Kind ?? "");
     }
     resetLayout();
     updateTotalPayoutsDisplay();
@@ -199,6 +199,15 @@ function drawTradeCards(parent) {
     const temp = document.createElement('div');
     for (key in Trades) {
         if (CurrentTradeFilter != null && CurrentTradeFilter != "") {
+            // "kind:<family>" values (v1.215 sections) match the trade's
+            // dataset family; plain values keep the original behaviour of
+            // matching any filter word against the trade name.
+            if (CurrentTradeFilter.startsWith("kind:")) {
+                if (Trades[key].Kind === CurrentTradeFilter.slice(5)) {
+                    Trades[key].drawTrade(parent);
+                }
+                continue;
+            }
             var currentFilterWords = CurrentTradeFilter.split(" ");
             currentFilterWords.forEach(word => {
                 if (key.indexOf(word) > 0) {
@@ -306,7 +315,8 @@ class Trade {
     Quantity = 1;
     TradeHTML = null;
     Type = "wandering";
-    constructor(name, cost, rewards, description, icon, payoutPrimary, quantity = 1, type = "") {
+    Kind = "";
+    constructor(name, cost, rewards, description, icon, payoutPrimary, quantity = 1, type = "", kind = "") {
         this.Name = name;
         this.Cost = cost;
         this.Rewards = rewards;
@@ -315,6 +325,7 @@ class Trade {
         this.RewardPrimary = payoutPrimary;
         this.Quantity = quantity;
         this.Type = type;
+        this.Kind = kind;
         this.createTradeHTML();
     }
     copy() {
@@ -327,7 +338,8 @@ class Trade {
             Icon: this.Icon,
             RewardPrimary: this.RewardPrimary,
             Quantity: this.Quantity,
-            Type: this.Type
+            Type: this.Type,
+            Kind: this.Kind
         }));
 
         // Create new Trade instance with deep-copied properties
@@ -339,7 +351,8 @@ class Trade {
             tradeData.Icon,
             tradeData.RewardPrimary,
             tradeData.Quantity,
-            tradeData.Type
+            tradeData.Type,
+            tradeData.Kind
         );
 
         trade.Cost = updateTradeCostsWithMultipliers(trade.Cost, this.Quantity);
@@ -1104,7 +1117,16 @@ var WMTradeCatagories = {
     "-- Salt": "Salt Mineral",
     "-- Sulphur": "Sulphur Mineral",
     "-- Mercury": "Mercury Mineral",
-    "- Mysterious Ore": "Impure Pure Purification"
+    "- Mysterious Ore": "Impure Pure Purification",
+    // v1.215 families: matched on the dataset's kind field (the "kind:"
+    // prefix in drawTradeCards), one section per trade family.
+    "- Common Sells": "kind:sell",
+    "- Bulk": "kind:bulk",
+    "- Protected": "kind:protected",
+    "- Barter": "kind:barter",
+    "- Unmodded Trade-Downs": "kind:unmodded",
+    "- Mysterious Ore (Small/Medium)": "kind:mysterious-sm",
+    "- Special": "kind:special"
 };
 // AvailableTrades is built from the generated TradeData dataset
 // (scripties/tradeData.js — screenshot-tests/gen-trade-data.mjs) whose
@@ -1127,6 +1149,7 @@ TradeData.forEach(function (trade) {
         PayoutPrimary: trade.payoutPrimary
     };
     if (trade.type) entry.Type = trade.type;
+    if (trade.kind) entry.Kind = trade.kind;
     AvailableTrades[trade.name] = entry;
 });
 // EVENTS 
