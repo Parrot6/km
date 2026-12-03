@@ -67,6 +67,7 @@ var WikiSectionDefs = [
     { id: 'dungeons', title: 'Dungeons', count: 80, facets: [['kind', 'All Kinds']] },
     { id: 'armies', title: 'Enemy Armies', count: 67, facets: [['race', 'All Races']] },
     { id: 'quests', title: 'Quest Lines', count: 156, facets: [['type', 'All Types']] },
+    { id: 'events', title: 'Events', count: 1126, facets: [], custom: 'events' },
     { id: 'families', title: 'Noble Families', count: 156, facets: [['tier', 'All Tiers']] },
     { id: 'glossary', title: 'Stats Glossary', count: 1173, facets: [['type', 'All Types']] },
     { id: 'famindex', title: 'All Game Data — Every Family', count: 140, meta: '140 families · 801,714 records', facets: [], custom: 'famindex' },
@@ -133,6 +134,22 @@ function buildWikiSections() {
                 + '</div></div>';
             return;
         }
+        if (def.custom === 'events') {
+            html += '<div class="wikiSectionBody" id="wikiSecBody-' + def.id + '" style="display:none">'
+                + '<div class="wikiBreedIntro">Every event in the game data — what scores points, and the prize brackets for each player-level band. Events rerun across seasons and shards under the same name, so entries are grouped by name; where reruns changed a band\'s prizes, the most common version is shown and the variant count noted.</div>'
+                + '<div id="wikiEventsListView">'
+                + '<div class="wikiFilters"><input type="search" id="wikiEventsSearch" placeholder="Search events..."></div>'
+                + '<div class="wikiCount" id="wikiSecCount-' + def.id + '">Loading…</div>'
+                + '<div class="wikiChampGrid" id="wikiEventsGrid"></div>'
+                + '<button class="wikiMoreBtn" id="wikiEventsMore" style="display:none">Show more</button>'
+                + '</div>'
+                + '<div id="wikiEventView" style="display:none">'
+                + '<button type="button" class="wikiFamBack" id="wikiEventBack">← All events</button>'
+                + '<div class="wikiFamTitle" id="wikiEventTitle"></div>'
+                + '<div id="wikiEventDetail"></div>'
+                + '</div></div>';
+            return;
+        }
         if (def.custom === 'breeding') {
             html += '<div class="wikiSectionBody" id="wikiSecBody-' + def.id + '" style="display:none">'
                 + '<div class="wikiBreedIntro">Babies are born with inherited traits only, and every trait is rolled from a pool set by the parent\'s role and quality. Pick a role to see its pools — each quality has its own table, and the higher the quality, the more the odds shift toward higher-tier traits. Gold pools are smaller, hand-picked subsets of the free pools.<br><br>Where does Chance come from? From Tickets. A roll first flips between the role\'s own pool and the shared generic pool, then picks a trait by ticket weight inside the chosen pool — so a trait\'s chance is its tickets as a share of its pool\'s total tickets, adjusted for that opening flip.</div>'
@@ -194,6 +211,32 @@ function buildWikiSections() {
             });
             return;
         }
+        if (def.custom === 'events') {
+            document.getElementById('wikiEventsSearch').addEventListener('input', function () {
+                wikiEventsState.search = this.value.toLowerCase();
+                wikiEventsState.shown = WIKI_PAGE_SIZE;
+                wikiRenderEventsList();
+            });
+            document.getElementById('wikiEventsGrid').addEventListener('click', function (ev) {
+                var card = ev.target.closest('[data-ev-idx]');
+                if (card) wikiOpenEvent(Number(card.getAttribute('data-ev-idx')));
+            });
+            document.getElementById('wikiEventsMore').addEventListener('click', function () {
+                wikiEventsState.shown += WIKI_PAGE_SIZE;
+                wikiRenderEventsList();
+            });
+            document.getElementById('wikiEventBack').addEventListener('click', function () {
+                document.getElementById('wikiEventView').style.display = 'none';
+                document.getElementById('wikiEventsListView').style.display = 'block';
+            });
+            document.getElementById('wikiEventDetail').addEventListener('change', function (ev) {
+                if (ev.target.id === 'wikiEventBandSel') {
+                    wikiEventsState.band = Number(ev.target.value);
+                    wikiRenderEventBand();
+                }
+            });
+            return;
+        }
         if (def.custom === 'breeding') {
             document.getElementById('wikiBreedRole').addEventListener('change', function () {
                 wikiBreedState.role = Number(this.value);
@@ -249,6 +292,10 @@ function wikiLoadSection(def) {
     var st = wikiSecSt(def.id);
     if (st.loaded || st.loading) return;
     st.loading = true;
+    if (def.custom === 'events') {
+        wikiLoadEventsData(def);
+        return;
+    }
     var s = document.createElement('script');
     s.src = def.custom === 'famindex'
         ? wikiFamBrowser(def.id).url
@@ -982,6 +1029,179 @@ async function wikiFamSearchB(b, query) {
     b.state.matches = matches;
     b.state.capped = capped;
     wikiRenderFamTableB(b);
+}
+
+// ---------------------------------------------------------------------------
+// Events (v1.204, custom section). Dataset: scripties/wikiData/events.json.gz
+// (generated by screenshot-tests/gen-wiki-events.mjs) — one entry per
+// distinct event NAME in the extraction (5,302 records, 1,126 names), each
+// with its points tables (quest steps: action + event points per unit) and,
+// per player-level band, the representative payout bracket table (prize
+// list -> lt loot tables resolved to item names + quantities; a loot group
+// with several drops is a weighted pick and each drop carries its chance).
+// The payload is ~8.5 MB of JSON, so it ships gzipped like the family
+// chunks and loads by fetch + gunzip; a splashed or corrupt payload fails
+// the load openly and the next expand retries (the same discipline as the
+// verified script loads above). The payload's `tp` slice is the Trading
+// Post's fill data (KmEventPayouts, consumed by tradingPostController.js).
+
+var wikiEventsState = { search: '', shown: WIKI_PAGE_SIZE, sel: -1, band: 0 };
+var WikiEventItems = [];
+var WikiEventActions = [];
+
+async function wikiLoadEventsData(def) {
+    var st = wikiSecSt(def.id);
+    try {
+        var res = await fetch('scripties/wikiData/events.json.gz?v=1');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var text = await wikiFamGunzip(await res.arrayBuffer());
+        var parsed = JSON.parse(text);
+        if (!parsed || !Array.isArray(parsed.entries) || !parsed.entries.length) throw new Error('bad events payload');
+        WikiSecData = (typeof WikiSecData !== 'undefined' && WikiSecData) || {};
+        WikiSecData.events = parsed.entries;
+        WikiEventItems = parsed.items || [];
+        WikiEventActions = parsed.actions || [];
+        window.KmEventPayouts = parsed.tp || [];
+        st.loaded = true;
+        st.loading = false;
+        wikiInitEvents(def);
+    } catch (err) {
+        st.loading = false;
+        st.loaded = false;
+        wikiLoadFailed(def);
+    }
+}
+
+function wikiEventsHaystack(e) {
+    var acts = {};
+    (e.pts || []).forEach(function (pv) {
+        pv.r.forEach(function (row) { acts[WikiEventActions[row[0]] || ''] = 1; });
+    });
+    return (e.n + ' ' + (e.d || '') + ' ' + Object.keys(acts).join(' ')).toLowerCase();
+}
+
+function wikiInitEvents(def) {
+    var data = (typeof WikiSecData !== 'undefined' && WikiSecData[def.id]) || [];
+    var meta = document.getElementById('wikiSecMeta-' + def.id);
+    if (meta) meta.textContent = data.length + ' events';
+    data.forEach(function (e) { if (e._hay == null) e._hay = wikiEventsHaystack(e); });
+    wikiRenderEventsList();
+}
+
+function wikiEventChips(e) {
+    var chips = [];
+    if (e.ty) chips.push(e.ty);
+    if (e.bp) chips.push('Battle Pass');
+    if (e.inst > 1) chips.push(e.inst + ' runs in data');
+    return chips;
+}
+
+function wikiRenderEventsList() {
+    var grid = document.getElementById('wikiEventsGrid');
+    var countEl = document.getElementById('wikiSecCount-events');
+    var moreBtn = document.getElementById('wikiEventsMore');
+    if (!grid) return;
+    var data = (typeof WikiSecData !== 'undefined' && WikiSecData.events) || [];
+    var q = wikiEventsState.search;
+    var filtered = [];
+    data.forEach(function (e, idx) {
+        if (q && (e._hay || '').indexOf(q) < 0) return;
+        filtered.push([e, idx]);
+    });
+    var html = '';
+    filtered.slice(0, wikiEventsState.shown).forEach(function (pair) {
+        var e = pair[0];
+        var chips = wikiEventChips(e);
+        var firstAction = (e.pts[0] && e.pts[0].r[0]) ? (WikiEventActions[e.pts[0].r[0][0]] || '') : '';
+        html += '<div class="wikiChampCard" data-ev-idx="' + pair[1] + '">'
+            + wikiInitialTile(e.n, 'wikiChampPortrait')
+            + '<div class="wikiChampCardBody">'
+            + '<div class="wikiChampName">' + wikiEsc(e.n) + '</div>'
+            + (chips.length ? '<div class="wikiChipRow">' + chips.map(function (c) {
+                return '<span class="wikiChip">' + wikiEsc(c) + '</span>';
+            }).join('') + '</div>' : '')
+            + ((e.d || firstAction) ? '<div class="wikiChampSlot">' + wikiEsc(e.d || firstAction) + '</div>' : '')
+            + '</div></div>';
+    });
+    grid.innerHTML = html || '<div class="wikiEmpty">No events match that search.</div>';
+    if (countEl) countEl.textContent = filtered.length + ' of ' + data.length + ' events';
+    if (moreBtn) moreBtn.style.display = filtered.length > wikiEventsState.shown ? 'block' : 'none';
+}
+
+function wikiEventRewardText(rewards) {
+    return (rewards || []).map(function (rw) {
+        var txt = WikiEventItems[rw[0]] || '?';
+        if (rw[1] > 0) txt += ' ×' + wikiFmt(rw[1]);
+        if (rw.length > 2 && rw[2] != null) txt += ' (' + rw[2] + '%)';
+        return txt;
+    }).join(', ');
+}
+
+function wikiOpenEvent(idx) {
+    var data = (typeof WikiSecData !== 'undefined' && WikiSecData.events) || [];
+    var e = data[idx];
+    if (!e) return;
+    wikiEventsState.sel = idx;
+    wikiEventsState.band = 0;
+    document.getElementById('wikiEventsListView').style.display = 'none';
+    document.getElementById('wikiEventView').style.display = 'block';
+    document.getElementById('wikiEventTitle').textContent = e.n;
+    var chips = wikiEventChips(e);
+    var html = '';
+    if (chips.length) html += '<div class="wikiChipRow">' + chips.map(function (c) {
+        return '<span class="wikiChip">' + wikiEsc(c) + '</span>';
+    }).join('') + '</div>';
+    if (e.d) html += '<div class="wikiBreedIntro">' + wikiEsc(e.d) + '</div>';
+    if (e.inst > 1) html += '<div class="wikiMuted">Appears as ' + e.inst + ' event records in the game data (' + e.ids.map(wikiEsc).join(', ') + (e.inst > e.ids.length ? ', …' : '') + ').</div>';
+    if (!e.pts.length) {
+        html += '<h5 class="wikiBreedQuality">Points</h5><div class="wikiMuted">This event has no scoring quest in the data — prizes are milestone-based only.</div>';
+    }
+    e.pts.forEach(function (pv, i) {
+        html += '<h5 class="wikiBreedQuality">Points' + (e.pts.length > 1 ? ' — table ' + (i + 1) + ' of ' + e.pts.length : '') + '</h5>';
+        html += '<div class="wikiMuted">Used in ' + pv.b + (pv.b === 1 ? ' band' : ' bands')
+            + (pv.bl && pv.bl.length ? ' (' + pv.bl.map(wikiEsc).join(', ') + (pv.b > pv.bl.length ? ', …' : '') + ')' : '') + '</div>';
+        html += '<table class="wikiTable"><thead><tr><th>Action</th><th>Points</th><th>Per</th></tr></thead><tbody>'
+            + pv.r.map(function (row) {
+                return '<tr><td>' + wikiEsc(WikiEventActions[row[0]] || '') + '</td><td>' + wikiFmt(row[1]) + '</td><td>'
+                    + (row[2] === 1 ? '1 action' : row[2] + ' actions') + '</td></tr>';
+            }).join('') + '</tbody></table>';
+    });
+    if (e.pv > e.pts.length) {
+        html += '<div class="wikiMuted">This event has ' + e.pv + ' points tables across all its runs; the ' + e.pts.length + ' used by the most bands are shown. The complete set is in All Game Data.</div>';
+    }
+    html += '<h5 class="wikiBreedQuality">Payout brackets</h5>';
+    if (e.bands.length) {
+        html += '<div class="wikiFilters"><select id="wikiEventBandSel" aria-label="Player level band">'
+            + e.bands.map(function (b, i) {
+                return '<option value="' + i + '"' + (i === 0 ? ' selected' : '') + '>' + wikiEsc(b.l) + (b.v > 1 ? ' · ' + b.v + ' versions' : '') + '</option>';
+            }).join('') + '</select></div>'
+            + '<div id="wikiEventBrackets"></div>';
+    } else {
+        html += '<div class="wikiMuted">No payout brackets in the data for this event.</div>';
+    }
+    document.getElementById('wikiEventDetail').innerHTML = html;
+    wikiRenderEventBand();
+}
+
+function wikiRenderEventBand() {
+    var holder = document.getElementById('wikiEventBrackets');
+    if (!holder) return;
+    var data = (typeof WikiSecData !== 'undefined' && WikiSecData.events) || [];
+    var e = data[wikiEventsState.sel];
+    if (!e) { holder.innerHTML = ''; return; }
+    var b = e.bands[wikiEventsState.band] || e.bands[0];
+    if (!b) { holder.innerHTML = ''; return; }
+    var html = '';
+    if (b.r && b.r.length) {
+        html += '<table class="wikiTable"><thead><tr><th>Points</th><th>Rewards</th></tr></thead><tbody>'
+            + b.r.map(function (row) {
+                return '<tr><td>' + wikiFmt(row[0]) + '</td><td>' + wikiEsc(wikiEventRewardText(row[1])) + '</td></tr>';
+            }).join('') + '</tbody></table>';
+    } else {
+        html += '<div class="wikiMuted">No prize data for this band in the extraction.</div>';
+    }
+    if (b.v > 1) html += '<div class="wikiMuted">' + b.v + ' versions of this band\'s prizes exist across the event\'s runs; showing the most common.</div>';
+    holder.innerHTML = html;
 }
 
 function wikiOpenFamRecord(famId, globalIdx) {

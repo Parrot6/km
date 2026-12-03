@@ -1,0 +1,339 @@
+// Generates the Events dataset (scripties/wikiData/events.js) from the
+// Kingdom Maker build extraction. NOT part of the app runtime: run manually
+// when the extraction is refreshed.
+//
+//   node screenshot-tests/gen-wiki-events.mjs [extractedDir]
+//
+// One file, two consumers (Matthew, 2026-12-03):
+//   - WikiSecData.events — the wiki Events browser: one entry per distinct
+//     event NAME (the extraction holds 5,302 event records but only ~1,126
+//     distinct names; instances are seasonal/shard reruns of the same
+//     event). Each entry carries every distinct points table its quests
+//     define and, per player-level band, the representative payout bracket
+//     table (the prize list most instances of that band use; the variant
+//     count is kept so reruns that changed the numbers are not hidden).
+//   - KmEventPayouts — the Trading Post fill data: per event + band, the
+//     points-per-unit map for SPEND objectives whose material is one of
+//     the app's trade resources (resourceToImage keys), in exactly the
+//     shape the Trading Post Event.Rewards table consumes.
+//
+// Bracket rewards resolve prize list -> lt loot table -> item names
+// (materials locName, then the loc table, then a humanised id). A loot
+// group with a single drop is a guaranteed reward; a group with several
+// drops is a weighted pick and each drop carries its % chance.
+import fs from 'fs';
+import path from 'path';
+import readline from 'readline';
+import { fileURLToPath } from 'url';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const extractedDir = process.argv[2] || process.env.HOME + '/workspace/km-gamedata/extracted';
+const outPath = path.join(repoRoot, 'scripties', 'wikiData', 'events.json.gz');
+
+const stats = {
+    evRecords: 0, entries: 0, unnamed: 0, bands: 0, bracketRows: 0,
+    pointsVariants: 0, pointsRows: 0, questsReferenced: 0, questsMissing: 0,
+    prizeReferenced: 0, prizeMissing: 0, ltReferenced: 0, ltMissing: 0,
+    itemsHumanised: 0, zeroCountDrops: 0,
+    tpEvents: 0, tpBands: 0, tpRows: 0, tpFractionalSkipped: 0,
+    tpUnmappableObjectives: 0
+};
+
+async function* jsonl(file) {
+    const rl = readline.createInterface({ input: fs.createReadStream(path.join(extractedDir, file)), crlfDelay: Infinity });
+    for await (const line of rl) {
+        if (line.trim()) yield JSON.parse(line);
+    }
+}
+
+const loc = JSON.parse(fs.readFileSync(path.join(extractedDir, 'loc-en-US/localization/kmdata.en-US.json'), 'utf8'));
+const materials = JSON.parse(fs.readFileSync(path.join(extractedDir, 'materials.json'), 'utf8'));
+const matById = {}, matByNameLevel = {};
+for (const m of materials) {
+    if (!m || !m.id) continue;
+    if (m.locName) {
+        matById[m.id] = m.locName;
+        if (m.name && m.level) matByNameLevel[m.name + '|' + m.level] = m.locName;
+    }
+}
+
+// The app's trade-resource universe (Trading Post Event.Rewards keys).
+const dataJs = fs.readFileSync(path.join(repoRoot, 'scripties', 'data.js'), 'utf8');
+const appResources = new Set();
+{
+    const block = dataJs.match(/var resourceToImage = \{([\s\S]*?)\n\}/);
+    if (block) for (const m of block[1].matchAll(/'([^']+)':/g)) appResources.add(m[1]);
+}
+
+function itemName(id) {
+    if (matById[id]) return matById[id];
+    if (loc[id]) return loc[id];
+    stats.itemsHumanised++;
+    const tail = String(id).split('.').slice(1).join(' ') || String(id);
+    return tail.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+
+// --- objectives (obj.ev.*) ---------------------------------------------------
+const objectives = {};   // id -> { trigger, pf }
+for await (const r of jsonl('prototypes/obj.jsonl')) {
+    if (r.id && r.id.startsWith('obj.ev.')) objectives[r.id] = { trigger: r.trigger, pf: r.prototypeFilter || {} };
+}
+
+// --- event quests (q.ev.*) ---------------------------------------------------
+// steps -> rows [actionName, eventPoints, units, objectiveId]
+const quests = {};
+for await (const r of jsonl('prototypes/q.jsonl')) {
+    if (!r.id || !r.id.startsWith('q.ev.')) continue;
+    const steps = r.steps || {};
+    const rows = Object.keys(steps).sort((a, b) => Number(a) - Number(b)).map(k => {
+        const s = steps[k];
+        const action = loc[r.id + '.' + k] || fallbackAction(s.objectiveId);
+        return [action, s.eventPoints, s.units || 1, s.objectiveId];
+    });
+    quests[r.id] = rows;
+}
+function fallbackAction(objectiveId) {
+    const obj = objectives[objectiveId];
+    if (obj && obj.trigger === 'spendresource') {
+        const res = spendResourceName(obj);
+        if (res) return 'Spend ' + res;
+    }
+    return String(objectiveId || 'Objective').replace(/^obj\.ev\./, '').replace(/[._]/g, ' ')
+        .replace(/\b\w/g, c => c.toUpperCase());
+}
+
+// Map a spend objective to an app trade-resource name, or null.
+function spendResourceName(obj) {
+    const pf = obj.pf || {};
+    let name = null;
+    if (pf.name) {
+        if (Array.isArray(pf.level) && pf.level.length === 2 && pf.level[0] === pf.level[1]) {
+            name = matByNameLevel[pf.name + '|' + pf.level[0]] || null;
+        }
+        if (!name) name = matById[pf.name] || loc[pf.name] || null;
+        if (!name && /^[a-z]+$/.test(pf.name)) name = pf.name.charAt(0).toUpperCase() + pf.name.slice(1);
+    }
+    return name && appResources.has(name) ? name : null;
+}
+
+// --- prize lists (list.ev.*) --------------------------------------------------
+// id -> { items: [[points, [[ltId, qty], ...]], ...], sig }
+const prizeLists = {};
+for await (const r of jsonl('prototypes/list.jsonl')) {
+    if (!r.id || !r.id.startsWith('list.ev.')) continue;
+    const items = (r.items || []).map(i => [i.eventPoints, Object.entries(i.outputs || {})]);
+    prizeLists[r.id] = { items, sig: JSON.stringify(items) };
+}
+
+// --- events: group instances by display name ---------------------------------
+const evRecs = [];
+for await (const r of jsonl('prototypes/ev.jsonl')) evRecs.push(r);
+stats.evRecords = evRecs.length;
+
+const bandLabel = (lo, hi) => (lo === hi ? 'Level ' + lo : 'Levels ' + lo + '–' + hi);
+const groups = new Map();   // name -> group accumulator
+for (const r of evRecs) {
+    let name = loc[r.id];
+    let unnamed = false;
+    if (!name) {
+        unnamed = true;
+        const g0 = (r.group || [])[0];
+        const q = g0 && quests[g0.questId];
+        name = 'Event: ' + (q && q.length ? q[0][0] : r.id);
+    }
+    let g = groups.get(name);
+    if (!g) {
+        g = {
+            n: name, d: loc[r.id + '.desc'] || '', ty: r.type || '', bp: false,
+            inst: 0, ids: [], unnamed,
+            ptsVars: new Map(),          // sig -> { rows, bands: Set, quests: Set }
+            bands: new Map(),            // levelKey -> { lo, hi, prizes: Map(sig -> {n, listId}), quests: Map(sig -> n) }
+        };
+        groups.set(name, g);
+    }
+    if (unnamed) stats.unnamed++;
+    g.inst++;
+    if (g.ids.length < 4) g.ids.push(r.id);
+    if (!g.d && loc[r.id + '.desc']) g.d = loc[r.id + '.desc'];
+    if ((r.coding || []).includes('battlepass') || r.type === 'battle-pass') g.bp = true;
+    for (const band of r.group || []) {
+        const lv = band.levels || [];
+        const lo = lv[0], hi = lv.length > 1 ? lv[1] : lv[0];
+        if (lo == null) continue;
+        const key = lo + '-' + hi;
+        let b = g.bands.get(key);
+        if (!b) { b = { lo, hi, prizes: new Map(), quests: new Map() }; g.bands.set(key, b); }
+        if (band.questId) {
+            stats.questsReferenced++;
+            const q = quests[band.questId];
+            if (!q) stats.questsMissing++;
+            else {
+                const sig = JSON.stringify(q);
+                if (!g.ptsVars.has(sig)) g.ptsVars.set(sig, { rows: q, bands: new Set(), quests: new Set() });
+                const pv = g.ptsVars.get(sig);
+                pv.bands.add(bandLabel(lo, hi));
+                pv.quests.add(band.questId);
+                b.quests.set(sig, (b.quests.get(sig) || 0) + 1);
+            }
+        }
+        if (band.prizeListId) {
+            stats.prizeReferenced++;
+            const pl = prizeLists[band.prizeListId];
+            if (!pl) stats.prizeMissing++;
+            else {
+                const cur = b.prizes.get(pl.sig);
+                if (cur) cur.n++;
+                else b.prizes.set(pl.sig, { n: 1, listId: band.prizeListId });
+            }
+        }
+    }
+}
+
+// Representative prize list per (group, band): most instances wins; the
+// first-seen list breaks ties (stable, matches the canonical instance).
+const repLists = new Set();
+for (const g of groups.values()) {
+    for (const b of g.bands.values()) {
+        let best = null;
+        for (const v of b.prizes.values()) if (!best || v.n > best.n) best = v;
+        b.rep = best;
+        if (best) repLists.add(best.listId);
+    }
+}
+
+// --- loot tables for representative lists only --------------------------------
+const neededLt = new Set();
+for (const id of repLists) {
+    for (const [, outs] of prizeLists[id].items) for (const [ltId] of outs) neededLt.add(ltId);
+}
+stats.ltReferenced = neededLt.size;
+const ltRewards = {};   // ltId -> [[itemName, count, chancePct|null], ...]
+for await (const r of jsonl('prototypes/lt.jsonl')) {
+    if (!r.id || !neededLt.has(r.id)) continue;
+    const byGroup = new Map();
+    for (const d of r.drops || []) {
+        if (!byGroup.has(d.groupId)) byGroup.set(d.groupId, []);
+        byGroup.get(d.groupId).push(d);
+    }
+    const out = [];
+    for (const drops of byGroup.values()) {
+        const totalTickets = drops.reduce((s, d) => s + (d.tickets || 0), 0);
+        for (const d of drops) {
+            if (!d.count) stats.zeroCountDrops++;
+            out.push([itemName(d.itemId), d.count || 0,
+                drops.length > 1 && totalTickets > 0 ? Math.round(1000 * (d.tickets || 0) / totalTickets) / 10 : null]);
+        }
+    }
+    ltRewards[r.id] = out;
+}
+stats.ltMissing = [...neededLt].filter(id => !ltRewards[id]).length;
+
+// Item + action dictionaries for compact rows.
+const itemDict = [];
+const itemIdx = new Map();
+function idxOf(name) {
+    if (!itemIdx.has(name)) { itemIdx.set(name, itemDict.length); itemDict.push(name); }
+    return itemIdx.get(name);
+}
+const actionDict = [];
+const actionIdx = new Map();
+function aIdxOf(name) {
+    if (!actionIdx.has(name)) { actionIdx.set(name, actionDict.length); actionDict.push(name); }
+    return actionIdx.get(name);
+}
+function bracketRows(listId) {
+    const pl = prizeLists[listId];
+    if (!pl) return [];
+    return pl.items.map(([points, outs]) => {
+        const rewards = [];
+        for (const [ltId, qty] of outs) {
+            for (const [nm, count, chance] of ltRewards[ltId] || []) {
+                const row = [idxOf(nm), count * qty];
+                if (chance != null) row.push(chance);
+                rewards.push(row);
+            }
+        }
+        return [points, rewards];
+    }).sort((a, b) => a[0] - b[0]);
+}
+
+// --- emit ----------------------------------------------------------------------
+const entries = [];
+const tpOut = [];
+const sortedGroups = [...groups.values()].sort((a, b) => a.n.localeCompare(b.n));
+for (const g of sortedGroups) {
+    const bands = [...g.bands.values()].sort((a, b) => a.lo - b.lo || a.hi - b.hi);
+    const entry = {
+        n: g.n,
+        d: g.d,
+        ty: g.ty,
+        bp: g.bp ? 1 : 0,
+        inst: g.inst,
+        ids: g.ids,
+        pv: g.ptsVars.size,
+        pts: [...g.ptsVars.values()]
+            .sort((a, b) => b.bands.size - a.bands.size)
+            .slice(0, 8)
+            .map(pv => ({
+                b: pv.bands.size,
+                bl: [...pv.bands].slice(0, 3),
+                r: pv.rows.map(([a, p, u]) => [aIdxOf(a), p, u])
+            })),
+        bands: bands.map(b => {
+            const rows = b.rep ? bracketRows(b.rep.listId) : [];
+            stats.bracketRows += rows.length;
+            return { l: bandLabel(b.lo, b.hi), lo: b.lo, hi: b.hi, v: b.prizes.size, r: rows };
+        })
+    };
+    stats.pointsVariants += entry.pts.length;
+    stats.pointsVariantsTotal = (stats.pointsVariantsTotal || 0) + g.ptsVars.size;
+    stats.pointsRows += entry.pts.reduce((s, pv) => s + pv.r.length, 0);
+    stats.bands += entry.bands.length;
+    entries.push(entry);
+
+    // Trading Post fill data for this event: per band, the modal quest's
+    // spend rows mapped to app resources (points per single unit).
+    const tpBands = [];
+    for (const b of bands) {
+        let bestSig = null, bestN = 0;
+        for (const [sig, n] of b.quests) if (n > bestN) { bestN = n; bestSig = sig; }
+        if (!bestSig) continue;
+        const rows = JSON.parse(bestSig);
+        const rewards = {};
+        for (const [, p, u, objectiveId] of rows) {
+            const obj = objectives[objectiveId];
+            if (!obj || obj.trigger !== 'spendresource') continue;
+            const res = spendResourceName(obj);
+            if (!res) { stats.tpUnmappableObjectives++; continue; }
+            if (p % u !== 0) { stats.tpFractionalSkipped++; continue; }
+            rewards[res] = (rewards[res] || 0) + p / u;
+        }
+        if (Object.keys(rewards).length) {
+            tpBands.push({ l: bandLabel(b.lo, b.hi), r: rewards });
+            stats.tpRows += Object.keys(rewards).length;
+        }
+    }
+    // Dedupe identical bands (same label + same rewards).
+    const seen = new Set();
+    const deduped = tpBands.filter(b => {
+        const k = b.l + '|' + JSON.stringify(b.r);
+        if (seen.has(k)) return false;
+        seen.add(k); return true;
+    });
+    if (deduped.length) { tpOut.push({ n: g.n, bands: deduped }); stats.tpBands += deduped.length; }
+}
+stats.entries = entries.length;
+stats.tpEvents = tpOut.length;
+
+// The full dataset is ~11 MB of JSON — far too big for a script-tag dataset
+// (the largest existing one is 4.1 MB) — so it ships gzipped, exactly like
+// the All Game Data family chunks: consumers fetch events.json.gz, gunzip
+// (DecompressionStream) and JSON.parse. One dataset, both consumers:
+// { entries, items, actions, tp }.
+import zlib from 'zlib';
+const payload = JSON.stringify({ entries, items: itemDict, actions: actionDict, tp: tpOut });
+const gz = zlib.gzipSync(Buffer.from(payload, 'utf8'), { level: 9 });
+fs.writeFileSync(outPath, gz);
+stats.datasetKB = Math.round(gz.length / 1024);
+stats.datasetRawKB = Math.round(Buffer.byteLength(payload) / 1024);
+console.log(JSON.stringify(stats, null, 1));
