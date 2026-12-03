@@ -1,1089 +1,524 @@
+// Interactive world map — replaces the old static mining-map sheet.
+// Data: developer-supplied world geometry (county outlines + land parcels),
+// generated into lazy datasets by screenshot-tests/gen-map-data.mjs
+// (scripties/mapData7.js / mapData3.js / mapData6.js). Datasets load on
+// first open with the splash-guard pattern: a fired script onload is NOT
+// proof the data arrived (the host's bot check can answer with an HTML
+// splash), so the load only counts if the dataset global registered.
+//
+// Maps registry: add a map by generating its dataset and adding one entry
+// to KM_MAPS. An entry with countiesFrom reuses another map's county layer
+// (continent 6 is the same landmass template as continent 3 — identical
+// county geometry, its own parcel layer).
+
+var MapHome = { X: 1000, Y: 1000 }; // kept for kmSync/mainController compat (old map's home pin)
+
+var KM_MAPS = [
+    { id: 'continent7', label: 'Continent 7', file: 'scripties/mapData7.js?v=1', varName: 'KmMapData_continent7' },
+    { id: 'continent3', label: 'New — Continent 3', file: 'scripties/mapData3.js?v=1', varName: 'KmMapData_continent3' },
+    { id: 'continent6', label: 'Large — Continent 6', file: 'scripties/mapData6.js?v=1', varName: 'KmMapData_continent6', countiesFrom: 'continent3' },
+];
+
+var KM_PT_COLORS = {
+    0: '#e6194B', 1: '#3cb44b', 2: '#ffe119', 3: '#4363d8', 4: '#f58231',
+    5: '#911eb4', 7: '#42d4f4', 9: '#7a9a52', 11: '#f032e6', 12: '#bfef45',
+    13: '#fabed4', 14: '#469990', 15: '#dcbeff', 16: '#9A6324', 17: '#fffac8',
+    18: '#800000',
+};
+var KM_PT_FALLBACK = '#aaaaaa';
+var KM_COUNTY_TINTS = ['#a8c48a', '#c4b280', '#96b4a0', '#bca478', '#acc478', '#ccc07c', '#a0b094', '#d8c896'];
+
+var kmMapState = {
+    built: false,
+    currentId: 'continent7',
+    datasets: {},        // id -> dataset object (counties resolved)
+    loading: {},
+    layers: { fills: true, borders: true, names: true, capitals: true, parcels: true, legend: true },
+    view: { cx: 0, cy: 0, scale: 0.02 },
+    fitted: false,
+    renderCount: 0,
+};
+
+// ---------------------------------------------------------------------------
+// Entry points (called from navigationLogic / sheet markup)
+// ---------------------------------------------------------------------------
 function initializeMapScreen() {
-    $("#miningMapImage").attr("href", BaseUrl('assets/Images/KM_Map_July_2024.png'));
-    isMobileDevice = window.mobileCheck();
     $('#kmTopNav').hide();
     $('#mapTitle').hide();
-    if (!mapIntialized) {
-        buildLegend();
-
-        buildMapControls();
-        buildMapTools();
-
-        buildStateRegionsFromData();
-        buildMinesFromData();
-        $('.mapMarker').hide(); //hide mines to begin with so they dont block mouseover events
-
-        $('.stateRegion').on("mouseover", (e) => {
-            rectMouseoverBase(e);
-            previewStateBox(e, 80);
-        });
-
-        $('.stateRegion').on("mouseleave", (e) => {
-            rectMouseleaveBase(e)
-            hideStateBox(e, 80);
-        });
-
-        mapSvg = document.getElementById('miningMapSvg'); // Get the SVG element
-        const { top, left, width, height } = mapSvg.getBoundingClientRect();
-        console.log(top);
-        screenHeight = window.innerHeight; //65 is title bar
-
-
-        [, , mapOriginalWidth, mapOriginalHeight] = mapSvg.getAttribute("viewBox").split(" ").map(Number);
-        mapSvg.setAttribute("viewBox", `${0}
-                    ${screenHeight} 
-                    ${mapOriginalWidth / (currentMapZoom)} 
-                    ${mapOriginalHeight / (currentMapZoom)}`);
-        mapSvg.addEventListener("mousemove", (event) => {
-            if (pinsEnabled || HoldZoomLocation || zoomDisabled || isMobileDevice) return;
-            const { top, left, width, height } = mapSvg.getBoundingClientRect();
-
-            const eventTop = event.clientY - top;
-            const eventLeft = event.clientX - left;
-
-            mapSvg.setAttribute("viewBox", `${Math.max(eventLeft / width * mapOriginalWidth - (mapOriginalWidth / 12), 0)}
-                    ${Math.max(eventTop / height * mapOriginalHeight - (mapOriginalHeight / 12), 0)} 
-                    ${mapOriginalWidth / (currentMapZoom)} 
-                    ${mapOriginalHeight / (currentMapZoom)}`);
-        });
-        mapSvg.addEventListener("click", (event) => {
-            if (selectStateEnabled || pinsEnabled || isMobileDevice) return;
-            toggleMapFreeze();
-            startX = event.pageX;
-            startY = event.pageY;
-        });
-        mapIntialized = true;
-    }
-    var mapHomeSvg = document.getElementById('MapHome');
-    mapHomeSvg.setAttribute('x', MapHome.X);
-    mapHomeSvg.setAttribute('y', MapHome.Y);
+    kmMapBuildChrome();
+    kmMapEnsureDataset(kmMapState.currentId, function (ok) {
+        if (!ok) { kmMapShowLoading('Could not load the map data — close and open the map again to retry.'); return; }
+        kmMapHideLoading();
+        kmMapBuildLegend();
+        kmMapFitView();
+        kmMapResize();
+        kmMapRender();
+    });
+    // The sheet becomes visible right after this call; size on the next frame too.
+    requestAnimationFrame(function () { kmMapResize(); kmMapRender(); });
 }
 
 function closeMapScreen() {
     $('#kmTopNav').show();
     $('#mapTitle').show();
-    window.location.href = "./#tools"
-}
-var mapIntialized = false;
-var screenHeight;
-var mapSvg;
-var mapOriginalWidth, mapOriginalHeight;
-var MapHome = {
-    X: 1000,
-    Y: 1000
-}
-var isMobileDevice = false;
-var legendToggled = {
-    'Orc': false,
-    'Undead': false
-};
-
-//<rect class="SapphireMine State" data-id="Wiphan" x="231" y="185" width="68" opacity="0" height="86" fill="url(#RadialGradient0)"></rect>
-function buildStateRegionsFromData() {
-    var svgns = "http://www.w3.org/2000/svg";
-    var svgHolder = document.getElementById('miningMapSvg');
-    var stateFinalClasses = {};
-    const stateClassesRows = stateClasses.split(/\r?\n/);
-    for (index in stateClassesRows) {
-        var columns = stateClassesRows[index].split(',').filter(x => x != "");
-        stateFinalClasses[columns[0]] = columns.slice(1).join(" ") + (mapZoneInfoToLoad[columns[0]] != undefined ? " " + mapZoneInfoToLoad[columns[0]] : "");
-    }
-    console.log(stateFinalClasses);
-    const csvRows = newStates.split(/\r?\n/);
-    for (index in csvRows) {
-        var columns = csvRows[index].split(',');
-
-        if (columns.length < 3) continue;
-        var xLoc = columns[0].trim();
-        var yLoc = columns[1].trim();
-        var name = columns[2].trim();
-        var shape = columns[3].trim();
-
-        //Faction
-        if (stateFinalClasses[name].indexOf('Orc') > 0 && stateFinalClasses[name].indexOf('Undead') > 0) {
-            var circle = document.createElementNS(svgns, 'circle');
-            circle.setAttributeNS(null, 'data-id', name);
-            circle.setAttributeNS(null, 'cx', xLoc);
-            circle.setAttributeNS(null, 'cy', yLoc);
-            circle.setAttributeNS(null, 'opacity', 100);
-            if (stateFinalClasses[name].includes("1to9")) {
-                circle.setAttributeNS(null, 'fill', "url(#RadialGradientOrcUndead1)");
-            }
-            if (stateFinalClasses[name].includes("10to19")) {
-                circle.setAttributeNS(null, 'fill', "url(#RadialGradientOrcUndead2)");
-            }
-            if (stateFinalClasses[name].includes("21to30")) {
-                circle.setAttributeNS(null, 'fill', "url(#RadialGradientOrcUndead3)");
-            }
-            if (stateFinalClasses[name].includes("31to39")) {
-                circle.setAttributeNS(null, 'fill', "url(#RadialGradientOrcUndead4)");
-            }
-            circle.setAttributeNS(null, 'class', 'mapMarker Undead Orc');
-            circle.setAttributeNS(null, 'r', 120);
-            svgHolder.appendChild(circle);
-        } else if (stateFinalClasses[name].indexOf('Orc') > 0) {
-            var circle = document.createElementNS(svgns, 'circle');
-            circle.setAttributeNS(null, 'data-id', name);
-            circle.setAttributeNS(null, 'cx', xLoc);
-            circle.setAttributeNS(null, 'cy', yLoc);
-            circle.setAttributeNS(null, 'opacity', 100);
-            if (stateFinalClasses[name].includes("1to9")) {
-                circle.setAttributeNS(null, 'fill', "url(#RadialGradientOrc1)");
-            }
-            if (stateFinalClasses[name].includes("10to19")) {
-                circle.setAttributeNS(null, 'fill', "url(#RadialGradientOrc2)");
-            }
-            if (stateFinalClasses[name].includes("21to30")) {
-                circle.setAttributeNS(null, 'fill', "url(#RadialGradientOrc3)");
-            }
-            if (stateFinalClasses[name].includes("31to39")) {
-                circle.setAttributeNS(null, 'fill', "url(#RadialGradientOrc4)");
-            }
-            circle.setAttributeNS(null, 'class', 'mapMarker Orc');
-            circle.setAttributeNS(null, 'r', 120);
-            svgHolder.appendChild(circle);
-        } else if (stateFinalClasses[name].indexOf('Undead') > 0) {
-            var circle = document.createElementNS(svgns, 'circle');
-            circle.setAttributeNS(null, 'data-id', name);
-            circle.setAttributeNS(null, 'cx', xLoc);
-            circle.setAttributeNS(null, 'cy', yLoc);
-            circle.setAttributeNS(null, 'opacity', 100);
-            if (stateFinalClasses[name].includes("1to9")) {
-                circle.setAttributeNS(null, 'fill', "url(#RadialGradientUndead1)");
-            }
-            if (stateFinalClasses[name].includes("10to19")) {
-                circle.setAttributeNS(null, 'fill', "url(#RadialGradientUndead2)");
-            }
-            if (stateFinalClasses[name].includes("21to30")) {
-                circle.setAttributeNS(null, 'fill', "url(#RadialGradientUndead3)");
-            }
-            if (stateFinalClasses[name].includes("31to39")) {
-                circle.setAttributeNS(null, 'fill', "url(#RadialGradientUndead4)");
-            }
-            circle.setAttributeNS(null, 'class', 'mapMarker Undead');
-            circle.setAttributeNS(null, 'r', 120);
-            svgHolder.appendChild(circle);
-        }
-        //Capitols
-        var capHeight = 150;
-        var countyHeight = 120;
-        if (stateFinalClasses[name].indexOf('T4StateCap') > 0){
-            var heightWidth = capHeight;
-            var iconUrl = 'Icons/t4capitol.png'; //e.g. Markers/Gold.png
-    
-            var img = document.createElementNS(svgns, 'image');
-            img.setAttributeNS(null, 'class', "mapMarker Capitols");
-            img.setAttributeNS(null, 'x', xLoc - (heightWidth / 2));
-            img.setAttributeNS(null, 'y', yLoc - (heightWidth / 2));
-            img.setAttributeNS(null, 'height', heightWidth);
-            img.setAttributeNS(null, 'width', heightWidth);
-            img.setAttributeNS(null, "href", BaseUrl('assets/' + iconUrl));
-            //img.setAttributeNS(null, "data-id", type);
-            svgHolder.appendChild(img);
-        }
-        if (stateFinalClasses[name].indexOf('T4CountyCap') > 0){
-            var heightWidth = countyHeight;
-            var iconUrl = 'Icons/t4county.png'; //e.g. Markers/Gold.png
-    
-            var img = document.createElementNS(svgns, 'image');
-            img.setAttributeNS(null, 'class', "mapMarker Capitols");
-            img.setAttributeNS(null, 'x', xLoc - (heightWidth / 2));
-            img.setAttributeNS(null, 'y', yLoc - (heightWidth / 2));
-            img.setAttributeNS(null, 'height', heightWidth);
-            img.setAttributeNS(null, 'width', heightWidth);
-            img.setAttributeNS(null, "href", BaseUrl('assets/' + iconUrl));
-            //img.setAttributeNS(null, "data-id", type);
-            svgHolder.appendChild(img);
-        }
-        if (stateFinalClasses[name].indexOf('T3StateCap') > 0){
-            var heightWidth = capHeight;
-            var iconUrl = 'Icons/t3capitol.png'; //e.g. Markers/Gold.png
-    
-            var img = document.createElementNS(svgns, 'image');
-            img.setAttributeNS(null, 'class', "mapMarker Capitols");
-            img.setAttributeNS(null, 'x', xLoc - (heightWidth / 2));
-            img.setAttributeNS(null, 'y', yLoc - (heightWidth / 2));
-            img.setAttributeNS(null, 'height', heightWidth);
-            img.setAttributeNS(null, 'width', heightWidth);
-            img.setAttributeNS(null, "href", BaseUrl('assets/' + iconUrl));
-            //img.setAttributeNS(null, "data-id", type);
-            svgHolder.appendChild(img);
-        }
-        if (stateFinalClasses[name].indexOf('T3CountyCap') > 0){
-            var heightWidth = countyHeight;
-            var iconUrl = 'Icons/t3county.png'; //e.g. Markers/Gold.png
-    
-            var img = document.createElementNS(svgns, 'image');
-            img.setAttributeNS(null, 'class', "mapMarker Capitols");
-            img.setAttributeNS(null, 'x', xLoc - (heightWidth / 2));
-            img.setAttributeNS(null, 'y', yLoc - (heightWidth / 2));
-            img.setAttributeNS(null, 'height', heightWidth);
-            img.setAttributeNS(null, 'width', heightWidth);
-            img.setAttributeNS(null, "href", BaseUrl('assets/' + iconUrl));
-            //img.setAttributeNS(null, "data-id", type);
-            svgHolder.appendChild(img);
-        }
-        if (stateFinalClasses[name].indexOf('T2StateCap') > 0){
-            var heightWidth = capHeight;
-            var iconUrl = 'Icons/t2capitol.png'; //e.g. Markers/Gold.png
-    
-            var img = document.createElementNS(svgns, 'image');
-            img.setAttributeNS(null, 'class', "mapMarker Capitols");
-            img.setAttributeNS(null, 'x', xLoc - (heightWidth / 2));
-            img.setAttributeNS(null, 'y', yLoc - (heightWidth / 2));
-            img.setAttributeNS(null, 'height', heightWidth);
-            img.setAttributeNS(null, 'width', heightWidth);
-            img.setAttributeNS(null, "href", BaseUrl('assets/' + iconUrl));
-            //img.setAttributeNS(null, "data-id", type);
-            svgHolder.appendChild(img);
-        }
-        if (stateFinalClasses[name].indexOf('T2CountyCap') > 0){
-            var heightWidth = countyHeight;
-            var iconUrl = 'Icons/t2county.png'; //e.g. Markers/Gold.png
-    
-            var img = document.createElementNS(svgns, 'image');
-            img.setAttributeNS(null, 'class', "mapMarker Capitols");
-            img.setAttributeNS(null, 'x', xLoc - (heightWidth / 2));
-            img.setAttributeNS(null, 'y', yLoc - (heightWidth / 2));
-            img.setAttributeNS(null, 'height', heightWidth);
-            img.setAttributeNS(null, 'width', heightWidth);
-            img.setAttributeNS(null, "href", BaseUrl('assets/' + iconUrl));
-            //img.setAttributeNS(null, "data-id", type);
-            svgHolder.appendChild(img);
-        }
-
-        var circle = document.createElementNS(svgns, 'circle');
-        circle.setAttributeNS(null, 'data-id', name);
-        circle.setAttributeNS(null, 'cx', xLoc);
-        circle.setAttributeNS(null, 'cy', yLoc);
-        circle.setAttributeNS(null, 'opacity', 0);
-        circle.setAttributeNS(null, 'fill', "url(#RadialGradient0)");
-        circle.setAttributeNS(null, 'class', 'stateRegion ' + (stateFinalClasses[name] ?? ""));
-        circle.setAttributeNS(null, 'r', 120);
-        //circle.setAttributeNS(null, 'style', 'fill: black; stroke: blue; stroke-width: 1px;');
-        svgHolder.appendChild(circle);
-    }
+    window.location.href = "./#tools";
 }
 
-function rebaseMap() {
-    mapSvg.setAttribute("viewBox", `0 ${0} ${mapOriginalWidth} ${mapOriginalHeight}`);
-}
-function buildMinesFromData() {
-    var svgns = "http://www.w3.org/2000/svg";
-    var svgHolder = document.getElementById('miningMapSvg');
-    var stateFinalClasses = {};
-    const markerRows = mapPinsToLoad.split(/\r?\n/);
-    for (index in markerRows) {
-        var columns = markerRows[index].split(',').filter(x => x != "");
-        if (columns.length < 3) continue;
-
-        var heightWidth = 80;
-        var x = columns[0].trim();
-        var y = columns[1].trim();
-        var type = columns[3].trim(); //e.g. Gold
-        var iconUrl = markerToImage[type]; //e.g. Markers/Gold.png
-        var classes = columns.slice(3).join(" ");
-
-        var img = document.createElementNS(svgns, 'image');
-        img.setAttributeNS(null, 'class', classes + " mapMarker oreLocation");
-        img.setAttributeNS(null, 'x', x - (heightWidth / 2));
-        img.setAttributeNS(null, 'y', y - (heightWidth / 2));
-        img.setAttributeNS(null, 'height', heightWidth);
-        img.setAttributeNS(null, 'width', heightWidth);
-        img.setAttributeNS(null, "href", BaseUrl('assets/' + iconUrl));
-        img.setAttributeNS(null, "data-id", type);
-        svgHolder.appendChild(img);
-    }
-
-    $('.mapMarker').on("mouseover", (e) => {
-        previewStateBox(e, 20, true);
+// ---------------------------------------------------------------------------
+// Chrome: map switcher + layer toggles + legend
+// ---------------------------------------------------------------------------
+function kmMapBuildChrome() {
+    if (kmMapState.built) return;
+    kmMapState.built = true;
+    var sw = document.getElementById('mapSwitcher');
+    sw.innerHTML = '';
+    KM_MAPS.forEach(function (m) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'mapSwitchBtn' + (m.id === kmMapState.currentId ? ' active' : '');
+        b.textContent = m.label;
+        b.setAttribute('data-mapid', m.id);
+        b.onclick = function () { kmMapSwitch(m.id); };
+        sw.appendChild(b);
     });
+    var bar = document.getElementById('mapLayerBar');
+    bar.innerHTML = '';
+    [['fills', 'County fills'], ['borders', 'Borders'], ['names', 'County names'],
+     ['capitals', 'State capitals'], ['parcels', 'Parcels'], ['legend', 'Legend']
+    ].forEach(function (pair) {
+        var key = pair[0], label = pair[1];
+        var lab = document.createElement('label');
+        lab.className = 'mapLayerToggle';
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = kmMapState.layers[key];
+        cb.setAttribute('data-layer', key);
+        cb.onchange = function () {
+            kmMapState.layers[key] = cb.checked;
+            if (key === 'legend') kmMapApplyLegendVisibility();
+            kmMapRender();
+        };
+        lab.appendChild(cb);
+        lab.appendChild(document.createTextNode(' ' + label));
+        bar.appendChild(lab);
+    });
+    kmMapWireCanvas();
+}
 
-    $('.mapMarker').on("mouseleave", (e) => {
-        hideStateBox(e, 20);
+function kmMapSwitch(id) {
+    if (id === kmMapState.currentId && kmMapState.datasets[id]) return;
+    kmMapState.currentId = id;
+    document.querySelectorAll('.mapSwitchBtn').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-mapid') === id);
+    });
+    kmMapHideInfo();
+    kmMapShowLoading('Loading map data…');
+    kmMapEnsureDataset(id, function (ok) {
+        if (!ok) { kmMapShowLoading('Could not load the map data — close and open the map again to retry.'); return; }
+        kmMapHideLoading();
+        kmMapBuildLegend();
+        kmMapFitView();
+        kmMapResize();
+        kmMapRender();
     });
 }
-var mapLegendHidden = true;
-function buildLegend() {
-    var legendHolder = document.getElementById('floatingMapLegend');
-    legendHolder.innerHTML = "";
-    if (!mapLegendHidden) {
-        const mapLegendRows = mapLegendItems.split(/\r?\n/);
-        for (index in mapLegendRows) {
-            var columns = mapLegendRows[index].split(',').filter(x => x != "");
-            var name = columns[0];
-            var classes = columns.slice(1).join(" ");
-            var iconUrl = markerToImage[name]; //e.g. Markers/Gold.png
 
-            var legendItem = document.createElement('img');
-            if (legendToggled[name]) {
-                classes += " selected";
-            }
-            legendItem.classList = "legendIcon " + classes;
-            legendItem.src = BaseUrl('assets/' + iconUrl);
-            legendItem.setAttribute("data-id", name);
-            legendHolder.appendChild(legendItem);
-        }
-    }
-    var close = document.createElement('button');
-    close.classList = "legendIcon legendIconClose" + (mapLegendHidden == true ? " selected" : "")
-    close.innerText = (mapLegendHidden == true ? "Show Legend" : "X")
-    close.onclick = () => { mapLegendHidden = !mapLegendHidden; buildLegend(); }
-    legendHolder.appendChild(close)
+// ---------------------------------------------------------------------------
+// Dataset loading (splash-guarded)
+// ---------------------------------------------------------------------------
+function kmMapRegistryEntry(id) { return KM_MAPS.find(function (m) { return m.id === id; }); }
 
-    $('.MapLegendItem').on("mouseenter", (e) => {
-        rectMouseoverBase(e);
-        hideStateBox(e);
-
-        $("." + e.target.dataset.id + ".mapMarker").attr("opacity", "100");
-        $("." + e.target.dataset.id + ".stateRegion").attr("opacity", "100");
-        $("." + e.target.dataset.id + ".mapMarker").show();
-    });
-    $('.MapLegendItem').on("click", (e) => {
-        if (legendToggled[e.target.dataset.id] == undefined || legendToggled[e.target.dataset.id] == false) {
-            legendToggled[e.target.dataset.id] = true;
-            e.target.classList.add('selected');
-            if(isFaction[e.target.dataset.id]){
-                toggleShowFactions();
-                return;
-            }
-            $("." + e.target.dataset.id + ".mapMarker").attr("opacity", "100");
-            $("." + e.target.dataset.id + ".mapMarker").show(); //Show the mines
-            $("." + e.target.dataset.id + ".mapMarker").addClass("legendToggled");
-            $("." + e.target.dataset.id + ".stateRegion").attr("opacity", "0");
-            
-        }
-        else if (legendToggled[e.target.dataset.id] == true) {
-            legendToggled[e.target.dataset.id] = false;
-            e.target.classList.remove('selected');
-            if(isFaction[e.target.dataset.id]){
-                toggleShowFactions();
-                return;
-            }
-            $("." + e.target.dataset.id + ".stateRegion").attr("opacity", "0");
-            $("." + e.target.dataset.id + ".mapMarker").attr("opacity", "0");
-            $("." + e.target.dataset.id + ".mapMarker").hide(); //Hide the mines so the invisible images don't block the state underneath
-            $("." + e.target.dataset.id + ".mapMarker").removeClass("legendToggled");
-        }
-    });
-    $('.MapLegendItem').on("mouseleave", (e) => {
-        rectMouseleaveBase(e);
-        $("." + e.target.dataset.id + ".stateRegion").attr("opacity", "0");
-        if(isFaction[e.target.dataset.id]){
-            toggleShowFactions();
-            return;
-        }
-        if (legendToggled[e.target.dataset.id] == undefined || legendToggled[e.target.dataset.id] == false) {
-            $("." + e.target.dataset.id + ".mapMarker").hide();
-            $("." + e.target.dataset.id + ".mapMarker").attr("opacity", "0");
-        }
-        
-    });
-}
-var isFaction = {
-    'Orc': true,
-    'Undead': true
-}
-function toggleShowFactions(){
-        if(legendToggled['Orc'] == false && legendToggled['Undead'] == false){
-            $("." + 'Orc' + ".stateRegion").attr("opacity", "0");
-            $("." + 'Orc' + ".mapMarker").attr("opacity", "0");
-            $("." + 'Orc' + ".mapMarker").hide(); //Hide the mines so the invisible images don't block the state underneath
-            $("." + 'Orc' + ".mapMarker").removeClass("legendToggled");
-            $("." + 'Undead' + ".stateRegion").attr("opacity", "0");
-            $("." + 'Undead' + ".mapMarker").attr("opacity", "0");
-            $("." + 'Undead' + ".mapMarker").hide(); //Hide the mines so the invisible images don't block the state underneath
-            $("." + 'Undead' + ".mapMarker").removeClass("legendToggled");
-        }
-        else if(legendToggled['Orc'] == false && legendToggled['Undead'] == true) {
-            $("." + 'Orc' + ".stateRegion").attr("opacity", "0");
-            $("." + 'Orc' + ".mapMarker").attr("opacity", "0");
-            $("." + 'Orc' + ".mapMarker").hide(); //Hide the mines so the invisible images don't block the state underneath
-            $("." + 'Orc' + ".mapMarker").removeClass("legendToggled");
-            $("." + 'Undead' + ".mapMarker").attr("opacity", "100");
-            $("." + 'Undead' + ".mapMarker").show(); //Show the mines
-            $("." + 'Undead' + ".mapMarker").addClass("legendToggled");
-            $("." + 'Undead' + ".stateRegion").attr("opacity", "0");
-        } else if(legendToggled['Orc'] == true && legendToggled['Undead'] == false) {
-            $("." + 'Undead' + ".stateRegion").attr("opacity", "0");
-            $("." + 'Undead' + ".mapMarker").attr("opacity", "0");
-            $("." + 'Undead' + ".mapMarker").hide(); //Hide the mines so the invisible images don't block the state underneath
-            $("." + 'Undead' + ".mapMarker").removeClass("legendToggled");
-            $("." + 'Orc' + ".mapMarker").attr("opacity", "100");
-            $("." + 'Orc' + ".mapMarker").show(); //Show the mines
-            $("." + 'Orc' + ".mapMarker").addClass("legendToggled");
-            $("." + 'Orc' + ".stateRegion").attr("opacity", "0");
-        } else if(legendToggled['Orc'] == true && legendToggled['Undead'] == true){
-            $("." + 'Orc' + ".mapMarker").attr("opacity", "100");
-            $("." + 'Orc' + ".mapMarker").show(); //Show the mines
-            $("." + 'Orc' + ".mapMarker").addClass("legendToggled");
-            $("." + 'Orc' + ".stateRegion").attr("opacity", "0");
-            $("." + 'Undead' + ".mapMarker").attr("opacity", "100");
-            $("." + 'Undead' + ".mapMarker").show(); //Show the mines
-            $("." + 'Undead' + ".mapMarker").addClass("legendToggled");
-            $("." + 'Undead' + ".stateRegion").attr("opacity", "0");
-        }
-}
-function buildMapControls() {
-    var holder = document.getElementById('floatingMapControls');
-    holder.innerHTML = "";
-
-    var legendItem = document.createElement('div');
-    legendItem.id = "mapZoomToggle";
-    legendItem.classList = "row g-0 floatingMapControl";
-    legendItem.innerText = "Disable Zoom"
-    legendItem.onclick = () => { toggleMapZoom() }
-
-    holder.appendChild(legendItem);
-
-    var zoomIn = document.createElement('div');
-    zoomIn.id = "mapZoomIn";
-    zoomIn.classList = "row mx-auto mt-1 g-0 floatingMapControl  justify-content-center zoomButton";
-    zoomIn.innerText = "Zoom\nIn"
-    zoomIn.onclick = () => { increaseMapZoom() }
-
-    holder.appendChild(zoomIn);
-
-    var value = document.createElement('div');
-    value.id = "mapZoomLevelLabel";
-    value.classList = "row g-0 justify-content-center floatingMapControlLabel";
-    value.innerText = currentMapZoom + "x";
-    value.style.color = "green";
-    holder.appendChild(value);
-
-    var zoomOut = document.createElement('div');
-    zoomOut.id = "mapZoomOut";
-    zoomOut.classList = "row mx-auto g-0 floatingMapControl justify-content-center zoomButton";
-    zoomOut.innerText = "Zoom\nOut"
-    zoomOut.style.color = "gray";
-    zoomOut.onclick = () => { decreaseMapZoom() }
-
-    holder.appendChild(zoomOut);
-
-
-    var home = document.createElement('div');
-    home.id = "mapHome";
-    home.classList = "row mx-auto mt-2 floatingMapControl justify-content-center mapHomeButton";
-    home.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" fill="currentColor" class="bi bi-house" viewBox="0 0 16 16" id="IconChangeColor">
-    <path fill-rule="evenodd" d="M2 13.5V7h1v6.5a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5V7h1v6.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 13.5zm11-11V6l-2-2V2.5a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5z" id="mainIconPathAttribute"></path>
-    <path fill-rule="evenodd" d="M7.293 1.5a1 1 0 0 1 1.414 0l6.647 6.646a.5.5 0 0 1-.708.708L8 2.207 1.354 8.854a.5.5 0 1 1-.708-.708L7.293 1.5z" id="mainIconPathAttribute"/> 
-</svg>`;
-    home.style.color = "white";
-    home.onclick = () => { mapGoHome() }
-    holder.appendChild(home);
-
-    if (!isMobileDevice) {
-
-    }
-    var freeze = document.createElement('div');
-    freeze.id = "mapFreeze";
-    freeze.classList = "row mx-auto mt-2 floatingMapControl justify-content-center freezeButton selected";
-    freeze.innerText = "Following\nCursor";
-    freeze.style.color = "white";
-    if (!isMobileDevice) {
-        freeze.onclick = () => { toggleMapFreeze() }
-
-    }
-
-    holder.appendChild(freeze);
-    //X-PAD
-    var xpadHolder = document.getElementById('floatingMapXpad');
-    var xpad = document.createElement('div');
-    xpad.classList = "row g-0";
-    var tl = document.createElement('div');
-    var tm = document.createElement('img');
-    var tr = document.createElement('div');
-    tl.classList = "col-4";
-    tm.classList = "col-4 floatingMapXpadButton";
-    tm.style.marginBottom = "-10px";
-    tm.onclick = (e) => { e.preventDefault(); moveMap("up"); };
-    tm.src = "assets/Images/up-arrow.png"
-    tr.classList = "col-4";
-    xpad.appendChild(tl);
-    xpad.appendChild(tm);
-    xpad.appendChild(tr);
-
-    var ml = document.createElement('img');
-    var mm = document.createElement('div');
-    var mr = document.createElement('img');
-    ml.classList = "col-4 floatingMapXpadButton";
-    ml.src = "assets/Images/left-arrow.png"
-    ml.onclick = (e) => { e.preventDefault(); moveMap("left"); };
-
-    ml.style.marginLeft = "10px";
-    mm.classList = "col-4 xpadCenter";
-    mr.classList = "col-4 floatingMapXpadButton";
-    mr.style.marginLeft = "-20px";
-    mr.src = "assets/Images/right-arrow.png"
-    mr.onclick = (e) => { e.preventDefault(); moveMap("right"); };
-
-    xpad.appendChild(ml);
-    xpad.appendChild(mm);
-    xpad.appendChild(mr);
-
-    var bl = document.createElement('div');
-    var bm = document.createElement('img');
-    var br = document.createElement('div');
-    bl.classList = "col-4";
-    bm.classList = "col-4 floatingMapXpadButton";
-    bm.style.marginTop = "-10px";
-    bm.src = "assets/Images/down-arrow.png"
-    bm.onclick = (e) => { e.preventDefault(); moveMap("down"); };
-
-    br.classList = "col-4";
-    xpad.appendChild(bl);
-    xpad.appendChild(bm);
-    xpad.appendChild(br);
-
-    xpadHolder.appendChild(xpad);
-
-    if (isMobileDevice) {
-        toggleMapFreeze(true);
-        $(xpadHolder).show();
-    }
-}
-function mapGoHome(toggleZoom = true) {
-    if (toggleZoom) toggleMapZoom(false);
-    const { top, left, width, height } = mapSvg.getBoundingClientRect();
-
-    const eventTop = event.clientY - top;
-    const eventLeft = event.clientX - left;
-
-    mapSvg.setAttribute("viewBox", `${Math.max(MapHome.X - (mapOriginalWidth / (2 * currentMapZoom)), 0)}
-                    ${Math.max(MapHome.Y - (mapOriginalHeight / (2 * currentMapZoom)) + ((((top + 30) / window.innerHeight) * mapOriginalHeight) * (2 / currentMapZoom)), 0)} 
-                    ${mapOriginalWidth / (currentMapZoom)} 
-                    ${mapOriginalHeight / (currentMapZoom)}`);
-}
-function moveMap(direction = "down") {
-    console.log(direction);
-    var viewbox = mapSvg.getAttribute("viewBox");
-    var XYWidthHeight = viewbox.split(/\s+|,/);
-    console.log(XYWidthHeight);
-    var moveAmount = zoomDisabled ? 1000 : 1000 / currentMapZoom;
-    switch (direction) {
-        case "up":
-            mapSvg.setAttribute("viewBox", `${XYWidthHeight[0]}
-                            ${Math.max(0, XYWidthHeight[1] - moveAmount)}
-                                    ${XYWidthHeight[2]} 
-                    ${XYWidthHeight[3]}`);
-            break;
-        case "left":
-            mapSvg.setAttribute("viewBox", `${Math.max(0, XYWidthHeight[0] - moveAmount)}
-            ${XYWidthHeight[1]}
-                    ${XYWidthHeight[2]} 
-    ${XYWidthHeight[3]}`);
-            break;
-        case "right":
-            mapSvg.setAttribute("viewBox", `${Math.round(XYWidthHeight[0]) + moveAmount}
-            ${XYWidthHeight[1]}
-                    ${XYWidthHeight[2]} 
-    ${XYWidthHeight[3]}`);
-            break;
-        case "down":
-            console.log(XYWidthHeight[1], moveAmount)
-            mapSvg.setAttribute("viewBox", `${XYWidthHeight[0]}
-            ${Math.round(XYWidthHeight[1]) + moveAmount}
-                    ${XYWidthHeight[2]} 
-    ${XYWidthHeight[3]}`);
-            break;
-        default:
-            break;
-    }
-}
-function buildMapTools() {
-    var holder = document.getElementById('floatingMapTools');
-    holder.innerHTML = "";
-
-    var legendItem = document.createElement('div');
-    legendItem.id = "mapToolsToggle";
-    legendItem.classList = "row g-0 floatingMapControl mapToolsButton";
-    legendItem.innerText = "Hide Tools"
-    legendItem.onclick = (e) => { e.preventDefault(); toggleMapTools() }
-    holder.appendChild(legendItem);
-
-    var tools = document.getElementById('mapTools');
-    var button = document.getElementById('mapToolsToggle');
-    button.innerText = "Show Tools";
-    button.classList.add('selected');
-    tools.style.display = "none";
-}
-
-var zoomDisabled = false;
-function toggleMapZoom(overide = null) {
-    zoomDisabled = overide ?? !zoomDisabled;
-    if (pinsEnabled && !zoomDisabled) {
-        enablePins(false);
-    }
-    var button = document.getElementById('mapZoomToggle');
-    if (zoomDisabled) {
-        button.innerText = "Zoom Disabled";
-        button.classList.remove('selected');
-        rebaseMap();
-    } else {
-        button.innerText = "Zoom Active";
-        button.classList.add('selected');
-        mapGoHome(false);
-    }
-}
-
-var HoldZoomLocation = false;
-function toggleMapFreeze(override = null) {
-    HoldZoomLocation = override ?? !HoldZoomLocation;
-    var button = document.getElementById('mapFreeze');
-    var xpad = document.getElementById('floatingMapXpad');
-    if (HoldZoomLocation) {
-        $('#floatingMapXpad').show();
-        button.classList.remove("selected");
-        button.innerText = "Map\nLocked";
-    } else {
-        $('#floatingMapXpad').hide();
-        button.classList.add("selected");
-        button.innerText = "Following\nCursor";
-    }
-}
-
-var toolsHidden = true;
-function toggleMapTools() {
-    toolsHidden = !toolsHidden;
-    var tools = document.getElementById('mapTools');
-    var button = document.getElementById('mapToolsToggle');
-    if (toolsHidden) {
-        button.innerText = "Show Tools";
-        button.classList.add('selected');
-        tools.style.display = "none";
-        rebaseMap();
-        if (pinsEnabled) {
-            enablePins();
-        }
-        if (selectStateEnabled) {
-            selectStates();
-        }
-    } else {
-        button.innerText = "Hide Tools";
-        tools.style.display = "flex";
-        button.classList.remove('selected');
-    }
-}
-
-function rectMouseoverBase(e) {
-    e.target.setAttributeNS(null, "opacity", "100")
-    //e.target.setAttributeNS(null, "rx", "15")
-}
-function rectMouseleaveBase(e) {
-    if (!e.target.classList.contains('legendToggled')) e.target.setAttributeNS(null, "opacity", "0")
-}
-
-var currentMapZoom = 2;
-function increaseMapZoom() {
-    console.log(currentMapZoom);
-    currentMapZoom = Math.min(10, currentMapZoom + 1);
-    var label = document.getElementById('mapZoomLevelLabel');
-    label.innerText = currentMapZoom + "x";
-    var button = document.getElementById('mapZoomIn');
-    if (currentMapZoom == 10) {
-        button.style.color = "gray";
-    } else {
-        button.style.color = "white";
-    }
-    var buttonOut = document.getElementById('mapZoomOut');
-    if (currentMapZoom == 2) {
-        buttonOut.style.color = "gray";
-    } else {
-        buttonOut.style.color = "white";
-    }
-    toggleMapFreeze(true);
-    mapGoHome();
-}
-function decreaseMapZoom() {
-    currentMapZoom = Math.max(2, currentMapZoom - 1);
-    var label = document.getElementById('mapZoomLevelLabel');
-    label.innerText = currentMapZoom + "x";
-    var buttonOut = document.getElementById('mapZoomOut');
-    if (currentMapZoom == 2) {
-        buttonOut.style.color = "gray";
-    } else {
-        buttonOut.style.color = "white";
-    }
-    var button = document.getElementById('mapZoomIn');
-    if (currentMapZoom == 10) {
-        button.style.color = "gray";
-    } else {
-        button.style.color = "white";
-    }
-    toggleMapFreeze(true);
-    mapGoHome();
-}
-
-//MAP
-function previewStateBox(e, archorSize = 60, hideIfInvisible = false) {
-    if (hideIfInvisible && e.target.getAttributeNS(null, "opacity") == "0") return;
-    var zoomFactor = zoomDisabled ? 1 : currentMapZoom;
-    const stateheight = archorSize * (zoomFactor) / 2;
-    const stateWidth = archorSize * (zoomFactor) / 2;
-    document.getElementById('statePreviewBox').style.left = Math.min($(e.target).offset().left + stateheight, $(window).width() - 215);
-    if ($(e.target).offset().top + 160 > window.outerHeight - 300) {
-        document.getElementById('statePreviewBox').style.top = $(e.target).offset().top - 120;
-    } else {
-        document.getElementById('statePreviewBox').style.top = $(e.target).offset().top + stateheight;
-    }
-    var classes = e.target.classList.toString().split(" ");
-    document.getElementById('statePreviewName').innerText = e.target.dataset?.id ?? "Unnamed";
-    document.getElementById('statePreviewBox').style.display = "flex";
-    var imageHolder = document.getElementById('statePreviewResourceImage');
-    imageHolder.innerHTML = "";
-    var innerTextSoFar = [];
-    var imageWidths = "66px";
-
-    document.getElementById('statePreviewNameIcon').innerHTML = "";
-    if (classes.includes("T4StateCap")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "t4capitol" + ".png");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("T4 State Capitol");
-    }
-    if (classes.includes("T4CountyCap")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "t4county" + ".png");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("T4 County Capitol");
-    }
-    if (classes.includes("T3StateCap")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "t3capitol" + ".png");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("T3 State Capitol");
-    }
-    if (classes.includes("T3CountyCap")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "t3county" + ".png");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("T3 County Capitol");
-    }
-    if (classes.includes("T2StateCap")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "t2capitol" + ".png");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("T2 State Capitol");
-    }
-    if (classes.includes("T2CountyCap")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "t2county" + ".png");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("T2 County Capitol");
-    }
-
-    if (classes.includes("1to9")) {
-        innerTextSoFar.push("Level 1 to 9 Enemies");
-    }
-    if (classes.includes("10to19")) {
-        innerTextSoFar.push("Level 10 to 19 Enemies");
-    }
-    if (classes.includes("21to30")) {
-        innerTextSoFar.push("Level 21 to 30 Enemies");
-    }
-    if (classes.includes("31to39")) {
-        innerTextSoFar.push("Level 31 to 39 Enemies");
-    }
-    if (classes.includes("Orc")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "orc" + ".webp");
-        imageHolder.appendChild(img);
-    }
-    if (classes.includes("Undead")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "undead" + ".webp");
-        imageHolder.appendChild(img);
-    }
-    if (classes.includes("GoldMine")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Markers/Gold.png");
-        document.getElementById('statePreviewNameIcon').appendChild(img);
-    }
-    if (classes.includes("SteelMine")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "Steelmine" + ".webp");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("Steel Mine");
-    }
-    if (classes.includes("MercuryMine")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "Mercurymine" + ".webp");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("Mercury Mine");
-    }
-    if (classes.includes("SapphireMine")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "Sapphiremine" + ".webp");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("Sapphire Mine");
-    }
-    if (classes.includes("IronMine")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "Ironmine" + ".webp");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("Iron Mine");
-    }
-    if (classes.includes("EmeraldMine")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "Emeraldmine" + ".webp");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("Emerald Mine");
-    }
-    if (classes.includes("RubyMine")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "Rubymine" + ".webp");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("Ruby Mine");
-    }
-    if (classes.includes("SulfurMine")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "Sulfurmine" + ".webp");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("Sulfur Mine");
-    }
-    if (classes.includes("BronzeMine")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "Bronzemine" + ".webp");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("Bronze Mine");
-    }
-    if (classes.includes("SaltMine")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "Saltmine" + ".webp");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("Salt Mine");
-    }
-    if (classes.includes("MysteriousMine")) {
-        var img = document.createElement('img');
-        img.style.width = imageWidths;
-        img.src = BaseUrl("assets/Icons/" + "Mysteriousore" + ".webp");
-        imageHolder.appendChild(img);
-        innerTextSoFar.push("Mysterious Mine");
-    }
-
-    document.getElementById('statePreviewTextContaier').innerText = innerTextSoFar.join("\n");
-}
-function hideStateBox(e) {
-    document.getElementById('statePreviewBox').style.display = "none";
-    document.getElementById('statePreviewBox').blur();
-}
-function getOffset(el) {
-    const rect = el.getBoundingClientRect();
-    return {
-        left: rect.left + window.scrollX,
-        top: rect.top + window.scrollY
-    };
-}
-var pinsEnabled = false;
-function enablePins(overrideState = null) {
-    if (overrideState != null) {
-        pinsEnabled = !overrideState;
-    }
-    if (overrideState != false) {
-        selectStates(false);
-    }
-    if (pinsEnabled) {
-        $('#enablePinsButton').removeClass('selected');
-        $('.pinToolbox').css("display", "none");
-        $('.pinToolboxButton').css("display", "none");
-        document.getElementById('miningMapSvg').removeEventListener("click", addPinToMap);
-        pinsEnabled = false;
-    } else {
-        toggleMapZoom(!pinsEnabled);
-        $('#enablePinsButton').addClass('selected');
-        $('.pinToolbox').css("display", "flex");
-        $('.pinToolboxButton').css("display", "block");
-        document.getElementById('miningMapSvg').addEventListener("click", addPinToMap);
-        pinsEnabled = true;
-    }
-}
-function printPins() {
-    var csv = "";
-    $('.svgPins').each((key, element) => {
-        var row = "";
-        row += element.cx.animVal.value + ", ";
-        row += element.cy.animVal.value + ", ";
-        row += findClosestState(element.cx.animVal.value, element.cy.animVal.value) + ", "
-        row += element.classList.toString().split(' ').slice(1).join(", ") + ", ";
-        row += element.dataset.id;
-        csv += row + "\n";
-    });
-    console.log(csv);
-    copyTextToClipboard(csv.toString());
-}
-
-function printStates() {
-    var csv = "";
-    var states = [];
-    $('.SelectedState').each((key, element) => {
-        console.log(element.getAttributeNS(null, 'fill') == "url(#RadialGradient0)");
-        switch (element.getAttributeNS(null, 'fill')) {
-            case "url(#RadialGradient0)":
-                states.push(element.dataset.id + " - White");
-                break;
-            case "url(#RadialGradient1)":
-                states.push(element.dataset.id + " - Blue");
-                break;
-            case "url(#RadialGradient2)":
-                states.push(element.dataset.id + " - Green");
-                break;
-            case "url(#RadialGradient3)":
-                states.push(element.dataset.id + " - Orange");
-                break;
-            case "url(#RadialGradient4)":
-                states.push(element.dataset.id + " - Pink");
-                break;
-            case "url(#RadialGradient5)":
-                states.push(element.dataset.id + " - Red");
-                break;
-            default:
-                states.push(element.dataset.id + " N/A");
-        }
-    });
-    csv = states.join(", ");
-    console.log(csv);
-    copyTextToClipboard(csv.toString());
-}
-function addPinToMap(event) {
-    var svgHolder = document.getElementById('miningMapSvg');
-    var imageBg = document.getElementById('miningMapImage');
-    var offsets = getOffset(imageBg)
-    var width = "5000", height = "5256";
-    var windowWidth = $(window).width() - offsets.left - offsets.left;
-    var svgLocX = (width / (windowWidth)) * (event.clientX - offsets.left);
-    var svgLocY = (width / (windowWidth)) * (event.clientY - offsets.top);
-    if (svgLocX < 0 || svgLocX > width || svgLocY < 0 || svgLocY > height) {
+function kmMapLoadScript(entry, done) {
+    if (window[entry.varName]) { done(true); return; }
+    if (kmMapState.loading[entry.id]) { // another call is loading it; wait for the global
+        var iv = setInterval(function () {
+            if (window[entry.varName]) { clearInterval(iv); done(true); }
+        }, 100);
+        setTimeout(function () { clearInterval(iv); if (!window[entry.varName]) done(false); }, 30000);
         return;
     }
-    var pinTitle = document.getElementById('pinTitle').value;
-    //console.log(event.clientX, event.clientY, svgLocX, svgLocY)
-    var svgns = "http://www.w3.org/2000/svg";
+    kmMapState.loading[entry.id] = true;
+    var s = document.createElement('script');
+    s.src = entry.file;
+    s.onload = function () {
+        kmMapState.loading[entry.id] = false;
+        // A fired load event is NOT proof the dataset arrived: the host's bot
+        // check can answer with an HTML splash page instead of the script.
+        var d = window[entry.varName];
+        done(!!(d && d.parcels && d.parcels.meta));
+    };
+    s.onerror = function () { kmMapState.loading[entry.id] = false; done(false); };
+    document.head.appendChild(s);
+}
 
-    var circle = document.createElementNS(svgns, 'circle');
-    circle.setAttributeNS(null, 'id', "Pin" + ++addedPinCount);
-    circle.setAttributeNS(null, 'data-id', pinTitle);
-    circle.setAttributeNS(null, 'cx', svgLocX);
-    circle.setAttributeNS(null, 'cy', svgLocY);
-    switch (selectedPin) {
-        case 0:
-            circle.setAttributeNS(null, 'class', 'svgPins cicle0');
-            circle.setAttributeNS(null, 'r', 20);
-            circle.setAttributeNS(null, 'style', 'fill: black; stroke: blue; stroke-width: 1px;');
-            break;
-        case 1:
-            circle.setAttributeNS(null, 'class', 'svgPins cicle1');
-            circle.setAttributeNS(null, 'r', 20);
-            circle.setAttributeNS(null, 'style', 'fill: transparent; stroke: red; stroke-width: 5px;');
-            break;
-        case 2:
-            circle.setAttributeNS(null, 'class', 'svgPins cicle2');
-            circle.setAttributeNS(null, 'r', 3);
-            circle.setAttributeNS(null, 'style', 'fill: transparent; stroke: red; stroke-width: 5px;');
-            break;
-        case 3:
-            var mapHome = document.getElementById('MapHome')
-            mapHome.setAttribute('x', svgLocX - 50);
-            mapHome.setAttribute('y', svgLocY - 50);
-            MapHome.X = svgLocX - 50;
-            MapHome.Y = svgLocY - 50;
-            saveState();
-            break;
-    }
-
-    svgHolder.appendChild(circle);
-}
-var selectedPin = 0;
-var addedPinCount = 0;
-function selectPin(num) {
-    selectedPin = num;
-    $('.pinOption').removeClass('selected');
-    $('.pinOption').eq(num).addClass('selected');
-}
-var selectedColor = 0;
-function selectStateColor(color) {
-    selectedColor = color;
-    $('.selectOption').removeClass('selected');
-    $('.selectOption').eq(color).addClass('selected');
-}
-var selectStateEnabled = false;
-function selectStates(overrideState = null) {
-    if (overrideState != null) {
-        selectStateEnabled = !overrideState;
-    }
-    if (overrideState != false) {
-        enablePins(false);
-    }
-    if (selectStateEnabled) {
-        $('#selectStatesButton').removeClass('selected');
-        $('.selectToolboxButton').css("display", "none");
-        $('.selectStatesToolbox').css("display", "none");
-
-        $(".stateRegion").on("click", selectThisState).off("click");
-        selectStateEnabled = false;
-    } else {
-        $('#selectStatesButton').addClass('selected');
-        $('.selectToolboxButton').css("display", "block");
-        $('.selectStatesToolbox').css("display", "block");
-        $(".stateRegion").on("click", selectThisState).on("click");
-        selectStateEnabled = true;
-    }
-}
-function resetStatesSelection() {
-    $('.State').removeClass("SelectedState");
-}
-function selectThisState(event) {
-    var thisState = $(event.target);
-    console.log(thisState);
-    if (thisState.hasClass('SelectedState')) {
-        thisState.removeClass("SelectedState");
-        event.target.setAttributeNS(null, "fill", 'url(#RadialGradient0)');
-    } else {
-        thisState.addClass("SelectedState");
-        event.target.setAttributeNS(null, "fill", 'url(#RadialGradient' + selectedColor + ")");
-    }
-}
-function removeLastPin() {
-    try {
-        document.getElementById("Pin" + addedPinCount).remove();
-        addedPinCount--;
-    } catch {
-        alert('No pins left!');
-    }
-}
-function htmlToElement(html) {
-    var template = document.createElement('template');
-    html = html.trim(); // Never return a text node of whitespace as the result
-    template.innerHTML = html;
-    return template.content.firstChild;
-}
-function printMap() {
-    var targ = $('#mapSheet')[0];
-    const screenshotTarget = document.body;
-
-    html2canvas(targ, {
-        useCORS: true, //By passing this option in function Cross origin images will be rendered properly in the downloaded version of the PDF
-        onrendered: function (canvas) {
-            //your functions here
-        }
-    }).then((canvas) => {
-        upload(canvas);
+function kmMapEnsureDataset(id, done) {
+    if (kmMapState.datasets[id]) { done(true); return; }
+    var entry = kmMapRegistryEntry(id);
+    kmMapLoadScript(entry, function (ok) {
+        if (!ok) { done(false); return; }
+        var d = window[entry.varName];
+        var finish = function () {
+            kmMapPrepareDataset(id, d);
+            kmMapState.datasets[id] = d;
+            done(true);
+        };
+        if (d.counties) { finish(); return; }
+        // County layer comes from another map's dataset (shared landmass).
+        var srcEntry = kmMapRegistryEntry(d.countiesFrom || entry.countiesFrom);
+        kmMapLoadScript(srcEntry, function (ok2) {
+            if (!ok2) { done(false); return; }
+            d.counties = window[srcEntry.varName].counties;
+            finish();
+        });
     });
 }
+
+// Per-county parcel stats + bboxes, computed once per dataset.
+function kmMapPrepareDataset(id, d) {
+    if (d._prepared) return;
+    d._prepared = true;
+    d.countyStats = d.counties.map(function () { return { total: 0, byPt: {} }; });
+    var meta = d.parcels.meta;
+    for (var i = 0; i < meta.length; i += 4) {
+        var st = d.countyStats[meta[i + 3]];
+        st.total++;
+        st.byPt[meta[i + 2]] = (st.byPt[meta[i + 2]] || 0) + 1;
+    }
+    d.countyBbox = d.counties.map(function (c) {
+        var mnx = 1e18, mny = 1e18, mxx = -1e18, mxy = -1e18;
+        for (var j = 0; j < c.poly.length; j += 2) {
+            if (c.poly[j] < mnx) mnx = c.poly[j]; if (c.poly[j] > mxx) mxx = c.poly[j];
+            if (c.poly[j + 1] < mny) mny = c.poly[j + 1]; if (c.poly[j + 1] > mxy) mxy = c.poly[j + 1];
+        }
+        return [mnx, mny, mxx, mxy];
+    });
+    // Spatial hash of parcel pois (cell 300 world units) for tap hit-testing.
+    d.parcelGrid = {};
+    for (var k = 0; k < meta.length; k += 4) {
+        var key = Math.floor(meta[k] / 300) + ',' + Math.floor(meta[k + 1] / 300);
+        (d.parcelGrid[key] = d.parcelGrid[key] || []).push(k / 4);
+    }
+    d.ptCounts = {};
+    for (var m = 2; m < meta.length; m += 4) d.ptCounts[meta[m]] = (d.ptCounts[meta[m]] || 0) + 1;
+}
+
+// ---------------------------------------------------------------------------
+// View + rendering
+// ---------------------------------------------------------------------------
+function kmMapCanvas() { return document.getElementById('worldMapCanvas'); }
+
+function kmMapResize() {
+    var cv = kmMapCanvas(); if (!cv) return;
+    var wrap = document.getElementById('mapCanvasWrap');
+    var w = wrap.clientWidth, h = wrap.clientHeight;
+    if (!w || !h) return;
+    var dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    cv.style.width = w + 'px'; cv.style.height = h + 'px';
+}
+
+function kmMapFitView() {
+    var d = kmMapState.datasets[kmMapState.currentId]; if (!d) return;
+    var wrap = document.getElementById('mapCanvasWrap');
+    var w = wrap.clientWidth || 800;
+    var h = wrap.clientHeight || 600;
+    var bw = d.bounds[2] - d.bounds[0], bh = d.bounds[3] - d.bounds[1];
+    kmMapState.view.cx = (d.bounds[0] + d.bounds[2]) / 2;
+    kmMapState.view.cy = (d.bounds[1] + d.bounds[3]) / 2;
+    kmMapState.view.scale = Math.min(w / bw, h / bh) * 0.98;
+    kmMapState.fitted = true;
+}
+
+// World -> screen. World y grows north; screen y grows down (matches the
+// developer-geometry reference render Matthew approved).
+function kmMapWorldToScreen(wx, wy) {
+    var cv = kmMapCanvas();
+    var w = cv.clientWidth, h = cv.clientHeight, v = kmMapState.view;
+    return [w / 2 + (wx - v.cx) * v.scale, h / 2 - (wy - v.cy) * v.scale];
+}
+function kmMapScreenToWorld(sx, sy) {
+    var cv = kmMapCanvas();
+    var w = cv.clientWidth, h = cv.clientHeight, v = kmMapState.view;
+    return [v.cx + (sx - w / 2) / v.scale, v.cy - (sy - h / 2) / v.scale];
+}
+
+function kmMapCountyTint(i) { return KM_COUNTY_TINTS[i % KM_COUNTY_TINTS.length]; }
+
+function kmMapRender() {
+    var cv = kmMapCanvas(); if (!cv) return;
+    var d = kmMapState.datasets[kmMapState.currentId]; if (!d) return;
+    var dpr = window.devicePixelRatio || 1;
+    var ctx = cv.getContext('2d');
+    var w = cv.clientWidth, h = cv.clientHeight, v = kmMapState.view;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#18345a';
+    ctx.fillRect(0, 0, w, h);
+    var L = kmMapState.layers;
+    var toX = function (wx) { return w / 2 + (wx - v.cx) * v.scale; };
+    var toY = function (wy) { return h / 2 - (wy - v.cy) * v.scale; };
+
+    if (L.fills) {
+        var byTint = {};
+        d.counties.forEach(function (c, i) {
+            var t = kmMapCountyTint(i);
+            (byTint[t] = byTint[t] || []).push(c);
+        });
+        Object.keys(byTint).forEach(function (t) {
+            ctx.beginPath();
+            byTint[t].forEach(function (c) {
+                for (var j = 0; j < c.poly.length; j += 2) {
+                    var x = toX(c.poly[j]), y = toY(c.poly[j + 1]);
+                    if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                }
+                ctx.closePath();
+            });
+            ctx.fillStyle = t; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1;
+        });
+    }
+
+    if (L.parcels) {
+        var meta = d.parcels.meta, corners = d.parcels.corners, starts = d.parcels.cornerStart;
+        var byPt = {};
+        for (var i = 0; i < meta.length; i += 4) {
+            var pt = meta[i + 2];
+            (byPt[pt] = byPt[pt] || []).push(i / 4);
+        }
+        Object.keys(byPt).forEach(function (ptKey) {
+            ctx.beginPath();
+            byPt[ptKey].forEach(function (pi) {
+                var px = meta[pi * 4], py = meta[pi * 4 + 1];
+                var s0 = starts[pi], s1 = starts[pi + 1];
+                for (var k = s0; k < s1; k += 2) {
+                    var x = toX(px + corners[k]), y = toY(py + corners[k + 1]);
+                    if (k === s0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                }
+                ctx.closePath();
+            });
+            ctx.fillStyle = KM_PT_COLORS[ptKey] || KM_PT_FALLBACK;
+            ctx.globalAlpha = ptKey === '9' ? 0.35 : 0.85;
+            ctx.fill(); ctx.globalAlpha = 1;
+        });
+    }
+
+    if (L.borders) {
+        ctx.beginPath();
+        d.counties.forEach(function (c) {
+            for (var j = 0; j < c.poly.length; j += 2) {
+                var x = toX(c.poly[j]), y = toY(c.poly[j + 1]);
+                if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.closePath();
+        });
+        ctx.strokeStyle = 'rgba(20,20,20,0.8)';
+        ctx.lineWidth = Math.max(0.6, v.scale * 14);
+        ctx.stroke();
+    }
+
+    // County names: only when they can be legible (a typical county is
+    // ~2,500 world units wide; below ~0.028 px/unit labels turn to mush).
+    if (L.names && v.scale > 0.028) {
+        ctx.fillStyle = '#14213d';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '11px sans-serif';
+        d.counties.forEach(function (c) {
+            if (c.c && L.capitals) return; // capitals drawn emphasised below
+            var p = kmMapWorldToScreen(c.poi[0], c.poi[1]);
+            if (p[0] < -40 || p[0] > w + 40 || p[1] < -20 || p[1] > h + 20) return;
+            ctx.fillText(c.n, p[0], p[1]);
+        });
+    }
+
+    if (L.capitals) {
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        d.counties.forEach(function (c) {
+            if (!c.c) return;
+            var p = kmMapWorldToScreen(c.poi[0], c.poi[1]);
+            if (p[0] < -60 || p[0] > w + 60 || p[1] < -20 || p[1] > h + 20) return;
+            ctx.beginPath();
+            ctx.arc(p[0], p[1], 5, 0, Math.PI * 2);
+            ctx.fillStyle = '#d42a2a'; ctx.fill();
+            ctx.lineWidth = 1.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+            ctx.font = 'bold 13px sans-serif';
+            ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+            ctx.strokeText(c.n, p[0] + 9, p[1]);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(c.n, p[0] + 9, p[1]);
+        });
+    }
+    kmMapState.renderCount++;
+}
+
+// ---------------------------------------------------------------------------
+// Legend
+// ---------------------------------------------------------------------------
+function kmMapBuildLegend() {
+    var el = document.getElementById('mapLegend'); if (!el) return;
+    var d = kmMapState.datasets[kmMapState.currentId];
+    if (!d) { el.innerHTML = ''; return; }
+    var pts = Object.keys(d.ptCounts).map(Number).sort(function (a, b) { return a - b; });
+    el.innerHTML = '<div class="mapLegendTitle">Parcel types</div>' + pts.map(function (pt) {
+        var col = KM_PT_COLORS[pt] || KM_PT_FALLBACK;
+        return '<div class="mapLegendRow"><span class="mapLegendSwatch" style="background:' + col + '"></span>'
+            + 'Type ' + pt + ' — ' + d.ptCounts[pt].toLocaleString() + '</div>';
+    }).join('');
+    kmMapApplyLegendVisibility();
+}
+function kmMapApplyLegendVisibility() {
+    var el = document.getElementById('mapLegend'); if (!el) return;
+    el.style.display = kmMapState.layers.legend ? 'block' : 'none';
+}
+
+// ---------------------------------------------------------------------------
+// Interaction: pan / zoom / pinch / tap
+// ---------------------------------------------------------------------------
+function kmMapWireCanvas() {
+    var cv = kmMapCanvas();
+    var pointers = {};
+    var dragDist = 0, lastPinch = 0;
+    cv.style.touchAction = 'none';
+    cv.addEventListener('pointerdown', function (e) {
+        pointers[e.pointerId] = [e.offsetX, e.offsetY];
+        dragDist = 0;
+        cv.setPointerCapture(e.pointerId);
+    });
+    cv.addEventListener('pointermove', function (e) {
+        if (!pointers[e.pointerId]) return;
+        var prev = pointers[e.pointerId];
+        pointers[e.pointerId] = [e.offsetX, e.offsetY];
+        var ids = Object.keys(pointers);
+        if (ids.length === 2) {
+            var a = pointers[ids[0]], b = pointers[ids[1]];
+            var dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
+            if (lastPinch > 0) kmMapZoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, dist / lastPinch);
+            lastPinch = dist;
+            dragDist += 10;
+            return;
+        }
+        var dx = e.offsetX - prev[0], dy = e.offsetY - prev[1];
+        dragDist += Math.abs(dx) + Math.abs(dy);
+        if (dx || dy) {
+            kmMapState.view.cx -= dx / kmMapState.view.scale;
+            kmMapState.view.cy += dy / kmMapState.view.scale;
+            kmMapRender();
+        }
+    });
+    var endPointer = function (e) {
+        var wasTap = dragDist < 6 && pointers[e.pointerId];
+        delete pointers[e.pointerId];
+        if (Object.keys(pointers).length < 2) lastPinch = 0;
+        if (wasTap) kmMapHandleTap(e.offsetX, e.offsetY);
+    };
+    cv.addEventListener('pointerup', endPointer);
+    cv.addEventListener('pointercancel', function (e) { delete pointers[e.pointerId]; lastPinch = 0; });
+    cv.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        kmMapZoomAt(e.offsetX, e.offsetY, e.deltaY < 0 ? 1.12 : 1 / 1.12);
+    }, { passive: false });
+    window.addEventListener('resize', function () { kmMapResize(); kmMapRender(); });
+}
+
+function kmMapZoomAt(sx, sy, factor) {
+    var before = kmMapScreenToWorld(sx, sy);
+    kmMapState.view.scale = Math.min(2.5, Math.max(0.002, kmMapState.view.scale * factor));
+    var after = kmMapScreenToWorld(sx, sy);
+    kmMapState.view.cx += before[0] - after[0];
+    kmMapState.view.cy += before[1] - after[1];
+    kmMapRender();
+}
+
+function kmMapHandleTap(sx, sy) {
+    var d = kmMapState.datasets[kmMapState.currentId]; if (!d) return;
+    var wpt = kmMapScreenToWorld(sx, sy);
+    // Parcel hit wins when hexes are big enough to tap deliberately.
+    if (kmMapState.layers.parcels && kmMapState.view.scale * 260 >= 13) {
+        var pi = kmMapHitParcel(d, wpt[0], wpt[1]);
+        if (pi >= 0) { kmMapShowParcelInfo(d, pi); return; }
+    }
+    var ci = kmMapHitCounty(d, wpt[0], wpt[1]);
+    if (ci >= 0) kmMapShowCountyInfo(d, ci);
+    else kmMapHideInfo();
+}
+
+function kmMapPointInPoly(wx, wy, flat) {
+    var inside = false;
+    for (var i = 0, j = flat.length - 2; i < flat.length; j = i, i += 2) {
+        var xi = flat[i], yi = flat[i + 1], xj = flat[j], yj = flat[j + 1];
+        if (((yi > wy) !== (yj > wy)) && (wx < (xj - xi) * (wy - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+}
+
+function kmMapHitCounty(d, wx, wy) {
+    for (var i = 0; i < d.counties.length; i++) {
+        var bb = d.countyBbox[i];
+        if (wx < bb[0] || wx > bb[2] || wy < bb[1] || wy > bb[3]) continue;
+        if (kmMapPointInPoly(wx, wy, d.counties[i].poly)) return i;
+    }
+    return -1;
+}
+
+function kmMapHitParcel(d, wx, wy) {
+    var meta = d.parcels.meta, corners = d.parcels.corners, starts = d.parcels.cornerStart;
+    var cellX = Math.floor(wx / 300), cellY = Math.floor(wy / 300);
+    var best = -1, bestDist = 1e18;
+    for (var gx = cellX - 1; gx <= cellX + 1; gx++) for (var gy = cellY - 1; gy <= cellY + 1; gy++) {
+        var list = d.parcelGrid[gx + ',' + gy]; if (!list) continue;
+        for (var n = 0; n < list.length; n++) {
+            var pi = list[n], px = meta[pi * 4], py = meta[pi * 4 + 1];
+            var flat = [];
+            for (var k = starts[pi]; k < starts[pi + 1]; k += 2) flat.push(px + corners[k], py + corners[k + 1]);
+            if (kmMapPointInPoly(wx, wy, flat)) {
+                var dd = (px - wx) * (px - wx) + (py - wy) * (py - wy);
+                if (dd < bestDist) { bestDist = dd; best = pi; }
+            }
+        }
+    }
+    return best;
+}
+
+// ---------------------------------------------------------------------------
+// Info panel
+// ---------------------------------------------------------------------------
+function kmMapShowCountyInfo(d, ci) {
+    var c = d.counties[ci], st = d.countyStats[ci];
+    var rows = Object.keys(st.byPt).map(Number).sort(function (a, b) { return a - b; }).map(function (pt) {
+        var col = KM_PT_COLORS[pt] || KM_PT_FALLBACK;
+        return '<div class="mapInfoRow"><span class="mapLegendSwatch" style="background:' + col + '"></span>Type ' + pt + ': ' + st.byPt[pt].toLocaleString() + '</div>';
+    }).join('');
+    kmMapShowInfo('<div class="mapInfoTitle">' + c.n + (c.c ? ' <span class="mapCapitalBadge">State capital</span>' : '')
+        + '</div><div class="mapInfoRow">Parcels: ' + st.total.toLocaleString() + '</div>' + rows);
+}
+function kmMapShowParcelInfo(d, pi) {
+    var meta = d.parcels.meta;
+    var pt = meta[pi * 4 + 2], ci = meta[pi * 4 + 3];
+    var col = KM_PT_COLORS[pt] || KM_PT_FALLBACK;
+    kmMapShowInfo('<div class="mapInfoTitle"><span class="mapLegendSwatch" style="background:' + col + '"></span>Parcel — Type ' + pt + '</div>'
+        + '<div class="mapInfoRow">County: ' + d.counties[ci].n + (d.counties[ci].c ? ' (state capital)' : '') + '</div>');
+}
+function kmMapShowInfo(html) {
+    var p = document.getElementById('mapInfoPanel');
+    p.innerHTML = html + '<button type="button" class="mapInfoClose" onclick="kmMapHideInfo()">X</button>';
+    p.style.display = 'block';
+}
+function kmMapHideInfo() {
+    var p = document.getElementById('mapInfoPanel');
+    if (p) p.style.display = 'none';
+}
+function kmMapShowLoading(msg) {
+    var el = document.getElementById('mapLoading');
+    if (el) { el.textContent = msg; el.style.display = 'block'; }
+}
+function kmMapHideLoading() {
+    var el = document.getElementById('mapLoading');
+    if (el) el.style.display = 'none';
+}
+
+// Debug/testing handle (used by the kmh harness; harmless in production).
+window.__kmMap = {
+    state: kmMapState,
+    switchMap: kmMapSwitch,
+    worldToScreen: kmMapWorldToScreen,
+    screenToWorld: kmMapScreenToWorld,
+    hitCounty: kmMapHitCounty,
+    render: kmMapRender,
+};
