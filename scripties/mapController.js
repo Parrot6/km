@@ -33,10 +33,18 @@ var kmMapState = {
     currentId: 'continent7',
     datasets: {},        // id -> dataset object (counties resolved)
     loading: {},
-    layers: { fills: true, borders: true, names: true, capitals: true, parcels: true, legend: true },
+    // Base map (fills + borders) on; heavy data layers off by default —
+    // on a phone the parcel layer alone is 31–40k hex paths, and having
+    // every layer on at open made the map drag before any gesture.
+    layers: { fills: true, borders: true, names: false, capitals: false, parcels: false, legend: false },
     view: { cx: 0, cy: 0, scale: 0.02 },
     fitted: false,
-    renderCount: 0,
+    renderCount: 0,      // paints (blits) of the visible canvas
+    scene: null,         // cached offscreen scene: {canvas, mapId, layerKey, cx, cy, scale, cssW, cssH, dpr}
+    sceneCanvas: null,
+    sceneRenderCount: 0, // full vector renders into the scene cache
+    lastSceneMs: 0,
+    settleTimer: null,
 };
 
 // ---------------------------------------------------------------------------
@@ -70,6 +78,7 @@ function closeMapScreen() {
 function kmMapBuildChrome() {
     if (kmMapState.built) return;
     kmMapState.built = true;
+    document.getElementById('mapMenuBtn').onclick = function () { kmMapToggleMenu(); };
     var sw = document.getElementById('mapSwitcher');
     sw.innerHTML = '';
     KM_MAPS.forEach(function (m) {
@@ -95,7 +104,8 @@ function kmMapBuildChrome() {
         cb.setAttribute('data-layer', key);
         cb.onchange = function () {
             kmMapState.layers[key] = cb.checked;
-            if (key === 'legend') kmMapApplyLegendVisibility();
+            if (key === 'legend') { kmMapApplyLegendVisibility(); return; }
+            kmMapState.scene = null; // layer set changed: scene cache is stale
             kmMapRender();
         };
         lab.appendChild(cb);
@@ -103,6 +113,17 @@ function kmMapBuildChrome() {
         bar.appendChild(lab);
     });
     kmMapWireCanvas();
+}
+
+// The map fills the whole sheet; one floating button opens the menu panel
+// (map switcher + layer toggles + legend) over the canvas.
+function kmMapToggleMenu() {
+    var p = document.getElementById('mapMenuPanel');
+    p.style.display = (p.style.display === 'block') ? 'none' : 'block';
+}
+function kmMapHideMenu() {
+    var p = document.getElementById('mapMenuPanel');
+    if (p) p.style.display = 'none';
 }
 
 function kmMapSwitch(id) {
@@ -213,7 +234,9 @@ function kmMapResize() {
     var w = wrap.clientWidth, h = wrap.clientHeight;
     if (!w || !h) return;
     var dpr = window.devicePixelRatio || 1;
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var nw = Math.round(w * dpr), nh = Math.round(h * dpr);
+    if (cv.width !== nw || cv.height !== nh) kmMapState.scene = null;
+    cv.width = nw; cv.height = nh;
     cv.style.width = w + 'px'; cv.style.height = h + 'px';
 }
 
@@ -244,22 +267,119 @@ function kmMapScreenToWorld(sx, sy) {
 
 function kmMapCountyTint(i) { return KM_COUNTY_TINTS[i % KM_COUNTY_TINTS.length]; }
 
+// ---------------------------------------------------------------------------
+// Rendering: the vector scene is drawn ONCE into an offscreen canvas that
+// covers the viewport plus overscan. Pan/zoom gestures only blit that cached
+// scene (one drawImage per frame); the vector scene is re-rendered when the
+// gesture settles outside the cached coverage, when the zoom ratio drifts
+// too far, or when the layer set / map changes. Redrawing 31–40k parcel
+// paths per pointermove is what made v1.220 lag on phones.
+// ---------------------------------------------------------------------------
+function kmMapLayerKey() {
+    var L = kmMapState.layers;
+    return [L.fills, L.borders, L.names, L.capitals, L.parcels].map(function (b) { return b ? 1 : 0; }).join('');
+}
+
+function kmMapSceneValid() {
+    var s = kmMapState.scene;
+    if (!s) return false;
+    return s.mapId === kmMapState.currentId
+        && s.layerKey === kmMapLayerKey()
+        && s.dpr === (window.devicePixelRatio || 1);
+}
+
 function kmMapRender() {
     var cv = kmMapCanvas(); if (!cv) return;
+    if (!kmMapState.datasets[kmMapState.currentId]) return;
+    if (!kmMapSceneValid()) kmMapRenderScene();
+    kmMapPaint();
+    kmMapState.renderCount++;
+}
+
+function kmMapRenderScene() {
+    var cv = kmMapCanvas(); if (!cv) return;
     var d = kmMapState.datasets[kmMapState.currentId]; if (!d) return;
+    var wrap = document.getElementById('mapCanvasWrap');
+    var w = wrap.clientWidth, h = wrap.clientHeight;
+    if (!w || !h) return;
     var dpr = window.devicePixelRatio || 1;
+    var v = kmMapState.view;
+    // Coverage: viewport x overscan, capped so the offscreen canvas stays
+    // under 4096 device px per side.
+    var cssW = w * 1.6, cssH = h * 1.6;
+    var cap = Math.min(1, 4096 / (cssW * dpr), 4096 / (cssH * dpr));
+    cssW = Math.round(cssW * cap); cssH = Math.round(cssH * cap);
+    var sc = kmMapState.sceneCanvas || (kmMapState.sceneCanvas = document.createElement('canvas'));
+    sc.width = Math.round(cssW * dpr); sc.height = Math.round(cssH * dpr);
+    var ctx = sc.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var t0 = performance.now();
+    kmMapDrawScene(ctx, cssW, cssH, { cx: v.cx, cy: v.cy, scale: v.scale }, d);
+    kmMapState.lastSceneMs = performance.now() - t0;
+    kmMapState.scene = {
+        canvas: sc, mapId: kmMapState.currentId, layerKey: kmMapLayerKey(),
+        cx: v.cx, cy: v.cy, scale: v.scale, cssW: cssW, cssH: cssH, dpr: dpr,
+    };
+    kmMapState.sceneRenderCount++;
+}
+
+function kmMapPaint() {
+    var cv = kmMapCanvas();
     var ctx = cv.getContext('2d');
+    var dpr = window.devicePixelRatio || 1;
     var w = cv.clientWidth, h = cv.clientHeight, v = kmMapState.view;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#18345a';
+    ctx.fillRect(0, 0, w, h);
+    var s = kmMapState.scene;
+    if (!s) return;
+    var r = v.scale / s.scale;
+    var dx = w / 2 + (s.cx - v.cx) * v.scale - (s.cssW / 2) * r;
+    var dy = h / 2 - (s.cy - v.cy) * v.scale - (s.cssH / 2) * r;
+    ctx.drawImage(s.canvas, dx, dy, s.cssW * r, s.cssH * r);
+}
+
+// After a gesture ends, re-render the vector scene if the view has drifted
+// outside the cached coverage or the zoom ratio moved too far from the
+// scene's native scale (the blit would otherwise stay soft / run out).
+function kmMapSceneCoversView() {
+    var s = kmMapState.scene; if (!s) return false;
+    var cv = kmMapCanvas(); if (!cv) return false;
+    var v = kmMapState.view;
+    var r = v.scale / s.scale;
+    if (r < 0.5 || r > 2) return false;
+    var slackX = (s.cssW * r - cv.clientWidth) / 2, slackY = (s.cssH * r - cv.clientHeight) / 2;
+    if (slackX < 0 || slackY < 0) return false;
+    return Math.abs((s.cx - v.cx) * v.scale) <= slackX * 0.7
+        && Math.abs((s.cy - v.cy) * v.scale) <= slackY * 0.7;
+}
+
+function kmMapScheduleSettle(ms) {
+    if (kmMapState.settleTimer) clearTimeout(kmMapState.settleTimer);
+    kmMapState.settleTimer = setTimeout(function () {
+        kmMapState.settleTimer = null;
+        if (!kmMapSceneCoversView()) { kmMapState.scene = null; kmMapRender(); }
+    }, ms || 180);
+}
+
+function kmMapDrawScene(ctx, w, h, v, d) {
     ctx.fillStyle = '#18345a';
     ctx.fillRect(0, 0, w, h);
     var L = kmMapState.layers;
     var toX = function (wx) { return w / 2 + (wx - v.cx) * v.scale; };
     var toY = function (wy) { return h / 2 - (wy - v.cy) * v.scale; };
+    // World rect this scene covers (for culling off-screen geometry).
+    var minWx = v.cx - w / (2 * v.scale), maxWx = v.cx + w / (2 * v.scale);
+    var minWy = v.cy - h / (2 * v.scale), maxWy = v.cy + h / (2 * v.scale);
+    var countyVisible = function (i) {
+        var bb = d.countyBbox[i];
+        return bb[2] >= minWx && bb[0] <= maxWx && bb[3] >= minWy && bb[1] <= maxWy;
+    };
 
     if (L.fills) {
         var byTint = {};
         d.counties.forEach(function (c, i) {
+            if (!countyVisible(i)) return;
             var t = kmMapCountyTint(i);
             (byTint[t] = byTint[t] || []).push(c);
         });
@@ -280,29 +400,37 @@ function kmMapRender() {
         var meta = d.parcels.meta, corners = d.parcels.corners, starts = d.parcels.cornerStart;
         var byPt = {};
         for (var i = 0; i < meta.length; i += 4) {
+            // Cull parcels whose centre is outside the coverage (hex
+            // corners reach at most ~200 world units from the centre).
+            if (meta[i] < minWx - 220 || meta[i] > maxWx + 220 || meta[i + 1] < minWy - 220 || meta[i + 1] > maxWy + 220) continue;
             var pt = meta[i + 2];
             (byPt[pt] = byPt[pt] || []).push(i / 4);
         }
+        // Fill each hex individually: one compound path per type measured
+        // ~90x slower than per-parcel fills in the harness browser (the
+        // rasteriser rescans every edge of a 26k-subpath path).
         Object.keys(byPt).forEach(function (ptKey) {
-            ctx.beginPath();
+            ctx.fillStyle = KM_PT_COLORS[ptKey] || KM_PT_FALLBACK;
+            ctx.globalAlpha = ptKey === '9' ? 0.35 : 0.85;
             byPt[ptKey].forEach(function (pi) {
                 var px = meta[pi * 4], py = meta[pi * 4 + 1];
                 var s0 = starts[pi], s1 = starts[pi + 1];
+                ctx.beginPath();
                 for (var k = s0; k < s1; k += 2) {
                     var x = toX(px + corners[k]), y = toY(py + corners[k + 1]);
                     if (k === s0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
                 }
                 ctx.closePath();
+                ctx.fill();
             });
-            ctx.fillStyle = KM_PT_COLORS[ptKey] || KM_PT_FALLBACK;
-            ctx.globalAlpha = ptKey === '9' ? 0.35 : 0.85;
-            ctx.fill(); ctx.globalAlpha = 1;
+            ctx.globalAlpha = 1;
         });
     }
 
     if (L.borders) {
         ctx.beginPath();
-        d.counties.forEach(function (c) {
+        d.counties.forEach(function (c, i) {
+            if (!countyVisible(i)) return;
             for (var j = 0; j < c.poly.length; j += 2) {
                 var x = toX(c.poly[j]), y = toY(c.poly[j + 1]);
                 if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
@@ -322,9 +450,9 @@ function kmMapRender() {
         ctx.font = '11px sans-serif';
         d.counties.forEach(function (c) {
             if (c.c && L.capitals) return; // capitals drawn emphasised below
-            var p = kmMapWorldToScreen(c.poi[0], c.poi[1]);
-            if (p[0] < -40 || p[0] > w + 40 || p[1] < -20 || p[1] > h + 20) return;
-            ctx.fillText(c.n, p[0], p[1]);
+            var px = toX(c.poi[0]), py = toY(c.poi[1]);
+            if (px < -40 || px > w + 40 || py < -20 || py > h + 20) return;
+            ctx.fillText(c.n, px, py);
         });
     }
 
@@ -332,20 +460,19 @@ function kmMapRender() {
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         d.counties.forEach(function (c) {
             if (!c.c) return;
-            var p = kmMapWorldToScreen(c.poi[0], c.poi[1]);
-            if (p[0] < -60 || p[0] > w + 60 || p[1] < -20 || p[1] > h + 20) return;
+            var px = toX(c.poi[0]), py = toY(c.poi[1]);
+            if (px < -60 || px > w + 60 || py < -20 || py > h + 20) return;
             ctx.beginPath();
-            ctx.arc(p[0], p[1], 5, 0, Math.PI * 2);
+            ctx.arc(px, py, 5, 0, Math.PI * 2);
             ctx.fillStyle = '#d42a2a'; ctx.fill();
             ctx.lineWidth = 1.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
             ctx.font = 'bold 13px sans-serif';
             ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.65)';
-            ctx.strokeText(c.n, p[0] + 9, p[1]);
+            ctx.strokeText(c.n, px + 9, py);
             ctx.fillStyle = '#ffffff';
-            ctx.fillText(c.n, p[0] + 9, p[1]);
+            ctx.fillText(c.n, px + 9, py);
         });
     }
-    kmMapState.renderCount++;
 }
 
 // ---------------------------------------------------------------------------
@@ -407,12 +534,14 @@ function kmMapWireCanvas() {
         delete pointers[e.pointerId];
         if (Object.keys(pointers).length < 2) lastPinch = 0;
         if (wasTap) kmMapHandleTap(e.offsetX, e.offsetY);
+        else kmMapScheduleSettle(120);
     };
     cv.addEventListener('pointerup', endPointer);
-    cv.addEventListener('pointercancel', function (e) { delete pointers[e.pointerId]; lastPinch = 0; });
+    cv.addEventListener('pointercancel', function (e) { delete pointers[e.pointerId]; lastPinch = 0; kmMapScheduleSettle(120); });
     cv.addEventListener('wheel', function (e) {
         e.preventDefault();
         kmMapZoomAt(e.offsetX, e.offsetY, e.deltaY < 0 ? 1.12 : 1 / 1.12);
+        kmMapScheduleSettle(200);
     }, { passive: false });
     window.addEventListener('resize', function () { kmMapResize(); kmMapRender(); });
 }
@@ -521,4 +650,5 @@ window.__kmMap = {
     screenToWorld: kmMapScreenToWorld,
     hitCounty: kmMapHitCounty,
     render: kmMapRender,
+    invalidate: function () { kmMapState.scene = null; },
 };
