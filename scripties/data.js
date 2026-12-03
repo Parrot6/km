@@ -8,9 +8,9 @@ const Combat = [
     "Martial,+5% Troop Damage,+5% Troop Damage & +5% Machine Unit Damage,+10% Troop Damage & +10% Machine Unit Damage & +5% Army Healing Speed,+15% Troop Damage & +15% Machine Unit Damage & +10% Army Healing Speed,+16% Troop Damage & +16% Machine Unit Damage & +11% Army Healing Speed",
     "Tough,+5% Assault Defense & +5% Army Health,+10% Assault Defense & +5% Army Health,+10% Assault Defense & +10% Army Health,+20% Assault Defense & +20% Army Health,+21% Assault Defense & +22% Army Health",
     "Chivalrous,+5% Charm Success & +5% Kiss Success,+5% Charm Success & +5% Kiss Success &+5% Boink Success,+10% Charm Success & +10% Kiss Success &+10% Boink Success & +5% Army Healing Speed,+10% Charm Success & +10% Kiss Success &+10% Boink Success & +10% Army Healing Speed",
-    "Devoted,+5% Propose Success,+5% Propose Success & +5% Charm Success,+10% Propose Success & +5% Charm Success & +5% Army Deploy Cost Efficiency,+20% Propose Success & +10% Charm Success &+5% Army Deploy Cost Eff. & +5% Army Health",
-    "Formidable,,,+5% Troop Damage & +5% DPS (Arrow) Damage & +10% Tank (Medium) Health,+10% Troop Damage & +10% DPS (Arrow) Damage & +10% Troop Health & +10% Tank (Medium) Health, +11% Troop Damage & +11% DPS (Arrow) Damage & +11% Troop Health & +11% Tank (Medium) Health",
-    "Bellicose,,,+5% DPS (Bolt) Damage & +5% Army Speed & +6% Tank (Heavy) Health,+10% Bonus Damage to Structures & +12% DPS (Bolt) Damage & +5% Army Speed & +12% Tank (Heavy) Health,+11% Bonus Damage to Structures & +14% DPS (Bolt) Damage & +5% Army Speed & +14% Tank (Heavy) Health"
+    "Devoted,+5% Propose Success,+10% Propose Success & +5% Charm Success,+10% Propose Success & +5% Charm Success & +5% Army Deploy Cost Efficiency,+20% Propose Success & +10% Charm Success &+5% Army Deploy Cost Eff. & +5% Army Health",
+    "Formidable,+5% Troop Health,+5% Troop Health & +5% Troop Damage,+5% Troop Damage & +5% DPS (Arrow) Damage & +10% Tank (Medium) Health,+10% Troop Damage & +10% DPS (Arrow) Damage & +10% Troop Health & +10% Tank (Medium) Health, +11% Troop Damage & +11% DPS (Arrow) Damage & +11% Troop Health & +11% Tank (Medium) Health",
+    "Bellicose,,,+12% DPS (Bolt) Damage & +5% Army Speed & +6% Tank (Heavy) Health,+10% Bonus Damage to Structures & +12% DPS (Bolt) Damage & +5% Army Speed & +12% Tank (Heavy) Health,+11% Bonus Damage to Structures & +14% DPS (Bolt) Damage & +5% Army Speed & +14% Tank (Heavy) Health"
 ];
 const Interaction = [
     "Affectionate,+5% Kiss Success,+10% Kiss Success,+10% Kiss Success & +5% Boink Success,+20% Kiss Success & +10% Boink Success",
@@ -41,7 +41,7 @@ const Interaction = [
     "Bright,+5% Heist Success & +5% Jailbreak Success &Non-stacking bonus to Room Boosting Effectiveness,+10% Heist Success & +5% Jailbreak Success &Non-stacking bonus to Room Boosting Effectiveness,+10% Heist Success & +10% Jailbreak Success &Non-stacking bonus to Room Boosting Effectiveness,+20% Heist Success & +20% Jailbreak Success &Non-stacking bonus to Room Boosting Effectiveness,+21% Heist Success & +21% Jailbreak Success &Non-stacking bonus to Room Boosting Effectiveness",
     "Chivalrous,+5% Charm Success & +5% Kiss Success,+5% Charm Success & +5% Kiss Success &+5% Boink Success,+10% Charm Success & +10% Kiss Success &+10% Boink Success & +5% Army Healing Speed,+10% Charm Success & +10% Kiss Success &+10% Boink Success & +10% Army Healing Speed",
     "Tough,+5% Assault Defense & +5% Army Health,+10% Assault Defense & +5% Army Health,+10% Assault Defense & +10% Army Health,+20% Assault Defense & +20% Army Health",
-    "Devoted,+5% Propose Success,+5% Propose Success & +5% Charm Success,+10% Propose Success & +5% Charm Success & +5% Army Deploy Cost Efficiency,+20% Propose Success & +10% Charm Success &+5% Army Deploy Cost Eff. & +5% Army Health",
+    "Devoted,+5% Propose Success,+10% Propose Success & +5% Charm Success,+10% Propose Success & +5% Charm Success & +5% Army Deploy Cost Efficiency,+20% Propose Success & +10% Charm Success &+5% Army Deploy Cost Eff. & +5% Army Health",
 ];
 const Trading = [
     "Astute,+5% Trade Payout & +5% Dungeon Payout,+10% Trade Payout & +5% Dungeon Payout,+10% Trade Payout & +10% Dungeon Payout &+5% Trading Speed & +5% Dungeon Speed,+10% Trade Payout & +10% Dungeon Payout &+10% Trading Speed & +10% Dungeon Speed,+12% Trade Payout & +12% Dungeon Payout &+12% Trading Speed & +12% Dungeon Speed",
@@ -56,10 +56,10 @@ const Trading = [
 ];
 const Exploration = [
     "Astute,+5% Trade Payout & +5% Dungeon Payout,+10% Trade Payout & +5% Dungeon Payout,+10% Trade Payout & +10% Dungeon Payout &+5% Trading Speed & +5% Dungeon Speed,+10% Trade Payout & +10% Dungeon Payout &+10% Trading Speed & +10% Dungeon Speed,+12% Trade Payout & +12% Dungeon Payout &+12% Trading Speed & +12% Dungeon Speed",
-    "Intrepid,+5% Explore Recovery (Small Dungeon) & +5% Explore Recovery (Med Dungeon),+10% Explore Recovery (Small Dungeon) & +5% Explore Recovery (Med Dungeon) &+5% Explore Recovery (Large Dungeon),+10% Explore Recovery (Small Dungeon) & +10% Explore Recovery (Med Dungeon) &+10% Explore Recovery (Large Dungeon),+20% Explore Recovery (Small Dungeon) & +20% Explore Recovery (Med Dungeon) &+20% Explore Recovery (Large Dungeon) & +20% Travel Speed (Dungeon),+21% Explore Recovery (Small Dungeon) & +21% Explore Recovery (Med Dungeon) &+21% Explore Recovery (Large Dungeon) & +21% Travel Speed (Dungeon)",
+    "Intrepid,+5% Explore Recovery (Small Dungeon) & +5% Explore Recovery (Med Dungeon),+10% Explore Recovery (Small Dungeon) & +5% Explore Recovery (Med Dungeon) &+5% Explore Recovery (Large Dungeon),+10% Explore Recovery (Small Dungeon) & +10% Explore Recovery (Med Dungeon) &+10% Explore Recovery (Large Dungeon) & +10% Explore Recovery (Massive Dungeon),+20% Explore Recovery (Small Dungeon) & +20% Explore Recovery (Med Dungeon) &+20% Explore Recovery (Large Dungeon) & +20% Explore Recovery (Massive Dungeon) & +20% Travel Speed (Dungeon),+21% Explore Recovery (Small Dungeon) & +21% Explore Recovery (Med Dungeon) &+21% Explore Recovery (Large Dungeon) & +21% Explore Recovery (Massive Dungeon) & +21% Travel Speed (Dungeon)",
     "Observant,+5% Dungeon Payout,+10% Dungeon Payout,+15% Dungeon Payout,+20% Dungeon Payout,+22% Dungeon Payout",
     "Worldly,+5% Bribe Defense & +5% Dungeon Speed (Grass),+5% Bribe Defense & +5% Dungeon Speed (Grass) &+5% Dungeon Speed (Sand),+10% Bribe Defense & +10% Dungeon Speed (Grass) &+10% Dungeon Speed (Sand) & +5% Dungeon Speed (Snow),+20% Bribe Defense & +20% Dungeon Speed",
-    "Perceptive,+5% Dungeon Payout & -20% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,+5% Dungeon Payout & -10% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,+10% Dungeon Payout & -5% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,+20% Dungeon Payout &Non-stacking bonus to finding extra rooms via any Delve Talent,+22% Dungeon Payout & 5% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent",
+    "Perceptive,+5% Dungeon Payout & -20% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,+5% Dungeon Payout & -10% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,+10% Dungeon Payout & -5% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,+20% Dungeon Payout &Non-stacking bonus to finding extra rooms via any Delve Talent,+21% Dungeon Payout & 5% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent",
     "Thrillseeking,+5% Travel Speed (Dungeon) & +5% Explore Recovery &-20% Dungeon Payout,+10% Travel Speed (Dungeon) & +5% Explore Recovery &-10% Dungeon Payout,+10% Travel Speed (Dungeon) & +10% Explore Recovery &-5% Dungeon Payout,+20% Travel Speed (Dungeon) & +20% Explore Recovery,+21% Travel Speed (Dungeon) & +21% Explore Recovery & 2% Dungeon Payout",
     "Discerning (Grass),+5% Dungeon Payout (Grass) & +5% Dungeon Speed (Grass) &-20% Dungeon Payout (Sand) & -20% Dungeon Speed (Sand),+10% Dungeon Payout (Grass) & +5% Dungeon Speed (Grass) &-10% Dungeon Payout (Sand) & -10% Dungeon Speed (Sand),+10% Dungeon Payout (Grass) & +10% Dungeon Speed (Grass) &-5% Dungeon Payout (Sand) & -5% Dungeon Speed (Sand),+20% Dungeon Payout (Grass) & +20% Dungeon Speed (Grass)",
     "Discerning (Sand),+5% Dungeon Payout (Sand) & +5% Dungeon Speed (Sand) &-20% Dungeon Payout (Snow) & -20% Dungeon Speed (Snow),+10% Dungeon Payout (Sand) & +5% Dungeon Speed (Sand) &-10% Dungeon Payout (Snow) & -10% Dungeon Speed (Snow),+10% Dungeon Payout (Sand) & +10% Dungeon Speed (Sand) &-5% Dungeon Payout (Snow) & -5% Dungeon Speed (Snow),+20% Dungeon Payout (Sand) & +20% Dungeon Speed (Sand)",
@@ -161,7 +161,7 @@ const Ultras = [
     +27% Army Damage & +27% Army Health &+10% Army Healing Speed & +10% Army Speed,
     +28% Army Damage & +28% Army Health &+10% Army Healing Speed & +10% Army Speed`,
     `Wise,
-    +20% Army Deploy Cost Eff. & +12% Army Health &+10% Army Damage & +6% Army Speed,
+    +20% Army Deploy Cost Eff. & +12% Army Health &+10% Army Damage & +5% Army Speed,
     +20% Army Deploy Cost Eff. & +14% Army Health &+10% Army Damage & +7% Army Speed,
     +20% Army Deploy Cost Eff. & +16% Army Health &+10% Army Damage & +8% Army Speed,
     +20% Army Deploy Cost Eff. & +18% Army Health &+10% Army Damage & +9% Army Speed,
@@ -187,7 +187,7 @@ const Ultras = [
     +28% Army Damage &+19% Army Healing Speed,
     +30% Army Damage &+20% Army Healing Speed`,
     `Cunning,
-    +10% Army Deploy Cost Eff. & +11% Army Health &+11% Army Damage & +6% Army Healing Speed,
+    +11% Army Deploy Cost Eff. & +11% Army Health &+11% Army Damage & +6% Army Healing Speed,
     +10% Army Deploy Cost Eff. & +12% Army Health &+12% Army Damage & +7% Army Healing Speed,
     +10% Army Deploy Cost Eff. & +13% Army Health &+13% Army Damage & +8% Army Healing Speed,
     +10% Army Deploy Cost Eff. & +14% Army Health &+14% Army Damage & +9% Army Healing Speed,
@@ -293,7 +293,7 @@ const Ultras = [
     +38% Dungeon Payout,
     +40% Dungeon Payout`,
     `Perceptive,
-    +22% Dungeon Payout & 5% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,
+    +21% Dungeon Payout & 5% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,
     +23% Dungeon Payout & 7% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,
     +24% Dungeon Payout & 9% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,
     +25% Dungeon Payout & 11% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,
@@ -303,7 +303,7 @@ const Ultras = [
     +29% Dungeon Payout & 19% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent,
     +30% Dungeon Payout & 20% Dungeon Speed &Non-stacking bonus to finding extra rooms via any Delve Talent`,
     `Intrepid,
-    +21% Explore Recovery (Small Dungeon) & +21% Explore Recovery (Med Dungeon) &+21% Explore Recovery (Large Dungeon) & +21% Travel Speed (Dungeon),
+    +21% Explore Recovery (Small Dungeon) & +21% Explore Recovery (Med Dungeon) &+21% Explore Recovery (Large Dungeon) & +21% Explore Recovery (Massive Dungeon) & +21% Travel Speed (Dungeon),
     +22% Explore Recovery (Small Dungeon) & +22% Explore Recovery (Med Dungeon) &+22% Explore Recovery (Large Dungeon) & +22% Travel Speed (Dungeon),
     +23% Explore Recovery (Small Dungeon) & +23% Explore Recovery (Med Dungeon) &+23% Explore Recovery (Large Dungeon) & +23% Travel Speed (Dungeon),
     +24% Explore Recovery (Small Dungeon) & +24% Explore Recovery (Med Dungeon) &+24% Explore Recovery (Large Dungeon) & +24% Travel Speed (Dungeon),
