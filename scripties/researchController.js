@@ -177,6 +177,17 @@ function researchReset(cat) {
     if (researchPopupNode) researchRenderPopup();
 }
 
+// Zero out: the from-scratch action — every planned level in ALL five trees
+// goes to 0 and the totals clear, in one step. Same confirm-guard style as
+// Reset; the zeroed plan persists and syncs like any other plan state.
+function researchZeroOut() {
+    if (!confirm('Zero out the entire research plan? Every planned level in all five trees goes to 0.')) return;
+    researchPlan = {};
+    researchSavePlan();
+    researchRender();
+    if (researchPopupNode) researchRenderPopup();
+}
+
 // ---------------------------------------------------------------------------
 // Totals
 // ---------------------------------------------------------------------------
@@ -252,7 +263,8 @@ function researchRender() {
 
 function researchRenderCategories() {
     var html = researchTotalsHtml(null, 'Total Plan Cost:');
-    html += '<div class="text-center"><button class="rtBtn rtBtnDanger" onclick="researchReset(null)">Reset All</button></div>';
+    html += '<div class="text-center"><button class="rtBtn rtBtnDanger" onclick="researchReset(null)">Reset All</button> ' +
+        '<button class="rtBtn rtBtnDanger" onclick="researchZeroOut()">Zero out</button></div>';
     html += '<div class="rtCats">';
     ResearchData.cats.forEach(function (cat) {
         var planned = researchTotals(cat.id).levels;
