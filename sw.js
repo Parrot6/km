@@ -1,4 +1,4 @@
-const dynamicCache = "km-optimizer-v1.282";
+const dynamicCache = "km-optimizer-v1.283";
 
 // URL path fragments that must never be cached (backend API + save/load-style endpoints)
 const NO_CACHE_PATH = /(\/KM\/|save|load|delist|browse|record|upload)/i;
@@ -81,8 +81,22 @@ self.addEventListener('fetch', (e) => {
     : fetch(e.request);
   e.respondWith(
     attempt
-      .then((fetchRes) => {
-        if (isCacheable(e.request, fetchRes) && !looksLikeSplash(e.request, fetchRes)) {
+      .then(async (fetchRes) => {
+        if (looksLikeSplash(e.request, fetchRes)) {
+          // The splash retries are exhausted and the host is still
+          // answering this asset with its HTML bot-check page. NEVER
+          // serve that page as the asset: rendered as a stylesheet it
+          // silently drops every size rule the sheet carries (the
+          // v1.281 giant menu icon), as a script or image it corrupts
+          // the same way. Serve the last known-good copy of this exact
+          // URL from the cache instead; with none cached, fail the
+          // load openly (504) so a later reload can land the real
+          // bytes rather than the splash being used as content.
+          const cachedResponse = await caches.match(e.request);
+          if (cachedResponse) return cachedResponse;
+          return new Response('', { status: 504, statusText: 'Bot-check splash blocked' });
+        }
+        if (isCacheable(e.request, fetchRes)) {
           const copy = fetchRes.clone();
           caches.open(dynamicCache).then((cache) => {
             cache.put(e.request, copy);
