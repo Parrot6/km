@@ -193,6 +193,11 @@ var KM_PT_NO_GROUND = { 3: true, 7: true, 12: true, 13: true, 16: true };
 // its faded tile.
 var KM_PT_BLOCKING = { 3: true, 7: true, 12: true, 13: true, 15: true, 16: true, 17: true };
 var KM_PT_BLOCKING_ALPHA = 0.1;
+// Mine picture overflow (v1.258 drew the per-ore mine pictures at 2x
+// the hub parcel's width like the capital art; Matthew, 2026-12-04:
+// at 2x they overlap too much — 25% smaller, so 1.5x). The capital
+// art keeps its own sizing; only the mine pictures use this factor.
+var KM_MINE_OVERFLOW_FACTOR = 1.5;
 // Mob/faction zone colours (Matthew's zone map, v1.240 data): used for
 // the county panel's Zone line and the Zone highlight layer. The panel
 // sits on a near-black background, so Cinderbones' dark red is
@@ -1665,13 +1670,16 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 }
                 // Oversized special art (v1.258, Matthew 2026-12-04):
                 // the per-ore MINE PICTURES and the CAPITAL art are
-                // NOT clipped inside their parcel — they draw at 2x
-                // the parcel's own width, centred on it, overflowing
-                // ~half a parcel into the ring around them (the mine
+                // NOT clipped inside their parcel — they draw wider
+                // than the parcel's own width, centred on it,
+                // overflowing into the ring around them (the mine
                 // spokes for a hub; the unusable Capital padding ring
-                // for a capital). They are collected here and drawn
-                // AFTER this loop, over the neighbouring parcels; in
-                // this pass only their ground underlay is laid down.
+                // for a capital): the capital at 2x, the mine pictures
+                // at KM_MINE_OVERFLOW_FACTOR (1.5x — 2x overlapped
+                // too much, Matthew 2026-12-04). They are collected
+                // here and drawn AFTER this loop, over the
+                // neighbouring parcels; in this pass only their
+                // ground underlay is laid down.
                 // The generic fallback hub tile (no mine picture)
                 // keeps the in-parcel rendering below, as do all
                 // other types. A PAIRED gate parcel likewise skips
@@ -1713,7 +1721,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 // recedes, matching its half-strength flat fill.
                 if (KM_PT_BLOCKING[ptI]) ctx.globalAlpha = kmMapState.parcelsOpacity * KM_PT_BLOCKING_ALPHA;
                 if (deferIcon) {
-                    overflowIcons.push({ canvas: deferIcon.canvas, x: ipx, y: ipy, size: 2 * ((d.parcelSize && d.parcelSize[ii / 4]) || (d.parcelHexW || 500)) });
+                    overflowIcons.push({ canvas: deferIcon.canvas, x: ipx, y: ipy, size: (ptI === 4 ? KM_MINE_OVERFLOW_FACTOR : 2) * ((d.parcelSize && d.parcelSize[ii / 4]) || (d.parcelHexW || 500)) });
                 } else if (!skipIcon) {
                     if (ptI === 5) {
                         ctx.save();
@@ -1757,9 +1765,10 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 ctx.globalAlpha = 1;
             }
             // Overflow art (v1.258): the mine pictures and capital
-            // art collected above, drawn unclipped at 2x their
-            // parcel's width over whatever surrounds them. Parcel
-            // outlines and the later passes still draw on top.
+            // art collected above, drawn unclipped over whatever
+            // surrounds them (mine pictures at 1.5x their parcel's
+            // width, capital art at 2x). Parcel outlines and the
+            // later passes still draw on top.
             if (overflowIcons.length) {
                 ctx.globalAlpha = kmMapState.parcelsOpacity;
                 overflowIcons.forEach(function (o) {
@@ -2288,6 +2297,7 @@ window.__kmMap = {
         return d ? d.parcelSize : null;
     },
     overflowFactor: 2,
+    mineOverflowFactor: KM_MINE_OVERFLOW_FACTOR,
     oreIconsVisible: function (scale) {
         var d = kmMapState.datasets[kmMapState.currentId];
         var cv = kmMapCanvas();
