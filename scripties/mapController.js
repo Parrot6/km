@@ -257,20 +257,21 @@ var KM_FACTION_COLORS = {
     'Cinderbones': '#e5484d',
     "Ga'shari": '#b388ff',
 };
-// Faction icons (v1.273, Matthew 2026-12-04): the hoard ORE
-// resource icons — the Orc Hoard ore for Cinderbones, the Undead
-// Hoard ore for Graveborn, the Dragon Hoard ore for Ga'shari.
+// Faction icons: the hoard resource icons MATTHEW supplied
+// (uploaded 2026-12-04, purple backgrounds removed, first wired
+// in v1.263) — the Orc Hoard mask for Cinderbones, the Undead
+// Hoard skull for Graveborn, the Dragon Hoard egg for Ga'shari.
 // Shown inline before the faction name wherever the map UI prints
-// one (county panel Zone line, Enemy Zones gear labels). These
-// supersede the v1.263 horde mask/egg icons, which stay in the
-// repo unreferenced by the map UI, as do the v1.257 banner images
-// before them. The Dragonore reference rides a fresh ?v=3 tag:
-// ?v=2 is the ore loader's live tag for the same file (v1.267)
-// and ?v=1 was pinned before it.
+// one (county panel Zone line, Enemy Zones gear labels). The
+// v1.273 wiring pointed these at the GENERATED ore icons
+// (Orcore/Undeadore/Dragonore.webp); Matthew's order of
+// 2026-12-04 14:51 put his supplied icons back in every hoard
+// resource-icon spot, faction spots included (v1.280) — the same
+// files KM_ORE_ICON_URLS below resolves for the hoard ores.
 var KM_FACTION_BANNERS = {
-    'Cinderbones': 'assets/Icons/Orcore.webp?v=1',
-    'Graveborn': 'assets/Icons/Undeadore.webp?v=1',
-    "Ga'shari": 'assets/Icons/Dragonore.webp?v=3',
+    'Cinderbones': 'assets/Icons/horde-orc.png?v=1',
+    'Graveborn': 'assets/Icons/horde-undead.png?v=1',
+    "Ga'shari": 'assets/Icons/horde-dragon.png?v=1',
 };
 function kmMapFactionBannerHtml(faction) {
     var url = KM_FACTION_BANNERS[faction];
@@ -455,21 +456,41 @@ function kmMapLoadIconImage(url, onOk) {
 // Ore icons (v1.243): the app's own resource icons (assets/Icons, the
 // same files resourceToImage points at) — one per ore name used by the
 // county-notes data. 'Gold' has no *ore.webp; its plain Gold.webp is
-// the handmade map's gold-nugget icon. 'Undead Hoard' has no game ore
-// icon either; its Undeadore.webp is generated art Matthew approved
-// (2026-12-04, wired in v1.275), drawn from his Undead Horde mine
-// screenshot.
+// the handmade map's gold-nugget icon.
 var KM_ORE_ICON_FILES = {
     Ruby: 'Rubyore', Bronze: 'Bronzeore', Salt: 'Saltore', Emerald: 'Emeraldore',
     Iron: 'Ironore', Sulfur: 'Sulfurore', Sapphire: 'Sapphireore', Steel: 'Steelore',
     Mercury: 'Mercuryore', Mysterious: 'Mysteriousore', Gold: 'Gold',
-    'Dragon Hoard': 'Dragonore', 'Orc Hoard': 'Orcore',
-    'Undead Hoard': 'Undeadore',
+};
+// Hoard resource icons (v1.280, Matthew 2026-12-04 14:51): the three
+// HOARD ores do NOT use the generated ore icons (Dragonore.webp —
+// "the orange pumpkin" — Undeadore.webp, Orcore.webp). Their resource
+// icon is the icon Matthew supplied (uploaded 2026-12-04, purple
+// backgrounds removed, first wired in v1.263): the dragon-egg icon
+// for Dragon Hoard, the skull for Undead Hoard, the red mask for Orc
+// Hoard. These full URLs (transparent PNGs, not the webp-only
+// KM_ORE_ICON_FILES shape) feed every spot a hoard resource icon is
+// drawn: the map ore markers (both zoom regimes, via kmMapOreIcons
+// below), the county panel Ore row, the parcel popup ore line and
+// the Ores layer gear (all via kmMapOreIconUrl). The faction spots
+// (KM_FACTION_BANNERS above) point at the same files. The generated
+// *ore.webp files stay in the repo unused; the MINE HUB pictures
+// (Dragonmine/Undeadmin/Orcmine) are NOT affected.
+var KM_ORE_ICON_URLS = {
+    'Dragon Hoard': 'assets/Icons/horde-dragon.png?v=1',
+    'Undead Hoard': 'assets/Icons/horde-undead.png?v=1',
+    'Orc Hoard': 'assets/Icons/horde-orc.png?v=1',
 };
 var kmMapOreIcons = {}; // ore name -> {img, ready}
 function kmMapLoadOreIcons() {
     Object.keys(KM_ORE_ICON_FILES).forEach(function (ore) {
         kmMapLoadIconImage(kmMapIconUrl(KM_ORE_ICON_FILES[ore]), function (img) {
+            kmMapOreIcons[ore] = { img: img, ready: true };
+            if (kmMapState.built) { kmMapState.scene = null; kmMapRender(); }
+        });
+    });
+    Object.keys(KM_ORE_ICON_URLS).forEach(function (ore) {
+        kmMapLoadIconImage(KM_ORE_ICON_URLS[ore], function (img) {
             kmMapOreIcons[ore] = { img: img, ready: true };
             if (kmMapState.built) { kmMapState.scene = null; kmMapRender(); }
         });
@@ -489,24 +510,24 @@ kmMapLoadOreIcons();
 // generic tile shows too (the verified loader above keeps retrying
 // until the real picture registers).
 // Dragon Hoard joined the set in v1.262 with generated art Matthew
-// approved (assets/Icons/Dragonmine.webp + Dragonore.webp), so a
-// Dragon Hoard county's hub draws the dragon mine and its markers
-// and panel rows carry the dragon ore icon like every other ore.
-// Orc Hoard joined the same way in v1.270 (approved art in
-// assets/Icons/Orcmine.webp + Orcore.webp, drawn from Matthew's
-// screenshot of the real Orc Hoard mine): an Orc Hoard county's hub
-// draws the orc mine and its markers and panel rows carry the orc
-// ore icon; it is not a "Rich " ore, so its markers ride the
-// standard dark disc like Dragon Hoard's. Both hoard sets load
-// through the verified loader above at the default tag — the
+// approved (assets/Icons/Dragonmine.webp), so a Dragon Hoard
+// county's hub draws the dragon mine. Orc Hoard joined the same
+// way in v1.270 (approved art in assets/Icons/Orcmine.webp, drawn
+// from Matthew's screenshot of the real Orc Hoard mine): an Orc
+// Hoard county's hub draws the orc mine; it is not a "Rich " ore,
+// so its markers ride the standard dark disc like Dragon Hoard's.
+// The mine pictures load through the verified loader above — the
 // orc files are brand new, so ?v=1 is their fresh, never-fetched
-// tag (the dragon files needed the ?v=2 override only because
-// their ?v=1 had already been fetched and pinned).
+// tag (Dragonmine needed the ?v=2 override only because its ?v=1
+// had already been fetched and pinned).
 // Undead Hoard joined the set in v1.275 with generated art Matthew
-// approved (assets/Icons/Undeadmin.webp + Undeadore.webp, from his
-// Undead Horde mine screenshot), so an Undead Hoard county's hub
-// draws the undead fortress mine and its markers and panel rows
-// carry the undead ore icon like every other ore.
+// approved (assets/Icons/Undeadmin.webp, from his Undead Horde mine
+// screenshot), so an Undead Hoard county's hub draws the undead
+// fortress mine.
+// (Since v1.280 the three hoards' RESOURCE icons — markers, panel
+// rows, popup, gear — are Matthew's supplied horde-*.png, NOT the
+// generated *ore.webp; see KM_ORE_ICON_URLS above. Only the hub
+// pictures here still use the generated mine art.)
 // Pre-rendered to 96px canvases exactly like the tile icons, and
 // loaded under a version tag like every other map asset.
 var KM_MINE_ICON_FILES = {
@@ -663,7 +684,9 @@ function kmMapOreBaseName(ore) {
     return (typeof ore === 'string' && ore.indexOf('Rich ') === 0) ? ore.slice(5) : ore;
 }
 function kmMapOreIconUrl(ore) {
-    var f = KM_ORE_ICON_FILES[kmMapOreBaseName(ore)];
+    var base = kmMapOreBaseName(ore);
+    if (KM_ORE_ICON_URLS[base]) return KM_ORE_ICON_URLS[base];
+    var f = KM_ORE_ICON_FILES[base];
     return f ? kmMapIconUrl(f) : null;
 }
 // A county's known ores from the same notes data the Ores layer uses
