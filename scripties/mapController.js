@@ -54,10 +54,20 @@ var KM_MAPS = [
 // The other types' colours are medians of their own art's opaque
 // pixels — a property of the art, not of the ground under it — so they
 // stay single-valued across biomes by the same construction.
+// v1.259 (Matthew, 2026-12-04): the Farm / Woodland / Quarry tiles are
+// FORTS now — occupiable fort art with the resource kept in the details
+// (wheat + crops inside stone walls; a log palisade with lumber and
+// treetops; stone walls with cut blocks and the pit), snow forts for
+// farm/woodland included. A fort is mostly wall, so the three types'
+// dominants moved with the art and were recomputed with the same
+// recipe (alpha-weighted mean of the 96px pre-render, as pt1/11/14
+// have always used): Farm #a09631 -> #59672d, Quarry #ac9b78 ->
+// #6d6552, Woodland #0c8730 -> #6c5d36. Tile URLs moved to fresh tags
+// (canonical ?v=4, named variants ?v=2) in the same commit.
 var KM_PT_COLORS = {
-    0: '#583d3d', 1: '#a09631', 2: '#7a7777', 3: '#2a2e31', 4: '#633d12',
-    5: '#7c7565', 7: '#524842', 9: '#7c822c', 11: '#ac9b78', 12: '#524842',
-    13: '#52513f', 14: '#0c8730', 15: '#2b2c30', 16: '#772f1e', 17: '#c1cfcd',
+    0: '#583d3d', 1: '#59672d', 2: '#7a7777', 3: '#2a2e31', 4: '#633d12',
+    5: '#7c7565', 7: '#524842', 9: '#7c822c', 11: '#6d6552', 12: '#524842',
+    13: '#52513f', 14: '#6c5d36', 15: '#2b2c30', 16: '#772f1e', 17: '#c1cfcd',
     18: '#7c822c',
 };
 // Per-biome ground colours = the median of each wired ground tile
@@ -112,9 +122,9 @@ var KM_PT_NAMES = {
 // legend builder's override path stays explicit; the worldmap harness
 // asserts all three agree for every type.
 var KM_PT_LEGEND_COLORS = {
-    0: '#583d3d', 1: '#a09631', 2: '#7a7777', 3: '#2a2e31', 4: '#633d12',
-    5: '#7c7565', 7: '#524842', 9: '#7c822c', 11: '#ac9b78', 12: '#524842',
-    13: '#52513f', 14: '#0c8730', 15: '#2b2c30', 16: '#772f1e', 17: '#c1cfcd',
+    0: '#583d3d', 1: '#59672d', 2: '#7a7777', 3: '#2a2e31', 4: '#633d12',
+    5: '#7c7565', 7: '#524842', 9: '#7c822c', 11: '#6d6552', 12: '#524842',
+    13: '#52513f', 14: '#6c5d36', 15: '#2b2c30', 16: '#772f1e', 17: '#c1cfcd',
     18: '#7c822c',
 };
 // Buff/stat lines for the tap panel, taken ONLY from what the game's
@@ -457,10 +467,10 @@ function kmMapLoadTileIcons() {
         img.src = src;
     };
     Object.keys(KM_PT_ICONS).forEach(function (pt) {
-        prerender(kmMapTileIcons, pt, 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.png?v=3');
+        prerender(kmMapTileIcons, pt, 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.png?v=4');
     });
     KM_NAMED_ICONS.forEach(function (name) {
-        prerender(kmMapNamedIcons, name, 'assets/MapTiles/' + name + '.png?v=1');
+        prerender(kmMapNamedIcons, name, 'assets/MapTiles/' + name + '.png?v=2');
     });
 }
 kmMapLoadTileIcons();
