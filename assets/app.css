@@ -1204,9 +1204,19 @@ input[type=number]::-webkit-outer-spin-button {
 #parrotIcon,
 #multiSimIcon,
 #wikiIcon,
+#alliancePortalIcon,
 #moreIcon {
     width: 30px;
     height: 30px;
+}
+
+/* The Alliance Portal icon's size also lives in alliancePortal.css;
+   it is repeated here with the other menu/nav icons so its size never
+   depends on a single stylesheet loading (v1.281: a load where
+   alliancePortal.css did not apply left the 810px source image
+   overflowing its 40px menu pill across the whole menu). */
+#alliancePortalIcon {
+    margin-top: 2px;
 }
 
 #sexIcon {
