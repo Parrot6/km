@@ -1166,15 +1166,19 @@ function kmMapCountyInfoHtml(d, ci) {
 // Per-county field data, keyed PER MAP + county name in the
 // KmCountyNotes store (scripties/countyNotes.js): for Continent 3/6 it
 // holds Matthew's HANDMADE map ore data (joined by county name and
-// labelled as such in the panel); Continent 7 has no entry yet — its
-// data will be collected in-game later, same shape:
-// { ores: [...], troops: [...], wars: [...] }. Nothing renders while
-// no data exists for the county — no empty placeholder rows.
+// labelled as such in the panel); for Continent 7 it holds the data
+// read from Matthew's ZONE MAPS (faction zone, level band, ores —
+// only fields that could be read confidently are present). Shape:
+// { faction, band, ores: [...], troops: [...], wars: [...] }. Nothing
+// renders while no data exists for the county — no empty placeholder
+// rows.
 function kmMapCountyExtrasHtml(d, ci) {
     var store = (typeof KmCountyNotes !== 'undefined' && KmCountyNotes) ? KmCountyNotes[kmMapState.currentId] : null;
     var ex = store && store.counties[d.counties[ci].n];
     if (!ex) return '';
     var out = '<div class="mapInfoRow" style="opacity:0.75; font-style:italic">From ' + store.label + ':</div>';
+    if (ex.faction) out += '<div class="mapInfoRow">Zone: ' + ex.faction + '</div>';
+    if (ex.band) out += '<div class="mapInfoRow">Levels: ' + ex.band + '</div>';
     [['ores', 'Ore'], ['troops', 'Troops'], ['wars', 'Wars']].forEach(function (pair) {
         var v = ex[pair[0]];
         if (v && v.length) out += '<div class="mapInfoRow">' + pair[1] + ': ' + [].concat(v).join(', ') + '</div>';
