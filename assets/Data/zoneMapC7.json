@@ -57,7 +57,7 @@
    "faction": "Cinderbones",
    "band": "31-50",
    "ores": [
-    "Steel"
+    "Orc Hoard"
    ]
   },
   "Fultoria": {
@@ -78,8 +78,7 @@
    "faction": "Cinderbones",
    "band": "31-50",
    "ores": [
-    "Bronze",
-    "Steel"
+    "Undead Hoard"
    ]
   },
   "Leofthar": {
@@ -925,7 +924,7 @@
    "faction": "Cinderbones",
    "band": "25-30",
    "ores": [
-    "Dragon Hoard"
+    "Undead Hoard"
    ]
   },
   "Oldbedos": {
@@ -973,7 +972,7 @@
    "faction": "Graveborn",
    "band": "25-30",
    "ores": [
-    "Dragon Hoard"
+    "Undead Hoard"
    ]
   },
   "Afcorsia": {
@@ -1114,7 +1113,7 @@
    "faction": "Ga'shari",
    "band": "1-24",
    "ores": [
-    "Dragon Hoard"
+    "Orc Hoard"
    ]
   },
   "Wericaos": {
@@ -1162,7 +1161,7 @@
    "faction": "Graveborn",
    "band": "1-24",
    "ores": [
-    "Dragon Hoard"
+    "Orc Hoard"
    ]
   },
   "Acatles": {
