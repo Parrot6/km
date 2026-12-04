@@ -635,11 +635,15 @@ function kmMapSpokeIcon(d, ci) {
 // at the zooms he actually browses. Two regimes now:
 //   DOT regime — from scale 0.006 (the renderer's scale, the unit
 //   the v1.246 zoom readout shows) up to the crossover at scale
-//   0.125, each county's ore is a fixed 30px screen-size marker.
-//   (v1.248 shipped this regime at 10px — the state-capital red
-//   dot's exact size — but at browsing zooms that read too small,
-//   so Matthew set 30px.) Fixed size means zooming in through
-//   this regime neither grows nor multiplies the markers.
+//   0.125, each county's ore is a screen-size marker: 30px on a
+//   desktop-width viewport, scaling down in proportion to the
+//   viewport's CSS width on narrower screens (v1.289, Matthew
+//   2026-12-04: the fixed 30px was "a bit aggressive" on mobile —
+//   a ~390px phone gets the 14px floor, about half). Screen size
+//   means zooming in through this regime neither grows nor
+//   multiplies the markers. (v1.248 shipped this regime at 10px —
+//   the state-capital red dot's exact size — but at browsing
+//   zooms that read too small, so Matthew set 30px in v1.251.)
 //   CLUSTER regime — from scale 0.125 upward, the icons take the
 //   v1.245/v1.246 cluster sizing: world span of the hub+spokes
 //   box clamped into the capital-style screen band
@@ -649,6 +653,20 @@ function kmMapSpokeIcon(d, ci) {
 // 0.006 still shows its ores in that fitted view).
 var KM_ORE_ICON_DOT_SCALE = 0.006;
 var KM_ORE_ICON_DOT_PX = 30;
+// Dot-regime size vs viewport width (v1.289): the full 30px is
+// earned at KM_ORE_ICON_DOT_REF_W CSS px of viewport width and
+// scales down linearly below it, floored at
+// KM_ORE_ICON_DOT_MIN_PX so the marker stays readable/tappable
+// on any phone. 768px wide -> 23px; 390px wide -> the 14px floor
+// (~half the desktop size, as Matthew asked). An unknown width
+// (0 / not passed) earns the full size, so desktop callers that
+// don't pass a width are unchanged.
+var KM_ORE_ICON_DOT_REF_W = 1024;
+var KM_ORE_ICON_DOT_MIN_PX = 14;
+function kmMapOreDotPx(viewW) {
+    if (!viewW || viewW >= KM_ORE_ICON_DOT_REF_W) return KM_ORE_ICON_DOT_PX;
+    return Math.max(KM_ORE_ICON_DOT_MIN_PX, Math.round(KM_ORE_ICON_DOT_PX * viewW / KM_ORE_ICON_DOT_REF_W));
+}
 var KM_ORE_ICON_CLUSTER_SCALE = 0.125;
 function kmMapOreGateScale(fittedScale) {
     return (fittedScale && fittedScale < KM_ORE_ICON_DOT_SCALE) ? fittedScale : KM_ORE_ICON_DOT_SCALE;
@@ -656,9 +674,9 @@ function kmMapOreGateScale(fittedScale) {
 function kmMapOreIconsVisible(scale, fittedScale) {
     return scale >= kmMapOreGateScale(fittedScale);
 }
-function kmMapOreIconSize(scale, parcelHexW, sizeWorld, fittedScale) {
+function kmMapOreIconSize(scale, parcelHexW, sizeWorld, fittedScale, viewW) {
     if (!kmMapOreIconsVisible(scale, fittedScale)) return 0;
-    if (scale < KM_ORE_ICON_CLUSTER_SCALE) return KM_ORE_ICON_DOT_PX;
+    if (scale < KM_ORE_ICON_CLUSTER_SCALE) return kmMapOreDotPx(viewW);
     return kmMapOreIconPx(scale, sizeWorld);
 }
 // Ore icon SIZE in the CLUSTER regime (v1.246, Matthew 2026-12-04:
@@ -2253,12 +2271,15 @@ function kmMapDrawScene(ctx, w, h, v, d) {
     }
 
     // Ores (v1.243; world sizing v1.245; hybrid band v1.246; dot
-    // regime v1.248, 30px since v1.251): each county with a known
-    // ore shows the resource's own icon over its mine cluster
-    // (precomputed in kmMapPrepareDataset). From scale 0.006 up to
-    // the 0.125 crossover the marker is a fixed 30px screen icon,
-    // so ores are visible at browsing zooms; from the crossover
-    // up, the icon takes its cluster size (kmMapOreIconSize).
+    // regime v1.248, 30px since v1.251, width-scaled since
+    // v1.289): each county with a known ore shows the resource's
+    // own icon over its mine cluster (precomputed in
+    // kmMapPrepareDataset). From scale 0.006 up to the 0.125
+    // crossover the marker is a screen-size icon (30px at desktop
+    // widths, proportionally smaller on narrow viewports —
+    // kmMapOreDotPx), so ores are visible at browsing zooms; from
+    // the crossover up, the icon takes its cluster size
+    // (kmMapOreIconSize).
     // Below the gate the layer draws nothing. A county with
     // several known ores draws them in a row. Rich ores (display
     // name starting "Rich ") get a gold backdrop disc instead of
@@ -2273,7 +2294,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
             var entry = d.countyOreAnchors[ciKey];
             var shownOres = entry.ores.filter(function (o) { return kmMapOreTypeOn(o); });
             if (!shownOres.length) return;
-            var oreSize = kmMapOreIconSize(v.scale, d.parcelHexW, entry.sizeWorld, oreFittedScale);
+            var oreSize = kmMapOreIconSize(v.scale, d.parcelHexW, entry.sizeWorld, oreFittedScale, w);
             var ax = toX(entry.x), ay = toY(entry.y);
             var oreFaction = kmMapCountyFaction(kmMapState.currentId, d.counties[ciKey] ? d.counties[ciKey].n : null);
             var ready = shownOres.map(function (o) {
@@ -2764,11 +2785,12 @@ window.__kmMap = {
         var cv = kmMapCanvas();
         return kmMapOreIconsVisible(scale, d ? kmMapFittedScale(d, cv.clientWidth, cv.clientHeight) : 0);
     },
-    oreIconSize: function (scale, sizeWorld) {
+    oreIconSize: function (scale, sizeWorld, viewW) {
         var d = kmMapState.datasets[kmMapState.currentId];
         var cv = kmMapCanvas();
-        return kmMapOreIconSize(scale, d ? d.parcelHexW : 500, sizeWorld, d ? kmMapFittedScale(d, cv.clientWidth, cv.clientHeight) : 0);
+        return kmMapOreIconSize(scale, d ? d.parcelHexW : 500, sizeWorld, d ? kmMapFittedScale(d, cv.clientWidth, cv.clientHeight) : 0, viewW === undefined ? cv.clientWidth : viewW);
     },
+    oreDotPxForWidth: kmMapOreDotPx,
     fittedScale: function () {
         var d = kmMapState.datasets[kmMapState.currentId];
         var cv = kmMapCanvas();
@@ -2791,6 +2813,8 @@ window.__kmMap = {
     zoneFillStyle: kmMapZoneFillStyle,
     oreDotScale: KM_ORE_ICON_DOT_SCALE,
     oreDotPx: KM_ORE_ICON_DOT_PX,
+    oreDotRefW: KM_ORE_ICON_DOT_REF_W,
+    oreDotMinPx: KM_ORE_ICON_DOT_MIN_PX,
     oreCrossoverScale: KM_ORE_ICON_CLUSTER_SCALE,
     factionColors: KM_FACTION_COLORS,
     blockingTypes: KM_PT_BLOCKING,
