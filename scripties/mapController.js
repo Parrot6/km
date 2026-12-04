@@ -26,17 +26,29 @@ var KM_PT_COLORS = {
     18: '#800000',
 };
 var KM_PT_FALLBACK = '#aaaaaa';
-// Parcel-type names identified from the extraction's pl (parcel) family by
-// geometric tests against the developer geometry (2026-12-03): pt4/pt5 form
-// hub-and-spoke hex flowers (every spoke touches exactly one hub, hubs have
-// exactly 6 spokes); pt0 sits exactly once per county and is the centre of
-// every pt18 ring; pt18 rings (exactly 6) occur only around pt0 in state-
-// capital counties; pt13 is a single parcel per world inside the one county
-// dominated by the pt7/pt12 complex. Types without a decisive test stay
-// "Type N" — do not guess labels here.
+// Parcel-type names (complete table, 2026-12-03). The first six were
+// identified from the extraction's pl (parcel) family by geometric tests
+// against the developer geometry: pt4/pt5 form hub-and-spoke hex flowers
+// (every spoke touches exactly one hub, hubs have exactly 6 spokes); pt0
+// sits exactly once per county and is the centre of every pt18 ring; pt18
+// rings (exactly 6) occur only around pt0 in state-capital counties; pt13
+// is a single parcel per world inside the one county dominated by the
+// pt7/pt12 complex; pt2 was pinned as Gate City by the realm-export gates
+// table (every gate joins a pt2 cell to a pt2 cell, 868 = 434 × 2 on
+// Continent 7, 100% of pt2 parcels on county borders); pt17 is the rubble
+// obstruction beside the capital (pl.obstructed). The rest are Matthew's
+// own in-game identifications, settled 2026-12-03 evening: pt1 Farm,
+// pt11 Quarry, pt14 Woodland (the resource-node tiles on his map), pt3
+// Rubble (lava pool/rubble — blocking terrain, NOT a resource node), pt15
+// Fire spike, pt16 Lava split (a closed mine tile), and pt7 + pt12 both
+// simply Volcano terrain. Codes 6/8/10 never appear in the datasets (buff
+// parcels placed at runtime), so every parcel in the shipped datasets now
+// resolves to a name; the "Type N" fallback below is a safety net only.
 var KM_PT_NAMES = {
-    0: 'Capital', 4: 'Mine hub', 5: 'Mine spokes', 9: 'Traversable',
-    13: 'Volcano', 18: 'Capital padding',
+    0: 'Capital', 1: 'Farm', 2: 'Gate City', 3: 'Rubble', 4: 'Mine hub',
+    5: 'Mine spokes', 7: 'Volcano terrain', 9: 'Traversable', 11: 'Quarry',
+    12: 'Volcano terrain', 13: 'Volcano', 14: 'Woodland', 15: 'Fire spike',
+    16: 'Lava split', 17: 'Obstructed', 18: 'Capital padding',
 };
 function kmMapPtLabel(pt) {
     return KM_PT_NAMES[pt] ? KM_PT_NAMES[pt] + ' (Type ' + pt + ')' : 'Type ' + pt;
