@@ -22,20 +22,32 @@ var KM_MAPS = [
 // Flat fallback fills (below the icon zoom threshold, and the county
 // tint source). Matthew's zoom rule (2026-12-04): a tile must NOT change
 // appearance when zooming out — if it reads white zoomed in, it reads
-// white zoomed out. So every fallback is the DOMINANT (area-mean) colour
-// of that type's wired tile art COMPOSITED OVER THE GROUND, sampled from
-// the actual PNGs (special over the Traversable ground tile over the
-// ground's own mean colour, mirroring the renderer's draw order; pt18's
-// "art" is the ground tile itself). A far-zoom hex is physically a
-// downsampled average of the zoomed-in hex, so the mean IS the matching
-// colour. This replaces both the old placeholder palette (flagged in
-// v1.237: Rubble blue, Volcano terrain cyan/lime, Fire spike lavender,
-// Quarry magenta...) and any hand-picked theme colour.
+// white zoomed out. v1.238 implemented this as the area-MEAN of the art
+// composited over the ground, drawn at 0.35/0.85 alpha over the county
+// fills — and on Matthew's phone the terrain read WHITE zoomed in (the
+// ground art is a pale sage hex and the pale mean fill framed it with
+// more pale) and GREEN zoomed out (the 0.35-alpha pale fill let the
+// green county palette underneath dominate; the sampled colour never
+// actually appeared). v1.239 fixes both halves by construction:
+//  (a) parcel fills are drawn OPAQUE (alpha = parcelsOpacity only), so
+//      the zoomed-out hex colour IS KM_PT_COLORS, independent of what
+//      county fill lies beneath;
+//  (b) every fallback is the DOMINANT colour of that type's own wired
+//      art — the per-channel median of its opaque pixels, sampled from
+//      the actual PNGs (pt1/pt11/pt14 use the alpha-weighted mean, where
+//      the median lands on a single crop/terrace tone; pt16's median is
+//      read on the 96px pre-render the renderer actually draws, whose
+//      downscale blends its dark crust toward the lava crack) — i.e. the
+//      colour the tile's subject reads as zoomed in, not a diluted mean.
+// The ground tile itself was recoloured to a mid grass sage in v1.239
+// (its pale near-white sage was the zoomed-in whitewash); pt9/pt18 take
+// the recoloured art's median. pt17's slabs are genuinely pale grey
+// stone, so its light grey is the art's real colour, kept as-is.
 var KM_PT_COLORS = {
-    0: '#8d7e79', 1: '#b7b373', 2: '#b2b5ab', 3: '#a4a193', 4: '#8b7f72',
-    5: '#a2a398', 7: '#979084', 9: '#d0d7c5', 11: '#b8ad91', 12: '#979084',
-    13: '#958979', 14: '#77b384', 15: '#a4a397', 16: '#c4b3a2', 17: '#cad1c6',
-    18: '#d1d7c6',
+    0: '#583d3d', 1: '#a09631', 2: '#7a7777', 3: '#2a2e31', 4: '#633d12',
+    5: '#7c7565', 7: '#524842', 9: '#789356', 11: '#ac9b78', 12: '#524842',
+    13: '#52513f', 14: '#0c8730', 15: '#2b2c30', 16: '#772f1e', 17: '#c1cfcd',
+    18: '#789356',
 };
 var KM_PT_FALLBACK = '#aaaaaa';
 // Parcel-type names (complete table, 2026-12-03). The first six were
@@ -68,10 +80,10 @@ var KM_PT_NAMES = {
 // legend builder's override path stays explicit; the worldmap harness
 // asserts all three agree for every type.
 var KM_PT_LEGEND_COLORS = {
-    0: '#8d7e79', 1: '#b7b373', 2: '#b2b5ab', 3: '#a4a193', 4: '#8b7f72',
-    5: '#a2a398', 7: '#979084', 9: '#d0d7c5', 11: '#b8ad91', 12: '#979084',
-    13: '#958979', 14: '#77b384', 15: '#a4a397', 16: '#c4b3a2', 17: '#cad1c6',
-    18: '#d1d7c6',
+    0: '#583d3d', 1: '#a09631', 2: '#7a7777', 3: '#2a2e31', 4: '#633d12',
+    5: '#7c7565', 7: '#524842', 9: '#789356', 11: '#ac9b78', 12: '#524842',
+    13: '#52513f', 14: '#0c8730', 15: '#2b2c30', 16: '#772f1e', 17: '#c1cfcd',
+    18: '#789356',
 };
 // Buff/stat lines for the tap panel, taken ONLY from what the game's
 // pl (parcel) prototype records actually state (extracted pl.jsonl):
@@ -113,6 +125,11 @@ var KM_PT_ICONS = {
     12: 'volcano-terrain', 13: 'volcano', 14: 'woodland', 15: 'firespike',
     16: 'lavasplit', 17: 'obstructed', 18: 'traversable',
 };
+// Terrain-class types whose art is ground itself, not an object sitting
+// on ground: no Traversable underlay is drawn for these (see the icon
+// pass in kmMapDrawScene). Their flat fill is sampled from the same art,
+// so the transparent parts of the art blend into matching terrain.
+var KM_PT_NO_GROUND = { 3: true, 7: true, 12: true, 13: true, 16: true };
 var kmMapTileIcons = {}; // pt -> {canvas, ready}
 function kmMapLoadTileIcons() {
     Object.keys(KM_PT_ICONS).forEach(function (pt) {
@@ -125,7 +142,7 @@ function kmMapLoadTileIcons() {
             if (kmMapState.built) { kmMapState.scene = null; kmMapRender(); }
         };
         img.onerror = function () { /* flat colour fallback stays */ };
-        img.src = 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.png?v=2';
+        img.src = 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.png?v=3';
     });
 }
 kmMapLoadTileIcons();
@@ -207,10 +224,13 @@ var kmMapState = {
     // special type has its OWN colour, defaulting to the red glow — or
     // to the old single shared colour if one was set before v1.233.
     specialOutlineColors: {
-        0: kmMapStoredPref('KmMapSpecialOutlineColor_0', kmMapStoredPref('KmMapSpecialOutlineColor', '#ff2a2a')),
-        18: kmMapStoredPref('KmMapSpecialOutlineColor_18', kmMapStoredPref('KmMapSpecialOutlineColor', '#ff2a2a')),
-        4: kmMapStoredPref('KmMapSpecialOutlineColor_4', kmMapStoredPref('KmMapSpecialOutlineColor', '#ff2a2a')),
-        5: kmMapStoredPref('KmMapSpecialOutlineColor_5', kmMapStoredPref('KmMapSpecialOutlineColor', '#ff2a2a')),
+        // Default per type = that type's legend colour (Matthew,
+        // 2026-12-04). Precedence: a saved per-type colour wins, then
+        // the legacy shared colour (v1.233), then the legend default.
+        0: kmMapStoredPref('KmMapSpecialOutlineColor_0', kmMapStoredPref('KmMapSpecialOutlineColor', KM_PT_LEGEND_COLORS[0])),
+        18: kmMapStoredPref('KmMapSpecialOutlineColor_18', kmMapStoredPref('KmMapSpecialOutlineColor', KM_PT_LEGEND_COLORS[18])),
+        4: kmMapStoredPref('KmMapSpecialOutlineColor_4', kmMapStoredPref('KmMapSpecialOutlineColor', KM_PT_LEGEND_COLORS[4])),
+        5: kmMapStoredPref('KmMapSpecialOutlineColor_5', kmMapStoredPref('KmMapSpecialOutlineColor', KM_PT_LEGEND_COLORS[5])),
     },
     view: { cx: 0, cy: 0, scale: 0.02 },
     fitted: false,
@@ -814,9 +834,13 @@ function kmMapDrawScene(ctx, w, h, v, d) {
         // rasteriser rescans every edge of a 26k-subpath path).
         Object.keys(byPt).forEach(function (ptKey) {
             ctx.fillStyle = KM_PT_COLORS[ptKey] || KM_PT_FALLBACK;
-            // pt18 (Capital padding) is plain ground (v1.238), so it gets
-            // Traversable's lighter ground alpha, not the special fill.
-            ctx.globalAlpha = ((ptKey === '9' || ptKey === '18') ? 0.35 : 0.85) * kmMapState.parcelsOpacity;
+            // Opaque fills (v1.239): the zoomed-out hex must BE
+            // KM_PT_COLORS — the old 0.35/0.85 alphas let the county
+            // fills blend through, so the rendered colour was neither
+            // the sampled colour nor the zoomed-in look (Matthew's
+            // "green when you zoom out"). The user's parcelsOpacity
+            // slider still applies on top, as their explicit choice.
+            ctx.globalAlpha = kmMapState.parcelsOpacity;
             byPt[ptKey].forEach(function (pi) {
                 var px = meta[pi * 4], py = meta[pi * 4 + 1];
                 var s0 = starts[pi], s1 = starts[pi + 1];
@@ -859,8 +883,16 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 // Traversable tile art is the hex's background, with the
                 // special type's own icon drawn over it — so the special
                 // art's transparent parts show ground, not flat colour.
+                // Exception (v1.239): the TERRAIN-class arts (Rubble,
+                // Volcano terrain, Volcano, Lava split) ARE ground, not
+                // objects on ground — drawing the grass-sage ground tile
+                // under them put a green square inside volcanic hexes
+                // and diluted them toward pale. Their transparent parts
+                // show their own dominant fill colour instead, which is
+                // sampled from the same art, so the hex reads as one
+                // continuous terrain at every zoom.
                 var groundIcon = kmMapTileIcons[9];
-                if (iMeta[ii + 2] !== 9 && groundIcon && groundIcon.ready) {
+                if (iMeta[ii + 2] !== 9 && !KM_PT_NO_GROUND[iMeta[ii + 2]] && groundIcon && groundIcon.ready) {
                     ctx.drawImage(groundIcon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
                 }
                 ctx.drawImage(icon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
