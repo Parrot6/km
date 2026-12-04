@@ -331,7 +331,7 @@ var KM_ORE_ICON_FILES = {
     Ruby: 'Rubyore', Bronze: 'Bronzeore', Salt: 'Saltore', Emerald: 'Emeraldore',
     Iron: 'Ironore', Sulfur: 'Sulfurore', Sapphire: 'Sapphireore', Steel: 'Steelore',
     Mercury: 'Mercuryore', Mysterious: 'Mysteriousore', Gold: 'Gold',
-    'Dragon Hoard': 'Dragonore',
+    'Dragon Hoard': 'Dragonore', 'Orc Hoard': 'Orcore',
 };
 var kmMapOreIcons = {}; // ore name -> {img, ready}
 function kmMapLoadOreIcons() {
@@ -359,12 +359,22 @@ kmMapLoadOreIcons();
 // approved (assets/Icons/Dragonmine.webp + Dragonore.webp), so a
 // Dragon Hoard county's hub draws the dragon mine and its markers
 // and panel rows carry the dragon ore icon like every other ore.
+// Orc Hoard joined the same way in v1.270 (approved art in
+// assets/Icons/Orcmine.webp + Orcore.webp, drawn from Matthew's
+// screenshot of the real Orc Hoard mine): an Orc Hoard county's hub
+// draws the orc mine and its markers and panel rows carry the orc
+// ore icon; it is not a "Rich " ore, so its markers ride the
+// standard dark disc like Dragon Hoard's. Both hoard sets load
+// through the verified loader above at the default tag — the
+// orc files are brand new, so ?v=1 is their fresh, never-fetched
+// tag (the dragon files needed the ?v=2 override only because
+// their ?v=1 had already been fetched and pinned).
 // Pre-rendered to 96px canvases exactly like the tile icons, and
 // loaded under a version tag like every other map asset.
 var KM_MINE_ICON_FILES = {
     Ruby: 'Rubymine', Bronze: 'Bronzemine', Salt: 'Saltmine', Emerald: 'Emeraldmine',
     Iron: 'Ironmine', Sulfur: 'Sulfurmine', Sapphire: 'Sapphiremine', Steel: 'Steelmine',
-    Mercury: 'Mercurymine', Gold: 'Goldmine', 'Dragon Hoard': 'Dragonmine',
+    Mercury: 'Mercurymine', Gold: 'Goldmine', 'Dragon Hoard': 'Dragonmine', 'Orc Hoard': 'Orcmine',
 };
 var kmMapMineIcons = {}; // base ore name -> {canvas, ready}
 function kmMapLoadMineIcons() {
@@ -401,7 +411,7 @@ function kmMapMineHubIcon(d, ci) {
 // county's first known ore, base-named ("Rich Steel" -> "Steel"),
 // resolved in kmMapPrepareDataset as d.countySpokeOre. Counties
 // with no ore data — and ores with no variant (Dragon Hoard,
-// Mysterious, Gold) — draw the NEUTRAL spoke. The canonical pt 5
+// Orc Hoard, Mysterious, Gold) — draw the NEUTRAL spoke. The canonical pt 5
 // tile (minespoke.png) is the Sapphire variant and stays as the
 // fallback while a variant is still loading or if one fails.
 // Every spoke tile is ROTATED so its TOP (the door end) faces its
