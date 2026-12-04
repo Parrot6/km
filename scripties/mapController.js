@@ -562,7 +562,7 @@ function kmMapBuildChrome() {
     // kmMapState.layers.fills, its persisted pref and its opacity
     // gear setting all behave exactly as before (fills render as
     // they currently do); only the panel row is gone.
-    [['borders', 'Borders'], ['names', 'County names'],
+    [['borders', 'County border'], ['names', 'County names'],
      ['capitals', 'State capitals'], ['parcels', 'Parcels'], ['ores', 'Ores'], ['zoneHighlight', 'Enemy Zones'],
      ['parcelOutlines', 'Parcel outlines'], ['legend', 'Legend'], ['zoomLevel', 'Zoom level']
     ].forEach(function (pair) {
