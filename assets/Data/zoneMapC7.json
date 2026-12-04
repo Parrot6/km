@@ -4,8 +4,7 @@
    "faction": "Cinderbones",
    "band": "31-50",
    "ores": [
-    "Bronze",
-    "Sapphire"
+    "Dragon Hoard"
    ]
   },
   "Arabia": {
@@ -51,7 +50,7 @@
    "faction": "Cinderbones",
    "band": "31-50",
    "ores": [
-    "Sulfur"
+    "Dragon Hoard"
    ]
   },
   "Rockridge": {
@@ -101,7 +100,7 @@
    "faction": "Cinderbones",
    "band": "31-50",
    "ores": [
-    "Bronze"
+    "Dragon Hoard"
    ]
   },
   "Tedale": {
@@ -150,7 +149,7 @@
    "faction": "Ga'shari",
    "band": "31-34",
    "ores": [
-    "Bronze"
+    "Dragon Hoard"
    ]
   },
   "Biadeles": {
@@ -197,7 +196,10 @@
   },
   "Oldicaos": {
    "faction": "Cinderbones",
-   "band": "31-50"
+   "band": "31-50",
+   "ores": [
+    "Dragon Hoard"
+   ]
   },
   "Lahoslor": {
    "faction": "Cinderbones",
@@ -293,7 +295,7 @@
    "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
-    "Sapphire"
+    "Dragon Hoard"
    ]
   },
   "Tevardor": {
@@ -342,7 +344,7 @@
    "faction": "Cinderbones",
    "band": "35-37",
    "ores": [
-    "Steel"
+    "Dragon Hoard"
    ]
   },
   "Werpeak": {
@@ -391,7 +393,7 @@
    "faction": "Cinderbones",
    "band": "31-37",
    "ores": [
-    "Bronze"
+    "Dragon Hoard"
    ]
   },
   "Raidernation": {
@@ -440,7 +442,7 @@
    "faction": "Cinderbones",
    "band": "31-34",
    "ores": [
-    "Sapphire"
+    "Dragon Hoard"
    ]
   },
   "Snowton": {
@@ -489,7 +491,7 @@
    "faction": "Ga'shari",
    "band": "35-37",
    "ores": [
-    "Bronze"
+    "Dragon Hoard"
    ]
   },
   "Orstone": {
@@ -533,7 +535,10 @@
   },
   "Beoshead": {
    "faction": "Ga'shari",
-   "band": "35-37"
+   "band": "35-37",
+   "ores": [
+    "Dragon Hoard"
+   ]
   },
   "Deadlash": {
    "faction": "Ga'shari",
@@ -581,7 +586,7 @@
    "faction": "Ga'shari",
    "band": "38-40",
    "ores": [
-    "Bronze"
+    "Dragon Hoard"
    ]
   },
   "Undorend": {
@@ -629,7 +634,7 @@
    "faction": "Ga'shari",
    "band": "38-40",
    "ores": [
-    "Bronze"
+    "Dragon Hoard"
    ]
   },
   "Wilton": {
@@ -724,7 +729,7 @@
    "faction": "Graveborn",
    "band": "35-37",
    "ores": [
-    "Bronze"
+    "Dragon Hoard"
    ]
   },
   "Drybud": {
@@ -773,7 +778,7 @@
    "faction": "Graveborn",
    "band": "38-40",
    "ores": [
-    "Sapphire"
+    "Dragon Hoard"
    ]
   },
   "Afnathos": {
@@ -822,7 +827,7 @@
    "faction": "Graveborn",
    "band": "31-34",
    "ores": [
-    "Bronze"
+    "Dragon Hoard"
    ]
   },
   "Tolnath": {
@@ -871,7 +876,7 @@
    "faction": "Graveborn",
    "band": "38-40",
    "ores": [
-    "Bronze"
+    "Dragon Hoard"
    ]
   },
   "Bihamica": {
@@ -920,7 +925,7 @@
    "faction": "Cinderbones",
    "band": "25-30",
    "ores": [
-    "Sulfur"
+    "Dragon Hoard"
    ]
   },
   "Oldbedos": {
@@ -968,7 +973,7 @@
    "faction": "Graveborn",
    "band": "25-30",
    "ores": [
-    "Emerald"
+    "Dragon Hoard"
    ]
   },
   "Afcorsia": {
@@ -1017,7 +1022,7 @@
    "faction": "Graveborn",
    "band": "35-37",
    "ores": [
-    "Bronze"
+    "Dragon Hoard"
    ]
   },
   "Orclandia": {
@@ -1069,7 +1074,7 @@
   "Conham": {
    "band": "1-24",
    "ores": [
-    "Bronze"
+    "Dragon Hoard"
    ],
    "faction": "Cinderbones"
   },
@@ -1109,7 +1114,7 @@
    "faction": "Ga'shari",
    "band": "1-24",
    "ores": [
-    "Ruby"
+    "Dragon Hoard"
    ]
   },
   "Wericaos": {
@@ -1157,7 +1162,7 @@
    "faction": "Graveborn",
    "band": "1-24",
    "ores": [
-    "Salt"
+    "Dragon Hoard"
    ]
   },
   "Acatles": {
