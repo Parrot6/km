@@ -203,15 +203,18 @@ var KM_FACTION_COLORS = {
     'Cinderbones': '#e5484d',
     "Ga'shari": '#b388ff',
 };
-// Faction banners (v1.257, Matthew 2026-12-04): the enemy banners
-// from his old handmade map — the red orc banner for Cinderbones,
-// the frost-rune undead banner for Graveborn ("the frost one").
-// Shown inline before the faction name wherever the map UI prints
-// one (county panel Zone line, Enemy Zones gear labels). Ga'shari
-// has no banner — its name stays text-only, no placeholder.
+// Faction horde icons (v1.263, Matthew 2026-12-04): the enemy
+// HORDE icons Matthew supplied himself — the Orc Horde mask for
+// Cinderbones, the Undead Horde skull for Graveborn, the Dragon
+// Horde egg for Ga'shari (purple backgrounds removed, transparent
+// PNGs). Shown inline before the faction name wherever the map UI
+// prints one (county panel Zone line, Enemy Zones gear labels).
+// These replace the v1.257 banner images, which are no longer
+// referenced by the map UI. All three factions have an icon now.
 var KM_FACTION_BANNERS = {
-    'Cinderbones': 'assets/Icons/orc.webp?v=1',
-    'Graveborn': 'assets/Icons/undead.webp?v=1',
+    'Cinderbones': 'assets/Icons/horde-orc.png?v=1',
+    'Graveborn': 'assets/Icons/horde-undead.png?v=1',
+    "Ga'shari": 'assets/Icons/horde-dragon.png?v=1',
 };
 function kmMapFactionBannerHtml(faction) {
     var url = KM_FACTION_BANNERS[faction];
@@ -957,9 +960,8 @@ function kmMapBuildLayerSettings(key, box) {
                 scene();
             };
             lab.appendChild(cbx);
-            // Faction banner inline before the label (v1.257,
-            // Matthew) — Cinderbones/Graveborn only; Ga'shari has
-            // no banner and stays text-only.
+            // Faction horde icon inline before the label (v1.263,
+            // Matthew) — all three factions carry their horde icon.
             var bannerUrl = KM_FACTION_BANNERS[f];
             if (bannerUrl) {
                 var bimg = document.createElement('img');
