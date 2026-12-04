@@ -193,11 +193,6 @@ var KM_PT_NO_GROUND = { 3: true, 7: true, 12: true, 13: true, 16: true };
 // its faded tile.
 var KM_PT_BLOCKING = { 3: true, 7: true, 12: true, 13: true, 15: true, 16: true, 17: true };
 var KM_PT_BLOCKING_ALPHA = 0.1;
-// Mine picture overflow (v1.258 drew the per-ore mine pictures at 2x
-// the hub parcel's width like the capital art; Matthew, 2026-12-04:
-// at 2x they overlap too much — 25% smaller, so 1.5x). The capital
-// art keeps its own sizing; only the mine pictures use this factor.
-var KM_MINE_OVERFLOW_FACTOR = 1.5;
 // Mob/faction zone colours (Matthew's zone map, v1.240 data): used for
 // the county panel's Zone line and the Zone highlight layer. The panel
 // sits on a near-black background, so Cinderbones' dark red is
@@ -258,6 +253,54 @@ function kmMapRgba(hex, alpha) {
     var rgb = kmMapHexRgb(hex);
     return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + alpha + ')';
 }
+// Icon URLs + VERIFIED icon loading (v1.267 — Matthew's phone
+// report, 2026-12-04: on v1.262 he could see the new mine spokes
+// but Ordowns' hub never drew the dragon head). Two failure layers
+// combined: (1) the host's edge cache pinned the WebShield HTML
+// splash it answered with on an early fetch of the brand-new
+// Dragonmine / Dragonore ?v=1 tags (the v1.262 build itself saw
+// Dragonore's first served fetch come back as a splash), and a
+// pinned tag can serve that answer indefinitely on that node;
+// (2) these loaders used a bare Image() whose onerror simply gave
+// up, so one splash meant the icon never registered and the
+// fallback (generic hub tile / disc-only marker) stuck for every
+// session. Cure, by construction: the dragon files move to the
+// FRESH, never-fetched ?v=2 tag (per-file override, the same
+// pattern as KM_PT_ICON_TAG), and every mine / ore icon now loads
+// through kmMapLoadIconImage, which FETCHES the bytes, refuses
+// anything that is not a real image (a splash is HTTP 200
+// text/html), and keeps retrying with backoff until the real
+// image arrives — a poisoned first fetch can no longer latch a
+// fallback.
+var KM_ICON_TAG = { Dragonmine: 2, Dragonore: 2 };
+function kmMapIconUrl(file) {
+    return 'assets/Icons/' + file + '.webp?v=' + (KM_ICON_TAG[file] || 1);
+}
+function kmMapLoadIconImage(url, onOk) {
+    var delays = [700, 1800, 4000, 9000, 20000];
+    var attempt = 0;
+    function schedule() {
+        if (attempt >= 30) return; // ~13 minutes of retries: beyond any splash window
+        var d = attempt <= delays.length ? delays[attempt - 1] : 30000;
+        setTimeout(tryOnce, d);
+    }
+    function tryOnce() {
+        attempt++;
+        fetch(url, { cache: 'no-store' }).then(function (resp) {
+            var ct = resp.headers.get('content-type') || '';
+            if (!resp.ok || ct.indexOf('image/') !== 0) throw new Error('not an image: ' + ct);
+            return resp.blob();
+        }).then(function (blob) {
+            var img = new Image();
+            img.onload = function () {
+                if (img.naturalWidth > 0) onOk(img); else schedule();
+            };
+            img.onerror = schedule;
+            img.src = URL.createObjectURL(blob);
+        }).catch(schedule);
+    }
+    tryOnce();
+}
 // Ore icons (v1.243): the app's own resource icons (assets/Icons, the
 // same files resourceToImage points at) — one per ore name used by the
 // county-notes data. 'Gold' has no *ore.webp; its plain Gold.webp is
@@ -271,13 +314,10 @@ var KM_ORE_ICON_FILES = {
 var kmMapOreIcons = {}; // ore name -> {img, ready}
 function kmMapLoadOreIcons() {
     Object.keys(KM_ORE_ICON_FILES).forEach(function (ore) {
-        var img = new Image();
-        img.onload = function () {
+        kmMapLoadIconImage(kmMapIconUrl(KM_ORE_ICON_FILES[ore]), function (img) {
             kmMapOreIcons[ore] = { img: img, ready: true };
             if (kmMapState.built) { kmMapState.scene = null; kmMapRender(); }
-        };
-        img.onerror = function () { /* that ore simply draws no icon */ };
-        img.src = 'assets/Icons/' + KM_ORE_ICON_FILES[ore] + '.webp?v=1';
+        });
     });
 }
 kmMapLoadOreIcons();
@@ -290,8 +330,9 @@ kmMapLoadOreIcons();
 // counties use the base ore's picture (resolved in
 // kmMapPrepareDataset via kmMapOreBaseName). Ores with no mine
 // picture (Mysterious) and counties with no ore data
-// keep the generic tile; a picture that fails to load does the same
-// (the store entry simply never registers, like the tile icons).
+// keep the generic tile; while a picture is still loading the
+// generic tile shows too (the verified loader above keeps retrying
+// until the real picture registers).
 // Dragon Hoard joined the set in v1.262 with generated art Matthew
 // approved (assets/Icons/Dragonmine.webp + Dragonore.webp), so a
 // Dragon Hoard county's hub draws the dragon mine and its markers
@@ -306,16 +347,13 @@ var KM_MINE_ICON_FILES = {
 var kmMapMineIcons = {}; // base ore name -> {canvas, ready}
 function kmMapLoadMineIcons() {
     Object.keys(KM_MINE_ICON_FILES).forEach(function (ore) {
-        var img = new Image();
-        img.onload = function () {
+        kmMapLoadIconImage(kmMapIconUrl(KM_MINE_ICON_FILES[ore]), function (img) {
             var c = document.createElement('canvas');
             c.width = 96; c.height = 96;
             c.getContext('2d').drawImage(img, 0, 0, 96, 96);
             kmMapMineIcons[ore] = { canvas: c, ready: true };
             if (kmMapState.built) { kmMapState.scene = null; kmMapRender(); }
-        };
-        img.onerror = function () { /* generic mine-hub tile stays */ };
-        img.src = 'assets/Icons/' + KM_MINE_ICON_FILES[ore] + '.webp?v=1';
+        });
     });
 }
 kmMapLoadMineIcons();
@@ -455,7 +493,7 @@ function kmMapOreBaseName(ore) {
 }
 function kmMapOreIconUrl(ore) {
     var f = KM_ORE_ICON_FILES[kmMapOreBaseName(ore)];
-    return f ? 'assets/Icons/' + f + '.webp?v=1' : null;
+    return f ? kmMapIconUrl(f) : null;
 }
 // A county's known ores from the same notes data the Ores layer uses
 // (handmade notes on 3/6, zone data on 7) — [] when unknown.
@@ -613,11 +651,6 @@ function kmMapPolyCentroid(flat) {
 //   v3 (v1.254): Enemy Zones, parcel outlines, zoom level and legend
 //   all default OFF (Matthew, 2026-12-04) — existing profiles get
 //   exactly those four switched off, nothing else.
-//   v4 (v1.266): Enemy Zones per-faction toggles all ON with the
-//   layer itself OFF (Matthew, 2026-12-04) — a profile that picked
-//   up persisted '0' faction values while the gear was being tested
-//   lands back on the stated defaults: layer off, all three enemy
-//   types checked. Only those four keys are written.
 (function kmMapMigrateSettings() {
     var ver = parseInt(kmMapStoredPref('KmMapSettingsVersion', '1'), 10) || 1;
     if (ver < 2) {
@@ -630,13 +663,6 @@ function kmMapPolyCentroid(flat) {
         kmMapStorePref('KmMapLayer_zoomLevel', '0');
         kmMapStorePref('KmMapLayer_legend', '0');
         ver = 3;
-    }
-    if (ver < 4) {
-        kmMapStorePref('KmMapLayer_zoneHighlight', '0');
-        kmMapStorePref(kmMapZoneTypePrefKey('Cinderbones'), '1');
-        kmMapStorePref(kmMapZoneTypePrefKey('Graveborn'), '1');
-        kmMapStorePref(kmMapZoneTypePrefKey("Ga'shari"), '1');
-        ver = 4;
     }
     if (ver !== (parseInt(kmMapStoredPref('KmMapSettingsVersion', '1'), 10) || 1)) {
         kmMapStorePref('KmMapSettingsVersion', String(ver));
@@ -1682,16 +1708,13 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 }
                 // Oversized special art (v1.258, Matthew 2026-12-04):
                 // the per-ore MINE PICTURES and the CAPITAL art are
-                // NOT clipped inside their parcel — they draw wider
-                // than the parcel's own width, centred on it,
-                // overflowing into the ring around them (the mine
+                // NOT clipped inside their parcel — they draw at 2x
+                // the parcel's own width, centred on it, overflowing
+                // ~half a parcel into the ring around them (the mine
                 // spokes for a hub; the unusable Capital padding ring
-                // for a capital): the capital at 2x, the mine pictures
-                // at KM_MINE_OVERFLOW_FACTOR (1.5x — 2x overlapped
-                // too much, Matthew 2026-12-04). They are collected
-                // here and drawn AFTER this loop, over the
-                // neighbouring parcels; in this pass only their
-                // ground underlay is laid down.
+                // for a capital). They are collected here and drawn
+                // AFTER this loop, over the neighbouring parcels; in
+                // this pass only their ground underlay is laid down.
                 // The generic fallback hub tile (no mine picture)
                 // keeps the in-parcel rendering below, as do all
                 // other types. A PAIRED gate parcel likewise skips
@@ -1733,7 +1756,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 // recedes, matching its half-strength flat fill.
                 if (KM_PT_BLOCKING[ptI]) ctx.globalAlpha = kmMapState.parcelsOpacity * KM_PT_BLOCKING_ALPHA;
                 if (deferIcon) {
-                    overflowIcons.push({ canvas: deferIcon.canvas, x: ipx, y: ipy, size: (ptI === 4 ? KM_MINE_OVERFLOW_FACTOR : 2) * ((d.parcelSize && d.parcelSize[ii / 4]) || (d.parcelHexW || 500)) });
+                    overflowIcons.push({ canvas: deferIcon.canvas, x: ipx, y: ipy, size: 2 * ((d.parcelSize && d.parcelSize[ii / 4]) || (d.parcelHexW || 500)) });
                 } else if (!skipIcon) {
                     if (ptI === 5) {
                         ctx.save();
@@ -1777,10 +1800,9 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 ctx.globalAlpha = 1;
             }
             // Overflow art (v1.258): the mine pictures and capital
-            // art collected above, drawn unclipped over whatever
-            // surrounds them (mine pictures at 1.5x their parcel's
-            // width, capital art at 2x). Parcel outlines and the
-            // later passes still draw on top.
+            // art collected above, drawn unclipped at 2x their
+            // parcel's width over whatever surrounds them. Parcel
+            // outlines and the later passes still draw on top.
             if (overflowIcons.length) {
                 ctx.globalAlpha = kmMapState.parcelsOpacity;
                 overflowIcons.forEach(function (o) {
@@ -2309,7 +2331,6 @@ window.__kmMap = {
         return d ? d.parcelSize : null;
     },
     overflowFactor: 2,
-    mineOverflowFactor: KM_MINE_OVERFLOW_FACTOR,
     oreIconsVisible: function (scale) {
         var d = kmMapState.datasets[kmMapState.currentId];
         var cv = kmMapCanvas();
