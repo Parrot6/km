@@ -74,19 +74,36 @@
         fireChange();
     }
 
+    // Tri-state verify. The server's answers are exact: a good token gets
+    // HTTP 200 {"valid":true,email,...}; a rejected token gets HTTP 401
+    // {"valid":false}. EVERYTHING else — the host bot-check answering with
+    // an HTML splash page, a network failure, a 5xx — is NOT an answer
+    // about the token, so it resolves 'unknown' and callers must keep the
+    // stored session. (The pre-fix version collapsed all three into null
+    // and refreshProfile cleared the session on any null, so one splashed
+    // verify on app load signed the user out of a year-long session.)
     function verifySession(sessionToken) {
         return fetch(AUTH_BASE + '/verifySession', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({ session_token: sessionToken })
         }).then(function (res) {
-            if (!res.ok) return null;
-            return res.json();
-        }).then(function (data) {
-            if (!data || !data.valid || !data.email) return null;
-            return { email: data.email, name: data.name || data.email };
+            return res.text().then(function (text) {
+                var trimmed = (text || '').trim();
+                var data = null;
+                if (trimmed && trimmed.charAt(0) !== '<') {
+                    try { data = JSON.parse(trimmed); } catch (e) { data = null; }
+                }
+                if (data && data.valid === true && data.email) {
+                    return { outcome: 'valid', profile: { email: data.email, name: data.name || data.email } };
+                }
+                if (data && data.valid === false) {
+                    return { outcome: 'invalid' };
+                }
+                return { outcome: 'unknown' };
+            });
         }).catch(function () {
-            return null;
+            return { outcome: 'unknown' };
         });
     }
 
@@ -104,31 +121,46 @@
                 localStorage.setItem(SESSION_KEY, data.session_token);
                 localStorage.removeItem(GOOGLE_TOKEN_KEY);
             } catch (e) { /* ignore */ }
-            return data.session_token;
+            // createSession already returns the verified email/name, so the
+            // caller can build the profile even if a follow-up verify is
+            // transiently unavailable.
+            return { token: data.session_token, email: data.email || null, name: data.name || data.email || null };
         });
     }
 
-    // Mirrors refreshAccountProfile() in auth.ts: a stored token that no
-    // longer verifies is cleared; a network failure keeps the token.
+    var refreshRetryTimer = null;
+
+    // Silent re-validation on app load. The stored session token is good
+    // for a year server-side; the ONLY outcome that clears it is the
+    // server definitively rejecting it ('invalid'). A transient verify
+    // failure ('unknown' — bot-check splash, offline, 5xx) keeps the
+    // token and the cached profile untouched, and schedules one delayed
+    // re-check so the profile still refreshes once the network behaves.
     function refreshProfile() {
         var token = getToken();
         if (!token) {
             storeProfile(null);
             return Promise.resolve(null);
         }
-        return verifySession(token).then(function (p) {
-            if (p) {
-                storeProfile(p);
+        return verifySession(token).then(function (result) {
+            if (result.outcome === 'valid') {
+                storeProfile(result.profile);
                 fireChange();
-                return p;
+                return result.profile;
             }
-            // verifySession returns null both for "invalid" and for a
-            // network/HTML failure; only clear when we can tell it was a
-            // definitive answer is impossible here, so keep auth.ts parity:
-            // a null verify on refresh clears the session.
-            clearSession();
-            fireChange();
-            return null;
+            if (result.outcome === 'invalid') {
+                clearSession();
+                fireChange();
+                return null;
+            }
+            // unknown: stay signed in on the stored token; retry once.
+            if (!refreshRetryTimer) {
+                refreshRetryTimer = setTimeout(function () {
+                    refreshRetryTimer = null;
+                    if (getToken()) refreshProfile();
+                }, 15000);
+            }
+            return profile;
         });
     }
 
@@ -177,8 +209,15 @@
                     client_id: GOOGLE_CLIENT_ID,
                     callback: function (response) {
                         var cb = pendingCallbacks || {};
-                        exchangeIdToken(response.credential).then(function (token) {
-                            return verifySession(token);
+                        exchangeIdToken(response.credential).then(function (session) {
+                            return verifySession(session.token).then(function (result) {
+                                if (result.outcome === 'valid') return result.profile;
+                                if (result.outcome === 'invalid') return null;
+                                // Verify transiently unavailable: the token
+                                // was just issued and createSession already
+                                // returned the verified identity — trust it.
+                                return session.email ? { email: session.email, name: session.name || session.email } : null;
+                            });
                         }).then(function (p) {
                             if (!p) {
                                 if (cb.onError) cb.onError('Could not verify session');
