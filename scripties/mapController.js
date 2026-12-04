@@ -401,12 +401,16 @@ function kmMapLoadIconImage(url, onOk) {
 // Ore icons (v1.243): the app's own resource icons (assets/Icons, the
 // same files resourceToImage points at) — one per ore name used by the
 // county-notes data. 'Gold' has no *ore.webp; its plain Gold.webp is
-// the handmade map's gold-nugget icon.
+// the handmade map's gold-nugget icon. 'Undead Hoard' has no game ore
+// icon either; its Undeadore.webp is generated art Matthew approved
+// (2026-12-04, wired in v1.274), drawn from his Undead Horde mine
+// screenshot.
 var KM_ORE_ICON_FILES = {
     Ruby: 'Rubyore', Bronze: 'Bronzeore', Salt: 'Saltore', Emerald: 'Emeraldore',
     Iron: 'Ironore', Sulfur: 'Sulfurore', Sapphire: 'Sapphireore', Steel: 'Steelore',
     Mercury: 'Mercuryore', Mysterious: 'Mysteriousore', Gold: 'Gold',
     'Dragon Hoard': 'Dragonore', 'Orc Hoard': 'Orcore',
+    'Undead Hoard': 'Undeadore',
 };
 var kmMapOreIcons = {}; // ore name -> {img, ready}
 function kmMapLoadOreIcons() {
@@ -444,12 +448,18 @@ kmMapLoadOreIcons();
 // orc files are brand new, so ?v=1 is their fresh, never-fetched
 // tag (the dragon files needed the ?v=2 override only because
 // their ?v=1 had already been fetched and pinned).
+// Undead Hoard joined the set in v1.274 with generated art Matthew
+// approved (assets/Icons/Undeadmin.webp + Undeadore.webp, from his
+// Undead Horde mine screenshot), so an Undead Hoard county's hub
+// draws the undead fortress mine and its markers and panel rows
+// carry the undead ore icon like every other ore.
 // Pre-rendered to 96px canvases exactly like the tile icons, and
 // loaded under a version tag like every other map asset.
 var KM_MINE_ICON_FILES = {
     Ruby: 'Rubymine', Bronze: 'Bronzemine', Salt: 'Saltmine', Emerald: 'Emeraldmine',
     Iron: 'Ironmine', Sulfur: 'Sulfurmine', Sapphire: 'Sapphiremine', Steel: 'Steelmine',
     Mercury: 'Mercurymine', Gold: 'Goldmine', 'Dragon Hoard': 'Dragonmine', 'Orc Hoard': 'Orcmine',
+    'Undead Hoard': 'Undeadmin',
 };
 var kmMapMineIcons = {}; // base ore name -> {canvas, ready}
 function kmMapLoadMineIcons() {
