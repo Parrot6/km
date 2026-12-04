@@ -9,7 +9,7 @@
    ]
   },
   "Arabia": {
-   "faction": "Ga'shari",
+   "faction": "Cinderbones",
    "band": "38-40"
   },
   "Bekarles": {
@@ -20,26 +20,28 @@
    ]
   },
   "Aficakar": {
-   "faction": "Graveborn",
+   "faction": "Cinderbones",
    "band": "31-50",
    "ores": [
     "Steel"
    ]
   },
   "Cornvar": {
+   "faction": "Cinderbones",
    "band": "1-24",
    "ores": [
     "Ruby"
    ]
   },
   "Oldshire": {
+   "faction": "Cinderbones",
    "band": "1-24",
    "ores": [
     "Mercury"
    ]
   },
   "Tedune": {
-   "faction": "Ga'shari",
+   "faction": "Cinderbones",
    "band": "1-24",
    "ores": [
     "Steel"
@@ -82,14 +84,14 @@
    ]
   },
   "Leofthar": {
-   "faction": "Ga'shari",
+   "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
     "Sapphire"
    ]
   },
   "Cornfarm": {
-   "faction": "Ga'shari",
+   "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
     "Mercury"
@@ -131,14 +133,14 @@
    ]
   },
   "Twidoros": {
-   "faction": "Ga'shari",
+   "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
     "Sapphire"
    ]
   },
   "Prifolk": {
-   "faction": "Ga'shari",
+   "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
     "Mercury"
@@ -656,7 +658,7 @@
     "Sapphire"
    ]
   },
-  "Andalucía": {
+  "Andaluc\u00eda": {
    "faction": "Ga'shari",
    "band": "35-37",
    "ores": [
@@ -1076,16 +1078,19 @@
    "faction": "Cinderbones"
   },
   "Osirsia": {
+   "faction": "Cinderbones",
    "ores": [
     "Salt"
    ]
   },
   "Shuhole": {
+   "faction": "Cinderbones",
    "ores": [
     "Ruby"
    ]
   },
   "Ealdham": {
+   "faction": "Cinderbones",
    "ores": [
     "Salt"
    ]
@@ -1126,6 +1131,7 @@
    ]
   },
   "Falakade": {
+   "faction": "Ga'shari",
    "ores": [
     "Ruby"
    ]

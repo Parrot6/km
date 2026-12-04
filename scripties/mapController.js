@@ -315,12 +315,23 @@ function kmMapCountyOres(mapId, countyName) {
     var ex = store && store.counties[countyName];
     return (ex && ex.ores && ex.ores.length) ? ex.ores : [];
 }
+// Rich Sulfur (v1.249, Matthew 2026-12-04): in Cinderbones territory
+// a Sulfur deposit is a RICH sulfur deposit — the county panel and
+// the parcel popup name it "Rich Sulfur". A display-name rule only:
+// the stored data keeps the plain ore name, the icon is the same
+// Sulfur icon, and Sulfur in any other faction's territory (and on
+// the handmade maps, which carry no factions) stays plain "Sulfur".
+function kmMapOreDisplayName(faction, ore) {
+    return (faction === 'Cinderbones' && ore === 'Sulfur') ? 'Rich Sulfur' : ore;
+}
 // "icon + name" HTML for an ore list — the same rendering in the Ores
 // layer, the parcel popup and the county panel (Matthew, 2026-12-04).
-function kmMapOreRowHtml(ores) {
+// The icon is keyed on the base ore name; the printed name passes
+// through kmMapOreDisplayName for the county's faction.
+function kmMapOreRowHtml(ores, faction) {
     return ores.map(function (o) {
         var url = kmMapOreIconUrl(o);
-        return (url ? '<img class="mapOreIcon" src="' + url + '" alt="">' : '') + o;
+        return (url ? '<img class="mapOreIcon" src="' + url + '" alt="">' : '') + kmMapOreDisplayName(faction, o);
     }).join(', ');
 }
 var kmMapTileIcons = {}; // pt -> {canvas, ready}
@@ -1718,7 +1729,7 @@ function kmMapCountyExtrasHtml(d, ci) {
     if (ex.band) out += '<div class="mapInfoRow">Levels: ' + kmMapBandHtml(ex.band) + '</div>';
     // The Ore row carries the resource icon beside the name (Matthew,
     // 2026-12-04) — the same icon assets as the Ores layer.
-    if (ex.ores && ex.ores.length) out += '<div class="mapInfoRow">Ore: ' + kmMapOreRowHtml(ex.ores) + '</div>';
+    if (ex.ores && ex.ores.length) out += '<div class="mapInfoRow">Ore: ' + kmMapOreRowHtml(ex.ores, ex.faction) + '</div>';
     [['troops', 'Troops'], ['wars', 'Wars']].forEach(function (pair) {
         var v = ex[pair[0]];
         if (v && v.length) out += '<div class="mapInfoRow">' + pair[1] + ': ' + [].concat(v).join(', ') + '</div>';
@@ -1759,7 +1770,7 @@ function kmMapShowParcelPopup(d, pi) {
     // notes data that drives the Ores layer. No known ore, no line.
     if (pt === 4 || pt === 5) {
         var ores = kmMapCountyOres(kmMapState.currentId, d.counties[ci].n);
-        if (ores.length) html += '<div class="mapInfoRow mapParcelOre">' + kmMapOreRowHtml(ores) + '</div>';
+        if (ores.length) html += '<div class="mapInfoRow mapParcelOre">' + kmMapOreRowHtml(ores, kmMapCountyFaction(kmMapState.currentId, d.counties[ci].n)) + '</div>';
     }
     el.innerHTML = html;
     el.style.display = 'block';
@@ -1839,6 +1850,8 @@ window.__kmMap = {
     oreIconBand: [KM_ORE_ICON_MIN_PX, KM_ORE_ICON_MAX_PX],
     levelColor: kmMapLevelColor,
     bandHtml: kmMapBandHtml,
+    oreDisplayName: kmMapOreDisplayName,
+    countyFaction: kmMapCountyFaction,
     oreDotScale: KM_ORE_ICON_DOT_SCALE,
     oreDotPx: KM_ORE_ICON_DOT_PX,
     oreCrossoverHexPx: KM_ORE_ICON_CLUSTER_HEX_PX,
