@@ -227,7 +227,7 @@
    ]
   },
   "Orgurry": {
-   "faction": "Graveborn",
+   "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
     "Sapphire"
@@ -959,6 +959,7 @@
    ]
   },
   "Thrupp": {
+   "faction": "Cinderbones",
    "ores": [
     "Sulfur"
    ]

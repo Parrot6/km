@@ -20,15 +20,30 @@
     padding: 0 0 8px;
 }
 /* Map switcher combo box (v1.245): styled to match the map UI's
-   other controls (the old switcher buttons' dark-blue family). */
+   other controls (the old switcher buttons' dark-blue family).
+   v1.253: the label text was clipped top/bottom on Matthew's phone —
+   the rule set no height or line-height, so the box sized itself to
+   30px total (14px content box) while the 14px font's line box needs
+   ~21px. Fixed by construction: explicit height 40px and line-height
+   1.5 (21px), leaving a 24px content box; appearance:none (with an
+   own chevron) so no native select rendering can shrink the box. */
 .mapSwitchSelect {
     width: 100%;
-    background: #1d3a5f;
+    box-sizing: border-box;
+    background-color: #1d3a5f;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 12px 8px;
     color: #fff;
     border: 1px solid #3d5a80;
     border-radius: 8px;
-    padding: 7px 10px;
+    padding: 7px 34px 7px 10px;
     font-size: 14px;
+    line-height: 1.5;
+    height: 40px;
+    -webkit-appearance: none;
+    appearance: none;
 }
 .mapLayerBar {
     display: flex;
