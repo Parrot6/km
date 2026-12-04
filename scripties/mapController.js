@@ -1303,6 +1303,30 @@ function kmMapBuildLayerSettings(key, box) {
             row.appendChild(lab);
             box.appendChild(row);
         });
+        // Deselect all (v1.282, Matthew): a button at the BOTTOM of
+        // the Ores gear panel that unchecks every ore in one tap —
+        // each type persists '0' exactly as if its own checkbox had
+        // been unticked, the panel's checkboxes follow, and the map
+        // redraws at once, so he can then tick just the one ore he
+        // wants. Ores panel only (Enemy Zones has no such button).
+        var dRow = document.createElement('div');
+        dRow.className = 'mapSpecialRow';
+        var dBtn = document.createElement('button');
+        dBtn.type = 'button';
+        dBtn.className = 'mapOreDeselectBtn';
+        dBtn.textContent = 'Deselect all';
+        dBtn.setAttribute('data-ore-deselect-all', '1');
+        dBtn.onclick = function () {
+            KM_ORE_TYPES.forEach(function (t) {
+                S.oreTypes[t] = false;
+                kmMapStorePref(kmMapOreTypePrefKey(t), '0');
+            });
+            var boxes = box.querySelectorAll('input[data-ore-type]');
+            for (var i = 0; i < boxes.length; i++) boxes[i].checked = false;
+            scene();
+        };
+        dRow.appendChild(dBtn);
+        box.appendChild(dRow);
     } else if (key === 'legend') {
         var rl = rangeRow('Text size', 'mapLegendSize', 10, 18, 1, S.legendSize);
         bindRange(rl, function (v) { return v + 'px'; }, function (v) { S.legendSize = v; kmMapStorePref('KmMapSetLegendSize', String(v)); kmMapApplyLegendVisibility(); });
