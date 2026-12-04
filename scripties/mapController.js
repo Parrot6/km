@@ -45,14 +45,36 @@ var KM_PT_FALLBACK = '#aaaaaa';
 // parcels placed at runtime), so every parcel in the shipped datasets now
 // resolves to a name; the "Type N" fallback below is a safety net only.
 var KM_PT_NAMES = {
-    0: 'Capital', 1: 'Farm', 2: 'Gate City', 3: 'Rubble', 4: 'Mine hub',
-    5: 'Mine spokes', 7: 'Volcano terrain', 9: 'Traversable', 11: 'Quarry',
+    0: 'Capital', 1: 'Farm', 2: 'Gate', 3: 'Rubble', 4: 'Mine hub',
+    5: 'Ore', 7: 'Volcano terrain', 9: 'Traversable', 11: 'Quarry',
     12: 'Volcano terrain', 13: 'Volcano', 14: 'Woodland', 15: 'Fire spike',
     16: 'Lava split', 17: 'Obstructed', 18: 'Capital padding',
 };
-function kmMapPtLabel(pt) {
-    return KM_PT_NAMES[pt] ? KM_PT_NAMES[pt] + ' (Type ' + pt + ')' : 'Type ' + pt;
-}
+// Legend swatch colours for the six types that render with Matthew's
+// PNG tile art at reading zoom: the swatch follows the ART's theme, not
+// the flat fallback fill (sampled from the MapTiles PNGs, 2026-12-03:
+// capital = red keep roof, minehub = dark timber/earth, minespoke = tan
+// crystal rock, traversable = pale ground, volcano = dark lava rock,
+// capitalpadding = grey stone). Every other type renders with its
+// KM_PT_COLORS flat fill, so its legend swatch is that same colour.
+var KM_PT_LEGEND_COLORS = {
+    0: '#d42b38', 4: '#6f5b3e', 5: '#9a886c', 9: '#cfd2ab',
+    13: '#93502e', 18: '#949596',
+};
+// Buff/stat lines for the tap panel, taken ONLY from what the game's
+// pl (parcel) prototype records actually state (extracted pl.jsonl):
+// nodeCost + canPlayerOccupy on the resource/capital/gate prototypes,
+// and minespoke's campId link to the cp.mine mine-camp prototype.
+// Types whose records carry no stats (or whose prototype mapping is
+// not established — pt3/7/12/15/16) get NO lines; nothing is invented.
+var KM_PT_INFO = {
+    0: ['Cost: 300 Food · 350 Wood · 400 Stone', 'Can be occupied by a player'],
+    1: ['Cost: 30 Silver', 'Can be occupied by a player'],
+    2: ['Cost: 150 Food · 225 Wood · 300 Stone'],
+    5: ['Mine camp — camp an army here to mine'],
+    11: ['Cost: 50 Silver', 'Can be occupied by a player'],
+    14: ['Cost: 40 Silver', 'Can be occupied by a player'],
+};
 // Plain display name for the detail panel: the name by itself when known
 // ("Mine hub"), the honest "Type N" when not (Matthew's wording spec).
 function kmMapPtName(pt) {
@@ -949,9 +971,9 @@ function kmMapBuildLegend() {
     if (!d) { el.innerHTML = ''; return; }
     var pts = Object.keys(d.ptCounts).map(Number).sort(function (a, b) { return a - b; });
     el.innerHTML = '<div class="mapLegendTitle">Parcel types</div>' + pts.map(function (pt) {
-        var col = KM_PT_COLORS[pt] || KM_PT_FALLBACK;
+        var col = KM_PT_LEGEND_COLORS[pt] || KM_PT_COLORS[pt] || KM_PT_FALLBACK;
         return '<div class="mapLegendRow"><span class="mapLegendSwatch" style="background:' + col + '"></span>'
-            + kmMapPtLabel(pt) + ' — ' + d.ptCounts[pt].toLocaleString() + '</div>';
+            + kmMapPtName(pt) + ' — ' + d.ptCounts[pt].toLocaleString() + '</div>';
     }).join('');
     kmMapApplyLegendVisibility();
 }
@@ -1112,8 +1134,16 @@ function kmMapShowParcelInfo(d, pi) {
     var pt = meta[pi * 4 + 2], ci = meta[pi * 4 + 3];
     kmMapState.selected = ci;
     kmMapState.selectedParcel = pi;
+    var statHtml = '';
+    var stats = KM_PT_INFO[pt];
+    if (stats) {
+        statHtml = stats.map(function (line) {
+            return '<div class="mapInfoRow mapParcelStat">' + line + '</div>';
+        }).join('');
+    }
     kmMapShowInfo(kmMapCountyInfoHtml(d, ci)
-        + '<div class="mapInfoTitle" style="color:#57d7ff; margin-top:6px; border-top:1px solid rgba(255,255,255,0.25); padding-top:6px">' + kmMapPtName(pt) + '</div>');
+        + '<div class="mapInfoTitle" style="color:#57d7ff; margin-top:6px; border-top:1px solid rgba(255,255,255,0.25); padding-top:6px">' + kmMapPtName(pt) + '</div>'
+        + statHtml);
 }
 function kmMapShowInfo(html) {
     var p = document.getElementById('mapInfoPanel');

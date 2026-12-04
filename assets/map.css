@@ -244,6 +244,11 @@
     gap: 6px;
     line-height: 1.55;
 }
+.mapParcelStat {
+    font-size: 12.5px;
+    opacity: 0.85;
+    color: #bfeaff;
+}
 .mapInfoClose {
     position: absolute;
     top: 4px;
