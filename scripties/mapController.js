@@ -240,43 +240,69 @@ function kmMapLoadOreIcons() {
     });
 }
 kmMapLoadOreIcons();
-// Ore icon zoom gate (v1.245, Matthew 2026-12-04 — supersedes the
-// v1.243 counter-scaling): at full-continent zoom the hub icons
-// dominated the map, so they now draw ONLY once the view is zoomed
-// into the parcel-detail range. The gate is expressed in on-screen
-// hex width — the same unit as the parcel tile-icon legibility gate
-// (hexScreenW >= 16 in kmMapDrawScene): ore icons appear at 40px per
-// hex, well past tile-icon legibility, where one county's parcel
-// field fills a good part of the screen (on Continent 7, hexW 383,
-// the gate is scale ~= 0.104 vs the fitted view's ~= 0.023). When the
-// icons do draw they are WORLD-sized (see kmMapPrepareDataset): each
-// spans its mine cluster's bounding box and scales with the map like
-// the parcel art. v1.246 clamps that world size into a screen band,
-// mirroring the capital markers' hybrid scaling — see
-// kmMapOreIconPx below.
-var KM_ORE_ICON_GATE_HEX_PX = 40;
-function kmMapOreIconsVisible(scale, parcelHexW) {
-    return (parcelHexW || 500) * scale >= KM_ORE_ICON_GATE_HEX_PX;
+// Ore icon regimes (v1.248, Matthew 2026-12-04: "I should be able
+// to see ores at .006 zoom level and they should be the same size
+// as the capitols red dots") — supersedes the v1.245 gate, which
+// only drew icons in the parcel-detail range (40px/hex, scale
+// ~= 0.104 on Continent 7): Matthew could not see any ores at the
+// zooms he actually browses. Two regimes now:
+//   DOT regime — from scale 0.006 (the renderer's scale, the unit
+//   the v1.246 zoom readout shows) up to the cluster crossover,
+//   each county's ore is a fixed screen-size marker the size of a
+//   state-capital red dot: 10px across (the dot is a fixed 5px
+//   radius at every zoom — see the capitals pass in
+//   kmMapDrawScene). Fixed size means zooming in through this
+//   regime neither grows nor multiplies the markers, so they can
+//   never dominate the map the way the v1.243 world-sized icons
+//   did at full-continent zoom.
+//   CLUSTER regime — from the crossover (40px per hex, the old
+//   v1.245 gate, scale ~= 0.104 on Continent 7) upward, the icons
+//   take the v1.245/v1.246 cluster sizing: world span of the
+//   hub+spokes box clamped into the capital-style screen band
+//   (kmMapOreIconPx below), covering the mine at parcel detail.
+// The gate is scale 0.006, or the dataset's fitted full-continent
+// scale when that is LOWER (a map whose fitted view sits below
+// 0.006 still shows its ores in that fitted view).
+var KM_ORE_ICON_DOT_SCALE = 0.006;
+var KM_ORE_ICON_DOT_PX = 10;
+var KM_ORE_ICON_CLUSTER_HEX_PX = 40;
+function kmMapOreGateScale(fittedScale) {
+    return (fittedScale && fittedScale < KM_ORE_ICON_DOT_SCALE) ? fittedScale : KM_ORE_ICON_DOT_SCALE;
 }
-// Ore icon SIZE (v1.246, Matthew 2026-12-04: "scaled appropriately
-// sort of like the capitol red dots scale"). How the capital markers
-// actually scale (see the capitals pass in kmMapDrawScene): the red
-// DOT is a fixed screen-size marker (5px radius at every zoom), and
-// the glow stroke around the capital county is world-scaled
-// (lineWidth = max(1, scale * 10)) — a screen FLOOR under a
-// world-scaled size, i.e. a hybrid: the marker tracks the world
-// through the working zoom range but can never shrink below a
-// readable screen size. The ore icons mirror that hybrid: the pure
-// world size (cluster span x scale, v1.245) is clamped into a
-// screen band — never below 34px (the readable-marker floor, the
-// dot's role) and never above 170px (so at very high zoom the icon
-// sits ON the mine cluster instead of swamping it). Through the
-// parcel-detail range where the gate lets them draw, most clusters
-// sit inside the band and scale with the map exactly as before.
+function kmMapOreIconsVisible(scale, fittedScale) {
+    return scale >= kmMapOreGateScale(fittedScale);
+}
+function kmMapOreIconSize(scale, parcelHexW, sizeWorld, fittedScale) {
+    if (!kmMapOreIconsVisible(scale, fittedScale)) return 0;
+    if ((parcelHexW || 500) * scale < KM_ORE_ICON_CLUSTER_HEX_PX) return KM_ORE_ICON_DOT_PX;
+    return kmMapOreIconPx(scale, sizeWorld);
+}
+// Ore icon SIZE in the CLUSTER regime (v1.246, Matthew 2026-12-04:
+// "scaled appropriately sort of like the capitol red dots scale").
+// How the capital markers actually scale (see the capitals pass in
+// kmMapDrawScene): the red DOT is a fixed screen-size marker (5px
+// radius at every zoom), and the glow stroke around the capital
+// county is world-scaled (lineWidth = max(1, scale * 10)) — a
+// screen FLOOR under a world-scaled size, i.e. a hybrid: the
+// marker tracks the world through the working zoom range but can
+// never shrink below a readable screen size. The cluster-regime
+// ore icons mirror that hybrid: the pure world size (cluster span
+// x scale, v1.245) is clamped into a screen band — never below
+// 34px (the readable-marker floor) and never above 170px (so at
+// very high zoom the icon sits ON the mine cluster instead of
+// swamping it). Through the parcel-detail range most clusters sit
+// inside the band and scale with the map exactly as before.
 var KM_ORE_ICON_MIN_PX = 34;
 var KM_ORE_ICON_MAX_PX = 170;
 function kmMapOreIconPx(scale, sizeWorld) {
     return Math.max(KM_ORE_ICON_MIN_PX, Math.min(KM_ORE_ICON_MAX_PX, sizeWorld * scale));
+}
+// The fitted full-continent scale of a dataset on a w x h canvas —
+// the same computation kmMapFitView applies (kept in one place so
+// the ore gate and the fit can never drift apart).
+function kmMapFittedScale(d, w, h) {
+    if (!d || !d.bounds || !w || !h) return 0;
+    return Math.min(w / (d.bounds[2] - d.bounds[0]), h / (d.bounds[3] - d.bounds[1])) * 0.98;
 }
 function kmMapOreIconUrl(ore) {
     var f = KM_ORE_ICON_FILES[ore];
@@ -995,10 +1021,9 @@ function kmMapFitView() {
     var wrap = document.getElementById('mapCanvasWrap');
     var w = wrap.clientWidth || 800;
     var h = wrap.clientHeight || 600;
-    var bw = d.bounds[2] - d.bounds[0], bh = d.bounds[3] - d.bounds[1];
     kmMapState.view.cx = (d.bounds[0] + d.bounds[2]) / 2;
     kmMapState.view.cy = (d.bounds[1] + d.bounds[3]) / 2;
-    kmMapState.view.scale = Math.min(w / bw, h / bh) * 0.98;
+    kmMapState.view.scale = kmMapFittedScale(d, w, h);
     kmMapState.fitted = true;
 }
 
@@ -1402,21 +1427,21 @@ function kmMapDrawScene(ctx, w, h, v, d) {
         });
     }
 
-    // Ores (v1.243; zoom gate + world sizing v1.245; capital-style
-    // hybrid sizing v1.246): each county with a known ore shows the
+    // Ores (v1.243; world sizing v1.245; hybrid band v1.246; dot
+    // regime v1.248): each county with a known ore shows the
     // resource's own icon over its mine cluster (precomputed in
-    // kmMapPrepareDataset). Below the zoom gate
-    // (kmMapOreIconsVisible) the layer draws NOTHING — at
-    // full-continent zoom the icons dominated the map. When they
-    // draw, each icon is sized from its cluster's world span but
-    // clamped into a screen band (kmMapOreIconPx), mirroring how the
-    // capital markers scale — world-tracked through the detail
-    // range, never invisible, never swamping the cluster. A county
-    // with several known ores draws them in a row.
-    if (L.ores && d.countyOreAnchors && kmMapOreIconsVisible(v.scale, d.parcelHexW)) {
+    // kmMapPrepareDataset). From scale 0.006 up to the cluster
+    // crossover the marker is a fixed 10px dot — the state-capital
+    // red dot's exact screen size — so ores are visible at browsing
+    // zooms without dominating the map; from the crossover up, the
+    // icon takes its cluster size (kmMapOreIconSize). Below the
+    // gate the layer draws nothing. A county with several known
+    // ores draws them in a row.
+    var oreFittedScale = kmMapFittedScale(d, w, h);
+    if (L.ores && d.countyOreAnchors && kmMapOreIconsVisible(v.scale, oreFittedScale)) {
         Object.keys(d.countyOreAnchors).forEach(function (ciKey) {
             var entry = d.countyOreAnchors[ciKey];
-            var oreSize = kmMapOreIconPx(v.scale, entry.sizeWorld);
+            var oreSize = kmMapOreIconSize(v.scale, d.parcelHexW, entry.sizeWorld, oreFittedScale);
             var ax = toX(entry.x), ay = toY(entry.y);
             var ready = entry.ores.map(function (o) { return kmMapOreIcons[o]; })
                 .filter(function (e) { return e && e.ready; });
@@ -1797,13 +1822,26 @@ window.__kmMap = {
     oreIcons: kmMapOreIcons,
     oreIconsVisible: function (scale) {
         var d = kmMapState.datasets[kmMapState.currentId];
-        return kmMapOreIconsVisible(scale, d ? d.parcelHexW : 500);
+        var cv = kmMapCanvas();
+        return kmMapOreIconsVisible(scale, d ? kmMapFittedScale(d, cv.clientWidth, cv.clientHeight) : 0);
+    },
+    oreIconSize: function (scale, sizeWorld) {
+        var d = kmMapState.datasets[kmMapState.currentId];
+        var cv = kmMapCanvas();
+        return kmMapOreIconSize(scale, d ? d.parcelHexW : 500, sizeWorld, d ? kmMapFittedScale(d, cv.clientWidth, cv.clientHeight) : 0);
+    },
+    fittedScale: function () {
+        var d = kmMapState.datasets[kmMapState.currentId];
+        var cv = kmMapCanvas();
+        return d ? kmMapFittedScale(d, cv.clientWidth, cv.clientHeight) : 0;
     },
     oreIconPx: kmMapOreIconPx,
     oreIconBand: [KM_ORE_ICON_MIN_PX, KM_ORE_ICON_MAX_PX],
     levelColor: kmMapLevelColor,
     bandHtml: kmMapBandHtml,
-    oreGateHexPx: KM_ORE_ICON_GATE_HEX_PX,
+    oreDotScale: KM_ORE_ICON_DOT_SCALE,
+    oreDotPx: KM_ORE_ICON_DOT_PX,
+    oreCrossoverHexPx: KM_ORE_ICON_CLUSTER_HEX_PX,
     factionColors: KM_FACTION_COLORS,
     blockingTypes: KM_PT_BLOCKING,
     biomeOfCounty: kmMapBiomeOfCounty,
