@@ -1051,6 +1051,80 @@ function kmMapPrepareDataset(id, d) {
     }
     d.ptCounts = {};
     for (var m = 2; m < meta.length; m += 4) d.ptCounts[meta[m]] = (d.ptCounts[meta[m]] || 0) + 1;
+    // Per-parcel footprint size (v1.258): the max corner extent of
+    // the parcel's own polygon — the parcel's OWN width measure for
+    // the oversized special art below (parcels are irregular, so the
+    // dataset-wide parcelHexW overstates most of them).
+    d.parcelSize = new Array(meta.length / 4);
+    for (var zi = 0; zi < d.parcelSize.length; zi++) {
+        var zx0 = 1e18, zx1 = -1e18, zy0 = 1e18, zy1 = -1e18;
+        for (var zk = d.parcels.cornerStart[zi]; zk < d.parcels.cornerStart[zi + 1]; zk += 2) {
+            var zcx = d.parcels.corners[zk], zcy = d.parcels.corners[zk + 1];
+            if (zcx < zx0) zx0 = zcx; if (zcx > zx1) zx1 = zcx;
+            if (zcy < zy0) zy0 = zcy; if (zcy > zy1) zy1 = zcy;
+        }
+        d.parcelSize[zi] = Math.max(zx1 - zx0, zy1 - zy0);
+    }
+    // Gate pairing (v1.258, Matthew 2026-12-04): GATE parcels (pt 2)
+    // come in adjacent PAIRS — one gate city straddling two parcels
+    // (usually across a county border). Pair them up here so the
+    // tile pass can draw ONE gate icon spanning the pair instead of
+    // one icon per parcel. Two parcels share an edge iff their
+    // polygons have two corner points in common (the parcels are
+    // irregular, so centre distance proves nothing). Greedy matching
+    // in parcel order; a gate with no adjacent gate partner keeps
+    // the single-parcel icon (gatePairOf -1).
+    d.gatePairs = [];
+    d.gatePairOf = new Array(meta.length / 4).fill(-1);
+    (function () {
+        var gateSet = {};
+        for (var gi = 0; gi < meta.length; gi += 4) if (meta[gi + 2] === 2) gateSet[gi / 4] = true;
+        // Corner point -> gate parcels touching it (0.5-unit grid).
+        var owners = {};
+        Object.keys(gateSet).forEach(function (gk) {
+            var pi = +gk, px = meta[pi * 4], py = meta[pi * 4 + 1];
+            for (var k = d.parcels.cornerStart[pi]; k < d.parcels.cornerStart[pi + 1]; k += 2) {
+                var key = Math.round((px + d.parcels.corners[k]) * 2) + ',' + Math.round((py + d.parcels.corners[k + 1]) * 2);
+                (owners[key] = owners[key] || []).push(pi);
+            }
+        });
+        // Shared-corner counts between gate parcels; >= 2 = an edge.
+        var adj = {};
+        Object.keys(owners).forEach(function (key) {
+            var list = owners[key];
+            if (list.length < 2) return;
+            for (var a = 0; a < list.length; a++) for (var b = a + 1; b < list.length; b++) {
+                if (list[a] === list[b]) continue;
+                var pk = list[a] + '_' + list[b];
+                adj[pk] = (adj[pk] || 0) + 1;
+            }
+        });
+        var partners = {};
+        Object.keys(adj).forEach(function (pk) {
+            if (adj[pk] < 2) return;
+            var ab = pk.split('_'), a = +ab[0], b = +ab[1];
+            (partners[a] = partners[a] || []).push(b);
+            (partners[b] = partners[b] || []).push(a);
+        });
+        for (var qi = 0; qi < meta.length; qi += 4) {
+            var qpi = qi / 4;
+            if (meta[qi + 2] !== 2 || d.gatePairOf[qpi] !== -1 || !partners[qpi]) continue;
+            for (var qj = 0; qj < partners[qpi].length; qj++) {
+                var partner = partners[qpi][qj];
+                if (d.gatePairOf[partner] !== -1) continue;
+                var pIdx = d.gatePairs.length;
+                d.gatePairOf[qpi] = pIdx; d.gatePairOf[partner] = pIdx;
+                var ax = meta[qi], ay = meta[qi + 1], bx = meta[partner * 4], by = meta[partner * 4 + 1];
+                d.gatePairs.push({
+                    a: qpi, b: partner,
+                    x: (ax + bx) / 2, y: (ay + by) / 2,
+                    angle: Math.atan2(-(by - ay), bx - ax),
+                    span: Math.hypot(bx - ax, by - ay) + (d.parcelSize[qpi] + d.parcelSize[partner]) / 2,
+                });
+                break;
+            }
+        }
+    })();
     // Ore icon anchors (v1.243; cluster sizing v1.245): for every
     // county with known ores in THIS map's county-notes data, the Ores
     // layer draws the ore icon over the county's MINE CLUSTER — the
@@ -1425,13 +1499,16 @@ function kmMapDrawScene(ctx, w, h, v, d) {
     }
 
     if (L.parcels) {
-        // Tile icons for the identified types, clipped inside each hex.
+        // Tile icons for the identified types, clipped inside each hex
+        // (exceptions collected for the after-loop overflow pass:
+        // mine pictures, capital art, paired gates — v1.258).
         // Only when a hex is big enough on screen for the icon to read
         // (at the fitted view a hex is ~10px — flat colour stays there).
         var hexScreenW = (d.parcelHexW || 500) * v.scale;
         if (hexScreenW >= 16) {
             var iMeta = d.parcels.meta, iCorners = d.parcels.corners, iStarts = d.parcels.cornerStart;
             var iHalf = hexScreenW * 0.36;
+            var overflowIcons = []; // oversized art drawn after the loop (v1.258)
             for (var ii = 0; ii < iMeta.length; ii += 4) {
                 // Per-biome resolution (v1.240): the ground types draw
                 // their county's biome ground tile; special types draw
@@ -1447,10 +1524,27 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 // keep the generic tile. The spokes (pt 5) are
                 // untouched. The picture prints over the biome ground
                 // below like every other special asset.
+                var mineIcon = null;
                 if (ptI === 4) {
-                    var mineIcon = kmMapMineHubIcon(d, iMeta[ii + 3]);
+                    mineIcon = kmMapMineHubIcon(d, iMeta[ii + 3]);
                     if (mineIcon) icon = mineIcon;
                 }
+                // Oversized special art (v1.258, Matthew 2026-12-04):
+                // the per-ore MINE PICTURES and the CAPITAL art are
+                // NOT clipped inside their parcel — they draw at 2x
+                // the parcel's own width, centred on it, overflowing
+                // ~half a parcel into the ring around them (the mine
+                // spokes for a hub; the unusable Capital padding ring
+                // for a capital). They are collected here and drawn
+                // AFTER this loop, over the neighbouring parcels; in
+                // this pass only their ground underlay is laid down.
+                // The generic fallback hub tile (no mine picture)
+                // keeps the in-parcel rendering below, as do all
+                // other types. A PAIRED gate parcel likewise skips
+                // its own icon here — the pair's single spanning
+                // icon is drawn in the same after-loop pass.
+                var deferIcon = (ptI === 0 || (ptI === 4 && mineIcon)) ? icon : null;
+                var skipIcon = ptI === 2 && d.gatePairOf && d.gatePairOf[ii / 4] >= 0;
                 if (!icon || !icon.ready) continue;
                 var ipx = iMeta[ii], ipy = iMeta[ii + 1];
                 if (ipx < minWx - 220 || ipx > maxWx + 220 || ipy < minWy - 220 || ipy > maxWy + 220) continue;
@@ -1484,8 +1578,44 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 // at full strength; only the blocking type's own tile
                 // recedes, matching its half-strength flat fill.
                 if (KM_PT_BLOCKING[ptI]) ctx.globalAlpha = kmMapState.parcelsOpacity * KM_PT_BLOCKING_ALPHA;
-                ctx.drawImage(icon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
+                if (deferIcon) {
+                    overflowIcons.push({ canvas: deferIcon.canvas, x: ipx, y: ipy, size: 2 * ((d.parcelSize && d.parcelSize[ii / 4]) || (d.parcelHexW || 500)) });
+                } else if (!skipIcon) {
+                    ctx.drawImage(icon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
+                }
                 ctx.restore();
+            }
+            // Gate pairs (v1.258): ONE gate icon spanning each pair,
+            // centred on the pair's midpoint and rotated to the pair
+            // axis, sized to cover both parcels together (span =
+            // centre distance + one parcel width). Drawn here, after
+            // the per-parcel pass, so it lies over both parcels'
+            // ground like the other special art.
+            var gateIcon = kmMapTileIcons[2];
+            if (gateIcon && gateIcon.ready && d.gatePairs && d.gatePairs.length) {
+                ctx.globalAlpha = kmMapState.parcelsOpacity;
+                d.gatePairs.forEach(function (g) {
+                    if (g.x < minWx - g.span || g.x > maxWx + g.span || g.y < minWy - g.span || g.y > maxWy + g.span) return;
+                    var gs = g.span * v.scale;
+                    ctx.save();
+                    ctx.translate(toX(g.x), toY(g.y));
+                    ctx.rotate(g.angle);
+                    ctx.drawImage(gateIcon.canvas, -gs / 2, -gs / 2, gs, gs);
+                    ctx.restore();
+                });
+                ctx.globalAlpha = 1;
+            }
+            // Overflow art (v1.258): the mine pictures and capital
+            // art collected above, drawn unclipped at 2x their
+            // parcel's width over whatever surrounds them. Parcel
+            // outlines and the later passes still draw on top.
+            if (overflowIcons.length) {
+                ctx.globalAlpha = kmMapState.parcelsOpacity;
+                overflowIcons.forEach(function (o) {
+                    var os = o.size * v.scale;
+                    ctx.drawImage(o.canvas, toX(o.x) - os / 2, toY(o.y) - os / 2, os, os);
+                });
+                ctx.globalAlpha = 1;
             }
         }
     }
@@ -1980,6 +2110,19 @@ window.__kmMap = {
         var d = kmMapState.datasets[kmMapState.currentId];
         return d ? d.countyMineOre : null;
     },
+    gatePairs: function () {
+        var d = kmMapState.datasets[kmMapState.currentId];
+        return d ? d.gatePairs : null;
+    },
+    gatePairOf: function () {
+        var d = kmMapState.datasets[kmMapState.currentId];
+        return d ? d.gatePairOf : null;
+    },
+    parcelSize: function () {
+        var d = kmMapState.datasets[kmMapState.currentId];
+        return d ? d.parcelSize : null;
+    },
+    overflowFactor: 2,
     oreIconsVisible: function (scale) {
         var d = kmMapState.datasets[kmMapState.currentId];
         var cv = kmMapCanvas();
