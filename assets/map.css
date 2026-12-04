@@ -248,6 +248,37 @@
     font-size: 13px;
     color: #fff;
 }
+/* Enemy Zones on-map legend (v1.279): shown only while the Enemy
+   Zones layer is on, listing the factions checked in that layer's
+   gear (icon + name). Sits on the left edge; mapController lifts it
+   above the county info panel whenever that panel is open, so the
+   two stack instead of overlapping. pointer-events none, like the
+   zoom readout, so it never eats a map tap. NOT the parcel-type
+   Legend — that one lives inside the Layers menu panel. */
+#mapZoneLegend {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    z-index: 15;
+    background: rgba(10, 22, 40, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+    color: #fff;
+    pointer-events: none;
+}
+.mapZoneLegendTitle {
+    font-weight: bold;
+    margin-bottom: 4px;
+}
+.mapZoneLegendRow {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    line-height: 1.5;
+    white-space: nowrap;
+}
 .mapInfoTitle {
     font-weight: bold;
     font-size: 15px;

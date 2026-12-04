@@ -973,6 +973,7 @@ function initializeMapScreen() {
     $('#kmTopNav').hide();
     $('#mapTitle').hide();
     kmMapBuildChrome();
+    kmMapRefreshZoneLegend();
     kmMapEnsureDataset(kmMapState.currentId, function (ok) {
         if (!ok) { kmMapShowLoading('Could not load the map data — close and open the map again to retry.'); return; }
         kmMapHideLoading();
@@ -1052,6 +1053,7 @@ function kmMapBuildChrome() {
         cb.onchange = function () {
             kmMapState.layers[key] = cb.checked;
             kmMapStorePref('KmMapLayer_' + key, cb.checked ? '1' : '0');
+            if (key === 'zoneHighlight') kmMapRefreshZoneLegend();
             if (key === 'legend') { kmMapApplyLegendVisibility(); return; }
             if (key === 'zoomLevel') { kmMapApplyZoomReadout(); return; }
             kmMapState.scene = null; // layer set changed: scene cache is stale
@@ -1220,6 +1222,7 @@ function kmMapBuildLayerSettings(key, box) {
                 S.zoneTypes[f] = cbx.checked;
                 kmMapStorePref(kmMapZoneTypePrefKey(f), cbx.checked ? '1' : '0');
                 scene();
+                kmMapRefreshZoneLegend();
             };
             lab.appendChild(cbx);
             // Faction horde icon inline before the label (v1.263,
@@ -1635,6 +1638,7 @@ function kmMapResize() {
     if (cv.width !== nw || cv.height !== nh) kmMapState.scene = null;
     cv.width = nw; cv.height = nh;
     cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    kmMapPositionZoneLegend();
 }
 
 function kmMapFitView() {
@@ -2309,6 +2313,40 @@ function kmMapApplyLegendVisibility() {
 }
 
 // ---------------------------------------------------------------------------
+// Enemy Zones on-map legend (v1.279, Matthew 2026-12-04): while the
+// Enemy Zones layer is ON, a small legend sits on the LEFT side of
+// the map, stacked ABOVE the county info panel, listing exactly the
+// factions whose per-faction checkbox in the Enemy Zones gear is
+// currently checked — horde icon + faction name in the faction's own
+// colour, the same presentation as the county panel's Zone line. A
+// faction unchecked in the gear drops out of the legend; the layer
+// OFF (or every faction unchecked) hides it entirely. Refreshed on
+// every layer-toggle and gear-checkbox change, and repositioned
+// whenever the county panel opens, closes or resizes, so the two
+// never overlap. This is NOT the parcel-type Legend layer above —
+// that toggle and its menu-panel legend are untouched.
+// ---------------------------------------------------------------------------
+function kmMapRefreshZoneLegend() {
+    var el = document.getElementById('mapZoneLegend'); if (!el) return;
+    if (!kmMapState.layers.zoneHighlight) { el.style.display = 'none'; return; }
+    var rows = Object.keys(KM_FACTION_COLORS).filter(function (f) { return kmMapState.zoneTypes[f]; });
+    if (!rows.length) { el.style.display = 'none'; return; }
+    el.innerHTML = '<div class="mapZoneLegendTitle">Enemy Zones</div>' + rows.map(function (f) {
+        return '<div class="mapZoneLegendRow">' + kmMapFactionBannerHtml(f)
+            + '<span style="color:' + KM_FACTION_COLORS[f] + '; font-weight:600">' + f + '</span></div>';
+    }).join('');
+    el.style.display = 'block';
+    kmMapPositionZoneLegend();
+}
+function kmMapPositionZoneLegend() {
+    var el = document.getElementById('mapZoneLegend'); if (!el || el.style.display === 'none') return;
+    var info = document.getElementById('mapInfoPanel');
+    var bottom = 8;
+    if (info && info.style.display !== 'none' && info.offsetHeight > 0) bottom = info.offsetHeight + 16;
+    el.style.bottom = bottom + 'px';
+}
+
+// ---------------------------------------------------------------------------
 // Interaction: pan / zoom / pinch / tap
 // ---------------------------------------------------------------------------
 function kmMapWireCanvas() {
@@ -2543,6 +2581,7 @@ function kmMapShowInfo(html) {
     p.style.display = 'block';
     kmMapPaint();
     kmMapPositionMenuPanel();
+    kmMapPositionZoneLegend();
 }
 function kmMapHideInfo() {
     var p = document.getElementById('mapInfoPanel');
@@ -2553,6 +2592,7 @@ function kmMapHideInfo() {
         kmMapState.selected = -1; kmMapState.selectedParcel = -1; kmMapPaint();
     }
     kmMapPositionMenuPanel();
+    kmMapPositionZoneLegend();
 }
 function kmMapShowLoading(msg) {
     var el = document.getElementById('mapLoading');
