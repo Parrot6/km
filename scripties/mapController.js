@@ -19,11 +19,23 @@ var KM_MAPS = [
     { id: 'continent6', label: 'Large — Continent 6', file: 'scripties/mapData6.js?v=1', varName: 'KmMapData_continent6', countiesFrom: 'continent3' },
 ];
 
+// Flat fallback fills (below the icon zoom threshold, and the county
+// tint source). Matthew's zoom rule (2026-12-04): a tile must NOT change
+// appearance when zooming out — if it reads white zoomed in, it reads
+// white zoomed out. So every fallback is the DOMINANT (area-mean) colour
+// of that type's wired tile art COMPOSITED OVER THE GROUND, sampled from
+// the actual PNGs (special over the Traversable ground tile over the
+// ground's own mean colour, mirroring the renderer's draw order; pt18's
+// "art" is the ground tile itself). A far-zoom hex is physically a
+// downsampled average of the zoomed-in hex, so the mean IS the matching
+// colour. This replaces both the old placeholder palette (flagged in
+// v1.237: Rubble blue, Volcano terrain cyan/lime, Fire spike lavender,
+// Quarry magenta...) and any hand-picked theme colour.
 var KM_PT_COLORS = {
-    0: '#e6194B', 1: '#3cb44b', 2: '#ffe119', 3: '#4363d8', 4: '#f58231',
-    5: '#911eb4', 7: '#42d4f4', 9: '#7a9a52', 11: '#f032e6', 12: '#bfef45',
-    13: '#fabed4', 14: '#469990', 15: '#dcbeff', 16: '#9A6324', 17: '#fffac8',
-    18: '#800000',
+    0: '#8d7e79', 1: '#b7b373', 2: '#b2b5ab', 3: '#a4a193', 4: '#8b7f72',
+    5: '#a2a398', 7: '#979084', 9: '#d0d7c5', 11: '#b8ad91', 12: '#979084',
+    13: '#958979', 14: '#77b384', 15: '#a4a397', 16: '#c4b3a2', 17: '#cad1c6',
+    18: '#d1d7c6',
 };
 var KM_PT_FALLBACK = '#aaaaaa';
 // Parcel-type names (complete table, 2026-12-03). The first six were
@@ -50,16 +62,16 @@ var KM_PT_NAMES = {
     12: 'Volcano terrain', 13: 'Volcano', 14: 'Woodland', 15: 'Fire spike',
     16: 'Lava split', 17: 'Obstructed', 18: 'Capital padding',
 };
-// Legend swatch colours for the six types that render with Matthew's
-// PNG tile art at reading zoom: the swatch follows the ART's theme, not
-// the flat fallback fill (sampled from the MapTiles PNGs, 2026-12-03:
-// capital = red keep roof, minehub = dark timber/earth, minespoke = tan
-// crystal rock, traversable = pale ground, volcano = dark lava rock,
-// capitalpadding = grey stone). Every other type renders with its
-// KM_PT_COLORS flat fill, so its legend swatch is that same colour.
+// Legend swatch colours: identical to KM_PT_COLORS by construction —
+// legend = zoomed-out fill = the tile art's dominant colour over ground
+// (Matthew's zoom rule, see KM_PT_COLORS). Kept as its own table so the
+// legend builder's override path stays explicit; the worldmap harness
+// asserts all three agree for every type.
 var KM_PT_LEGEND_COLORS = {
-    0: '#d42b38', 4: '#6f5b3e', 5: '#9a886c', 9: '#cfd2ab',
-    13: '#93502e', 18: '#949596',
+    0: '#8d7e79', 1: '#b7b373', 2: '#b2b5ab', 3: '#a4a193', 4: '#8b7f72',
+    5: '#a2a398', 7: '#979084', 9: '#d0d7c5', 11: '#b8ad91', 12: '#979084',
+    13: '#958979', 14: '#77b384', 15: '#a4a397', 16: '#c4b3a2', 17: '#cad1c6',
+    18: '#d1d7c6',
 };
 // Buff/stat lines for the tap panel, taken ONLY from what the game's
 // pl (parcel) prototype records actually state (extracted pl.jsonl):
@@ -81,14 +93,25 @@ function kmMapPtName(pt) {
     return KM_PT_NAMES[pt] || ('Type ' + pt);
 }
 // Flat 2D tile icons for the identified parcel types (assets/MapTiles/):
-// Matthew's own top-down art, 256×256 PNGs, used byte-for-byte as supplied.
-// Each icon is pre-rendered once to a 96px bitmap; the Parcels layer draws
-// it clipped inside the hex when hexes are big enough on screen to read.
-// Types without an icon — and any icon that fails to load — keep the flat
-// colour fill, so the layer degrades gracefully.
+// the AI-generated set Matthew approved for use 2026-12-04 (256×256
+// transparent PNGs — the art model he specced: every special is a bare
+// asset with NO ground baked in, printed over the Traversable ground
+// tile). Canonical biome variant per type (the datasets carry no biome
+// field): farm/woodland use their grass variants; rubble/obstructed use
+// their volcano variants (both types were identified in volcanic
+// Ordowns); the grass/snow variants sit in assets/MapTiles/ unwired
+// until a biome signal exists. pt18 (Capital padding) has NO asset of
+// its own — blank ground with relocate blocked (Matthew) — so it maps
+// to the ground tile itself. Each icon is pre-rendered once to a 96px
+// bitmap; the Parcels layer draws it clipped inside the hex when hexes
+// are big enough on screen to read. Types without an icon — and any
+// icon that fails to load — keep the flat colour fill, so the layer
+// degrades gracefully.
 var KM_PT_ICONS = {
-    0: 'capital', 4: 'minehub', 5: 'minespoke', 9: 'traversable',
-    13: 'volcano', 18: 'capitalpadding',
+    0: 'capital', 1: 'farm', 2: 'gatecity', 3: 'rubble', 4: 'minehub',
+    5: 'minespoke', 7: 'volcano-terrain', 9: 'traversable', 11: 'quarry',
+    12: 'volcano-terrain', 13: 'volcano', 14: 'woodland', 15: 'firespike',
+    16: 'lavasplit', 17: 'obstructed', 18: 'traversable',
 };
 var kmMapTileIcons = {}; // pt -> {canvas, ready}
 function kmMapLoadTileIcons() {
@@ -102,7 +125,7 @@ function kmMapLoadTileIcons() {
             if (kmMapState.built) { kmMapState.scene = null; kmMapRender(); }
         };
         img.onerror = function () { /* flat colour fallback stays */ };
-        img.src = 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.png?v=1';
+        img.src = 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.png?v=2';
     });
 }
 kmMapLoadTileIcons();
@@ -791,7 +814,9 @@ function kmMapDrawScene(ctx, w, h, v, d) {
         // rasteriser rescans every edge of a 26k-subpath path).
         Object.keys(byPt).forEach(function (ptKey) {
             ctx.fillStyle = KM_PT_COLORS[ptKey] || KM_PT_FALLBACK;
-            ctx.globalAlpha = (ptKey === '9' ? 0.35 : 0.85) * kmMapState.parcelsOpacity;
+            // pt18 (Capital padding) is plain ground (v1.238), so it gets
+            // Traversable's lighter ground alpha, not the special fill.
+            ctx.globalAlpha = ((ptKey === '9' || ptKey === '18') ? 0.35 : 0.85) * kmMapState.parcelsOpacity;
             byPt[ptKey].forEach(function (pi) {
                 var px = meta[pi * 4], py = meta[pi * 4 + 1];
                 var s0 = starts[pi], s1 = starts[pi + 1];
