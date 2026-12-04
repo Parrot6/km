@@ -157,7 +157,11 @@ function kmMapPtName(pt) {
 // Flat 2D tile icons for the identified parcel types (assets/MapTiles/):
 // the AI-generated set Matthew approved for use 2026-12-04 (256×256
 // transparent PNGs — the art model he specced: every special is a bare
-// asset with NO ground baked in, printed over the ground tile).
+// asset with NO ground baked in, printed over the ground tile). The
+// blocking types (pt3/7/12/13/15/16/17 + the rubble/obstructed biome
+// variants) wear the v2 OBJECT set he approved later the same day —
+// small scattered debris sitting on the terrain, not full-parcel
+// textures (byte-identical to ~/workspace/your_files/km-parcel-tiles-blocked).
 // Canonical variant per type: farm/woodland use their grass variants;
 // rubble/obstructed use their volcano variants (both types were
 // identified in volcanic Ordowns). Since v1.240 the county biome
@@ -175,24 +179,27 @@ var KM_PT_ICONS = {
     12: 'volcano-terrain', 13: 'volcano', 14: 'woodland', 15: 'firespike',
     16: 'lavasplit', 17: 'obstructed', 18: 'traversable',
 };
-// Terrain-class types whose art is ground itself, not an object sitting
-// on ground: no Traversable underlay is drawn for these (see the icon
-// pass in kmMapDrawScene). Their flat fill is sampled from the same art,
-// so the transparent parts of the art blend into matching terrain.
-var KM_PT_NO_GROUND = { 3: true, 7: true, 12: true, 13: true, 16: true };
 // Blocking-only parcel types (v1.243, Matthew, 2026-12-04): pure
-// terrain obstacles nothing can occupy or harvest — low-value visual
-// noise, so they render faded (tile art AND the far-zoom flat fill
-// alike, so they don't pop back to full strength when the renderer
-// switches to flat colour) and recede behind the occupiable /
-// resource types, which stay at full strength. The fade was 50% in
-// v1.243; Matthew (2026-12-04, v1.246) pushed it much further, to
-// ~10% opacity — the blocked tiles should be barely visible. The
+// terrain obstacles nothing can occupy or harvest. Through v1.246
+// they rendered faded (down to ~10% opacity) because their art was
+// full-parcel terrain textures that jolted against the occupiable
+// types. That art is replaced (v1.275, Matthew approved the v2 set
+// 2026-12-04): the blocked types are now small OBJECTS — scattered
+// stones, rubble, spikes — printed on the parcel's biome ground like
+// every other special, at FULL strength, flat fill included. The
+// set itself stays: it names the blocking class (nothing can occupy
+// or harvest these) for the harness and any future treatment. The
 // selection highlight is drawn separately in kmMapPaint at full
-// strength, so a tapped blocking parcel still reads clearly over
-// its faded tile.
+// strength, so a tapped blocking parcel reads clearly.
 var KM_PT_BLOCKING = { 3: true, 7: true, 12: true, 13: true, 15: true, 16: true, 17: true };
-var KM_PT_BLOCKING_ALPHA = 0.1;
+// Mine picture overflow (v1.258 drew the per-ore mine pictures at 2x
+// the hub parcel's width like the capital art; Matthew, 2026-12-04:
+// at 2x they overlap too much — 25% smaller, so 1.5x). The capital
+// art keeps its own sizing; only the mine pictures use this factor.
+// Shipped in v1.265; the v1.267 build's rebase resolution silently
+// dropped the constant, its use and its harness export — restored
+// here in v1.275 so main carries the 1.5x size again.
+var KM_MINE_OVERFLOW_FACTOR = 1.5;
 // Mob/faction zone colours (Matthew's zone map, v1.240 data): used for
 // the county panel's Zone line and the Zone highlight layer. The panel
 // sits on a near-black background, so Cinderbones' dark red is
@@ -403,7 +410,7 @@ function kmMapLoadIconImage(url, onOk) {
 // county-notes data. 'Gold' has no *ore.webp; its plain Gold.webp is
 // the handmade map's gold-nugget icon. 'Undead Hoard' has no game ore
 // icon either; its Undeadore.webp is generated art Matthew approved
-// (2026-12-04, wired in v1.274), drawn from his Undead Horde mine
+// (2026-12-04, wired in v1.275), drawn from his Undead Horde mine
 // screenshot.
 var KM_ORE_ICON_FILES = {
     Ruby: 'Rubyore', Bronze: 'Bronzeore', Salt: 'Saltore', Emerald: 'Emeraldore',
@@ -448,7 +455,7 @@ kmMapLoadOreIcons();
 // orc files are brand new, so ?v=1 is their fresh, never-fetched
 // tag (the dragon files needed the ?v=2 override only because
 // their ?v=1 had already been fetched and pinned).
-// Undead Hoard joined the set in v1.274 with generated art Matthew
+// Undead Hoard joined the set in v1.275 with generated art Matthew
 // approved (assets/Icons/Undeadmin.webp + Undeadore.webp, from his
 // Undead Horde mine screenshot), so an Undead Hoard county's hub
 // draws the undead fortress mine and its markers and panel rows
@@ -684,8 +691,11 @@ function kmMapSpecialIcon(pt, biome) {
 }
 // Per-type tag overrides for the canonical tiles: a type whose
 // bytes changed moves to a fresh tag while the rest stay put
-// (pt5's minespoke became the Sapphire spoke art in v1.261).
-var KM_PT_ICON_TAG = { 5: 5 };
+// (pt5's minespoke became the Sapphire spoke art in v1.261; the
+// blocking types' canonical tiles became the v2 object art in
+// v1.275). Same rule for the named biome variants below.
+var KM_PT_ICON_TAG = { 5: 5, 3: 5, 7: 5, 12: 5, 13: 5, 15: 5, 16: 5, 17: 5 };
+var KM_NAMED_ICON_TAG = { 'rubble-grass': 3, 'rubble-snow': 3, 'obstructed-grass': 3, 'obstructed-snow': 3 };
 function kmMapLoadTileIcons() {
     var prerender = function (store, key, src) {
         var img = new Image();
@@ -703,7 +713,7 @@ function kmMapLoadTileIcons() {
         prerender(kmMapTileIcons, pt, 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.png?v=' + (KM_PT_ICON_TAG[pt] || 4));
     });
     KM_NAMED_ICONS.forEach(function (name) {
-        prerender(kmMapNamedIcons, name, 'assets/MapTiles/' + name + '.png?v=2');
+        prerender(kmMapNamedIcons, name, 'assets/MapTiles/' + name + '.png?v=' + (KM_NAMED_ICON_TAG[name] || 2));
     });
 }
 kmMapLoadTileIcons();
@@ -1809,8 +1819,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
             }
             var grp = fillGroups[gKey];
             if (!grp) {
-                // Blocking-only types fill at half strength (v1.243).
-                grp = fillGroups[gKey] = { color: gColor, list: [], alpha: KM_PT_BLOCKING[pt] ? KM_PT_BLOCKING_ALPHA : 1 };
+                grp = fillGroups[gKey] = { color: gColor, list: [] };
             }
             grp.list.push(i / 4);
         }
@@ -1825,11 +1834,11 @@ function kmMapDrawScene(ctx, w, h, v, d) {
             // the sampled colour nor the zoomed-in look (Matthew's
             // "green when you zoom out"). The user's parcelsOpacity
             // slider still applies on top, as their explicit choice.
-            // Sole exception (v1.243): blocking-only types fill at
-            // half strength BY DESIGN (see KM_PT_BLOCKING) — that fade
-            // is the type's own look, applied identically at every
-            // zoom, not a blend with whatever lies beneath.
-            ctx.globalAlpha = kmMapState.parcelsOpacity * fillGroups[gKey].alpha;
+            // (The v1.243–v1.246 blocking-type fade exception is
+            // retired in v1.275: the blocked types are objects on
+            // the ground now and fill at full strength like every
+            // other type.)
+            ctx.globalAlpha = kmMapState.parcelsOpacity;
             fillGroups[gKey].list.forEach(function (pi) {
                 var px = meta[pi * 4], py = meta[pi * 4 + 1];
                 var s0 = starts[pi], s1 = starts[pi + 1];
@@ -1889,13 +1898,16 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 }
                 // Oversized special art (v1.258, Matthew 2026-12-04):
                 // the per-ore MINE PICTURES and the CAPITAL art are
-                // NOT clipped inside their parcel — they draw at 2x
-                // the parcel's own width, centred on it, overflowing
-                // ~half a parcel into the ring around them (the mine
+                // NOT clipped inside their parcel — they draw wider
+                // than the parcel's own width, centred on it,
+                // overflowing into the ring around them (the mine
                 // spokes for a hub; the unusable Capital padding ring
-                // for a capital). They are collected here and drawn
-                // AFTER this loop, over the neighbouring parcels; in
-                // this pass only their ground underlay is laid down.
+                // for a capital): the capital at 2x, the mine pictures
+                // at KM_MINE_OVERFLOW_FACTOR (1.5x — 2x overlapped
+                // too much, Matthew 2026-12-04). They are collected
+                // here and drawn AFTER this loop, over the
+                // neighbouring parcels; in this pass only their
+                // ground underlay is laid down.
                 // The generic fallback hub tile (no mine picture)
                 // keeps the in-parcel rendering below, as do all
                 // other types. A PAIRED gate parcel likewise skips
@@ -1921,23 +1933,18 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 // special type's own icon drawn over it — so the special
                 // art's transparent parts show ground, not flat colour.
                 // Since v1.240 that ground is the county's BIOME ground
-                // (groundIcon, resolved above). Exception (v1.239): the
-                // TERRAIN-class arts (Rubble, Volcano terrain, Volcano,
-                // Lava split) ARE ground, not objects on ground — no
-                // underlay is drawn for them; their transparent parts
-                // show their own dominant fill colour, which is sampled
-                // from the same art, so the hex reads as one continuous
-                // terrain at every zoom.
-                if (ptI !== 9 && ptI !== 18 && !KM_PT_NO_GROUND[ptI] && groundIcon && groundIcon.ready) {
+                // (groundIcon, resolved above). Since v1.275 that holds
+                // for the blocking types too: their v2 art is objects
+                // ON the ground (scattered debris), so they get the
+                // underlay and draw at full strength like every other
+                // special (the v1.239 terrain-class no-underlay rule
+                // and the v1.243–v1.246 blocking fade are both retired
+                // with the full-parcel textures they belonged to).
+                if (ptI !== 9 && ptI !== 18 && groundIcon && groundIcon.ready) {
                     ctx.drawImage(groundIcon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
                 }
-                // Blocking-only types draw their ART at half strength
-                // too (v1.243) — the shared ground underlay above stays
-                // at full strength; only the blocking type's own tile
-                // recedes, matching its half-strength flat fill.
-                if (KM_PT_BLOCKING[ptI]) ctx.globalAlpha = kmMapState.parcelsOpacity * KM_PT_BLOCKING_ALPHA;
                 if (deferIcon) {
-                    overflowIcons.push({ canvas: deferIcon.canvas, x: ipx, y: ipy, size: 2 * ((d.parcelSize && d.parcelSize[ii / 4]) || (d.parcelHexW || 500)) });
+                    overflowIcons.push({ canvas: deferIcon.canvas, x: ipx, y: ipy, size: (ptI === 4 ? KM_MINE_OVERFLOW_FACTOR : 2) * ((d.parcelSize && d.parcelSize[ii / 4]) || (d.parcelHexW || 500)) });
                 } else if (!skipIcon) {
                     if (ptI === 5) {
                         ctx.save();
@@ -1981,9 +1988,10 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 ctx.globalAlpha = 1;
             }
             // Overflow art (v1.258): the mine pictures and capital
-            // art collected above, drawn unclipped at 2x their
-            // parcel's width over whatever surrounds them. Parcel
-            // outlines and the later passes still draw on top.
+            // art collected above, drawn unclipped over whatever
+            // surrounds them (mine pictures at 1.5x their parcel's
+            // width, capital art at 2x). Parcel outlines and the
+            // later passes still draw on top.
             if (overflowIcons.length) {
                 ctx.globalAlpha = kmMapState.parcelsOpacity;
                 overflowIcons.forEach(function (o) {
@@ -2520,6 +2528,7 @@ window.__kmMap = {
         return d ? d.parcelSize : null;
     },
     overflowFactor: 2,
+    mineOverflowFactor: KM_MINE_OVERFLOW_FACTOR,
     oreIconsVisible: function (scale) {
         var d = kmMapState.datasets[kmMapState.currentId];
         var cv = kmMapCanvas();
