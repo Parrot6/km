@@ -60,6 +60,23 @@
 .mapLayerRow .mapLayerToggle {
  flex: 1;
 }
+.mapSpecialRow {
+ display: flex;
+ align-items: center;
+ gap: 6px;
+}
+.mapSpecialRow .mapLayerToggle {
+ flex: 1;
+}
+.mapSpecialColor {
+ width: 44px;
+ height: 22px;
+ padding: 0;
+ border: 1px solid #3d5a80;
+ border-radius: 6px;
+ background: none;
+ cursor: pointer;
+}
 .mapGearBtn {
  background: #1d3a5f;
  color: #cfd8e3;

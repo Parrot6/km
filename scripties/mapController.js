@@ -145,7 +145,15 @@ var kmMapState = {
     capitalsGlow: kmMapNumPref('KmMapSetCapitalsGlow', 16),
     parcelsOpacity: kmMapNumPref('KmMapSetParcelsOpacity', 1),
     legendSize: kmMapNumPref('KmMapSetLegendSize', 12),
-    specialOutlineColor: kmMapStoredPref('KmMapSpecialOutlineColor', '#ff2a2a'),
+    // Per-type special-outline colours (outlines gear, v1.233): each
+    // special type has its OWN colour, defaulting to the red glow — or
+    // to the old single shared colour if one was set before v1.233.
+    specialOutlineColors: {
+        0: kmMapStoredPref('KmMapSpecialOutlineColor_0', kmMapStoredPref('KmMapSpecialOutlineColor', '#ff2a2a')),
+        18: kmMapStoredPref('KmMapSpecialOutlineColor_18', kmMapStoredPref('KmMapSpecialOutlineColor', '#ff2a2a')),
+        4: kmMapStoredPref('KmMapSpecialOutlineColor_4', kmMapStoredPref('KmMapSpecialOutlineColor', '#ff2a2a')),
+        5: kmMapStoredPref('KmMapSpecialOutlineColor_5', kmMapStoredPref('KmMapSpecialOutlineColor', '#ff2a2a')),
+    },
     view: { cx: 0, cy: 0, scale: 0.02 },
     fitted: false,
     renderCount: 0,      // paints (blits) of the visible canvas
@@ -307,12 +315,13 @@ function kmMapBuildLayerSettings(key, box) {
     } else if (key === 'parcelOutlines') {
         var ro = rangeRow('Opacity', 'mapOutlineOpacity', 0.1, 1, 0.05, S.outlineOpacity);
         bindRange(ro, pct, function (v) { S.outlineOpacity = v; kmMapStorePref('KmMapOutlineOpacity', String(v)); scene(); });
-        colorRow('Special outline', 'mapSpecialOutlineColor', S.specialOutlineColor, function (v) { S.specialOutlineColor = v; kmMapStorePref('KmMapSpecialOutlineColor', v); scene(); });
         var title = document.createElement('div');
         title.className = 'mapBorderTitle';
         title.textContent = 'Special outlines (glowing)';
         box.appendChild(title);
         KM_SPECIAL_OUTLINE_TYPES.forEach(function (pt) {
+            var row = document.createElement('div');
+            row.className = 'mapSpecialRow';
             var lab = document.createElement('label');
             lab.className = 'mapLayerToggle';
             var cbx = document.createElement('input');
@@ -326,7 +335,20 @@ function kmMapBuildLayerSettings(key, box) {
             };
             lab.appendChild(cbx);
             lab.appendChild(document.createTextNode(' ' + kmMapPtName(pt)));
-            box.appendChild(lab);
+            var col = document.createElement('input');
+            col.type = 'color';
+            col.id = 'mapSpecialOutlineColor_' + pt;
+            col.className = 'mapSpecialColor';
+            col.value = S.specialOutlineColors[pt];
+            col.setAttribute('data-special-color-pt', pt);
+            col.oninput = function () {
+                S.specialOutlineColors[pt] = col.value;
+                kmMapStorePref('KmMapSpecialOutlineColor_' + pt, col.value);
+                scene();
+            };
+            row.appendChild(lab);
+            row.appendChild(col);
+            box.appendChild(row);
         });
     } else if (key === 'legend') {
         var rl = rangeRow('Text size', 'mapLegendSize', 10, 18, 1, S.legendSize);
@@ -544,7 +566,7 @@ function kmMapLayerKey() {
     var L = kmMapState.layers;
     return [L.fills, L.borders, L.names, L.capitals, L.parcels, L.parcelOutlines].map(function (b) { return b ? 1 : 0; }).join('')
         + '|' + kmMapState.borderColor + '|' + kmMapState.borderWidth
-        + '|' + kmMapState.outlineOpacity + '|' + kmMapState.specialOutlineColor
+        + '|' + kmMapState.outlineOpacity + '|' + KM_SPECIAL_OUTLINE_TYPES.map(function (pt) { return kmMapState.specialOutlineColors[pt]; }).join(',')
         + '|' + KM_SPECIAL_OUTLINE_TYPES.map(function (pt) { return kmMapState.specialOutlines[pt] ? 1 : 0; }).join('')
         + '|' + kmMapState.fillsOpacity + '|' + kmMapState.namesSize + '|' + kmMapState.namesGlow
         + '|' + kmMapState.capitalsGlow + '|' + kmMapState.parcelsOpacity;
@@ -801,18 +823,21 @@ function kmMapDrawScene(ctx, w, h, v, d) {
             if (oMeta[oi] < minWx - 220 || oMeta[oi] > maxWx + 220 || oMeta[oi + 1] < minWy - 220 || oMeta[oi + 1] > maxWy + 220) continue;
             drawOutline(oi);
         }
-        // Special parcels (capital / city-slot set): glowing outline in
-        // the special colour from the outlines gear.
+        // Special parcels (capital / city-slot / ore set): glowing
+        // outline in each type's OWN colour from the outlines gear.
         ctx.save();
-        ctx.strokeStyle = kmMapState.specialOutlineColor;
-        ctx.shadowColor = kmMapState.specialOutlineColor;
         ctx.shadowBlur = 9;
         ctx.lineWidth = Math.max(0.6, v.scale * 3);
-        for (var si = 0; si < oMeta.length; si += 4) {
-            if (!kmMapState.specialOutlines[oMeta[si + 2]]) continue;
-            if (oMeta[si] < minWx - 220 || oMeta[si] > maxWx + 220 || oMeta[si + 1] < minWy - 220 || oMeta[si + 1] > maxWy + 220) continue;
-            drawOutline(si);
-        }
+        KM_SPECIAL_OUTLINE_TYPES.forEach(function (pt) {
+            if (!kmMapState.specialOutlines[pt]) return;
+            ctx.strokeStyle = kmMapState.specialOutlineColors[pt];
+            ctx.shadowColor = kmMapState.specialOutlineColors[pt];
+            for (var si = 0; si < oMeta.length; si += 4) {
+                if (oMeta[si + 2] !== pt) continue;
+                if (oMeta[si] < minWx - 220 || oMeta[si] > maxWx + 220 || oMeta[si + 1] < minWy - 220 || oMeta[si + 1] > maxWy + 220) continue;
+                drawOutline(si);
+            }
+        });
         ctx.restore();
     }
 
