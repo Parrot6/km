@@ -979,7 +979,7 @@ function kmMapHandleTap(sx, sy) {
     var d = kmMapState.datasets[kmMapState.currentId]; if (!d) return;
     var wpt = kmMapScreenToWorld(sx, sy);
     // Parcel hit wins when hexes are big enough to tap deliberately.
-    if (kmMapState.layers.parcels && kmMapState.view.scale * 260 >= 13) {
+    if (kmMapState.layers.parcels && kmMapState.view.scale * 260 >= 5) {
         var pi = kmMapHitParcel(d, wpt[0], wpt[1]);
         if (pi >= 0) { kmMapShowParcelInfo(d, pi); return; }
     }
