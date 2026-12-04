@@ -43,12 +43,44 @@ var KM_MAPS = [
 // (its pale near-white sage was the zoomed-in whitewash); pt9/pt18 take
 // the recoloured art's median. pt17's slabs are genuinely pale grey
 // stone, so its light grey is the art's real colour, kept as-is.
+// v1.240: the ground is per-biome now (Matthew, 2026-12-04: "The grass
+// ground tile needs to change based on the territory type. Lava, snow,
+// grass, desert.") — each county's biome comes from the generated
+// KmMapBiomes store (scripties/mapBiomes.js; assignments in
+// screenshot-tests/map-biomes.json, keyed by state via its capital,
+// read from the game's own State view). pt9/pt18 ARE the ground, so
+// their flat fill is the county biome's ground colour; the table value
+// below is the GRASS ground (the default biome and the legend swatch).
+// The other types' colours are medians of their own art's opaque
+// pixels — a property of the art, not of the ground under it — so they
+// stay single-valued across biomes by the same construction.
 var KM_PT_COLORS = {
     0: '#583d3d', 1: '#a09631', 2: '#7a7777', 3: '#2a2e31', 4: '#633d12',
-    5: '#7c7565', 7: '#524842', 9: '#789356', 11: '#ac9b78', 12: '#524842',
+    5: '#7c7565', 7: '#524842', 9: '#7c822c', 11: '#ac9b78', 12: '#524842',
     13: '#52513f', 14: '#0c8730', 15: '#2b2c30', 16: '#772f1e', 17: '#c1cfcd',
-    18: '#789356',
+    18: '#7c822c',
 };
+// Per-biome ground colours = the median of each wired ground tile
+// (assets/MapTiles/ground-*.png): the AI traversable variants Matthew
+// approved, given a full-bleed pass and recoloured to the territory
+// colours of his in-game State-view reference (brown volcanic / olive
+// grass / orange-tan desert), the snow kept near-white, and a grey-tan
+// rock for the highland states the game paints grey-tan (a fifth
+// territory colour found in-game beyond the four Matthew named).
+var KM_GROUND_COLORS = {
+    grass: '#7c822c', lava: '#7a5842', snow: '#ecf2f8',
+    desert: '#98682a', rock: '#a89880',
+};
+var KM_MAP_BIOME_DEFAULT = 'grass';
+// County biome for a parcel: the generated store is keyed by the map
+// whose COUNTY layer is on screen (continent 6 reuses continent 3's
+// counties, so it reads continent 3's assignments).
+function kmMapBiomeOfCounty(d, countyIdx) {
+    var store = window.KmMapBiomes;
+    if (!store) return KM_MAP_BIOME_DEFAULT;
+    var arr = store[d.countiesFrom || d.id];
+    return (arr && arr[countyIdx]) || KM_MAP_BIOME_DEFAULT;
+}
 var KM_PT_FALLBACK = '#aaaaaa';
 // Parcel-type names (complete table, 2026-12-03). The first six were
 // identified from the extraction's pl (parcel) family by geometric tests
@@ -81,9 +113,9 @@ var KM_PT_NAMES = {
 // asserts all three agree for every type.
 var KM_PT_LEGEND_COLORS = {
     0: '#583d3d', 1: '#a09631', 2: '#7a7777', 3: '#2a2e31', 4: '#633d12',
-    5: '#7c7565', 7: '#524842', 9: '#789356', 11: '#ac9b78', 12: '#524842',
+    5: '#7c7565', 7: '#524842', 9: '#7c822c', 11: '#ac9b78', 12: '#524842',
     13: '#52513f', 14: '#0c8730', 15: '#2b2c30', 16: '#772f1e', 17: '#c1cfcd',
-    18: '#789356',
+    18: '#7c822c',
 };
 // Buff/stat lines for the tap panel, taken ONLY from what the game's
 // pl (parcel) prototype records actually state (extracted pl.jsonl):
@@ -107,12 +139,12 @@ function kmMapPtName(pt) {
 // Flat 2D tile icons for the identified parcel types (assets/MapTiles/):
 // the AI-generated set Matthew approved for use 2026-12-04 (256×256
 // transparent PNGs — the art model he specced: every special is a bare
-// asset with NO ground baked in, printed over the Traversable ground
-// tile). Canonical biome variant per type (the datasets carry no biome
-// field): farm/woodland use their grass variants; rubble/obstructed use
-// their volcano variants (both types were identified in volcanic
-// Ordowns); the grass/snow variants sit in assets/MapTiles/ unwired
-// until a biome signal exists. pt18 (Capital padding) has NO asset of
+// asset with NO ground baked in, printed over the ground tile).
+// Canonical variant per type: farm/woodland use their grass variants;
+// rubble/obstructed use their volcano variants (both types were
+// identified in volcanic Ordowns). Since v1.240 the county biome
+// (KmMapBiomes) switches both the ground tile and the variants that
+// exist — see KM_PT_ICON_VARIANTS / kmMapGroundIcon below. pt18 (Capital padding) has NO asset of
 // its own — blank ground with relocate blocked (Matthew) — so it maps
 // to the ground tile itself. Each icon is pre-rendered once to a 96px
 // bitmap; the Parcels layer draws it clipped inside the hex when hexes
@@ -131,18 +163,53 @@ var KM_PT_ICONS = {
 // so the transparent parts of the art blend into matching terrain.
 var KM_PT_NO_GROUND = { 3: true, 7: true, 12: true, 13: true, 16: true };
 var kmMapTileIcons = {}; // pt -> {canvas, ready}
+// Named assets beyond the canonical per-type icons: the per-biome
+// ground tiles (v1.240) and the biome variants of the types that have
+// them. Snow counties draw the snow variants; lava counties keep the
+// canonical volcano variants (rubble/obstructed were identified in
+// volcanic Ordowns); grass/desert/rock counties draw the grass
+// variants of rubble/obstructed; farm/woodland have no desert/rock
+// variant, so their grass art serves there.
+var KM_PT_ICON_VARIANTS = {
+    1: { snow: 'farm-snow' },
+    14: { snow: 'woodland-snow' },
+    3: { grass: 'rubble-grass', snow: 'rubble-snow', desert: 'rubble-grass', rock: 'rubble-grass' },
+    17: { grass: 'obstructed-grass', snow: 'obstructed-snow', desert: 'obstructed-grass', rock: 'obstructed-grass' },
+};
+var KM_NAMED_ICONS = [
+    'ground-grass', 'ground-lava', 'ground-snow', 'ground-desert', 'ground-rock',
+    'farm-snow', 'woodland-snow', 'rubble-grass', 'rubble-snow',
+    'obstructed-grass', 'obstructed-snow',
+];
+var kmMapNamedIcons = {}; // asset name -> {canvas, ready}
+function kmMapGroundIcon(biome) {
+    return kmMapNamedIcons['ground-' + biome] || kmMapTileIcons[9];
+}
+function kmMapSpecialIcon(pt, biome) {
+    var variants = KM_PT_ICON_VARIANTS[pt];
+    if (variants && variants[biome] && kmMapNamedIcons[variants[biome]]) {
+        return kmMapNamedIcons[variants[biome]];
+    }
+    return kmMapTileIcons[pt];
+}
 function kmMapLoadTileIcons() {
-    Object.keys(KM_PT_ICONS).forEach(function (pt) {
+    var prerender = function (store, key, src) {
         var img = new Image();
         img.onload = function () {
             var c = document.createElement('canvas');
             c.width = 96; c.height = 96;
             c.getContext('2d').drawImage(img, 0, 0, 96, 96);
-            kmMapTileIcons[pt] = { canvas: c, ready: true };
+            store[key] = { canvas: c, ready: true };
             if (kmMapState.built) { kmMapState.scene = null; kmMapRender(); }
         };
         img.onerror = function () { /* flat colour fallback stays */ };
-        img.src = 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.png?v=3';
+        img.src = src;
+    };
+    Object.keys(KM_PT_ICONS).forEach(function (pt) {
+        prerender(kmMapTileIcons, pt, 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.png?v=3');
+    });
+    KM_NAMED_ICONS.forEach(function (name) {
+        prerender(kmMapNamedIcons, name, 'assets/MapTiles/' + name + '.png?v=1');
     });
 }
 kmMapLoadTileIcons();
@@ -821,27 +888,42 @@ function kmMapDrawScene(ctx, w, h, v, d) {
 
     if (L.parcels) {
         var meta = d.parcels.meta, corners = d.parcels.corners, starts = d.parcels.cornerStart;
-        var byPt = {};
+        // Group by RESOLVED fill colour: most types resolve to their
+        // KM_PT_COLORS entry, but the ground types (pt9 Traversable,
+        // pt18 Capital padding) resolve to their county's biome ground
+        // colour (v1.240), so they form one group per biome present.
+        var fillGroups = {};
         for (var i = 0; i < meta.length; i += 4) {
             // Cull parcels whose centre is outside the coverage (hex
             // corners reach at most ~200 world units from the centre).
             if (meta[i] < minWx - 220 || meta[i] > maxWx + 220 || meta[i + 1] < minWy - 220 || meta[i + 1] > maxWy + 220) continue;
             var pt = meta[i + 2];
-            (byPt[pt] = byPt[pt] || []).push(i / 4);
+            var gKey, gColor;
+            if (pt === 9 || pt === 18) {
+                var biome = kmMapBiomeOfCounty(d, meta[i + 3]);
+                gKey = 'g:' + biome;
+                gColor = KM_GROUND_COLORS[biome] || KM_PT_COLORS[pt];
+            } else {
+                gKey = 'p:' + pt;
+                gColor = KM_PT_COLORS[pt] || KM_PT_FALLBACK;
+            }
+            var grp = fillGroups[gKey];
+            if (!grp) { grp = fillGroups[gKey] = { color: gColor, list: [] }; }
+            grp.list.push(i / 4);
         }
         // Fill each hex individually: one compound path per type measured
         // ~90x slower than per-parcel fills in the harness browser (the
         // rasteriser rescans every edge of a 26k-subpath path).
-        Object.keys(byPt).forEach(function (ptKey) {
-            ctx.fillStyle = KM_PT_COLORS[ptKey] || KM_PT_FALLBACK;
-            // Opaque fills (v1.239): the zoomed-out hex must BE
-            // KM_PT_COLORS — the old 0.35/0.85 alphas let the county
+        Object.keys(fillGroups).forEach(function (gKey) {
+            ctx.fillStyle = fillGroups[gKey].color;
+            // Opaque fills (v1.239): the zoomed-out hex must BE its
+            // resolved colour — the old 0.35/0.85 alphas let the county
             // fills blend through, so the rendered colour was neither
             // the sampled colour nor the zoomed-in look (Matthew's
             // "green when you zoom out"). The user's parcelsOpacity
             // slider still applies on top, as their explicit choice.
             ctx.globalAlpha = kmMapState.parcelsOpacity;
-            byPt[ptKey].forEach(function (pi) {
+            fillGroups[gKey].list.forEach(function (pi) {
                 var px = meta[pi * 4], py = meta[pi * 4 + 1];
                 var s0 = starts[pi], s1 = starts[pi + 1];
                 ctx.beginPath();
@@ -865,7 +947,14 @@ function kmMapDrawScene(ctx, w, h, v, d) {
             var iMeta = d.parcels.meta, iCorners = d.parcels.corners, iStarts = d.parcels.cornerStart;
             var iHalf = hexScreenW * 0.36;
             for (var ii = 0; ii < iMeta.length; ii += 4) {
-                var icon = kmMapTileIcons[iMeta[ii + 2]];
+                // Per-biome resolution (v1.240): the ground types draw
+                // their county's biome ground tile; special types draw
+                // their biome variant where one exists, over the same
+                // biome ground.
+                var ptI = iMeta[ii + 2];
+                var groundIcon = kmMapGroundIcon(kmMapBiomeOfCounty(d, iMeta[ii + 3]));
+                var icon = (ptI === 9 || ptI === 18) ? groundIcon
+                    : kmMapSpecialIcon(ptI, kmMapBiomeOfCounty(d, iMeta[ii + 3]));
                 if (!icon || !icon.ready) continue;
                 var ipx = iMeta[ii], ipy = iMeta[ii + 1];
                 if (ipx < minWx - 220 || ipx > maxWx + 220 || ipy < minWy - 220 || ipy > maxWy + 220) continue;
@@ -880,19 +969,18 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 ctx.clip();
                 ctx.globalAlpha = kmMapState.parcelsOpacity;
                 // Special tiles sit ON the ground (Matthew, v1.234): the
-                // Traversable tile art is the hex's background, with the
+                // ground tile art is the hex's background, with the
                 // special type's own icon drawn over it — so the special
                 // art's transparent parts show ground, not flat colour.
-                // Exception (v1.239): the TERRAIN-class arts (Rubble,
-                // Volcano terrain, Volcano, Lava split) ARE ground, not
-                // objects on ground — drawing the grass-sage ground tile
-                // under them put a green square inside volcanic hexes
-                // and diluted them toward pale. Their transparent parts
-                // show their own dominant fill colour instead, which is
-                // sampled from the same art, so the hex reads as one
-                // continuous terrain at every zoom.
-                var groundIcon = kmMapTileIcons[9];
-                if (iMeta[ii + 2] !== 9 && !KM_PT_NO_GROUND[iMeta[ii + 2]] && groundIcon && groundIcon.ready) {
+                // Since v1.240 that ground is the county's BIOME ground
+                // (groundIcon, resolved above). Exception (v1.239): the
+                // TERRAIN-class arts (Rubble, Volcano terrain, Volcano,
+                // Lava split) ARE ground, not objects on ground — no
+                // underlay is drawn for them; their transparent parts
+                // show their own dominant fill colour, which is sampled
+                // from the same art, so the hex reads as one continuous
+                // terrain at every zoom.
+                if (ptI !== 9 && ptI !== 18 && !KM_PT_NO_GROUND[ptI] && groundIcon && groundIcon.ready) {
                     ctx.drawImage(groundIcon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
                 }
                 ctx.drawImage(icon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
@@ -1234,6 +1322,8 @@ function kmMapHideLoading() {
 window.__kmMap = {
     state: kmMapState,
     tileIcons: kmMapTileIcons,
+    namedIcons: kmMapNamedIcons,
+    biomeOfCounty: kmMapBiomeOfCounty,
     switchMap: kmMapSwitch,
     worldToScreen: kmMapWorldToScreen,
     screenToWorld: kmMapScreenToWorld,
