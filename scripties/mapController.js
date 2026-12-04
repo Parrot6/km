@@ -203,18 +203,20 @@ var KM_FACTION_COLORS = {
     'Cinderbones': '#e5484d',
     "Ga'shari": '#b388ff',
 };
-// Faction horde icons (v1.263, Matthew 2026-12-04): the enemy
-// HORDE icons Matthew supplied himself — the Orc Horde mask for
-// Cinderbones, the Undead Horde skull for Graveborn, the Dragon
-// Horde egg for Ga'shari (purple backgrounds removed, transparent
-// PNGs). Shown inline before the faction name wherever the map UI
-// prints one (county panel Zone line, Enemy Zones gear labels).
-// These replace the v1.257 banner images, which are no longer
-// referenced by the map UI. All three factions have an icon now.
+// Faction icons (v1.273, Matthew 2026-12-04): the hoard ORE
+// resource icons — the Orc Hoard ore for Cinderbones, the Undead
+// Hoard ore for Graveborn, the Dragon Hoard ore for Ga'shari.
+// Shown inline before the faction name wherever the map UI prints
+// one (county panel Zone line, Enemy Zones gear labels). These
+// supersede the v1.263 horde mask/egg icons, which stay in the
+// repo unreferenced by the map UI, as do the v1.257 banner images
+// before them. The Dragonore reference rides a fresh ?v=3 tag:
+// ?v=2 is the ore loader's live tag for the same file (v1.267)
+// and ?v=1 was pinned before it.
 var KM_FACTION_BANNERS = {
-    'Cinderbones': 'assets/Icons/horde-orc.png?v=1',
-    'Graveborn': 'assets/Icons/horde-undead.png?v=1',
-    "Ga'shari": 'assets/Icons/horde-dragon.png?v=1',
+    'Cinderbones': 'assets/Icons/Orcore.webp?v=1',
+    'Graveborn': 'assets/Icons/Undeadore.webp?v=1',
+    "Ga'shari": 'assets/Icons/Dragonore.webp?v=3',
 };
 function kmMapFactionBannerHtml(faction) {
     var url = KM_FACTION_BANNERS[faction];
