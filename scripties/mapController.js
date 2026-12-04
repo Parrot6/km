@@ -257,21 +257,26 @@ var KM_FACTION_COLORS = {
     'Cinderbones': '#e5484d',
     "Ga'shari": '#b388ff',
 };
-// Faction icons: the hoard resource icons MATTHEW supplied
-// (uploaded 2026-12-04, purple backgrounds removed, first wired
-// in v1.263) — the Orc Hoard mask for Cinderbones, the Undead
-// Hoard skull for Graveborn, the Dragon Hoard egg for Ga'shari.
+// Faction icons: MATTHEW's own supplied art. Cinderbones and
+// Graveborn carry his hoard resource icons (uploaded 2026-12-04,
+// purple backgrounds removed, first wired in v1.263) — the Orc
+// Hoard mask and the Undead Hoard skull. Ga'shari carries the
+// CREST from the banner image he supplied on the 2026-12-04 call
+// (desert background trimmed from the corners, crest untouched):
+// his correction of 2026-12-04 15:28 — the Dragon Hoard egg that
+// v1.280 placed here belongs to the Dragon Hoard ORE only
+// (KM_ORE_ICON_URLS below) and is NOT the Ga'shari faction icon.
 // Shown inline before the faction name wherever the map UI prints
-// one (county panel Zone line, Enemy Zones gear labels). The
-// v1.273 wiring pointed these at the GENERATED ore icons
-// (Orcore/Undeadore/Dragonore.webp); Matthew's order of
-// 2026-12-04 14:51 put his supplied icons back in every hoard
-// resource-icon spot, faction spots included (v1.280) — the same
-// files KM_ORE_ICON_URLS below resolves for the hoard ores.
+// one (county panel Zone line, Enemy Zones gear labels, the
+// on-map Enemy Zones legend). The v1.273 wiring pointed these at
+// the GENERATED ore icons (Orcore/Undeadore/Dragonore.webp);
+// Matthew's order of 2026-12-04 14:51 put his supplied icons back
+// in every hoard resource-icon spot, faction spots included
+// (v1.280).
 var KM_FACTION_BANNERS = {
     'Cinderbones': 'assets/Icons/horde-orc.png?v=2',
     'Graveborn': 'assets/Icons/horde-undead.png?v=2',
-    "Ga'shari": 'assets/Icons/horde-dragon.png?v=2',
+    "Ga'shari": 'assets/Icons/horde-gashari.png?v=1',
 };
 function kmMapFactionBannerHtml(faction) {
     var url = KM_FACTION_BANNERS[faction];
@@ -482,7 +487,8 @@ var KM_ORE_ICON_FILES = {
 // drawn: the map ore markers (both zoom regimes, via kmMapOreIcons
 // below), the county panel Ore row, the parcel popup ore line and
 // the Ores layer gear (all via kmMapOreIconUrl). The faction spots
-// (KM_FACTION_BANNERS above) point at the same files. The generated
+// (KM_FACTION_BANNERS above) share the Cinderbones/Graveborn files,
+// but Ga'shari's faction icon is its own crest, NOT this egg. The generated
 // *ore.webp files stay in the repo unused; the MINE HUB pictures
 // (Dragonmine/Undeadmin/Orcmine) are NOT affected.
 var KM_ORE_ICON_URLS = {
