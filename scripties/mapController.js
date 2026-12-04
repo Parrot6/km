@@ -46,7 +46,8 @@ function kmMapPtLabel(pt) {
 function kmMapPtName(pt) {
     return KM_PT_NAMES[pt] || ('Type ' + pt);
 }
-// Flat 2D tile icons for the identified parcel types (assets/MapTiles/).
+// Flat 2D tile icons for the identified parcel types (assets/MapTiles/):
+// Matthew's own top-down art, 256×256 PNGs, used byte-for-byte as supplied.
 // Each icon is pre-rendered once to a 96px bitmap; the Parcels layer draws
 // it clipped inside the hex when hexes are big enough on screen to read.
 // Types without an icon — and any icon that fails to load — keep the flat
@@ -67,7 +68,7 @@ function kmMapLoadTileIcons() {
             if (kmMapState.built) { kmMapState.scene = null; kmMapRender(); }
         };
         img.onerror = function () { /* flat colour fallback stays */ };
-        img.src = 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.svg';
+        img.src = 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.png';
     });
 }
 kmMapLoadTileIcons();
@@ -795,6 +796,14 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 ctx.save();
                 ctx.clip();
                 ctx.globalAlpha = kmMapState.parcelsOpacity;
+                // Special tiles sit ON the ground (Matthew, v1.234): the
+                // Traversable tile art is the hex's background, with the
+                // special type's own icon drawn over it — so the special
+                // art's transparent parts show ground, not flat colour.
+                var groundIcon = kmMapTileIcons[9];
+                if (iMeta[ii + 2] !== 9 && groundIcon && groundIcon.ready) {
+                    ctx.drawImage(groundIcon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
+                }
                 ctx.drawImage(icon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
                 ctx.restore();
             }

@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- top-down volcano: cone rings, crater ring, lava pool -->
-  <circle cx="50" cy="50" r="42" fill="#4c4c55"/>
-  <circle cx="50" cy="50" r="32" fill="#5f5f6a"/>
-  <circle cx="50" cy="50" r="22" fill="#3a3a44"/>
-  <circle cx="50" cy="50" r="15" fill="#ff7b1c"/>
-  <circle cx="50" cy="50" r="8" fill="#ffb03a"/>
-  <path d="M50 92 a42 42 0 0 1 -20 -8 M50 92 a42 42 0 0 0 22 -10" stroke="#ff7b1c" stroke-width="5" fill="none" stroke-linecap="round"/>
-</svg>
