@@ -303,8 +303,16 @@ function kmMapFittedScale(d, w, h) {
     if (!d || !d.bounds || !w || !h) return 0;
     return Math.min(w / (d.bounds[2] - d.bounds[0]), h / (d.bounds[3] - d.bounds[1])) * 0.98;
 }
+// Ore base name (v1.252): a "Rich X" ore stored in the data
+// (Rich Steel / Rich Sapphire / Rich Mercury, Matthew 2026-12-04)
+// uses the BASE ore's icon in the panel and popup; the printed
+// name keeps the full "Rich X" form. An ore with no icon file at
+// all (Dragon Hoard) resolves to null and renders name-only.
+function kmMapOreBaseName(ore) {
+    return (typeof ore === 'string' && ore.indexOf('Rich ') === 0) ? ore.slice(5) : ore;
+}
 function kmMapOreIconUrl(ore) {
-    var f = KM_ORE_ICON_FILES[ore];
+    var f = KM_ORE_ICON_FILES[kmMapOreBaseName(ore)];
     return f ? 'assets/Icons/' + f + '.webp' : null;
 }
 // A county's known ores from the same notes data the Ores layer uses
@@ -1474,7 +1482,18 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 // "Rich X" name falls back to X's icon).
                 return { rich: kmMapOreIsRich(oreFaction, o), icon: kmMapOreIcons[o] || kmMapOreIcons[o.replace(/^Rich /, '')] };
             }).filter(function (e) { return e.icon && e.icon.ready; });
-            if (!ready.length) return;
+            if (!ready.length) {
+                // Known ore with no icon asset (Dragon Hoard,
+                // v1.252): draw the neutral backdrop disc alone as
+                // its marker, so the county still reads as
+                // ore-bearing on the map.
+                if (ax + oreSize / 2 < -20 || ax - oreSize / 2 > w + 20 || ay + oreSize / 2 < -20 || ay - oreSize / 2 > h + 20) return;
+                ctx.beginPath();
+                ctx.arc(ax, ay, oreSize * 0.62, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(8,14,24,0.45)';
+                ctx.fill();
+                return;
+            }
             var gapPx = oreSize * 0.08;
             var totalW = ready.length * oreSize + (ready.length - 1) * gapPx;
             if (ax + totalW / 2 < -20 || ax - totalW / 2 > w + 20 || ay + oreSize / 2 < -20 || ay - oreSize / 2 > h + 20) return;
@@ -1869,6 +1888,7 @@ window.__kmMap = {
     levelColor: kmMapLevelColor,
     bandHtml: kmMapBandHtml,
     oreDisplayName: kmMapOreDisplayName,
+    oreBaseName: kmMapOreBaseName,
     oreIsRich: kmMapOreIsRich,
     countyFaction: kmMapCountyFaction,
     oreDotScale: KM_ORE_ICON_DOT_SCALE,

@@ -176,7 +176,10 @@
   },
   "Werhamos": {
    "faction": "Ga'shari",
-   "band": "38-40"
+   "band": "38-40",
+   "ores": [
+    "Rich Steel"
+   ]
   },
   "Uncorlor": {
    "faction": "Ga'shari",
@@ -241,7 +244,7 @@
    "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
-    "Mercury"
+    "Dragon Hoard"
    ]
   },
   "Beicales": {
@@ -281,7 +284,10 @@
   },
   "Aflesend": {
    "faction": "Cinderbones",
-   "band": "31-50"
+   "band": "31-50",
+   "ores": [
+    "Rich Mercury"
+   ]
   },
   "Oricabed": {
    "faction": "Cinderbones",
@@ -635,7 +641,10 @@
   },
   "Heahtop": {
    "faction": "Ga'shari",
-   "band": "38-40"
+   "band": "38-40",
+   "ores": [
+    "Rich Sapphire"
+   ]
   },
   "Fyrnsia": {
    "faction": "Ga'shari",
