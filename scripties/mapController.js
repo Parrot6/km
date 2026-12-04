@@ -946,6 +946,13 @@ var kmMapState = {
         4: kmMapBoolPref('KmMapSpecialOutlineType_4', true),
         5: kmMapBoolPref('KmMapSpecialOutlineType_5', true),
     },
+    // Parcel outlines gear: "Show non-special" (v1.288, Matthew,
+    // 2026-12-04). Default ON: every parcel gets its outline line as
+    // always. OFF: outline lines draw ONLY for the special types
+    // enabled above — non-special parcels (and special types switched
+    // off in the gear) get NO outline line. Fills and parcel art are
+    // unaffected; this gates outline strokes only.
+    showNonSpecial: kmMapBoolPref('KmMapShowNonSpecial', true),
     // Zone highlight per-faction toggles (v1.245, Matthew): inside the
     // Zone highlight layer's gear, each enemy type's tint can be
     // switched off independently (e.g. highlight on with only
@@ -1207,6 +1214,24 @@ function kmMapBuildLayerSettings(key, box) {
     } else if (key === 'parcelOutlines') {
         var ro = rangeRow('Opacity', 'mapOutlineOpacity', 0.1, 1, 0.05, S.outlineOpacity);
         bindRange(ro, pct, function (v) { S.outlineOpacity = v; kmMapStorePref('KmMapOutlineOpacity', String(v)); scene(); });
+        var nsRow = document.createElement('div');
+        nsRow.className = 'mapSpecialRow';
+        var nsLab = document.createElement('label');
+        nsLab.className = 'mapLayerToggle';
+        var nsCbx = document.createElement('input');
+        nsCbx.type = 'checkbox';
+        nsCbx.id = 'mapShowNonSpecial';
+        nsCbx.checked = !!S.showNonSpecial;
+        nsCbx.setAttribute('data-show-nonspecial', '1');
+        nsCbx.onchange = function () {
+            S.showNonSpecial = nsCbx.checked;
+            kmMapStorePref('KmMapShowNonSpecial', nsCbx.checked ? '1' : '0');
+            scene();
+        };
+        nsLab.appendChild(nsCbx);
+        nsLab.appendChild(document.createTextNode(' Show non-special'));
+        nsRow.appendChild(nsLab);
+        box.appendChild(nsRow);
         var title = document.createElement('div');
         title.className = 'mapBorderTitle';
         title.textContent = 'Special outlines (glowing)';
@@ -1745,6 +1770,7 @@ function kmMapLayerKey() {
         + '|' + kmMapState.borderColor + '|' + kmMapState.borderWidth
         + '|' + kmMapState.outlineOpacity + '|' + KM_SPECIAL_OUTLINE_TYPES.map(function (pt) { return kmMapState.specialOutlineColors[pt]; }).join(',')
         + '|' + KM_SPECIAL_OUTLINE_TYPES.map(function (pt) { return kmMapState.specialOutlines[pt] ? 1 : 0; }).join('')
+        + '|' + (kmMapState.showNonSpecial ? 1 : 0)
         + '|' + kmMapState.fillsOpacity + '|' + kmMapState.namesSize + '|' + kmMapState.namesGlow
         + '|' + kmMapState.capitalsGlow + '|' + kmMapState.parcelsOpacity;
 }
@@ -2160,12 +2186,19 @@ function kmMapDrawScene(ctx, w, h, v, d) {
             ctx.stroke();
         };
         // Normal parcels: parchment outline at the gear-set opacity.
-        ctx.strokeStyle = 'rgba(255,241,196,' + kmMapState.outlineOpacity + ')';
-        ctx.lineWidth = Math.max(0.45, v.scale * 2.2);
-        for (var oi = 0; oi < oMeta.length; oi += 4) {
-            if (kmMapState.specialOutlines[oMeta[oi + 2]]) continue;
-            if (oMeta[oi] < minWx - 220 || oMeta[oi] > maxWx + 220 || oMeta[oi + 1] < minWy - 220 || oMeta[oi + 1] > maxWy + 220) continue;
-            drawOutline(oi);
+        // Skipped entirely when the gear's "Show non-special" is OFF
+        // (v1.288): then only the enabled special types below draw an
+        // outline line — this pass is also what gives a DISABLED
+        // special type its plain outline, so gating the whole pass is
+        // exactly Matthew's rule.
+        if (kmMapState.showNonSpecial) {
+            ctx.strokeStyle = 'rgba(255,241,196,' + kmMapState.outlineOpacity + ')';
+            ctx.lineWidth = Math.max(0.45, v.scale * 2.2);
+            for (var oi = 0; oi < oMeta.length; oi += 4) {
+                if (kmMapState.specialOutlines[oMeta[oi + 2]]) continue;
+                if (oMeta[oi] < minWx - 220 || oMeta[oi] > maxWx + 220 || oMeta[oi + 1] < minWy - 220 || oMeta[oi + 1] > maxWy + 220) continue;
+                drawOutline(oi);
+            }
         }
         // Special parcels (capital / city-slot / ore set): glowing
         // outline in each type's OWN colour from the outlines gear.
