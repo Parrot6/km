@@ -1596,11 +1596,20 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 ctx.restore();
             }
             // Gate pairs (v1.258): ONE gate icon spanning each pair,
-            // centred on the pair's midpoint and rotated to the pair
-            // axis, sized to cover both parcels together (span =
-            // centre distance + one parcel width). Drawn here, after
-            // the per-parcel pass, so it lies over both parcels'
-            // ground like the other special art.
+            // centred on the pair's midpoint and rotated so the
+            // icon's LONG dimension lies along the pair's
+            // centre-to-centre line, sized to cover both parcels
+            // together (span = centre distance + one parcel width).
+            // Drawn here, after the per-parcel pass, so it lies over
+            // both parcels' ground like the other special art.
+            // Orientation (v1.260, Matthew 2026-12-04): gatecity.png's
+            // long dimension runs down the image's VERTICAL axis
+            // (opaque art ~148 wide x ~220 tall), while g.angle is
+            // the pair axis itself — rotating by g.angle alone laid
+            // the long axis ACROSS the centre line (the gates sat
+            // 90 degrees off). Rotating by g.angle - 90 degrees maps
+            // the image's vertical onto the centre-to-centre line,
+            // so the long axis is parallel to it by construction.
             var gateIcon = kmMapTileIcons[2];
             if (gateIcon && gateIcon.ready && d.gatePairs && d.gatePairs.length) {
                 ctx.globalAlpha = kmMapState.parcelsOpacity;
@@ -1609,7 +1618,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                     var gs = g.span * v.scale;
                     ctx.save();
                     ctx.translate(toX(g.x), toY(g.y));
-                    ctx.rotate(g.angle);
+                    ctx.rotate(g.angle - Math.PI / 2);
                     ctx.drawImage(gateIcon.canvas, -gs / 2, -gs / 2, gs, gs);
                     ctx.restore();
                 });
