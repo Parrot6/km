@@ -200,6 +200,53 @@ var KM_PT_BLOCKING = { 3: true, 7: true, 12: true, 13: true, 15: true, 16: true,
 // dropped the constant, its use and its harness export — restored
 // here in v1.275 so main carries the 1.5x size again.
 var KM_MINE_OVERFLOW_FACTOR = 1.5;
+// Fort types (v1.276, Matthew 2026-12-04): Farm / Quarry / Woodland
+// wear the fort art since v1.259 — a whole picture he wants to SEE
+// whole. The parcels are irregular (a typical parcel's own footprint
+// is only ~0.65x the dataset hex width the standard icon box is
+// sized from), so at the standard size the fort's corners were cut
+// by the hex clip. These types therefore draw FITTED: per parcel,
+// the draw box is scaled down (never up) until the icon's subject
+// bounding box sits inside the parcel's own polygon with a small
+// margin — see kmMapSubjectFit.
+var KM_PT_FORT = { 1: true, 11: true, 14: true };
+// Largest fraction of the standard icon box (0.72 x parcelHexW) at
+// which icon's subject bounding box still fits inside parcel pi's
+// polygon, with a 5% margin. The test points are the subject box's
+// corners and edge midpoints; for each, a ray from the parcel centre
+// to the polygon boundary gives the exact box size at which that
+// point would touch the boundary, and the smallest such size wins.
+// Parcels are star-shaped about their centre, so containing those
+// points contains the subject.
+function kmMapSubjectFit(icon, d, pi) {
+    if (!icon || !icon.bbox || !d || !d.parcels) return 1;
+    var bb = icon.bbox;
+    var fxs = [bb[0], (bb[0] + bb[2]) / 2, bb[2]];
+    var fys = [bb[1], (bb[1] + bb[3]) / 2, bb[3]];
+    var corners = d.parcels.corners;
+    var s0 = d.parcels.cornerStart[pi], s1 = d.parcels.cornerStart[pi + 1];
+    if (s0 === undefined || s1 === undefined || s1 - s0 < 6) return 1;
+    var best = Infinity;
+    for (var a = 0; a < 3; a++) for (var b = 0; b < 3; b++) {
+        if (a === 1 && b === 1) continue;
+        var ux = fxs[a] - 0.5, uy = 0.5 - fys[b];
+        if (ux === 0 && uy === 0) continue;
+        for (var j = s0; j < s1; j += 2) {
+            var nx = (j + 2 < s1) ? j + 2 : s0;
+            var ax = corners[j], ay = corners[j + 1];
+            var ex = corners[nx] - ax, ey = corners[nx + 1] - ay;
+            var den = ux * ey - uy * ex; // cross(u, e)
+            if (den === 0) continue;
+            var t = (ax * ey - ay * ex) / den; // cross(a, e) / cross(u, e)
+            var s = (ax * uy - ay * ux) / den; // cross(a, u) / cross(u, e)
+            if (t > 0.0001 && s >= -0.001 && s <= 1.001 && t < best) best = t;
+        }
+    }
+    if (!isFinite(best)) return 1;
+    var std = 0.72 * (d.parcelHexW || 500);
+    var f = best * 0.95 / std;
+    return f < 0.05 ? 0.05 : (f > 1 ? 1 : f);
+}
 // Mob/faction zone colours (Matthew's zone map, v1.240 data): used for
 // the county panel's Zone line and the Zone highlight layer. The panel
 // sits on a near-black background, so Cinderbones' dark red is
@@ -702,8 +749,26 @@ function kmMapLoadTileIcons() {
         img.onload = function () {
             var c = document.createElement('canvas');
             c.width = 96; c.height = 96;
-            c.getContext('2d').drawImage(img, 0, 0, 96, 96);
-            store[key] = { canvas: c, ready: true };
+            var cx2 = c.getContext('2d');
+            cx2.drawImage(img, 0, 0, 96, 96);
+            // Subject bounding box (fractions of the canvas, alpha
+            // above a faint-fringe threshold): the fort fit below
+            // scales a fort's draw so this box — the actual picture,
+            // not the transparent canvas around it — sits inside
+            // the parcel (v1.276).
+            var bb = null;
+            try {
+                var px = cx2.getImageData(0, 0, 96, 96).data;
+                var bx0 = 96, by0 = 96, bx1 = -1, by1 = -1;
+                for (var by = 0; by < 96; by++) for (var bx = 0; bx < 96; bx++) {
+                    if (px[(by * 96 + bx) * 4 + 3] > 16) {
+                        if (bx < bx0) bx0 = bx; if (bx > bx1) bx1 = bx;
+                        if (by < by0) by0 = by; if (by > by1) by1 = by;
+                    }
+                }
+                if (bx1 >= 0) bb = [bx0 / 96, by0 / 96, (bx1 + 1) / 96, (by1 + 1) / 96];
+            } catch (e) { /* bbox stays null — fit falls back to 1 */ }
+            store[key] = { canvas: c, ready: true, bbox: bb };
             if (kmMapState.built) { kmMapState.scene = null; kmMapRender(); }
         };
         img.onerror = function () { /* flat colour fallback stays */ };
@@ -1896,18 +1961,21 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                     spokeIcon = kmMapSpokeIcon(d, iMeta[ii + 3]);
                     if (spokeIcon) icon = spokeIcon;
                 }
-                // Oversized special art (v1.258, Matthew 2026-12-04):
-                // the per-ore MINE PICTURES and the CAPITAL art are
-                // NOT clipped inside their parcel — they draw wider
-                // than the parcel's own width, centred on it,
-                // overflowing into the ring around them (the mine
-                // spokes for a hub; the unusable Capital padding ring
-                // for a capital): the capital at 2x, the mine pictures
-                // at KM_MINE_OVERFLOW_FACTOR (1.5x — 2x overlapped
-                // too much, Matthew 2026-12-04). They are collected
-                // here and drawn AFTER this loop, over the
-                // neighbouring parcels; in this pass only their
-                // ground underlay is laid down.
+                // Oversized / unclipped special art, collected here
+                // and drawn AFTER this loop, over the neighbouring
+                // parcels; in this pass only their ground underlay
+                // is laid down. Two kinds (Matthew 2026-12-04):
+                // - The per-ore MINE PICTURES (v1.258) draw wider
+                //   than the hub parcel's own width, overflowing
+                //   into the mine-spoke ring around them, at
+                //   KM_MINE_OVERFLOW_FACTOR (1.5x since v1.265 —
+                //   the original 2x overlapped too much).
+                // - The CAPITAL art (v1.276) is back at its PREVIOUS
+                //   standard size (the in-parcel box, 0.72 x the hex
+                //   width — the 2x overflow it briefly had in v1.258
+                //   is undone) but it is still drawn UNCLIPPED in
+                //   this after-loop pass, so the whole picture shows
+                //   even where it crosses the parcel's borders.
                 // The generic fallback hub tile (no mine picture)
                 // keeps the in-parcel rendering below, as do all
                 // other types. A PAIRED gate parcel likewise skips
@@ -1944,7 +2012,9 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                     ctx.drawImage(groundIcon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
                 }
                 if (deferIcon) {
-                    overflowIcons.push({ canvas: deferIcon.canvas, x: ipx, y: ipy, size: (ptI === 4 ? KM_MINE_OVERFLOW_FACTOR : 2) * ((d.parcelSize && d.parcelSize[ii / 4]) || (d.parcelHexW || 500)) });
+                    overflowIcons.push({ canvas: deferIcon.canvas, x: ipx, y: ipy, size: ptI === 0
+                        ? 0.72 * (d.parcelHexW || 500)
+                        : KM_MINE_OVERFLOW_FACTOR * ((d.parcelSize && d.parcelSize[ii / 4]) || (d.parcelHexW || 500)) });
                 } else if (!skipIcon) {
                     if (ptI === 5) {
                         ctx.save();
@@ -1953,7 +2023,12 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                         ctx.drawImage(icon.canvas, -iHalf, -iHalf, iHalf * 2, iHalf * 2);
                         ctx.restore();
                     } else {
-                        ctx.drawImage(icon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
+                        // Fort types (v1.276): fitted per parcel so
+                        // the whole fort picture sits inside the hex
+                        // (see KM_PT_FORT); every other type keeps
+                        // the standard box.
+                        var drawHalf = KM_PT_FORT[ptI] ? iHalf * kmMapSubjectFit(icon, d, ii / 4) : iHalf;
+                        ctx.drawImage(icon.canvas, toX(ipx) - drawHalf, toY(ipy) - drawHalf, drawHalf * 2, drawHalf * 2);
                     }
                 }
                 ctx.restore();
@@ -1987,11 +2062,12 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 });
                 ctx.globalAlpha = 1;
             }
-            // Overflow art (v1.258): the mine pictures and capital
-            // art collected above, drawn unclipped over whatever
-            // surrounds them (mine pictures at 1.5x their parcel's
-            // width, capital art at 2x). Parcel outlines and the
-            // later passes still draw on top.
+            // Unclipped art collected above (v1.258, sizes since
+            // corrected): the mine pictures at 1.5x their hub
+            // parcel's width (v1.265), the capital art at its
+            // standard in-parcel size (v1.276) — both drawn
+            // unclipped over whatever surrounds them. Parcel
+            // outlines and the later passes still draw on top.
             if (overflowIcons.length) {
                 ctx.globalAlpha = kmMapState.parcelsOpacity;
                 overflowIcons.forEach(function (o) {
@@ -2529,6 +2605,10 @@ window.__kmMap = {
     },
     overflowFactor: 2,
     mineOverflowFactor: KM_MINE_OVERFLOW_FACTOR,
+    subjectFit: function (icon, parcelIdx) {
+        var d = kmMapState.datasets[kmMapState.currentId];
+        return d ? kmMapSubjectFit(icon, d, parcelIdx) : 1;
+    },
     oreIconsVisible: function (scale) {
         var d = kmMapState.datasets[kmMapState.currentId];
         var cv = kmMapCanvas();
