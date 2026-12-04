@@ -68,7 +68,7 @@ function kmMapLoadTileIcons() {
             if (kmMapState.built) { kmMapState.scene = null; kmMapRender(); }
         };
         img.onerror = function () { /* flat colour fallback stays */ };
-        img.src = 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.png';
+        img.src = 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.png?v=1';
     });
 }
 kmMapLoadTileIcons();
