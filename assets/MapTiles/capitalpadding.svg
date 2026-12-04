@@ -1,4 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <path d="M12 40 h12 v-9 h14 v9 h24 v-9 h14 v9 h12 v48 H12 Z" fill="#9a9aa5" stroke="#5c5c66" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M12 58 H88 M12 74 H88 M36 40 V58 M62 58 V74 M50 74 V88" stroke="#5c5c66" stroke-width="4"/>
+  <!-- top-down curtain wall: thick square band around an open court -->
+  <path d="M10 10 H90 V90 H10 Z M27 27 V73 H73 V27 Z" fill="#9a9aa5" fill-rule="evenodd"/>
+  <path d="M10 10 H90 V90 H10 Z M27 27 V73 H73 V27 Z" fill="none" stroke="#5c5c66" stroke-width="4"/>
+  <rect x="4" y="4" width="14" height="14" fill="#83838f" stroke="#5c5c66" stroke-width="3"/>
+  <rect x="82" y="4" width="14" height="14" fill="#83838f" stroke="#5c5c66" stroke-width="3"/>
+  <rect x="4" y="82" width="14" height="14" fill="#83838f" stroke="#5c5c66" stroke-width="3"/>
+  <rect x="82" y="82" width="14" height="14" fill="#83838f" stroke="#5c5c66" stroke-width="3"/>
 </svg>

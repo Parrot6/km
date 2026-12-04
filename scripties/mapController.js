@@ -41,6 +41,11 @@ var KM_PT_NAMES = {
 function kmMapPtLabel(pt) {
     return KM_PT_NAMES[pt] ? KM_PT_NAMES[pt] + ' (Type ' + pt + ')' : 'Type ' + pt;
 }
+// Plain display name for the detail panel: the name by itself when known
+// ("Mine hub"), the honest "Type N" when not (Matthew's wording spec).
+function kmMapPtName(pt) {
+    return KM_PT_NAMES[pt] || ('Type ' + pt);
+}
 // Flat 2D tile icons for the identified parcel types (assets/MapTiles/).
 // Each icon is pre-rendered once to a 96px bitmap; the Parcels layer draws
 // it clipped inside the hex when hexes are big enough on screen to read.
@@ -81,6 +86,20 @@ function kmMapStoredPref(key, fallback) {
 function kmMapStorePref(key, value) {
     try { localStorage.setItem(key, value); } catch (e) { /* private mode */ }
 }
+function kmMapNumPref(key, dflt) {
+    var v = parseFloat(kmMapStoredPref(key, ''));
+    return isNaN(v) ? dflt : v;
+}
+// Parcel types that get the SPECIAL (glowing) outline in the Parcel
+// outlines layer instead of the normal outline: the capital / city-slot
+// parcels (Capital + its padding ring) and the ore tiles (Mine hub +
+// Mine spokes). Each type can be switched in the outlines gear; the
+// defaults live here, the live choices in kmMapState.specialOutlines.
+var KM_SPECIAL_OUTLINE_TYPES = [0, 18, 4, 5];
+function kmMapBoolPref(key, dflt) {
+    var v = kmMapStoredPref(key, '');
+    return v === '' ? dflt : v === '1';
+}
 function kmMapHashString(s) {
     var h = 2166136261;
     for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
@@ -93,17 +112,40 @@ function kmMapHexRgb(hex) {
 
 var kmMapState = {
     built: false,
-    currentId: 'continent7',
+    currentId: kmMapStoredPref('KmMapCurrentId', 'continent7'),
     datasets: {},        // id -> dataset object (counties resolved)
     loading: {},
     selected: -1,        // county index highlighted while its info panel is open
+    selectedParcel: -1,  // parcel index highlighted (neon blue) alongside it
     // ALL layers on by default (Matthew, 2026-12-03: "by default I want
     // all the settings on") — the cached-scene renderer carries it:
     // gestures blit the cached scene, only settles re-render vectors.
-    layers: { fills: true, borders: true, names: true, capitals: true, parcels: true, parcelOutlines: true, legend: true },
+    layers: {
+        fills: kmMapBoolPref('KmMapLayer_fills', true),
+        borders: kmMapBoolPref('KmMapLayer_borders', true),
+        names: kmMapBoolPref('KmMapLayer_names', true),
+        capitals: kmMapBoolPref('KmMapLayer_capitals', true),
+        parcels: kmMapBoolPref('KmMapLayer_parcels', true),
+        parcelOutlines: kmMapBoolPref('KmMapLayer_parcelOutlines', true),
+        legend: kmMapBoolPref('KmMapLayer_legend', true),
+    },
+    specialOutlines: {
+        0: kmMapBoolPref('KmMapSpecialOutlineType_0', true),
+        18: kmMapBoolPref('KmMapSpecialOutlineType_18', true),
+        4: kmMapBoolPref('KmMapSpecialOutlineType_4', true),
+        5: kmMapBoolPref('KmMapSpecialOutlineType_5', true),
+    },
     borderColor: kmMapStoredPref('KmMapBorderColor', '#141414'),
     borderWidth: parseFloat(kmMapStoredPref('KmMapBorderWidth', '1')) || 1,
     outlineOpacity: parseFloat(kmMapStoredPref('KmMapOutlineOpacity', '0.5')) || 0.5,
+    // Per-layer style settings (Layers-menu gears), all persisted.
+    fillsOpacity: kmMapNumPref('KmMapSetFillsOpacity', 1),
+    namesSize: kmMapNumPref('KmMapSetNamesSize', 12),
+    namesGlow: kmMapNumPref('KmMapSetNamesGlow', 7),
+    capitalsGlow: kmMapNumPref('KmMapSetCapitalsGlow', 16),
+    parcelsOpacity: kmMapNumPref('KmMapSetParcelsOpacity', 1),
+    legendSize: kmMapNumPref('KmMapSetLegendSize', 12),
+    specialOutlineColor: kmMapStoredPref('KmMapSpecialOutlineColor', '#ff2a2a'),
     view: { cx: 0, cy: 0, scale: 0.02 },
     fitted: false,
     renderCount: 0,      // paints (blits) of the visible canvas
@@ -113,6 +155,8 @@ var kmMapState = {
     lastSceneMs: 0,
     settleTimer: null,
 };
+
+if (!KM_MAPS.some(function (m) { return m.id === kmMapState.currentId; })) kmMapState.currentId = 'continent7';
 
 // ---------------------------------------------------------------------------
 // Entry points (called from navigationLogic / sheet markup)
@@ -159,10 +203,16 @@ function kmMapBuildChrome() {
     });
     var bar = document.getElementById('mapLayerBar');
     bar.innerHTML = '';
+
+    // Each layer row: checkbox + label + a settings GEAR. The gear
+    // expands that layer's style inputs inline (kmMapBuildLayerSettings).
+    // Toggle states AND every style setting persist (localStorage).
     [['fills', 'County fills'], ['borders', 'Borders'], ['names', 'County names'],
      ['capitals', 'State capitals'], ['parcels', 'Parcels'], ['parcelOutlines', 'Parcel outlines'], ['legend', 'Legend']
     ].forEach(function (pair) {
         var key = pair[0], label = pair[1];
+        var row = document.createElement('div');
+        row.className = 'mapLayerRow';
         var lab = document.createElement('label');
         lab.className = 'mapLayerToggle';
         var cb = document.createElement('input');
@@ -171,61 +221,117 @@ function kmMapBuildChrome() {
         cb.setAttribute('data-layer', key);
         cb.onchange = function () {
             kmMapState.layers[key] = cb.checked;
+            kmMapStorePref('KmMapLayer_' + key, cb.checked ? '1' : '0');
             if (key === 'legend') { kmMapApplyLegendVisibility(); return; }
             kmMapState.scene = null; // layer set changed: scene cache is stale
             kmMapRender();
         };
         lab.appendChild(cb);
         lab.appendChild(document.createTextNode(' ' + label));
-        bar.appendChild(lab);
+        row.appendChild(lab);
+        var gear = document.createElement('button');
+        gear.type = 'button';
+        gear.className = 'mapGearBtn';
+        gear.textContent = '⚙';
+        gear.setAttribute('data-gear', key);
+        gear.setAttribute('aria-label', label + ' settings');
+        var settings = document.createElement('div');
+        settings.className = 'mapLayerSettings';
+        settings.style.display = 'none';
+        settings.setAttribute('data-settings', key);
+        gear.onclick = function () {
+            settings.style.display = (settings.style.display === 'none') ? 'flex' : 'none';
+        };
+        row.appendChild(gear);
+        row.appendChild(settings);
+        bar.appendChild(row);
+        kmMapBuildLayerSettings(key, settings);
     });
-    // Parcel-outline opacity, grouped with the Parcel outlines toggle.
-    var outlineControls = document.createElement('div');
-    outlineControls.className = 'mapBorderControls';
-    outlineControls.innerHTML = '<div class="mapBorderTitle">Parcel outlines</div>'
-        + '<label class="mapBorderControl"><span>Opacity</span>'
-        + '<input type="range" id="mapOutlineOpacity" min="0.1" max="1" step="0.05">'
-        + '<span class="mapBorderValue" id="mapOutlineOpacityValue"></span></label>';
-    bar.appendChild(outlineControls);
-    var outlineOpacity = document.getElementById('mapOutlineOpacity');
-    var outlineOpacityValue = document.getElementById('mapOutlineOpacityValue');
-    outlineOpacity.value = kmMapState.outlineOpacity;
-    outlineOpacityValue.textContent = Math.round(kmMapState.outlineOpacity * 100) + '%';
-    outlineOpacity.oninput = function () {
-        kmMapState.outlineOpacity = parseFloat(outlineOpacity.value) || 0.5;
-        outlineOpacityValue.textContent = Math.round(kmMapState.outlineOpacity * 100) + '%';
-        kmMapStorePref('KmMapOutlineOpacity', String(kmMapState.outlineOpacity));
-        kmMapState.scene = null;
-        kmMapRender();
-    };
-
-    var borderControls = document.createElement('div');
-    borderControls.className = 'mapBorderControls';
-    borderControls.innerHTML = '<div class="mapBorderTitle">County border style</div>'
-        + '<label class="mapBorderControl">Colour <input id="mapBorderColor" type="color"></label>'
-        + '<label class="mapBorderControl">Thickness <input id="mapBorderWidth" type="range" min="0.5" max="3" step="0.25">'
-        + '<span id="mapBorderWidthValue" class="mapBorderValue"></span></label>';
-    bar.appendChild(borderControls);
-    var borderColor = document.getElementById('mapBorderColor');
-    borderColor.value = kmMapState.borderColor;
-    borderColor.oninput = function () {
-        kmMapState.borderColor = borderColor.value;
-        kmMapStorePref('KmMapBorderColor', borderColor.value);
-        kmMapState.scene = null;
-        kmMapRender();
-    };
-    var borderWidth = document.getElementById('mapBorderWidth');
-    var borderWidthValue = document.getElementById('mapBorderWidthValue');
-    borderWidth.value = kmMapState.borderWidth;
-    borderWidthValue.textContent = Number(kmMapState.borderWidth).toFixed(2).replace(/0$/, '') + '×';
-    borderWidth.oninput = function () {
-        kmMapState.borderWidth = parseFloat(borderWidth.value) || 1;
-        borderWidthValue.textContent = kmMapState.borderWidth.toFixed(2).replace(/0$/, '') + '×';
-        kmMapStorePref('KmMapBorderWidth', String(kmMapState.borderWidth));
-        kmMapState.scene = null;
-        kmMapRender();
-    };
     kmMapWireCanvas();
+}
+
+// Per-layer gear settings: builds the style inputs for one layer's
+// gear panel. Every control changes the render (or the legend), and
+// every value persists to localStorage as it changes.
+function kmMapBuildLayerSettings(key, box) {
+    var S = kmMapState;
+    function scene() { kmMapState.scene = null; kmMapRender(); }
+    function rangeRow(label, id, min, max, step, value) {
+        var wrap = document.createElement('label');
+        wrap.className = 'mapBorderControl';
+        var name = document.createElement('span');
+        name.textContent = label;
+        var inp = document.createElement('input');
+        inp.type = 'range'; inp.id = id; inp.min = min; inp.max = max; inp.step = step; inp.value = value;
+        var val = document.createElement('span');
+        val.className = 'mapBorderValue'; val.id = id + 'Value';
+        wrap.appendChild(name); wrap.appendChild(inp); wrap.appendChild(val);
+        box.appendChild(wrap);
+        return { inp: inp, val: val };
+    }
+    function bindRange(r, fmt, apply) {
+        var show = function () { r.val.textContent = fmt(parseFloat(r.inp.value)); };
+        r.inp.oninput = function () { apply(parseFloat(r.inp.value)); show(); };
+        show();
+    }
+    function colorRow(label, id, value, apply) {
+        var wrap = document.createElement('label');
+        wrap.className = 'mapBorderControl';
+        var name = document.createElement('span');
+        name.textContent = label;
+        var inp = document.createElement('input');
+        inp.type = 'color'; inp.id = id; inp.value = value;
+        inp.oninput = function () { apply(inp.value); };
+        wrap.appendChild(name); wrap.appendChild(inp);
+        box.appendChild(wrap);
+    }
+    var pct = function (v) { return Math.round(v * 100) + '%'; };
+    if (key === 'fills') {
+        var r = rangeRow('Opacity', 'mapFillsOpacity', 0.1, 1, 0.05, S.fillsOpacity);
+        bindRange(r, pct, function (v) { S.fillsOpacity = v; kmMapStorePref('KmMapSetFillsOpacity', String(v)); scene(); });
+    } else if (key === 'borders') {
+        colorRow('Colour', 'mapBorderColor', S.borderColor, function (v) { S.borderColor = v; kmMapStorePref('KmMapBorderColor', v); scene(); });
+        var rb = rangeRow('Thickness', 'mapBorderWidth', 0.5, 3, 0.25, S.borderWidth);
+        bindRange(rb, function (v) { return v.toFixed(2).replace(/0$/, '') + '×'; }, function (v) { S.borderWidth = v; kmMapStorePref('KmMapBorderWidth', String(v)); scene(); });
+    } else if (key === 'names') {
+        var rn = rangeRow('Text size', 'mapNamesSize', 9, 20, 1, S.namesSize);
+        bindRange(rn, function (v) { return v + 'px'; }, function (v) { S.namesSize = v; kmMapStorePref('KmMapSetNamesSize', String(v)); scene(); });
+        var rg = rangeRow('Glow', 'mapNamesGlow', 0, 16, 1, S.namesGlow);
+        bindRange(rg, function (v) { return String(v); }, function (v) { S.namesGlow = v; kmMapStorePref('KmMapSetNamesGlow', String(v)); scene(); });
+    } else if (key === 'capitals') {
+        var rc = rangeRow('Glow', 'mapCapitalsGlow', 0, 32, 2, S.capitalsGlow);
+        bindRange(rc, function (v) { return String(v); }, function (v) { S.capitalsGlow = v; kmMapStorePref('KmMapSetCapitalsGlow', String(v)); scene(); });
+    } else if (key === 'parcels') {
+        var rp = rangeRow('Opacity', 'mapParcelsOpacity', 0.1, 1, 0.05, S.parcelsOpacity);
+        bindRange(rp, pct, function (v) { S.parcelsOpacity = v; kmMapStorePref('KmMapSetParcelsOpacity', String(v)); scene(); });
+    } else if (key === 'parcelOutlines') {
+        var ro = rangeRow('Opacity', 'mapOutlineOpacity', 0.1, 1, 0.05, S.outlineOpacity);
+        bindRange(ro, pct, function (v) { S.outlineOpacity = v; kmMapStorePref('KmMapOutlineOpacity', String(v)); scene(); });
+        colorRow('Special outline', 'mapSpecialOutlineColor', S.specialOutlineColor, function (v) { S.specialOutlineColor = v; kmMapStorePref('KmMapSpecialOutlineColor', v); scene(); });
+        var title = document.createElement('div');
+        title.className = 'mapBorderTitle';
+        title.textContent = 'Special outlines (glowing)';
+        box.appendChild(title);
+        KM_SPECIAL_OUTLINE_TYPES.forEach(function (pt) {
+            var lab = document.createElement('label');
+            lab.className = 'mapLayerToggle';
+            var cbx = document.createElement('input');
+            cbx.type = 'checkbox';
+            cbx.checked = !!S.specialOutlines[pt];
+            cbx.setAttribute('data-special-pt', pt);
+            cbx.onchange = function () {
+                S.specialOutlines[pt] = cbx.checked;
+                kmMapStorePref('KmMapSpecialOutlineType_' + pt, cbx.checked ? '1' : '0');
+                scene();
+            };
+            lab.appendChild(cbx);
+            lab.appendChild(document.createTextNode(' ' + kmMapPtName(pt)));
+            box.appendChild(lab);
+        });
+    } else if (key === 'legend') {
+        var rl = rangeRow('Text size', 'mapLegendSize', 10, 18, 1, S.legendSize);
+        bindRange(rl, function (v) { return v + 'px'; }, function (v) { S.legendSize = v; kmMapStorePref('KmMapSetLegendSize', String(v)); kmMapApplyLegendVisibility(); });
+    }
 }
 
 // The map fills the whole sheet; one floating button opens the menu panel
@@ -255,6 +361,7 @@ function kmMapHideMenu() {
 }
 
 function kmMapSwitch(id) {
+    kmMapStorePref('KmMapCurrentId', id);
     if (id === kmMapState.currentId && kmMapState.datasets[id]) return;
     kmMapState.currentId = id;
     document.querySelectorAll('.mapSwitchBtn').forEach(function (b) {
@@ -436,7 +543,11 @@ function kmMapCountyTint(d, i) {
 function kmMapLayerKey() {
     var L = kmMapState.layers;
     return [L.fills, L.borders, L.names, L.capitals, L.parcels, L.parcelOutlines].map(function (b) { return b ? 1 : 0; }).join('')
-        + '|' + kmMapState.borderColor + '|' + kmMapState.borderWidth;
+        + '|' + kmMapState.borderColor + '|' + kmMapState.borderWidth
+        + '|' + kmMapState.outlineOpacity + '|' + kmMapState.specialOutlineColor
+        + '|' + KM_SPECIAL_OUTLINE_TYPES.map(function (pt) { return kmMapState.specialOutlines[pt] ? 1 : 0; }).join('')
+        + '|' + kmMapState.fillsOpacity + '|' + kmMapState.namesSize + '|' + kmMapState.namesGlow
+        + '|' + kmMapState.capitalsGlow + '|' + kmMapState.parcelsOpacity;
 }
 
 function kmMapSceneValid() {
@@ -522,6 +633,31 @@ function kmMapPaint() {
         ctx.stroke();
         ctx.restore();
     }
+    // Selected-parcel highlight: neon blue with a small glow, drawn over
+    // the county highlight — the parcel counterpart of the county border.
+    var ppi = kmMapState.selectedParcel;
+    if (d && ppi >= 0 && d.parcels && d.parcels.meta[ppi * 4] !== undefined) {
+        var pMeta = d.parcels.meta, pCorners = d.parcels.corners, pStarts = d.parcels.cornerStart;
+        var ppx = pMeta[ppi * 4], ppy = pMeta[ppi * 4 + 1];
+        var ps0 = pStarts[ppi], ps1 = pStarts[ppi + 1];
+        ctx.beginPath();
+        for (var pk = ps0; pk < ps1; pk += 2) {
+            var qx = w / 2 + (ppx + pCorners[pk] - v.cx) * v.scale;
+            var qy = h / 2 - (ppy + pCorners[pk + 1] - v.cy) * v.scale;
+            if (pk === ps0) ctx.moveTo(qx, qy); else ctx.lineTo(qx, qy);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(41,197,255,0.30)';
+        ctx.fill();
+        ctx.save();
+        ctx.shadowColor = 'rgba(41,197,255,0.95)';
+        ctx.shadowBlur = 10;
+        ctx.strokeStyle = '#29c5ff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.stroke();
+        ctx.restore();
+    }
 }
 
 // After a gesture ends, re-render the vector scene if the view has drifted
@@ -562,6 +698,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
     };
 
     if (L.fills) {
+        ctx.globalAlpha = kmMapState.fillsOpacity;
         var byTint = {};
         d.counties.forEach(function (c, i) {
             if (!countyVisible(i)) return;
@@ -579,6 +716,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
             });
             ctx.fillStyle = t; ctx.fill();
         });
+        ctx.globalAlpha = 1;
     }
 
     if (L.parcels) {
@@ -596,7 +734,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
         // rasteriser rescans every edge of a 26k-subpath path).
         Object.keys(byPt).forEach(function (ptKey) {
             ctx.fillStyle = KM_PT_COLORS[ptKey] || KM_PT_FALLBACK;
-            ctx.globalAlpha = ptKey === '9' ? 0.35 : 0.85;
+            ctx.globalAlpha = (ptKey === '9' ? 0.35 : 0.85) * kmMapState.parcelsOpacity;
             byPt[ptKey].forEach(function (pi) {
                 var px = meta[pi * 4], py = meta[pi * 4 + 1];
                 var s0 = starts[pi], s1 = starts[pi + 1];
@@ -634,6 +772,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 ctx.closePath();
                 ctx.save();
                 ctx.clip();
+                ctx.globalAlpha = kmMapState.parcelsOpacity;
                 ctx.drawImage(icon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
                 ctx.restore();
             }
@@ -642,11 +781,8 @@ function kmMapDrawScene(ctx, w, h, v, d) {
 
     if (L.parcelOutlines) {
         var oMeta = d.parcels.meta, oCorners = d.parcels.corners, oStarts = d.parcels.cornerStart;
-        ctx.strokeStyle = 'rgba(255,241,196,' + kmMapState.outlineOpacity + ')';
-        ctx.lineWidth = Math.max(0.45, v.scale * 2.2);
         ctx.lineJoin = 'round';
-        for (var oi = 0; oi < oMeta.length; oi += 4) {
-            if (oMeta[oi] < minWx - 220 || oMeta[oi] > maxWx + 220 || oMeta[oi + 1] < minWy - 220 || oMeta[oi + 1] > maxWy + 220) continue;
+        var drawOutline = function (oi) {
             var opx = oMeta[oi], opy = oMeta[oi + 1], opi = oi / 4;
             var os0 = oStarts[opi], os1 = oStarts[opi + 1];
             ctx.beginPath();
@@ -656,7 +792,28 @@ function kmMapDrawScene(ctx, w, h, v, d) {
             }
             ctx.closePath();
             ctx.stroke();
+        };
+        // Normal parcels: parchment outline at the gear-set opacity.
+        ctx.strokeStyle = 'rgba(255,241,196,' + kmMapState.outlineOpacity + ')';
+        ctx.lineWidth = Math.max(0.45, v.scale * 2.2);
+        for (var oi = 0; oi < oMeta.length; oi += 4) {
+            if (kmMapState.specialOutlines[oMeta[oi + 2]]) continue;
+            if (oMeta[oi] < minWx - 220 || oMeta[oi] > maxWx + 220 || oMeta[oi + 1] < minWy - 220 || oMeta[oi + 1] > maxWy + 220) continue;
+            drawOutline(oi);
         }
+        // Special parcels (capital / city-slot set): glowing outline in
+        // the special colour from the outlines gear.
+        ctx.save();
+        ctx.strokeStyle = kmMapState.specialOutlineColor;
+        ctx.shadowColor = kmMapState.specialOutlineColor;
+        ctx.shadowBlur = 9;
+        ctx.lineWidth = Math.max(0.6, v.scale * 3);
+        for (var si = 0; si < oMeta.length; si += 4) {
+            if (!kmMapState.specialOutlines[oMeta[si + 2]]) continue;
+            if (oMeta[si] < minWx - 220 || oMeta[si] > maxWx + 220 || oMeta[si + 1] < minWy - 220 || oMeta[si + 1] > maxWy + 220) continue;
+            drawOutline(si);
+        }
+        ctx.restore();
     }
 
     if (L.borders) {
@@ -680,9 +837,9 @@ function kmMapDrawScene(ctx, w, h, v, d) {
     // ~2,500 world units wide; below ~0.028 px/unit labels turn to mush).
     if (L.names && v.scale > 0.028) {
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '600 12px sans-serif';
+        ctx.font = '600 ' + kmMapState.namesSize + 'px sans-serif';
         ctx.shadowColor = 'rgba(255,174,0,0.95)';
-        ctx.shadowBlur = 7;
+        ctx.shadowBlur = kmMapState.namesGlow;
         d.counties.forEach(function (c) {
             if (c.c && L.capitals) return; // capitals drawn emphasised below
             var px = toX(c.poi[0]), py = toY(c.poi[1]);
@@ -710,7 +867,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
             ctx.fill();
             ctx.save();
             ctx.shadowColor = 'rgba(255,64,64,0.9)';
-            ctx.shadowBlur = 16;
+            ctx.shadowBlur = kmMapState.capitalsGlow;
             ctx.strokeStyle = 'rgba(255,80,80,0.55)';
             ctx.lineWidth = Math.max(1, v.scale * 10);
             ctx.stroke();
@@ -727,7 +884,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
             ctx.lineWidth = 1.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
             ctx.font = 'bold 13px sans-serif';
             ctx.shadowColor = 'rgba(255,174,0,0.95)';
-            ctx.shadowBlur = 8;
+            ctx.shadowBlur = Math.max(2, Math.round(kmMapState.capitalsGlow / 2));
             ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(74,42,0,0.68)';
             ctx.strokeText(c.n, px + 9, py);
             ctx.fillStyle = '#ffedb0';
@@ -755,6 +912,7 @@ function kmMapBuildLegend() {
 function kmMapApplyLegendVisibility() {
     var el = document.getElementById('mapLegend'); if (!el) return;
     el.style.display = kmMapState.layers.legend ? 'block' : 'none';
+    el.style.fontSize = kmMapState.legendSize + 'px';
 }
 
 // ---------------------------------------------------------------------------
@@ -870,23 +1028,50 @@ function kmMapHitParcel(d, wx, wy) {
 // ---------------------------------------------------------------------------
 // Info panel
 // ---------------------------------------------------------------------------
-function kmMapShowCountyInfo(d, ci) {
+// The county block: shown for EVERY selection (county tap or parcel
+// tap). The county name is rendered in the county highlight's yellow;
+// a selected parcel adds its own section below in the parcel
+// highlight's neon blue, so the two read apart at a glance.
+function kmMapCountyInfoHtml(d, ci) {
     var c = d.counties[ci], st = d.countyStats[ci];
     var rows = Object.keys(st.byPt).map(Number).sort(function (a, b) { return a - b; }).map(function (pt) {
         var col = KM_PT_COLORS[pt] || KM_PT_FALLBACK;
-        return '<div class="mapInfoRow"><span class="mapLegendSwatch" style="background:' + col + '"></span>' + kmMapPtLabel(pt) + ': ' + st.byPt[pt].toLocaleString() + '</div>';
+        return '<div class="mapInfoRow"><span class="mapLegendSwatch" style="background:' + col + '"></span>' + kmMapPtName(pt) + ': ' + st.byPt[pt].toLocaleString() + '</div>';
     }).join('');
+    return '<div class="mapInfoTitle" style="color:#ffe97a">' + c.n + (c.c ? ' <span class="mapCapitalBadge">State capital</span>' : '')
+        + '</div><div class="mapInfoRow">Parcels: ' + st.total.toLocaleString() + '</div>' + rows
+        + kmMapCountyExtrasHtml(d, ci);
+}
+// Per-county field data, keyed PER MAP + county name in the
+// KmCountyNotes store (scripties/countyNotes.js): for Continent 3/6 it
+// holds Matthew's HANDMADE map ore data (joined by county name and
+// labelled as such in the panel); Continent 7 has no entry yet — its
+// data will be collected in-game later, same shape:
+// { ores: [...], troops: [...], wars: [...] }. Nothing renders while
+// no data exists for the county — no empty placeholder rows.
+function kmMapCountyExtrasHtml(d, ci) {
+    var store = (typeof KmCountyNotes !== 'undefined' && KmCountyNotes) ? KmCountyNotes[kmMapState.currentId] : null;
+    var ex = store && store.counties[d.counties[ci].n];
+    if (!ex) return '';
+    var out = '<div class="mapInfoRow" style="opacity:0.75; font-style:italic">From ' + store.label + ':</div>';
+    [['ores', 'Ore'], ['troops', 'Troops'], ['wars', 'Wars']].forEach(function (pair) {
+        var v = ex[pair[0]];
+        if (v && v.length) out += '<div class="mapInfoRow">' + pair[1] + ': ' + [].concat(v).join(', ') + '</div>';
+    });
+    return out;
+}
+function kmMapShowCountyInfo(d, ci) {
     kmMapState.selected = ci;
-    kmMapShowInfo('<div class="mapInfoTitle">' + c.n + (c.c ? ' <span class="mapCapitalBadge">State capital</span>' : '')
-        + '</div><div class="mapInfoRow">Parcels: ' + st.total.toLocaleString() + '</div>' + rows);
+    kmMapState.selectedParcel = -1;
+    kmMapShowInfo(kmMapCountyInfoHtml(d, ci));
 }
 function kmMapShowParcelInfo(d, pi) {
     var meta = d.parcels.meta;
     var pt = meta[pi * 4 + 2], ci = meta[pi * 4 + 3];
-    var col = KM_PT_COLORS[pt] || KM_PT_FALLBACK;
     kmMapState.selected = ci;
-    kmMapShowInfo('<div class="mapInfoTitle"><span class="mapLegendSwatch" style="background:' + col + '"></span>Parcel — ' + kmMapPtLabel(pt) + '</div>'
-        + '<div class="mapInfoRow">County: ' + d.counties[ci].n + (d.counties[ci].c ? ' (state capital)' : '') + '</div>');
+    kmMapState.selectedParcel = pi;
+    kmMapShowInfo(kmMapCountyInfoHtml(d, ci)
+        + '<div class="mapInfoTitle" style="color:#57d7ff; margin-top:6px; border-top:1px solid rgba(255,255,255,0.25); padding-top:6px">' + kmMapPtName(pt) + '</div>');
 }
 function kmMapShowInfo(html) {
     var p = document.getElementById('mapInfoPanel');
@@ -898,7 +1083,9 @@ function kmMapShowInfo(html) {
 function kmMapHideInfo() {
     var p = document.getElementById('mapInfoPanel');
     if (p) p.style.display = 'none';
-    if (kmMapState.selected !== -1) { kmMapState.selected = -1; kmMapPaint(); }
+    if (kmMapState.selected !== -1 || kmMapState.selectedParcel !== -1) {
+        kmMapState.selected = -1; kmMapState.selectedParcel = -1; kmMapPaint();
+    }
     kmMapPositionMenuPanel();
 }
 function kmMapShowLoading(msg) {

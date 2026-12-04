@@ -1,8 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <rect x="46" y="6" width="4" height="16" fill="#8a5a2b"/>
-  <path d="M50 6 L74 11 L50 17 Z" fill="#d42a2a"/>
-  <path d="M22 34 h10 v-8 h9 v8 h18 v-8 h9 v8 h10 v52 H22 Z" fill="#f2b705" stroke="#8a5a00" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M42 86 V64 a8 8 0 0 1 16 0 V86 Z" fill="#5b3a00"/>
-  <rect x="31" y="44" width="8" height="12" rx="4" fill="#5b3a00"/>
-  <rect x="61" y="44" width="8" height="12" rx="4" fill="#5b3a00"/>
+  <!-- top-down keep: square wall, corner turrets, courtyard, roof -->
+  <rect x="14" y="14" width="72" height="72" fill="#8a5a00"/>
+  <rect x="24" y="24" width="52" height="52" fill="#d9c07a"/>
+  <rect x="37" y="37" width="26" height="26" fill="#d42a2a" stroke="#8f1d1d" stroke-width="3"/>
+  <circle cx="14" cy="14" r="11" fill="#f2b705" stroke="#8a5a00" stroke-width="3"/>
+  <circle cx="86" cy="14" r="11" fill="#f2b705" stroke="#8a5a00" stroke-width="3"/>
+  <circle cx="14" cy="86" r="11" fill="#f2b705" stroke="#8a5a00" stroke-width="3"/>
+  <circle cx="86" cy="86" r="11" fill="#f2b705" stroke="#8a5a00" stroke-width="3"/>
 </svg>

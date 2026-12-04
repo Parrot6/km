@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <circle cx="38" cy="14" r="8" fill="#c9c9d1"/>
-  <circle cx="56" cy="9" r="6" fill="#dcdce2"/>
-  <path d="M38 34 L14 88 H86 L62 34 Z" fill="#4c4c55" stroke="#2e2e35" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M38 34 h24 l-4 10 H42 Z" fill="#ff7b1c"/>
-  <path d="M47 44 q-3 12 2 20 M57 44 q4 10 0 18" stroke="#ff7b1c" stroke-width="6" fill="none" stroke-linecap="round"/>
-  <ellipse cx="50" cy="36" rx="13" ry="4" fill="#ffb03a"/>
+  <!-- top-down volcano: cone rings, crater ring, lava pool -->
+  <circle cx="50" cy="50" r="42" fill="#4c4c55"/>
+  <circle cx="50" cy="50" r="32" fill="#5f5f6a"/>
+  <circle cx="50" cy="50" r="22" fill="#3a3a44"/>
+  <circle cx="50" cy="50" r="15" fill="#ff7b1c"/>
+  <circle cx="50" cy="50" r="8" fill="#ffb03a"/>
+  <path d="M50 92 a42 42 0 0 1 -20 -8 M50 92 a42 42 0 0 0 22 -10" stroke="#ff7b1c" stroke-width="5" fill="none" stroke-linecap="round"/>
 </svg>
