@@ -1034,12 +1034,8 @@ function kmMapHitParcel(d, wx, wy) {
 // highlight's neon blue, so the two read apart at a glance.
 function kmMapCountyInfoHtml(d, ci) {
     var c = d.counties[ci], st = d.countyStats[ci];
-    var rows = Object.keys(st.byPt).map(Number).sort(function (a, b) { return a - b; }).map(function (pt) {
-        var col = KM_PT_COLORS[pt] || KM_PT_FALLBACK;
-        return '<div class="mapInfoRow"><span class="mapLegendSwatch" style="background:' + col + '"></span>' + kmMapPtName(pt) + ': ' + st.byPt[pt].toLocaleString() + '</div>';
-    }).join('');
     return '<div class="mapInfoTitle" style="color:#ffe97a">' + c.n + (c.c ? ' <span class="mapCapitalBadge">State capital</span>' : '')
-        + '</div><div class="mapInfoRow">Parcels: ' + st.total.toLocaleString() + '</div>' + rows
+        + '</div><div class="mapInfoRow">Parcels: ' + st.total.toLocaleString() + '</div>'
         + kmMapCountyExtrasHtml(d, ci);
 }
 // Per-county field data, keyed PER MAP + county name in the
