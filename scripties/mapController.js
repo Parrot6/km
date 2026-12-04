@@ -457,19 +457,31 @@ function kmMapPolyCentroid(flat) {
     return [cx / (3 * a), cy / (3 * a)];
 }
 
-// One-time settings migration (v1.243): parcel outlines now default
-// OFF (Matthew, 2026-12-04). Profiles saved under the old all-layers-on
-// default carry KmMapLayer_parcelOutlines='1' that was never an
-// explicit choice, so flip ONLY that one toggle off, once; every other
-// persisted toggle, gear setting, colour choice and map choice is
-// preserved untouched. Runs before the state below reads any layer
-// pref. A user who later turns outlines back on stores '1' again under
-// settings version 2, and the migration never runs twice.
-(function kmMapMigrateSettingsV2() {
+// One-time settings migrations. Each step flips ONLY the toggles its
+// release named, once; every other persisted toggle, gear setting,
+// colour choice and map choice is preserved untouched. Runs before the
+// state below reads any layer pref. A user who later turns a migrated
+// toggle back on stores '1' again under the new settings version, and
+// the migration never runs twice.
+//   v2 (v1.243): parcel outlines default OFF (Matthew, 2026-12-04).
+//   v3 (v1.254): Enemy Zones, parcel outlines, zoom level and legend
+//   all default OFF (Matthew, 2026-12-04) — existing profiles get
+//   exactly those four switched off, nothing else.
+(function kmMapMigrateSettings() {
     var ver = parseInt(kmMapStoredPref('KmMapSettingsVersion', '1'), 10) || 1;
     if (ver < 2) {
         kmMapStorePref('KmMapLayer_parcelOutlines', '0');
-        kmMapStorePref('KmMapSettingsVersion', '2');
+        ver = 2;
+    }
+    if (ver < 3) {
+        kmMapStorePref('KmMapLayer_zoneHighlight', '0');
+        kmMapStorePref('KmMapLayer_parcelOutlines', '0');
+        kmMapStorePref('KmMapLayer_zoomLevel', '0');
+        kmMapStorePref('KmMapLayer_legend', '0');
+        ver = 3;
+    }
+    if (ver !== (parseInt(kmMapStoredPref('KmMapSettingsVersion', '1'), 10) || 1)) {
+        kmMapStorePref('KmMapSettingsVersion', String(ver));
     }
 })();
 
@@ -481,12 +493,13 @@ var kmMapState = {
     selected: -1,        // county index highlighted while its info panel is open
     selectedParcel: -1,  // parcel index highlighted (neon blue) alongside it
     // Layers on by default (Matthew, 2026-12-03: "by default I want
-    // all the settings on") — with two later exceptions: Parcel
-    // outlines default OFF (Matthew, 2026-12-04; existing profiles are
-    // moved by the one-time migration above), and the Zone highlight
-    // layer defaults OFF. Ores is its own first-class layer, default
-    // ON. The cached-scene renderer carries the cost either way:
-    // gestures blit the cached scene, only settles re-render vectors.
+    // all the settings on") — with later exceptions (Matthew,
+    // 2026-12-04; existing profiles are moved by the one-time
+    // migrations above): Parcel outlines, the Enemy Zones highlight,
+    // the Zoom level readout and the Legend all default OFF. Ores is
+    // its own first-class layer, default ON. The cached-scene renderer
+    // carries the cost either way: gestures blit the cached scene,
+    // only settles re-render vectors.
     layers: {
         fills: kmMapBoolPref('KmMapLayer_fills', true),
         borders: kmMapBoolPref('KmMapLayer_borders', true),
@@ -497,7 +510,7 @@ var kmMapState = {
         zoneHighlight: kmMapBoolPref('KmMapLayer_zoneHighlight', false),
         zoomLevel: kmMapBoolPref('KmMapLayer_zoomLevel', false),
         parcelOutlines: kmMapBoolPref('KmMapLayer_parcelOutlines', false),
-        legend: kmMapBoolPref('KmMapLayer_legend', true),
+        legend: kmMapBoolPref('KmMapLayer_legend', false),
     },
     specialOutlines: {
         0: kmMapBoolPref('KmMapSpecialOutlineType_0', true),
