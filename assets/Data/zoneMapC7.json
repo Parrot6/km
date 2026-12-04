@@ -656,7 +656,7 @@
     "Sapphire"
    ]
   },
-  "Andaluc\u00eda": {
+  "Andalucía": {
    "faction": "Ga'shari",
    "band": "35-37",
    "ores": [
@@ -1052,27 +1052,28 @@
   },
   "Georidge": {
    "band": "1-24",
-   "ores": [
-    "Bronze"
-   ]
+   "faction": "Cinderbones"
   },
   "Conham": {
    "band": "1-24",
    "ores": [
     "Bronze"
-   ]
+   ],
+   "faction": "Cinderbones"
   },
   "Bibedton": {
    "band": "1-24",
    "ores": [
     "Sapphire"
-   ]
+   ],
+   "faction": "Cinderbones"
   },
   "Ladend": {
    "band": "1-24",
    "ores": [
     "Salt"
-   ]
+   ],
+   "faction": "Cinderbones"
   },
   "Osirsia": {
    "ores": [
@@ -1182,7 +1183,8 @@
    "band": "1-24",
    "ores": [
     "Salt"
-   ]
+   ],
+   "faction": "Graveborn"
   }
  }
 }

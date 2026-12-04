@@ -162,6 +162,64 @@ var KM_PT_ICONS = {
 // pass in kmMapDrawScene). Their flat fill is sampled from the same art,
 // so the transparent parts of the art blend into matching terrain.
 var KM_PT_NO_GROUND = { 3: true, 7: true, 12: true, 13: true, 16: true };
+// Blocking-only parcel types (v1.243, Matthew, 2026-12-04): pure
+// terrain obstacles nothing can occupy or harvest — low-value visual
+// noise, so they render at 50% opacity (tile art AND the far-zoom flat
+// fill alike, so they don't pop back to full strength when the
+// renderer switches to flat colour) and recede behind the occupiable /
+// resource types, which stay at full strength. The selection
+// highlight is drawn separately in kmMapPaint at full strength, so a
+// tapped blocking parcel still reads clearly over its faded tile.
+var KM_PT_BLOCKING = { 3: true, 7: true, 12: true, 13: true, 15: true, 16: true, 17: true };
+var KM_PT_BLOCKING_ALPHA = 0.5;
+// Mob/faction zone colours (Matthew's zone map, v1.240 data): used for
+// the county panel's Zone line and the Zone highlight layer. The panel
+// sits on a near-black background, so Cinderbones' dark red is
+// brightened to a legible red of the same family; the other two are
+// the map's own light blue / purple.
+var KM_FACTION_COLORS = {
+    'Graveborn': '#7ec8f7',
+    'Cinderbones': '#e5484d',
+    "Ga'shari": '#b388ff',
+};
+function kmMapCountyFaction(mapId, countyName) {
+    var store = (typeof KmCountyNotes !== 'undefined' && KmCountyNotes) ? KmCountyNotes[mapId] : null;
+    var ex = store && store.counties[countyName];
+    return (ex && ex.faction) || null;
+}
+function kmMapRgba(hex, alpha) {
+    var rgb = kmMapHexRgb(hex);
+    return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + alpha + ')';
+}
+// Ore icons (v1.243): the app's own resource icons (assets/Icons, the
+// same files resourceToImage points at) — one per ore name used by the
+// county-notes data. 'Gold' has no *ore.webp; its plain Gold.webp is
+// the handmade map's gold-nugget icon.
+var KM_ORE_ICON_FILES = {
+    Ruby: 'Rubyore', Bronze: 'Bronzeore', Salt: 'Saltore', Emerald: 'Emeraldore',
+    Iron: 'Ironore', Sulfur: 'Sulfurore', Sapphire: 'Sapphireore', Steel: 'Steelore',
+    Mercury: 'Mercuryore', Mysterious: 'Mysteriousore', Gold: 'Gold',
+};
+var kmMapOreIcons = {}; // ore name -> {img, ready}
+function kmMapLoadOreIcons() {
+    Object.keys(KM_ORE_ICON_FILES).forEach(function (ore) {
+        var img = new Image();
+        img.onload = function () {
+            kmMapOreIcons[ore] = { img: img, ready: true };
+            if (kmMapState.built) { kmMapState.scene = null; kmMapRender(); }
+        };
+        img.onerror = function () { /* that ore simply draws no icon */ };
+        img.src = 'assets/Icons/' + KM_ORE_ICON_FILES[ore] + '.webp';
+    });
+}
+kmMapLoadOreIcons();
+// Ore icon on-screen size (v1.243): COUNTER-scaled — the icon GROWS as
+// you zoom out and shrinks as you zoom in, clamped to [13, 56] px, so
+// the icons stay visible at full-continent zoom without swamping the
+// map when zoomed in. At the reference scale 0.012 the icon is 30px.
+function kmMapOreIconSize(scale) {
+    return Math.max(13, Math.min(56, 30 * Math.pow(0.012 / Math.max(scale, 0.0001), 0.55)));
+}
 var kmMapTileIcons = {}; // pt -> {canvas, ready}
 // Named assets beyond the canonical per-type icons: the per-biome
 // ground tiles (v1.240) and the biome variants of the types that have
@@ -251,6 +309,34 @@ function kmMapHexRgb(hex) {
     var n = parseInt(String(hex).replace('#', ''), 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
+// Polygon centroid (shoelace) of a flat [x0,y0,x1,y1,...] ring.
+function kmMapPolyCentroid(flat) {
+    var a = 0, cx = 0, cy = 0;
+    for (var i = 0, j = flat.length - 2; i < flat.length; j = i, i += 2) {
+        var cross = flat[j] * flat[i + 1] - flat[i] * flat[j + 1];
+        a += cross;
+        cx += (flat[j] + flat[i]) * cross;
+        cy += (flat[j + 1] + flat[i + 1]) * cross;
+    }
+    if (!a) return [flat[0], flat[1]];
+    return [cx / (3 * a), cy / (3 * a)];
+}
+
+// One-time settings migration (v1.243): parcel outlines now default
+// OFF (Matthew, 2026-12-04). Profiles saved under the old all-layers-on
+// default carry KmMapLayer_parcelOutlines='1' that was never an
+// explicit choice, so flip ONLY that one toggle off, once; every other
+// persisted toggle, gear setting, colour choice and map choice is
+// preserved untouched. Runs before the state below reads any layer
+// pref. A user who later turns outlines back on stores '1' again under
+// settings version 2, and the migration never runs twice.
+(function kmMapMigrateSettingsV2() {
+    var ver = parseInt(kmMapStoredPref('KmMapSettingsVersion', '1'), 10) || 1;
+    if (ver < 2) {
+        kmMapStorePref('KmMapLayer_parcelOutlines', '0');
+        kmMapStorePref('KmMapSettingsVersion', '2');
+    }
+})();
 
 var kmMapState = {
     built: false,
@@ -259,8 +345,12 @@ var kmMapState = {
     loading: {},
     selected: -1,        // county index highlighted while its info panel is open
     selectedParcel: -1,  // parcel index highlighted (neon blue) alongside it
-    // ALL layers on by default (Matthew, 2026-12-03: "by default I want
-    // all the settings on") — the cached-scene renderer carries it:
+    // Layers on by default (Matthew, 2026-12-03: "by default I want
+    // all the settings on") — with two later exceptions: Parcel
+    // outlines default OFF (Matthew, 2026-12-04; existing profiles are
+    // moved by the one-time migration above), and the Zone highlight
+    // layer defaults OFF. Ores is its own first-class layer, default
+    // ON. The cached-scene renderer carries the cost either way:
     // gestures blit the cached scene, only settles re-render vectors.
     layers: {
         fills: kmMapBoolPref('KmMapLayer_fills', true),
@@ -268,7 +358,9 @@ var kmMapState = {
         names: kmMapBoolPref('KmMapLayer_names', true),
         capitals: kmMapBoolPref('KmMapLayer_capitals', true),
         parcels: kmMapBoolPref('KmMapLayer_parcels', true),
-        parcelOutlines: kmMapBoolPref('KmMapLayer_parcelOutlines', true),
+        ores: kmMapBoolPref('KmMapLayer_ores', true),
+        zoneHighlight: kmMapBoolPref('KmMapLayer_zoneHighlight', false),
+        parcelOutlines: kmMapBoolPref('KmMapLayer_parcelOutlines', false),
         legend: kmMapBoolPref('KmMapLayer_legend', true),
     },
     specialOutlines: {
@@ -357,11 +449,16 @@ function kmMapBuildChrome() {
     var bar = document.getElementById('mapLayerBar');
     bar.innerHTML = '';
 
-    // Each layer row: checkbox + label + a settings GEAR. The gear
-    // expands that layer's style inputs inline (kmMapBuildLayerSettings).
-    // Toggle states AND every style setting persist (localStorage).
+    // Each layer row: checkbox + label + (for the layers that have
+    // style settings) a settings GEAR. The gear expands that layer's
+    // style inputs inline (kmMapBuildLayerSettings). Ores and Zone
+    // highlight are plain toggles with no style settings, so their
+    // rows carry no gear. Toggle states AND every style setting
+    // persist (localStorage).
+    var GEAR_KEYS = { fills: 1, borders: 1, names: 1, capitals: 1, parcels: 1, parcelOutlines: 1, legend: 1 };
     [['fills', 'County fills'], ['borders', 'Borders'], ['names', 'County names'],
-     ['capitals', 'State capitals'], ['parcels', 'Parcels'], ['parcelOutlines', 'Parcel outlines'], ['legend', 'Legend']
+     ['capitals', 'State capitals'], ['parcels', 'Parcels'], ['ores', 'Ores'], ['zoneHighlight', 'Zone highlight'],
+     ['parcelOutlines', 'Parcel outlines'], ['legend', 'Legend']
     ].forEach(function (pair) {
         var key = pair[0], label = pair[1];
         var row = document.createElement('div');
@@ -382,23 +479,25 @@ function kmMapBuildChrome() {
         lab.appendChild(cb);
         lab.appendChild(document.createTextNode(' ' + label));
         row.appendChild(lab);
-        var gear = document.createElement('button');
-        gear.type = 'button';
-        gear.className = 'mapGearBtn';
-        gear.textContent = '⚙';
-        gear.setAttribute('data-gear', key);
-        gear.setAttribute('aria-label', label + ' settings');
-        var settings = document.createElement('div');
-        settings.className = 'mapLayerSettings';
-        settings.style.display = 'none';
-        settings.setAttribute('data-settings', key);
-        gear.onclick = function () {
-            settings.style.display = (settings.style.display === 'none') ? 'flex' : 'none';
-        };
-        row.appendChild(gear);
-        row.appendChild(settings);
+        if (GEAR_KEYS[key]) {
+            var gear = document.createElement('button');
+            gear.type = 'button';
+            gear.className = 'mapGearBtn';
+            gear.textContent = '⚙';
+            gear.setAttribute('data-gear', key);
+            gear.setAttribute('aria-label', label + ' settings');
+            var settings = document.createElement('div');
+            settings.className = 'mapLayerSettings';
+            settings.style.display = 'none';
+            settings.setAttribute('data-settings', key);
+            gear.onclick = function () {
+                settings.style.display = (settings.style.display === 'none') ? 'flex' : 'none';
+            };
+            row.appendChild(gear);
+            row.appendChild(settings);
+            kmMapBuildLayerSettings(key, settings);
+        }
         bar.appendChild(row);
-        kmMapBuildLayerSettings(key, settings);
     });
     kmMapWireCanvas();
 }
@@ -651,6 +750,39 @@ function kmMapPrepareDataset(id, d) {
     }
     d.ptCounts = {};
     for (var m = 2; m < meta.length; m += 4) d.ptCounts[meta[m]] = (d.ptCounts[meta[m]] || 0) + 1;
+    // Ore icon anchors (v1.243): for every county with known ores in
+    // THIS map's county-notes data, the Ores layer draws the ore icon
+    // over the county's Mine hub parcel (pt 4) nearest the county
+    // centroid; a county with ore data but no hub parcel anchors at
+    // its poi instead. Counties with no known ore get no anchor and
+    // draw nothing.
+    d.countyOreAnchors = {};
+    var notes = (typeof KmCountyNotes !== 'undefined' && KmCountyNotes) ? KmCountyNotes[id] : null;
+    if (notes && notes.counties) {
+        var hubsByCounty = {};
+        for (var hi = 0; hi < meta.length; hi += 4) {
+            if (meta[hi + 2] === 4) (hubsByCounty[meta[hi + 3]] = hubsByCounty[meta[hi + 3]] || []).push([meta[hi], meta[hi + 1]]);
+        }
+        d.counties.forEach(function (c, ci) {
+            var ex = notes.counties[c.n];
+            if (!ex || !ex.ores || !ex.ores.length) return;
+            var anchor = null;
+            var hubs = hubsByCounty[ci];
+            if (hubs && hubs.length) {
+                var cen = kmMapPolyCentroid(c.poly);
+                var bd = Infinity;
+                hubs.forEach(function (hp) {
+                    var dd = (hp[0] - cen[0]) * (hp[0] - cen[0]) + (hp[1] - cen[1]) * (hp[1] - cen[1]);
+                    if (dd < bd) { bd = dd; anchor = hp; }
+                });
+            }
+            d.countyOreAnchors[ci] = {
+                x: anchor ? anchor[0] : c.poi[0],
+                y: anchor ? anchor[1] : c.poi[1],
+                ores: ex.ores.slice(),
+            };
+        });
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -709,7 +841,7 @@ function kmMapCountyTint(d, i) {
 // ---------------------------------------------------------------------------
 function kmMapLayerKey() {
     var L = kmMapState.layers;
-    return [L.fills, L.borders, L.names, L.capitals, L.parcels, L.parcelOutlines].map(function (b) { return b ? 1 : 0; }).join('')
+    return [L.fills, L.borders, L.names, L.capitals, L.parcels, L.ores, L.zoneHighlight, L.parcelOutlines].map(function (b) { return b ? 1 : 0; }).join('')
         + '|' + kmMapState.borderColor + '|' + kmMapState.borderWidth
         + '|' + kmMapState.outlineOpacity + '|' + KM_SPECIAL_OUTLINE_TYPES.map(function (pt) { return kmMapState.specialOutlineColors[pt]; }).join(',')
         + '|' + KM_SPECIAL_OUTLINE_TYPES.map(function (pt) { return kmMapState.specialOutlines[pt] ? 1 : 0; }).join('')
@@ -908,7 +1040,10 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 gColor = KM_PT_COLORS[pt] || KM_PT_FALLBACK;
             }
             var grp = fillGroups[gKey];
-            if (!grp) { grp = fillGroups[gKey] = { color: gColor, list: [] }; }
+            if (!grp) {
+                // Blocking-only types fill at half strength (v1.243).
+                grp = fillGroups[gKey] = { color: gColor, list: [], alpha: KM_PT_BLOCKING[pt] ? KM_PT_BLOCKING_ALPHA : 1 };
+            }
             grp.list.push(i / 4);
         }
         // Fill each hex individually: one compound path per type measured
@@ -922,7 +1057,11 @@ function kmMapDrawScene(ctx, w, h, v, d) {
             // the sampled colour nor the zoomed-in look (Matthew's
             // "green when you zoom out"). The user's parcelsOpacity
             // slider still applies on top, as their explicit choice.
-            ctx.globalAlpha = kmMapState.parcelsOpacity;
+            // Sole exception (v1.243): blocking-only types fill at
+            // half strength BY DESIGN (see KM_PT_BLOCKING) — that fade
+            // is the type's own look, applied identically at every
+            // zoom, not a blend with whatever lies beneath.
+            ctx.globalAlpha = kmMapState.parcelsOpacity * fillGroups[gKey].alpha;
             fillGroups[gKey].list.forEach(function (pi) {
                 var px = meta[pi * 4], py = meta[pi * 4 + 1];
                 var s0 = starts[pi], s1 = starts[pi + 1];
@@ -983,6 +1122,11 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 if (ptI !== 9 && ptI !== 18 && !KM_PT_NO_GROUND[ptI] && groundIcon && groundIcon.ready) {
                     ctx.drawImage(groundIcon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
                 }
+                // Blocking-only types draw their ART at half strength
+                // too (v1.243) — the shared ground underlay above stays
+                // at full strength; only the blocking type's own tile
+                // recedes, matching its half-strength flat fill.
+                if (KM_PT_BLOCKING[ptI]) ctx.globalAlpha = kmMapState.parcelsOpacity * KM_PT_BLOCKING_ALPHA;
                 ctx.drawImage(icon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
                 ctx.restore();
             }
@@ -1027,6 +1171,53 @@ function kmMapDrawScene(ctx, w, h, v, d) {
             }
         });
         ctx.restore();
+    }
+
+    // Zone highlight (v1.243): a translucent tint in each county's
+    // mob/faction colour over the county, so the map underneath still
+    // reads. Counties with no faction data stay untinted. Only
+    // Continent 7 carries faction data (the county-notes store for
+    // 3/6 has none), so on those maps this layer tints nothing.
+    if (L.zoneHighlight) {
+        d.counties.forEach(function (c, i) {
+            var faction = kmMapCountyFaction(kmMapState.currentId, c.n);
+            var col = faction && KM_FACTION_COLORS[faction];
+            if (!col || !countyVisible(i)) return;
+            ctx.beginPath();
+            for (var j = 0; j < c.poly.length; j += 2) {
+                var zx = toX(c.poly[j]), zy = toY(c.poly[j + 1]);
+                if (j === 0) ctx.moveTo(zx, zy); else ctx.lineTo(zx, zy);
+            }
+            ctx.closePath();
+            ctx.fillStyle = kmMapRgba(col, 0.30);
+            ctx.fill();
+        });
+    }
+
+    // Ores (v1.243): each county with a known ore shows the resource's
+    // own icon over its Mine hub anchor (precomputed in
+    // kmMapPrepareDataset). Icons are counter-scaled with the view
+    // (kmMapOreIconSize) so they stay visible at full-continent zoom.
+    // A county with several known ores draws them in a row.
+    if (L.ores && d.countyOreAnchors) {
+        var oreSize = kmMapOreIconSize(v.scale);
+        Object.keys(d.countyOreAnchors).forEach(function (ciKey) {
+            var entry = d.countyOreAnchors[ciKey];
+            var ax = toX(entry.x), ay = toY(entry.y);
+            if (ax < -90 || ax > w + 90 || ay < -90 || ay > h + 90) return;
+            var ready = entry.ores.map(function (o) { return kmMapOreIcons[o]; })
+                .filter(function (e) { return e && e.ready; });
+            if (!ready.length) return;
+            var totalW = ready.length * oreSize + (ready.length - 1) * 4;
+            ready.forEach(function (e, k) {
+                var cxp = ax - totalW / 2 + oreSize / 2 + k * (oreSize + 4);
+                ctx.beginPath();
+                ctx.arc(cxp, ay, oreSize * 0.62, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(8,14,24,0.45)';
+                ctx.fill();
+                ctx.drawImage(e.img, cxp - oreSize / 2, ay - oreSize / 2, oreSize, oreSize);
+            });
+        });
     }
 
     if (L.borders) {
@@ -1264,8 +1455,23 @@ function kmMapCountyExtrasHtml(d, ci) {
     var store = (typeof KmCountyNotes !== 'undefined' && KmCountyNotes) ? KmCountyNotes[kmMapState.currentId] : null;
     var ex = store && store.counties[d.counties[ci].n];
     if (!ex) return '';
-    var out = '<div class="mapInfoRow" style="opacity:0.75; font-style:italic">From ' + store.label + ':</div>';
-    if (ex.faction) out += '<div class="mapInfoRow">Zone: ' + ex.faction + '</div>';
+    // The "From …:" heading prints only when the store carries a
+    // label — the zone-data store's label is null (Matthew, 2026-12-04:
+    // no "From Matthew's zone maps:" line over the Zone/Levels/Ore
+    // rows); the handmade-map store keeps its label.
+    var out = store.label
+        ? '<div class="mapInfoRow" style="opacity:0.75; font-style:italic">From ' + store.label + ':</div>'
+        : '';
+    if (ex.faction) {
+        // The Zone value is coloured with its faction's own colour
+        // (v1.243, Matthew): Graveborn light blue, Cinderbones red,
+        // Ga'shari purple — shades chosen to stay readable on the
+        // panel's dark background.
+        var fc = KM_FACTION_COLORS[ex.faction];
+        out += '<div class="mapInfoRow">Zone: ' + (fc
+            ? '<span style="color:' + fc + '; font-weight:600">' + ex.faction + '</span>'
+            : ex.faction) + '</div>';
+    }
     if (ex.band) out += '<div class="mapInfoRow">Levels: ' + ex.band + '</div>';
     [['ores', 'Ore'], ['troops', 'Troops'], ['wars', 'Wars']].forEach(function (pair) {
         var v = ex[pair[0]];
@@ -1323,6 +1529,10 @@ window.__kmMap = {
     state: kmMapState,
     tileIcons: kmMapTileIcons,
     namedIcons: kmMapNamedIcons,
+    oreIcons: kmMapOreIcons,
+    oreIconSize: kmMapOreIconSize,
+    factionColors: KM_FACTION_COLORS,
+    blockingTypes: KM_PT_BLOCKING,
     biomeOfCounty: kmMapBiomeOfCounty,
     switchMap: kmMapSwitch,
     worldToScreen: kmMapWorldToScreen,
