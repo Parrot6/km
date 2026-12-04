@@ -185,6 +185,20 @@ var KM_FACTION_COLORS = {
     'Cinderbones': '#e5484d',
     "Ga'shari": '#b388ff',
 };
+// Faction banners (v1.257, Matthew 2026-12-04): the enemy banners
+// from his old handmade map — the red orc banner for Cinderbones,
+// the frost-rune undead banner for Graveborn ("the frost one").
+// Shown inline before the faction name wherever the map UI prints
+// one (county panel Zone line, Enemy Zones gear labels). Ga'shari
+// has no banner — its name stays text-only, no placeholder.
+var KM_FACTION_BANNERS = {
+    'Cinderbones': 'assets/Icons/orc.webp?v=1',
+    'Graveborn': 'assets/Icons/undead.webp?v=1',
+};
+function kmMapFactionBannerHtml(faction) {
+    var url = KM_FACTION_BANNERS[faction];
+    return url ? '<img class="mapFactionBanner" src="' + url + '" alt="">' : '';
+}
 // localStorage key for one faction's Zone-highlight toggle (v1.245):
 // the faction name minus its punctuation (Ga'shari -> Gashari).
 function kmMapZoneTypePrefKey(faction) {
@@ -863,6 +877,17 @@ function kmMapBuildLayerSettings(key, box) {
                 scene();
             };
             lab.appendChild(cbx);
+            // Faction banner inline before the label (v1.257,
+            // Matthew) — Cinderbones/Graveborn only; Ga'shari has
+            // no banner and stays text-only.
+            var bannerUrl = KM_FACTION_BANNERS[f];
+            if (bannerUrl) {
+                var bimg = document.createElement('img');
+                bimg.className = 'mapFactionBanner';
+                bimg.src = bannerUrl;
+                bimg.alt = '';
+                lab.appendChild(bimg);
+            }
             var nm = document.createElement('span');
             nm.textContent = ' ' + f;
             nm.style.color = KM_FACTION_COLORS[f];
@@ -1837,7 +1862,7 @@ function kmMapCountyExtrasHtml(d, ci) {
         // Ga'shari purple — shades chosen to stay readable on the
         // panel's dark background.
         var fc = KM_FACTION_COLORS[ex.faction];
-        out += '<div class="mapInfoRow">Zone: ' + (fc
+        out += '<div class="mapInfoRow">Zone: ' + kmMapFactionBannerHtml(ex.faction) + (fc
             ? '<span style="color:' + fc + '; font-weight:600">' + ex.faction + '</span>'
             : ex.faction) + '</div>';
     }

@@ -296,6 +296,12 @@
     vertical-align: -4px;
     margin-right: 2px;
 }
+.mapFactionBanner {
+    height: 22px;
+    width: auto;
+    vertical-align: middle;
+    margin-right: 4px;
+}
 .mapInfoRow {
     display: flex;
     align-items: center;
