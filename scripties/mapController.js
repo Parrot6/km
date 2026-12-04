@@ -292,6 +292,15 @@ function kmMapZoneTypePrefKey(faction) {
 // on the currently open map still gets its checkbox, so the gear
 // looks the same on every continent.
 var KM_ORE_TYPES = ['Ruby', 'Bronze', 'Salt', 'Emerald', 'Iron', 'Sulfur', 'Sapphire', 'Steel', 'Mercury', 'Gold', 'Mysterious', 'Dragon Hoard', 'Undead Hoard', 'Orc Hoard'];
+// The Ores gear PANEL's rows (v1.283, Matthew): Gold and Mysterious
+// are removed — "Those dont exist anymore" (no county carries Gold;
+// the golden nugget icon was Bronze all along — and no county was
+// ever confirmed Mysterious). The panel shows, and Deselect all
+// clears, exactly this visible set: the nine regular ores plus the
+// three hoards. KM_ORE_TYPES above still carries Gold/Mysterious
+// for marker resolution, so a persisted toggle for either stays
+// harmless and no ore data or marker logic changes.
+var KM_ORE_PANEL_TYPES = KM_ORE_TYPES.filter(function (t) { return t !== 'Gold' && t !== 'Mysterious'; });
 // localStorage key for one ore type's Ores-layer toggle: the ore
 // name minus its spaces/punctuation (Dragon Hoard -> DragonHoard).
 function kmMapOreTypePrefKey(ore) {
@@ -1276,7 +1285,7 @@ function kmMapBuildLayerSettings(key, box) {
         // follows its base ore. An ore whose icon is not wired yet
         // (none once the hoard icons land) stays text-only, like
         // Ga'shari's banner in the zone gear.
-        KM_ORE_TYPES.forEach(function (t) {
+        KM_ORE_PANEL_TYPES.forEach(function (t) {
             var row = document.createElement('div');
             row.className = 'mapSpecialRow';
             var lab = document.createElement('label');
@@ -1317,7 +1326,7 @@ function kmMapBuildLayerSettings(key, box) {
         dBtn.textContent = 'Deselect all';
         dBtn.setAttribute('data-ore-deselect-all', '1');
         dBtn.onclick = function () {
-            KM_ORE_TYPES.forEach(function (t) {
+            KM_ORE_PANEL_TYPES.forEach(function (t) {
                 S.oreTypes[t] = false;
                 kmMapStorePref(kmMapOreTypePrefKey(t), '0');
             });
