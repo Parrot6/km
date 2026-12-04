@@ -163,6 +163,23 @@
     padding: 10px 12px;
     color: #fff;
 }
+/* Zoom level readout (v1.246): small mono label, top-left of the
+   map, shown only while its Layers toggle is on. pointer-events
+   none so it never eats a map tap. */
+#mapZoomReadout {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 17;
+    background: rgba(10, 22, 40, 0.85);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 13px;
+    pointer-events: none;
+}
 #mapLoading {
     position: absolute;
     top: 12px;

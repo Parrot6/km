@@ -164,14 +164,17 @@ var KM_PT_ICONS = {
 var KM_PT_NO_GROUND = { 3: true, 7: true, 12: true, 13: true, 16: true };
 // Blocking-only parcel types (v1.243, Matthew, 2026-12-04): pure
 // terrain obstacles nothing can occupy or harvest — low-value visual
-// noise, so they render at 50% opacity (tile art AND the far-zoom flat
-// fill alike, so they don't pop back to full strength when the
-// renderer switches to flat colour) and recede behind the occupiable /
-// resource types, which stay at full strength. The selection
-// highlight is drawn separately in kmMapPaint at full strength, so a
-// tapped blocking parcel still reads clearly over its faded tile.
+// noise, so they render faded (tile art AND the far-zoom flat fill
+// alike, so they don't pop back to full strength when the renderer
+// switches to flat colour) and recede behind the occupiable /
+// resource types, which stay at full strength. The fade was 50% in
+// v1.243; Matthew (2026-12-04, v1.246) pushed it much further, to
+// ~10% opacity — the blocked tiles should be barely visible. The
+// selection highlight is drawn separately in kmMapPaint at full
+// strength, so a tapped blocking parcel still reads clearly over
+// its faded tile.
 var KM_PT_BLOCKING = { 3: true, 7: true, 12: true, 13: true, 15: true, 16: true, 17: true };
-var KM_PT_BLOCKING_ALPHA = 0.5;
+var KM_PT_BLOCKING_ALPHA = 0.1;
 // Mob/faction zone colours (Matthew's zone map, v1.240 data): used for
 // the county panel's Zone line and the Zone highlight layer. The panel
 // sits on a near-black background, so Cinderbones' dark red is
@@ -186,6 +189,25 @@ var KM_FACTION_COLORS = {
 // the faction name minus its punctuation (Ga'shari -> Gashari).
 function kmMapZoneTypePrefKey(faction) {
     return 'KmMapZoneType_' + faction.replace(/[^A-Za-z]/g, '');
+}
+// Levels band colouring (v1.246, Matthew): the band's numbers are
+// coloured on a 1-50 scale — green at the low end, scaling smoothly
+// through yellow and orange to red at 50 — and the colouring is PER
+// NUMBER: each endpoint of the band gets the colour of its OWN value
+// (in "31-50" the 31 renders in 31's orange-yellow and the 50 in
+// full red), with the dash between them left plain. The label stays
+// plain too; only the value's digits are coloured (the same
+// treatment the Zone value gets). Hue runs 120 (green) -> 0 (red)
+// as the value runs 1 -> 50.
+function kmMapLevelColor(n) {
+    var t = Math.max(0, Math.min(1, (n - 1) / 49));
+    return 'hsl(' + Math.round(120 * (1 - t)) + ',85%,55%)';
+}
+function kmMapBandHtml(band) {
+    var m = String(band).match(/(\d+)\s*[-–]\s*(\d+)/);
+    if (!m) return band;
+    return '<span style="color:' + kmMapLevelColor(+m[1]) + '; font-weight:600">' + m[1] + '</span>-'
+        + '<span style="color:' + kmMapLevelColor(+m[2]) + '; font-weight:600">' + m[2] + '</span>';
 }
 function kmMapCountyFaction(mapId, countyName) {
     var store = (typeof KmCountyNotes !== 'undefined' && KmCountyNotes) ? KmCountyNotes[mapId] : null;
@@ -229,10 +251,32 @@ kmMapLoadOreIcons();
 // the gate is scale ~= 0.104 vs the fitted view's ~= 0.023). When the
 // icons do draw they are WORLD-sized (see kmMapPrepareDataset): each
 // spans its mine cluster's bounding box and scales with the map like
-// the parcel art — no screen-size counter-scaling any more.
+// the parcel art. v1.246 clamps that world size into a screen band,
+// mirroring the capital markers' hybrid scaling — see
+// kmMapOreIconPx below.
 var KM_ORE_ICON_GATE_HEX_PX = 40;
 function kmMapOreIconsVisible(scale, parcelHexW) {
     return (parcelHexW || 500) * scale >= KM_ORE_ICON_GATE_HEX_PX;
+}
+// Ore icon SIZE (v1.246, Matthew 2026-12-04: "scaled appropriately
+// sort of like the capitol red dots scale"). How the capital markers
+// actually scale (see the capitals pass in kmMapDrawScene): the red
+// DOT is a fixed screen-size marker (5px radius at every zoom), and
+// the glow stroke around the capital county is world-scaled
+// (lineWidth = max(1, scale * 10)) — a screen FLOOR under a
+// world-scaled size, i.e. a hybrid: the marker tracks the world
+// through the working zoom range but can never shrink below a
+// readable screen size. The ore icons mirror that hybrid: the pure
+// world size (cluster span x scale, v1.245) is clamped into a
+// screen band — never below 34px (the readable-marker floor, the
+// dot's role) and never above 170px (so at very high zoom the icon
+// sits ON the mine cluster instead of swamping it). Through the
+// parcel-detail range where the gate lets them draw, most clusters
+// sit inside the band and scale with the map exactly as before.
+var KM_ORE_ICON_MIN_PX = 34;
+var KM_ORE_ICON_MAX_PX = 170;
+function kmMapOreIconPx(scale, sizeWorld) {
+    return Math.max(KM_ORE_ICON_MIN_PX, Math.min(KM_ORE_ICON_MAX_PX, sizeWorld * scale));
 }
 function kmMapOreIconUrl(ore) {
     var f = KM_ORE_ICON_FILES[ore];
@@ -393,6 +437,7 @@ var kmMapState = {
         parcels: kmMapBoolPref('KmMapLayer_parcels', true),
         ores: kmMapBoolPref('KmMapLayer_ores', true),
         zoneHighlight: kmMapBoolPref('KmMapLayer_zoneHighlight', false),
+        zoomLevel: kmMapBoolPref('KmMapLayer_zoomLevel', false),
         parcelOutlines: kmMapBoolPref('KmMapLayer_parcelOutlines', false),
         legend: kmMapBoolPref('KmMapLayer_legend', true),
     },
@@ -511,9 +556,15 @@ function kmMapBuildChrome() {
     // Zone highlight gear holds its per-faction toggles (v1.245).
     // Toggle states AND every style setting persist (localStorage).
     var GEAR_KEYS = { fills: 1, borders: 1, names: 1, capitals: 1, parcels: 1, parcelOutlines: 1, legend: 1, zoneHighlight: 1 };
-    [['fills', 'County fills'], ['borders', 'Borders'], ['names', 'County names'],
-     ['capitals', 'State capitals'], ['parcels', 'Parcels'], ['ores', 'Ores'], ['zoneHighlight', 'Zone highlight'],
-     ['parcelOutlines', 'Parcel outlines'], ['legend', 'Legend']
+    // NOTE (v1.246, Matthew): there is deliberately NO 'County fills'
+    // row — he doesn't find the setting useful, so the control is
+    // hidden from the panel. The fills layer itself is untouched:
+    // kmMapState.layers.fills, its persisted pref and its opacity
+    // gear setting all behave exactly as before (fills render as
+    // they currently do); only the panel row is gone.
+    [['borders', 'Borders'], ['names', 'County names'],
+     ['capitals', 'State capitals'], ['parcels', 'Parcels'], ['ores', 'Ores'], ['zoneHighlight', 'Enemy Zones'],
+     ['parcelOutlines', 'Parcel outlines'], ['legend', 'Legend'], ['zoomLevel', 'Zoom level']
     ].forEach(function (pair) {
         var key = pair[0], label = pair[1];
         var row = document.createElement('div');
@@ -528,6 +579,7 @@ function kmMapBuildChrome() {
             kmMapState.layers[key] = cb.checked;
             kmMapStorePref('KmMapLayer_' + key, cb.checked ? '1' : '0');
             if (key === 'legend') { kmMapApplyLegendVisibility(); return; }
+            if (key === 'zoomLevel') { kmMapApplyZoomReadout(); return; }
             kmMapState.scene = null; // layer set changed: scene cache is stale
             kmMapRender();
         };
@@ -554,7 +606,34 @@ function kmMapBuildChrome() {
         }
         bar.appendChild(row);
     });
+    kmMapApplyZoomReadout();
     kmMapWireCanvas();
+}
+
+// ---------------------------------------------------------------------------
+// Zoom level readout (v1.246, Matthew): a small on-map label showing
+// the CURRENT zoom in the renderer's own units — the view scale (the
+// number every zoom gate in this file is keyed to) plus the on-screen
+// hex width in px — so feedback can quote an exact level ("ores at
+// hex 40px") instead of "zoomed in a bit". Behind its own Layers
+// toggle (default OFF, persisted); the text refreshes on every paint,
+// so it stays live through pinch / wheel / drag zoom.
+// ---------------------------------------------------------------------------
+function kmMapApplyZoomReadout() {
+    var el = document.getElementById('mapZoomReadout');
+    if (!el) return;
+    el.style.display = kmMapState.layers.zoomLevel ? 'block' : 'none';
+    kmMapUpdateZoomReadout();
+}
+var kmMapZoomText = '';
+function kmMapUpdateZoomReadout() {
+    if (!kmMapState.layers.zoomLevel) return;
+    var el = document.getElementById('mapZoomReadout');
+    if (!el) return;
+    var d = kmMapState.datasets[kmMapState.currentId];
+    var hexPx = (d && d.parcelHexW ? d.parcelHexW : 500) * kmMapState.view.scale;
+    var txt = 'Zoom ' + kmMapState.view.scale.toFixed(3) + ' · hex ' + Math.round(hexPx) + 'px';
+    if (txt !== kmMapZoomText) { kmMapZoomText = txt; el.textContent = txt; }
 }
 
 // Per-layer gear settings: builds the style inputs for one layer's
@@ -1015,10 +1094,14 @@ function kmMapPaint() {
     var dx = w / 2 + (s.cx - v.cx) * v.scale - (s.cssW / 2) * r;
     var dy = h / 2 - (s.cy - v.cy) * v.scale - (s.cssH / 2) * r;
     ctx.drawImage(s.canvas, dx, dy, s.cssW * r, s.cssH * r);
+    kmMapUpdateZoomReadout();
     // Selected-county highlight: an overlay draw (not part of the cached
-    // scene) so it tracks pan/zoom blits for free. Bright parchment fill
-    // matching the county-name treatment, glow OUTSIDE the outline via an
-    // amber shadow on the stroke.
+    // scene) so it tracks pan/zoom blits for free. BORDER ONLY (Matthew,
+    // 2026-12-04, v1.246): the bright yellow stroke + its amber glow —
+    // NO interior fill tint any more (the ~20% parchment fill the
+    // selection used to add is gone; nothing inside the county changes
+    // colour when it is selected). The parcel highlight below keeps
+    // its own fill — that one is untouched.
     var d = kmMapState.datasets[kmMapState.currentId];
     var ci = kmMapState.selected;
     if (d && ci >= 0 && d.counties[ci]) {
@@ -1030,8 +1113,6 @@ function kmMapPaint() {
             if (j === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
         }
         ctx.closePath();
-        ctx.fillStyle = 'rgba(255,226,120,0.20)';
-        ctx.fill();
         ctx.save();
         ctx.shadowColor = 'rgba(255,176,0,0.95)';
         ctx.shadowBlur = 18;
@@ -1110,7 +1191,14 @@ function kmMapDrawScene(ctx, w, h, v, d) {
         var byTint = {};
         d.counties.forEach(function (c, i) {
             if (!countyVisible(i)) return;
-            var t = kmMapCountyTint(d, i);
+            // Parcels OFF (v1.246, Matthew): the county fill falls
+            // back to the county's TERRAIN (biome) ground colour —
+            // snow counties stay white, lava counties stay brown —
+            // instead of the generic palette, so turning the parcel
+            // layer off keeps the territory look the parcels showed.
+            // Parcels ON: the curated palette tint, unchanged.
+            var t = L.parcels ? kmMapCountyTint(d, i)
+                : (KM_GROUND_COLORS[kmMapBiomeOfCounty(d, i)] || kmMapCountyTint(d, i));
             (byTint[t] = byTint[t] || []).push(c);
         });
         Object.keys(byTint).forEach(function (t) {
@@ -1282,16 +1370,21 @@ function kmMapDrawScene(ctx, w, h, v, d) {
         ctx.restore();
     }
 
-    // Zone highlight (v1.243): a translucent tint in each county's
-    // mob/faction colour over the county, so the map underneath still
-    // reads. Counties with no faction data stay untinted. Only
-    // Continent 7 carries faction data (the county-notes store for
-    // 3/6 has none), so on those maps this layer tints nothing.
+    // Enemy Zones (v1.243 as "Zone highlight"; renamed + strengthened
+    // in v1.246, Matthew): a STRONG tint in each county's mob/faction
+    // colour over the county — 60% (was 30%: the zones must read
+    // unmistakably) — PLUS a strong county border in the full faction
+    // colour, drawn here with the county outline so it survives zoom
+    // like the Borders layer does. Counties with no faction data stay
+    // untouched. Only Continent 7 carries faction data (the
+    // county-notes store for 3/6 has none), so on those maps this
+    // layer draws nothing.
     if (L.zoneHighlight) {
+        ctx.lineJoin = 'round';
         d.counties.forEach(function (c, i) {
             var faction = kmMapCountyFaction(kmMapState.currentId, c.n);
             // Per-faction gear toggles (v1.245): a type switched off
-            // in the Zone highlight gear drops only its own tint.
+            // in the Enemy Zones gear drops only its own fill + border.
             if (faction && !kmMapState.zoneTypes[faction]) return;
             var col = faction && KM_FACTION_COLORS[faction];
             if (!col || !countyVisible(i)) return;
@@ -1301,24 +1394,29 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 if (j === 0) ctx.moveTo(zx, zy); else ctx.lineTo(zx, zy);
             }
             ctx.closePath();
-            ctx.fillStyle = kmMapRgba(col, 0.30);
+            ctx.fillStyle = kmMapRgba(col, 0.60);
             ctx.fill();
+            ctx.strokeStyle = col;
+            ctx.lineWidth = Math.max(2, Math.min(4, v.scale * 30));
+            ctx.stroke();
         });
     }
 
-    // Ores (v1.243; zoom gate + world sizing v1.245): each county
-    // with a known ore shows the resource's own icon over its mine
-    // cluster (precomputed in kmMapPrepareDataset). Below the zoom
-    // gate (kmMapOreIconsVisible) the layer draws NOTHING — at
+    // Ores (v1.243; zoom gate + world sizing v1.245; capital-style
+    // hybrid sizing v1.246): each county with a known ore shows the
+    // resource's own icon over its mine cluster (precomputed in
+    // kmMapPrepareDataset). Below the zoom gate
+    // (kmMapOreIconsVisible) the layer draws NOTHING — at
     // full-continent zoom the icons dominated the map. When they
-    // draw, each icon is sized in WORLD units to its cluster's span,
-    // so it approximately covers hub + spokes at parcel-detail zoom
-    // and scales naturally with the map like the parcel art. A
-    // county with several known ores draws them in a row.
+    // draw, each icon is sized from its cluster's world span but
+    // clamped into a screen band (kmMapOreIconPx), mirroring how the
+    // capital markers scale — world-tracked through the detail
+    // range, never invisible, never swamping the cluster. A county
+    // with several known ores draws them in a row.
     if (L.ores && d.countyOreAnchors && kmMapOreIconsVisible(v.scale, d.parcelHexW)) {
         Object.keys(d.countyOreAnchors).forEach(function (ciKey) {
             var entry = d.countyOreAnchors[ciKey];
-            var oreSize = entry.sizeWorld * v.scale;
+            var oreSize = kmMapOreIconPx(v.scale, entry.sizeWorld);
             var ax = toX(entry.x), ay = toY(entry.y);
             var ready = entry.ores.map(function (o) { return kmMapOreIcons[o]; })
                 .filter(function (e) { return e && e.ready; });
@@ -1592,7 +1690,7 @@ function kmMapCountyExtrasHtml(d, ci) {
             ? '<span style="color:' + fc + '; font-weight:600">' + ex.faction + '</span>'
             : ex.faction) + '</div>';
     }
-    if (ex.band) out += '<div class="mapInfoRow">Levels: ' + ex.band + '</div>';
+    if (ex.band) out += '<div class="mapInfoRow">Levels: ' + kmMapBandHtml(ex.band) + '</div>';
     // The Ore row carries the resource icon beside the name (Matthew,
     // 2026-12-04) — the same icon assets as the Ores layer.
     if (ex.ores && ex.ores.length) out += '<div class="mapInfoRow">Ore: ' + kmMapOreRowHtml(ex.ores) + '</div>';
@@ -1701,6 +1799,10 @@ window.__kmMap = {
         var d = kmMapState.datasets[kmMapState.currentId];
         return kmMapOreIconsVisible(scale, d ? d.parcelHexW : 500);
     },
+    oreIconPx: kmMapOreIconPx,
+    oreIconBand: [KM_ORE_ICON_MIN_PX, KM_ORE_ICON_MAX_PX],
+    levelColor: kmMapLevelColor,
+    bandHtml: kmMapBandHtml,
     oreGateHexPx: KM_ORE_ICON_GATE_HEX_PX,
     factionColors: KM_FACTION_COLORS,
     blockingTypes: KM_PT_BLOCKING,
