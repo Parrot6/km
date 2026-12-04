@@ -271,6 +271,79 @@ function kmMapCountyFaction(mapId, countyName) {
     var ex = store && store.counties[countyName];
     return (ex && ex.faction) || null;
 }
+function kmMapCountyBand(mapId, countyName) {
+    var store = (typeof KmCountyNotes !== 'undefined' && KmCountyNotes) ? KmCountyNotes[mapId] : null;
+    var ex = store && store.counties[countyName];
+    return (ex && ex.band) || null;
+}
+// The level a band shades by: its UPPER end ("38-40" -> 40). A lone
+// number shades by itself; an unparseable band shades by nothing.
+function kmMapBandUpper(band) {
+    if (!band) return null;
+    var m = String(band).match(/(\d+)\s*[-–]\s*(\d+)/);
+    if (m) return +m[2];
+    var s = String(band).match(/(\d+)/);
+    return s ? +s[1] : null;
+}
+function kmMapHexToHsl(hex) {
+    var rgb = kmMapHexRgb(hex);
+    var r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var h = 0, s = 0, l = (max + min) / 2;
+    if (max !== min) {
+        var dd = max - min;
+        s = l > 0.5 ? dd / (2 - max - min) : dd / (max + min);
+        if (max === r) h = (g - b) / dd + (g < b ? 6 : 0);
+        else if (max === g) h = (b - r) / dd + 2;
+        else h = (r - g) / dd + 4;
+        h *= 60;
+    }
+    return [h, s, l];
+}
+function kmMapHslToRgb(h, s, l) {
+    var r, g, b;
+    if (s === 0) { r = g = b = l; }
+    else {
+        var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+        var p = 2 * l - q;
+        var hk = h / 360;
+        function conv(t) {
+            if (t < 0) t += 1;
+            if (t > 1) t -= 1;
+            if (t < 1 / 6) return p + (q - p) * 6 * t;
+            if (t < 1 / 2) return q;
+            if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+            return p;
+        }
+        r = conv(hk + 1 / 3); g = conv(hk); b = conv(hk - 1 / 3);
+    }
+    return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+}
+// Enemy Zones level shading (Matthew, 2026-12-04 voice call): within
+// a faction the fill keeps the faction HUE, but higher-level zones
+// are DARKER than lower-level ones — "all the cinderbone zones will
+// be red still but the ones that have higher level mobs will be
+// darker". The shade is driven by the band's upper end normalised
+// over 1-50: the faction colour's HSL lightness is scaled from
+// 1.25x at level 1 down to 0.55x at level 50 (clamped to 0.05-0.92
+// so the lightest low-level fills stay saturated colour, never
+// near-white), so the scale is monotonic — a 38-40 county is darker
+// than a 25-30 of the same faction and a 31-50 is darkest. The 60%
+// tint alpha is unchanged, as is the full-colour border (drawn by
+// the caller). A county with NO band recorded keeps the plain base
+// shade exactly as before this change.
+var KM_ZONE_TINT_ALPHA = 0.60;
+function kmMapZoneFillStyle(faction, band) {
+    var col = faction && KM_FACTION_COLORS[faction];
+    if (!col) return null;
+    var upper = kmMapBandUpper(band);
+    if (upper === null) return kmMapRgba(col, KM_ZONE_TINT_ALPHA);
+    var t = Math.max(0, Math.min(1, (upper - 1) / 49));
+    var hsl = kmMapHexToHsl(col);
+    var l = Math.max(0.05, Math.min(0.92, hsl[2] * (1.25 - 0.70 * t)));
+    var rgb = kmMapHslToRgb(hsl[0], hsl[1], l);
+    return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + KM_ZONE_TINT_ALPHA + ')';
+}
 function kmMapRgba(hex, alpha) {
     var rgb = kmMapHexRgb(hex);
     return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + alpha + ')';
@@ -1958,7 +2031,9 @@ function kmMapDrawScene(ctx, w, h, v, d) {
     // like the Borders layer does. Counties with no faction data stay
     // untouched. Only Continent 7 carries faction data (the
     // county-notes store for 3/6 has none), so on those maps this
-    // layer draws nothing.
+    // layer draws nothing. The FILL shade is level-graded
+    // (kmMapZoneFillStyle): same faction hue, darker for
+    // higher-level bands; the border keeps the full faction colour.
     if (L.zoneHighlight) {
         ctx.lineJoin = 'round';
         d.counties.forEach(function (c, i) {
@@ -1974,7 +2049,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 if (j === 0) ctx.moveTo(zx, zy); else ctx.lineTo(zx, zy);
             }
             ctx.closePath();
-            ctx.fillStyle = kmMapRgba(col, 0.60);
+            ctx.fillStyle = kmMapZoneFillStyle(faction, kmMapCountyBand(kmMapState.currentId, c.n));
             ctx.fill();
             ctx.strokeStyle = col;
             ctx.lineWidth = Math.max(2, Math.min(4, v.scale * 30));
@@ -2460,6 +2535,9 @@ window.__kmMap = {
     oreTypePrefKey: kmMapOreTypePrefKey,
     oreIsRich: kmMapOreIsRich,
     countyFaction: kmMapCountyFaction,
+    countyBand: kmMapCountyBand,
+    bandUpper: kmMapBandUpper,
+    zoneFillStyle: kmMapZoneFillStyle,
     oreDotScale: KM_ORE_ICON_DOT_SCALE,
     oreDotPx: KM_ORE_ICON_DOT_PX,
     oreCrossoverScale: KM_ORE_ICON_CLUSTER_SCALE,
