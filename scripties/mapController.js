@@ -240,6 +240,50 @@ function kmMapLoadOreIcons() {
     });
 }
 kmMapLoadOreIcons();
+// Mine pictures for the Mine hub tile (v1.256, Matthew 2026-12-04):
+// the app's per-ore MINE pictures (assets/Icons/<Ore>mine.webp, the
+// same asset family data.js's resourceToImage points at). A Mine hub
+// parcel (pt 4) in a county whose zone data names an ore draws THAT
+// ore's mine picture as its parcel image instead of the generic
+// mine-hub tile — a Steel county's hub IS the steel mine. "Rich X"
+// counties use the base ore's picture (resolved in
+// kmMapPrepareDataset via kmMapOreBaseName). Ores with no mine
+// picture (Dragon Hoard, Mysterious) and counties with no ore data
+// keep the generic tile; a picture that fails to load does the same
+// (the store entry simply never registers, like the tile icons).
+// Pre-rendered to 96px canvases exactly like the tile icons, and
+// loaded under a version tag like every other map asset.
+var KM_MINE_ICON_FILES = {
+    Ruby: 'Rubymine', Bronze: 'Bronzemine', Salt: 'Saltmine', Emerald: 'Emeraldmine',
+    Iron: 'Ironmine', Sulfur: 'Sulfurmine', Sapphire: 'Sapphiremine', Steel: 'Steelmine',
+    Mercury: 'Mercurymine', Gold: 'Goldmine',
+};
+var kmMapMineIcons = {}; // base ore name -> {canvas, ready}
+function kmMapLoadMineIcons() {
+    Object.keys(KM_MINE_ICON_FILES).forEach(function (ore) {
+        var img = new Image();
+        img.onload = function () {
+            var c = document.createElement('canvas');
+            c.width = 96; c.height = 96;
+            c.getContext('2d').drawImage(img, 0, 0, 96, 96);
+            kmMapMineIcons[ore] = { canvas: c, ready: true };
+            if (kmMapState.built) { kmMapState.scene = null; kmMapRender(); }
+        };
+        img.onerror = function () { /* generic mine-hub tile stays */ };
+        img.src = 'assets/Icons/' + KM_MINE_ICON_FILES[ore] + '.webp?v=1';
+    });
+}
+kmMapLoadMineIcons();
+// The mine-picture entry for a county's Mine hub parcels, or null
+// when the generic tile applies (no ore, no picture for the ore, or
+// the picture has not loaded yet).
+function kmMapMineHubIcon(d, ci) {
+    if (!d || !d.countyMineOre) return null;
+    var ore = d.countyMineOre[ci];
+    if (!ore) return null;
+    var e = kmMapMineIcons[ore];
+    return (e && e.ready) ? e : null;
+}
 // Ore icon regimes (v1.248, Matthew 2026-12-04: "I should be able
 // to see ores at .006 zoom level and they should be the same size
 // as the capitols red dots"; sized up in v1.251, Matthew
@@ -997,6 +1041,17 @@ function kmMapPrepareDataset(id, d) {
     // no anchor and draw nothing.
     d.countyOreAnchors = {};
     var notes = (typeof KmCountyNotes !== 'undefined' && KmCountyNotes) ? KmCountyNotes[id] : null;
+    // Mine hub picture per county (v1.256): the county's first known
+    // ore, base-named ("Rich Steel" -> "Steel"), when that ore has a
+    // mine picture; null when the county has no ore data or the ore
+    // has none (Dragon Hoard, Mysterious) — those hubs keep the
+    // generic mine-hub tile (see kmMapMineHubIcon).
+    d.countyMineOre = d.counties.map(function (c) {
+        var ex = notes && notes.counties[c.n];
+        if (!ex || !ex.ores || !ex.ores.length) return null;
+        var base = kmMapOreBaseName(ex.ores[0]);
+        return KM_MINE_ICON_FILES[base] ? base : null;
+    });
     if (notes && notes.counties) {
         var hubsByCounty = {}, spokesByCounty = {};
         for (var hi = 0; hi < meta.length; hi += 4) {
@@ -1361,6 +1416,16 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 var groundIcon = kmMapGroundIcon(kmMapBiomeOfCounty(d, iMeta[ii + 3]));
                 var icon = (ptI === 9 || ptI === 18) ? groundIcon
                     : kmMapSpecialIcon(ptI, kmMapBiomeOfCounty(d, iMeta[ii + 3]));
+                // Mine hub (v1.256): a county with a known ore draws
+                // THAT ore's mine picture as its hub image instead of
+                // the generic mine-hub tile; counties without one
+                // keep the generic tile. The spokes (pt 5) are
+                // untouched. The picture prints over the biome ground
+                // below like every other special asset.
+                if (ptI === 4) {
+                    var mineIcon = kmMapMineHubIcon(d, iMeta[ii + 3]);
+                    if (mineIcon) icon = mineIcon;
+                }
                 if (!icon || !icon.ready) continue;
                 var ipx = iMeta[ii], ipy = iMeta[ii + 1];
                 if (ipx < minWx - 220 || ipx > maxWx + 220 || ipy < minWy - 220 || ipy > maxWy + 220) continue;
@@ -1881,6 +1946,15 @@ window.__kmMap = {
     tileIcons: kmMapTileIcons,
     namedIcons: kmMapNamedIcons,
     oreIcons: kmMapOreIcons,
+    mineIcons: kmMapMineIcons,
+    mineHubIcon: function (ci) {
+        var d = kmMapState.datasets[kmMapState.currentId];
+        return d ? kmMapMineHubIcon(d, ci) : null;
+    },
+    countyMineOre: function () {
+        var d = kmMapState.datasets[kmMapState.currentId];
+        return d ? d.countyMineOre : null;
+    },
     oreIconsVisible: function (scale) {
         var d = kmMapState.datasets[kmMapState.currentId];
         var cv = kmMapCanvas();
