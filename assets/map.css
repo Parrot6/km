@@ -264,7 +264,9 @@
    gear (icon + name). Sits on the left edge; mapController lifts it
    above the county info panel whenever that panel is open, so the
    two stack instead of overlapping. pointer-events none, like the
-   zoom readout, so it never eats a map tap. NOT the parcel-type
+   zoom readout, so it never eats a map tap — except its close X
+   (v1.287), which re-enables pointer events on itself only and
+   turns the Enemy Zones layer off. NOT the parcel-type
    Legend — that one lives inside the Layers menu panel. */
 #mapZoneLegend {
     position: absolute;
@@ -282,6 +284,23 @@
 .mapZoneLegendTitle {
     font-weight: bold;
     margin-bottom: 4px;
+    padding-right: 20px;
+}
+.mapZoneLegendClose {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    background: transparent;
+    color: #fff;
+    border: none;
+    font-weight: bold;
+    font-size: 12px;
+    line-height: 1;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    cursor: pointer;
+    pointer-events: auto;
 }
 .mapZoneLegendRow {
     display: flex;

@@ -276,7 +276,7 @@ var KM_FACTION_COLORS = {
 var KM_FACTION_BANNERS = {
     'Cinderbones': 'assets/Icons/horde-orc.png?v=2',
     'Graveborn': 'assets/Icons/horde-undead.png?v=2',
-    "Ga'shari": 'assets/Icons/horde-gashari.png?v=1',
+    "Ga'shari": 'assets/Icons/horde-gashari.png?v=2',
 };
 function kmMapFactionBannerHtml(faction) {
     var url = KM_FACTION_BANNERS[faction];
@@ -2393,12 +2393,27 @@ function kmMapRefreshZoneLegend() {
     if (!kmMapState.layers.zoneHighlight) { el.style.display = 'none'; return; }
     var rows = Object.keys(KM_FACTION_COLORS).filter(function (f) { return kmMapState.zoneTypes[f]; });
     if (!rows.length) { el.style.display = 'none'; return; }
-    el.innerHTML = '<div class="mapZoneLegendTitle">Enemy Zones</div>' + rows.map(function (f) {
+    el.innerHTML = '<button type="button" class="mapZoneLegendClose" onclick="kmMapZoneLegendClose()" aria-label="Turn off Enemy Zones">X</button>'
+        + '<div class="mapZoneLegendTitle">Enemy Zones</div>' + rows.map(function (f) {
         return '<div class="mapZoneLegendRow">' + kmMapFactionBannerHtml(f)
             + '<span style="color:' + KM_FACTION_COLORS[f] + '; font-weight:600">' + f + '</span></div>';
     }).join('');
     el.style.display = 'block';
     kmMapPositionZoneLegend();
+}
+// The legend's own close X (v1.287, Matthew's order): turns the
+// Enemy Zones LAYER off — the same state the Layers panel checkbox
+// drives, so the persisted pref flips, the panel checkbox follows,
+// the legend hides and the zone tints/borders stop rendering.
+function kmMapZoneLegendClose() {
+    if (!kmMapState.layers.zoneHighlight) return;
+    kmMapState.layers.zoneHighlight = false;
+    kmMapStorePref('KmMapLayer_zoneHighlight', '0');
+    var cb = document.querySelector('#mapLayerBar input[data-layer="zoneHighlight"]');
+    if (cb) cb.checked = false;
+    kmMapRefreshZoneLegend();
+    kmMapState.scene = null; // layer set changed: scene cache is stale
+    kmMapRender();
 }
 function kmMapPositionZoneLegend() {
     var el = document.getElementById('mapZoneLegend'); if (!el || el.style.display === 'none') return;
