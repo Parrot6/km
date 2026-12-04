@@ -258,6 +258,7 @@ var KM_ORE_ICON_FILES = {
     Ruby: 'Rubyore', Bronze: 'Bronzeore', Salt: 'Saltore', Emerald: 'Emeraldore',
     Iron: 'Ironore', Sulfur: 'Sulfurore', Sapphire: 'Sapphireore', Steel: 'Steelore',
     Mercury: 'Mercuryore', Mysterious: 'Mysteriousore', Gold: 'Gold',
+    'Dragon Hoard': 'Dragonore',
 };
 var kmMapOreIcons = {}; // ore name -> {img, ready}
 function kmMapLoadOreIcons() {
@@ -268,7 +269,7 @@ function kmMapLoadOreIcons() {
             if (kmMapState.built) { kmMapState.scene = null; kmMapRender(); }
         };
         img.onerror = function () { /* that ore simply draws no icon */ };
-        img.src = 'assets/Icons/' + KM_ORE_ICON_FILES[ore] + '.webp';
+        img.src = 'assets/Icons/' + KM_ORE_ICON_FILES[ore] + '.webp?v=1';
     });
 }
 kmMapLoadOreIcons();
@@ -280,15 +281,19 @@ kmMapLoadOreIcons();
 // mine-hub tile — a Steel county's hub IS the steel mine. "Rich X"
 // counties use the base ore's picture (resolved in
 // kmMapPrepareDataset via kmMapOreBaseName). Ores with no mine
-// picture (Dragon Hoard, Mysterious) and counties with no ore data
+// picture (Mysterious) and counties with no ore data
 // keep the generic tile; a picture that fails to load does the same
 // (the store entry simply never registers, like the tile icons).
+// Dragon Hoard joined the set in v1.262 with generated art Matthew
+// approved (assets/Icons/Dragonmine.webp + Dragonore.webp), so a
+// Dragon Hoard county's hub draws the dragon mine and its markers
+// and panel rows carry the dragon ore icon like every other ore.
 // Pre-rendered to 96px canvases exactly like the tile icons, and
 // loaded under a version tag like every other map asset.
 var KM_MINE_ICON_FILES = {
     Ruby: 'Rubymine', Bronze: 'Bronzemine', Salt: 'Saltmine', Emerald: 'Emeraldmine',
     Iron: 'Ironmine', Sulfur: 'Sulfurmine', Sapphire: 'Sapphiremine', Steel: 'Steelmine',
-    Mercury: 'Mercurymine', Gold: 'Goldmine',
+    Mercury: 'Mercurymine', Gold: 'Goldmine', 'Dragon Hoard': 'Dragonmine',
 };
 var kmMapMineIcons = {}; // base ore name -> {canvas, ready}
 function kmMapLoadMineIcons() {
@@ -433,14 +438,16 @@ function kmMapFittedScale(d, w, h) {
 // Ore base name (v1.252): a "Rich X" ore stored in the data
 // (Rich Steel / Rich Sapphire / Rich Mercury, Matthew 2026-12-04)
 // uses the BASE ore's icon in the panel and popup; the printed
-// name keeps the full "Rich X" form. An ore with no icon file at
-// all (Dragon Hoard) resolves to null and renders name-only.
+// name keeps the full "Rich X" form. An ore with no entry in
+// KM_ORE_ICON_FILES at all resolves to null and renders
+// name-only (Dragon Hoard had no icon until v1.262, when
+// Matthew approved the generated Dragonore / Dragonmine art).
 function kmMapOreBaseName(ore) {
     return (typeof ore === 'string' && ore.indexOf('Rich ') === 0) ? ore.slice(5) : ore;
 }
 function kmMapOreIconUrl(ore) {
     var f = KM_ORE_ICON_FILES[kmMapOreBaseName(ore)];
-    return f ? 'assets/Icons/' + f + '.webp' : null;
+    return f ? 'assets/Icons/' + f + '.webp?v=1' : null;
 }
 // A county's known ores from the same notes data the Ores layer uses
 // (handmade notes on 3/6, zone data on 7) — [] when unknown.
@@ -1246,7 +1253,7 @@ function kmMapPrepareDataset(id, d) {
     // Mine hub picture per county (v1.256): the county's first known
     // ore, base-named ("Rich Steel" -> "Steel"), when that ore has a
     // mine picture; null when the county has no ore data or the ore
-    // has none (Dragon Hoard, Mysterious) — those hubs keep the
+    // has none (Mysterious) — those hubs keep the
     // generic mine-hub tile (see kmMapMineHubIcon).
     d.countyMineOre = d.counties.map(function (c) {
         var ex = notes && notes.counties[c.n];
@@ -1858,9 +1865,10 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 return { rich: kmMapOreIsRich(oreFaction, o), icon: kmMapOreIcons[o] || kmMapOreIcons[o.replace(/^Rich /, '')] };
             }).filter(function (e) { return e.icon && e.icon.ready; });
             if (!ready.length) {
-                // Known ore with no icon asset (Dragon Hoard,
-                // v1.252): draw the neutral backdrop disc alone as
-                // its marker, so the county still reads as
+                // Known ore with no icon asset (the state Dragon
+                // Hoard was in from v1.252 until its Dragonore icon
+                // landed in v1.262): draw the neutral backdrop disc
+                // alone as its marker, so the county still reads as
                 // ore-bearing on the map.
                 if (ax + oreSize / 2 < -20 || ax - oreSize / 2 > w + 20 || ay + oreSize / 2 < -20 || ay - oreSize / 2 > h + 20) return;
                 ctx.beginPath();
@@ -2299,6 +2307,7 @@ window.__kmMap = {
     bandHtml: kmMapBandHtml,
     oreDisplayName: kmMapOreDisplayName,
     oreBaseName: kmMapOreBaseName,
+    oreIconUrl: kmMapOreIconUrl,
     oreIsRich: kmMapOreIsRich,
     countyFaction: kmMapCountyFaction,
     oreDotScale: KM_ORE_ICON_DOT_SCALE,
