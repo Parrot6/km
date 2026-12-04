@@ -613,6 +613,11 @@ function kmMapPolyCentroid(flat) {
 //   v3 (v1.254): Enemy Zones, parcel outlines, zoom level and legend
 //   all default OFF (Matthew, 2026-12-04) — existing profiles get
 //   exactly those four switched off, nothing else.
+//   v4 (v1.266): Enemy Zones per-faction toggles all ON with the
+//   layer itself OFF (Matthew, 2026-12-04) — a profile that picked
+//   up persisted '0' faction values while the gear was being tested
+//   lands back on the stated defaults: layer off, all three enemy
+//   types checked. Only those four keys are written.
 (function kmMapMigrateSettings() {
     var ver = parseInt(kmMapStoredPref('KmMapSettingsVersion', '1'), 10) || 1;
     if (ver < 2) {
@@ -625,6 +630,13 @@ function kmMapPolyCentroid(flat) {
         kmMapStorePref('KmMapLayer_zoomLevel', '0');
         kmMapStorePref('KmMapLayer_legend', '0');
         ver = 3;
+    }
+    if (ver < 4) {
+        kmMapStorePref('KmMapLayer_zoneHighlight', '0');
+        kmMapStorePref(kmMapZoneTypePrefKey('Cinderbones'), '1');
+        kmMapStorePref(kmMapZoneTypePrefKey('Graveborn'), '1');
+        kmMapStorePref(kmMapZoneTypePrefKey("Ga'shari"), '1');
+        ver = 4;
     }
     if (ver !== (parseInt(kmMapStoredPref('KmMapSettingsVersion', '1'), 10) || 1)) {
         kmMapStorePref('KmMapSettingsVersion', String(ver));
