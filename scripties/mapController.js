@@ -220,6 +220,25 @@ kmMapLoadOreIcons();
 function kmMapOreIconSize(scale) {
     return Math.max(13, Math.min(56, 30 * Math.pow(0.012 / Math.max(scale, 0.0001), 0.55)));
 }
+function kmMapOreIconUrl(ore) {
+    var f = KM_ORE_ICON_FILES[ore];
+    return f ? 'assets/Icons/' + f + '.webp' : null;
+}
+// A county's known ores from the same notes data the Ores layer uses
+// (handmade notes on 3/6, zone data on 7) — [] when unknown.
+function kmMapCountyOres(mapId, countyName) {
+    var store = (typeof KmCountyNotes !== 'undefined' && KmCountyNotes) ? KmCountyNotes[mapId] : null;
+    var ex = store && store.counties[countyName];
+    return (ex && ex.ores && ex.ores.length) ? ex.ores : [];
+}
+// "icon + name" HTML for an ore list — the same rendering in the Ores
+// layer, the parcel popup and the county panel (Matthew, 2026-12-04).
+function kmMapOreRowHtml(ores) {
+    return ores.map(function (o) {
+        var url = kmMapOreIconUrl(o);
+        return (url ? '<img class="mapOreIcon" src="' + url + '" alt="">' : '') + o;
+    }).join(', ');
+}
 var kmMapTileIcons = {}; // pt -> {canvas, ready}
 // Named assets beyond the canonical per-type icons: the per-biome
 // ground tiles (v1.240) and the biome variants of the types that have
@@ -1343,10 +1362,12 @@ function kmMapWireCanvas() {
             if (lastPinch > 0) kmMapZoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, dist / lastPinch);
             lastPinch = dist;
             dragDist += 10;
+            kmMapHideParcelPopup(); // a real drag/pinch dismisses the parcel popup
             return;
         }
         var dx = e.offsetX - prev[0], dy = e.offsetY - prev[1];
         dragDist += Math.abs(dx) + Math.abs(dy);
+        if (dragDist > 6) kmMapHideParcelPopup(); // panning dismisses the parcel popup
         if (dx || dy) {
             kmMapState.view.cx -= dx / kmMapState.view.scale;
             kmMapState.view.cy += dy / kmMapState.view.scale;
@@ -1364,6 +1385,7 @@ function kmMapWireCanvas() {
     cv.addEventListener('pointercancel', function (e) { delete pointers[e.pointerId]; lastPinch = 0; kmMapScheduleSettle(120); });
     cv.addEventListener('wheel', function (e) {
         e.preventDefault();
+        kmMapHideParcelPopup(); // zooming dismisses the parcel popup
         kmMapZoomAt(e.offsetX, e.offsetY, e.deltaY < 0 ? 1.12 : 1 / 1.12);
         kmMapScheduleSettle(200);
     }, { passive: false });
@@ -1473,32 +1495,77 @@ function kmMapCountyExtrasHtml(d, ci) {
             : ex.faction) + '</div>';
     }
     if (ex.band) out += '<div class="mapInfoRow">Levels: ' + ex.band + '</div>';
-    [['ores', 'Ore'], ['troops', 'Troops'], ['wars', 'Wars']].forEach(function (pair) {
+    // The Ore row carries the resource icon beside the name (Matthew,
+    // 2026-12-04) — the same icon assets as the Ores layer.
+    if (ex.ores && ex.ores.length) out += '<div class="mapInfoRow">Ore: ' + kmMapOreRowHtml(ex.ores) + '</div>';
+    [['troops', 'Troops'], ['wars', 'Wars']].forEach(function (pair) {
         var v = ex[pair[0]];
         if (v && v.length) out += '<div class="mapInfoRow">' + pair[1] + ': ' + [].concat(v).join(', ') + '</div>';
     });
     return out;
 }
 function kmMapShowCountyInfo(d, ci) {
+    kmMapHideParcelPopup();
     kmMapState.selected = ci;
     kmMapState.selectedParcel = -1;
     kmMapShowInfo(kmMapCountyInfoHtml(d, ci));
 }
+// v1.244 (Matthew, 2026-12-04): the parcel details live in their OWN
+// small floating popup anchored under the tapped parcel — the county
+// panel (bottom-left) shows county info only.
 function kmMapShowParcelInfo(d, pi) {
     var meta = d.parcels.meta;
-    var pt = meta[pi * 4 + 2], ci = meta[pi * 4 + 3];
+    var ci = meta[pi * 4 + 3];
     kmMapState.selected = ci;
     kmMapState.selectedParcel = pi;
-    var statHtml = '';
+    kmMapShowInfo(kmMapCountyInfoHtml(d, ci));
+    kmMapShowParcelPopup(d, pi);
+}
+function kmMapShowParcelPopup(d, pi) {
+    var el = document.getElementById('mapParcelPopup');
+    if (!el) return;
+    var meta = d.parcels.meta;
+    var pt = meta[pi * 4 + 2], ci = meta[pi * 4 + 3];
+    var html = '<div class="mapParcelPopupTitle">' + kmMapPtName(pt) + '</div>';
     var stats = KM_PT_INFO[pt];
     if (stats) {
-        statHtml = stats.map(function (line) {
+        html += stats.map(function (line) {
             return '<div class="mapInfoRow mapParcelStat">' + line + '</div>';
         }).join('');
     }
-    kmMapShowInfo(kmMapCountyInfoHtml(d, ci)
-        + '<div class="mapInfoTitle" style="color:#57d7ff; margin-top:6px; border-top:1px solid rgba(255,255,255,0.25); padding-top:6px">' + kmMapPtName(pt) + '</div>'
-        + statHtml);
+    // Ore (pt 5) and Mine hub (pt 4) parcels name the county's ore,
+    // with its resource icon (Matthew, 2026-12-04) — from the same
+    // notes data that drives the Ores layer. No known ore, no line.
+    if (pt === 4 || pt === 5) {
+        var ores = kmMapCountyOres(kmMapState.currentId, d.counties[ci].n);
+        if (ores.length) html += '<div class="mapInfoRow mapParcelOre">' + kmMapOreRowHtml(ores) + '</div>';
+    }
+    el.innerHTML = html;
+    el.style.display = 'block';
+    kmMapPositionParcelPopup(d, pi);
+}
+function kmMapPositionParcelPopup(d, pi) {
+    var el = document.getElementById('mapParcelPopup');
+    var wrap = document.getElementById('mapCanvasWrap');
+    if (!el || !wrap || el.style.display === 'none') return;
+    var meta = d.parcels.meta;
+    var s = kmMapWorldToScreen(meta[pi * 4], meta[pi * 4 + 1]);
+    var hexH = (d.parcelHexW || 500) * kmMapState.view.scale;
+    var pw = el.offsetWidth, ph = el.offsetHeight;
+    var wrapW = wrap.clientWidth, wrapH = wrap.clientHeight;
+    var left = Math.max(8, Math.min(wrapW - pw - 8, s[0] - pw / 2));
+    // Under the parcel; flips ABOVE it near the bottom edge so the
+    // popup always stays fully on screen.
+    var top = s[1] + hexH * 0.55 + 8;
+    if (top + ph > wrapH - 6) top = s[1] - hexH * 0.55 - 8 - ph;
+    top = Math.max(6, Math.min(wrapH - ph - 6, top));
+    el.style.left = left + 'px';
+    el.style.top = top + 'px';
+}
+function kmMapHideParcelPopup() {
+    var el = document.getElementById('mapParcelPopup');
+    if (el) el.style.display = 'none';
+    if (kmMapState.selectedParcel !== -1) { kmMapState.selectedParcel = -1; kmMapPaint(); }
 }
 function kmMapShowInfo(html) {
     var p = document.getElementById('mapInfoPanel');
@@ -1510,6 +1577,8 @@ function kmMapShowInfo(html) {
 function kmMapHideInfo() {
     var p = document.getElementById('mapInfoPanel');
     if (p) p.style.display = 'none';
+    var pp = document.getElementById('mapParcelPopup');
+    if (pp) pp.style.display = 'none';
     if (kmMapState.selected !== -1 || kmMapState.selectedParcel !== -1) {
         kmMapState.selected = -1; kmMapState.selectedParcel = -1; kmMapPaint();
     }
