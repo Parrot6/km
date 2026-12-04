@@ -64,9 +64,17 @@ var KM_MAPS = [
 // have always used): Farm #a09631 -> #59672d, Quarry #ac9b78 ->
 // #6d6552, Woodland #0c8730 -> #6c5d36. Tile URLs moved to fresh tags
 // (canonical ?v=4, named variants ?v=2) in the same commit.
+// v1.261: pt5 (Ore) wears the SPOKE art Matthew approved — a rocky
+// V/fan wedge whose blunted top end carries the mine doorway, one
+// variant per ore (see KM_SPOKE_ICON_FILES below); the canonical
+// minespoke tile is the Sapphire variant, so pt5's dominant was
+// recomputed from it with the standing recipe (per-channel median
+// of the 96px pre-render): #7c7565 -> #726e59. The variants' own
+// dominants all sit within a few points of it, so the one flat
+// colour stands for the whole set.
 var KM_PT_COLORS = {
     0: '#583d3d', 1: '#59672d', 2: '#7a7777', 3: '#2a2e31', 4: '#633d12',
-    5: '#7c7565', 7: '#524842', 9: '#7c822c', 11: '#6d6552', 12: '#524842',
+    5: '#726e59', 7: '#524842', 9: '#7c822c', 11: '#6d6552', 12: '#524842',
     13: '#52513f', 14: '#6c5d36', 15: '#2b2c30', 16: '#772f1e', 17: '#c1cfcd',
     18: '#7c822c',
 };
@@ -123,7 +131,7 @@ var KM_PT_NAMES = {
 // asserts all three agree for every type.
 var KM_PT_LEGEND_COLORS = {
     0: '#583d3d', 1: '#59672d', 2: '#7a7777', 3: '#2a2e31', 4: '#633d12',
-    5: '#7c7565', 7: '#524842', 9: '#7c822c', 11: '#6d6552', 12: '#524842',
+    5: '#726e59', 7: '#524842', 9: '#7c822c', 11: '#6d6552', 12: '#524842',
     13: '#52513f', 14: '#6c5d36', 15: '#2b2c30', 16: '#772f1e', 17: '#c1cfcd',
     18: '#7c822c',
 };
@@ -308,6 +316,57 @@ function kmMapMineHubIcon(d, ci) {
     var e = kmMapMineIcons[ore];
     return (e && e.ready) ? e : null;
 }
+// Mine SPOKE art per ore (v1.261, Matthew 2026-12-04): the pt 5
+// (Ore) parcels no longer share one generic tile — each spoke draws
+// the variant for ITS COUNTY's ore, from the set Matthew approved:
+// a rocky V/fan wedge, blunted flat end at the TOP carrying a big
+// timber doorway, a dirt track running from the door through the
+// widening body. Crystal ores (Sapphire / Ruby / Emerald) carry
+// crystals along the arms; the other ores carry a small pile of
+// the ore itself beside the door; the Neutral variant is plain
+// rock. Resolution mirrors the mine-hub rule (v1.256): the
+// county's first known ore, base-named ("Rich Steel" -> "Steel"),
+// resolved in kmMapPrepareDataset as d.countySpokeOre. Counties
+// with no ore data — and ores with no variant (Dragon Hoard,
+// Mysterious, Gold) — draw the NEUTRAL spoke. The canonical pt 5
+// tile (minespoke.png) is the Sapphire variant and stays as the
+// fallback while a variant is still loading or if one fails.
+// Every spoke tile is ROTATED so its TOP (the door end) faces its
+// mine hub — see d.spokeAngle in kmMapPrepareDataset.
+var KM_SPOKE_ICON_FILES = {
+    Neutral: 'minespoke-neutral', Ruby: 'minespoke-ruby', Bronze: 'minespoke-bronze',
+    Salt: 'minespoke-salt', Emerald: 'minespoke-emerald', Iron: 'minespoke-iron',
+    Sulfur: 'minespoke-sulfur', Sapphire: 'minespoke-sapphire', Steel: 'minespoke-steel',
+    Mercury: 'minespoke-mercury',
+};
+var kmMapSpokeIcons = {}; // base ore name (or 'Neutral') -> {canvas, ready}
+function kmMapLoadSpokeIcons() {
+    Object.keys(KM_SPOKE_ICON_FILES).forEach(function (ore) {
+        var img = new Image();
+        img.onload = function () {
+            var c = document.createElement('canvas');
+            c.width = 96; c.height = 96;
+            c.getContext('2d').drawImage(img, 0, 0, 96, 96);
+            kmMapSpokeIcons[ore] = { canvas: c, ready: true };
+            if (kmMapState.built) { kmMapState.scene = null; kmMapRender(); }
+        };
+        img.onerror = function () { /* canonical / neutral fallback stays */ };
+        img.src = 'assets/MapTiles/' + KM_SPOKE_ICON_FILES[ore] + '.png?v=1';
+    });
+}
+kmMapLoadSpokeIcons();
+// The spoke tile entry for a county's pt 5 parcels: the county
+// ore's variant, the Neutral variant for ore-less / variant-less
+// counties, or null while neither has loaded (the caller then
+// keeps the canonical tile).
+function kmMapSpokeIcon(d, ci) {
+    if (!d || !d.countySpokeOre) return null;
+    var ore = d.countySpokeOre[ci];
+    var e = ore ? kmMapSpokeIcons[ore] : kmMapSpokeIcons.Neutral;
+    if (e && e.ready) return e;
+    if (ore) { var n = kmMapSpokeIcons.Neutral; if (n && n.ready) return n; }
+    return null;
+}
 // Ore icon regimes (v1.248, Matthew 2026-12-04: "I should be able
 // to see ores at .006 zoom level and they should be the same size
 // as the capitols red dots"; sized up in v1.251, Matthew
@@ -453,6 +512,10 @@ function kmMapSpecialIcon(pt, biome) {
     }
     return kmMapTileIcons[pt];
 }
+// Per-type tag overrides for the canonical tiles: a type whose
+// bytes changed moves to a fresh tag while the rest stay put
+// (pt5's minespoke became the Sapphire spoke art in v1.261).
+var KM_PT_ICON_TAG = { 5: 5 };
 function kmMapLoadTileIcons() {
     var prerender = function (store, key, src) {
         var img = new Image();
@@ -467,7 +530,7 @@ function kmMapLoadTileIcons() {
         img.src = src;
     };
     Object.keys(KM_PT_ICONS).forEach(function (pt) {
-        prerender(kmMapTileIcons, pt, 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.png?v=4');
+        prerender(kmMapTileIcons, pt, 'assets/MapTiles/' + KM_PT_ICONS[pt] + '.png?v=' + (KM_PT_ICON_TAG[pt] || 4));
     });
     KM_NAMED_ICONS.forEach(function (name) {
         prerender(kmMapNamedIcons, name, 'assets/MapTiles/' + name + '.png?v=2');
@@ -1135,6 +1198,36 @@ function kmMapPrepareDataset(id, d) {
             }
         }
     })();
+    // Spoke -> hub rotation (v1.261, Matthew 2026-12-04): every
+    // Mine spoke (pt 5) belongs to a mine cluster — the Mine hub
+    // (pt 4) it surrounds. Each spoke is assigned its NEAREST hub
+    // in its OWN county (the cluster association the ore-icon
+    // sizing above is built on: a county's hub + its spokes), and
+    // d.spokeAngle[pi] is the CANVAS rotation that turns the spoke
+    // tile's TOP — the door end — toward that hub: the screen-space
+    // direction to the hub is atan2(-(hy-sy), hx-sx) (world y flips
+    // on screen), and the image's up vector after rotate(a) is
+    // (sin a, -cos a), so a = that angle + 90 degrees. A spoke in
+    // a county with no hub parcel keeps rotation 0.
+    d.spokeAngle = new Array(meta.length / 4).fill(0);
+    (function () {
+        var hubsByCounty = {};
+        for (var si = 0; si < meta.length; si += 4) {
+            if (meta[si + 2] === 4) (hubsByCounty[meta[si + 3]] = hubsByCounty[meta[si + 3]] || []).push(si / 4);
+        }
+        for (var sj = 0; sj < meta.length; sj += 4) {
+            if (meta[sj + 2] !== 5) continue;
+            var list = hubsByCounty[meta[sj + 3]];
+            if (!list || !list.length) continue;
+            var sx = meta[sj], sy = meta[sj + 1], bd = Infinity, hx = 0, hy = 0;
+            for (var sk = 0; sk < list.length; sk++) {
+                var px = meta[list[sk] * 4], py = meta[list[sk] * 4 + 1];
+                var dd = (px - sx) * (px - sx) + (py - sy) * (py - sy);
+                if (dd < bd) { bd = dd; hx = px; hy = py; }
+            }
+            d.spokeAngle[sj / 4] = Math.atan2(-(hy - sy), hx - sx) + Math.PI / 2;
+        }
+    })();
     // Ore icon anchors (v1.243; cluster sizing v1.245): for every
     // county with known ores in THIS map's county-notes data, the Ores
     // layer draws the ore icon over the county's MINE CLUSTER — the
@@ -1160,6 +1253,17 @@ function kmMapPrepareDataset(id, d) {
         if (!ex || !ex.ores || !ex.ores.length) return null;
         var base = kmMapOreBaseName(ex.ores[0]);
         return KM_MINE_ICON_FILES[base] ? base : null;
+    });
+    // Mine SPOKE variant per county (v1.261): the same first-ore,
+    // base-named resolution against the SPOKE variant table —
+    // counties whose ore has no variant (Gold, Mysterious, Dragon
+    // Hoard) and counties with no ore data resolve null, and their
+    // spokes draw the Neutral variant (see kmMapSpokeIcon).
+    d.countySpokeOre = d.counties.map(function (c) {
+        var ex = notes && notes.counties[c.n];
+        if (!ex || !ex.ores || !ex.ores.length) return null;
+        var base = kmMapOreBaseName(ex.ores[0]);
+        return KM_SPOKE_ICON_FILES[base] ? base : null;
     });
     if (notes && notes.counties) {
         var hubsByCounty = {}, spokesByCounty = {};
@@ -1539,6 +1643,17 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                     mineIcon = kmMapMineHubIcon(d, iMeta[ii + 3]);
                     if (mineIcon) icon = mineIcon;
                 }
+                // Mine spokes (v1.261): a spoke draws the variant
+                // for ITS county's ore (Neutral when the county has
+                // no ore / no variant), rotated so the tile's door
+                // end faces its mine hub (d.spokeAngle, resolved in
+                // dataset prep). While the variant is loading the
+                // canonical tile stands in, rotated the same way.
+                var spokeIcon = null;
+                if (ptI === 5) {
+                    spokeIcon = kmMapSpokeIcon(d, iMeta[ii + 3]);
+                    if (spokeIcon) icon = spokeIcon;
+                }
                 // Oversized special art (v1.258, Matthew 2026-12-04):
                 // the per-ore MINE PICTURES and the CAPITAL art are
                 // NOT clipped inside their parcel — they draw at 2x
@@ -1591,7 +1706,15 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 if (deferIcon) {
                     overflowIcons.push({ canvas: deferIcon.canvas, x: ipx, y: ipy, size: 2 * ((d.parcelSize && d.parcelSize[ii / 4]) || (d.parcelHexW || 500)) });
                 } else if (!skipIcon) {
-                    ctx.drawImage(icon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
+                    if (ptI === 5) {
+                        ctx.save();
+                        ctx.translate(toX(ipx), toY(ipy));
+                        ctx.rotate(d.spokeAngle ? (d.spokeAngle[ii / 4] || 0) : 0);
+                        ctx.drawImage(icon.canvas, -iHalf, -iHalf, iHalf * 2, iHalf * 2);
+                        ctx.restore();
+                    } else {
+                        ctx.drawImage(icon.canvas, toX(ipx) - iHalf, toY(ipy) - iHalf, iHalf * 2, iHalf * 2);
+                    }
                 }
                 ctx.restore();
             }
@@ -2121,6 +2244,19 @@ window.__kmMap = {
     namedIcons: kmMapNamedIcons,
     oreIcons: kmMapOreIcons,
     mineIcons: kmMapMineIcons,
+    spokeIcons: kmMapSpokeIcons,
+    spokeIcon: function (ci) {
+        var d = kmMapState.datasets[kmMapState.currentId];
+        return d ? kmMapSpokeIcon(d, ci) : null;
+    },
+    countySpokeOre: function () {
+        var d = kmMapState.datasets[kmMapState.currentId];
+        return d ? d.countySpokeOre : null;
+    },
+    spokeAngle: function () {
+        var d = kmMapState.datasets[kmMapState.currentId];
+        return d ? d.spokeAngle : null;
+    },
     mineHubIcon: function (ci) {
         var d = kmMapState.datasets[kmMapState.currentId];
         return d ? kmMapMineHubIcon(d, ci) : null;
