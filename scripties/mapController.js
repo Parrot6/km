@@ -102,7 +102,7 @@ var KM_PT_FALLBACK = '#aaaaaa';
 // resolves to a name; the "Type N" fallback below is a safety net only.
 var KM_PT_NAMES = {
     0: 'Capital', 1: 'Farm', 2: 'Gate', 3: 'Rubble', 4: 'Mine hub',
-    5: 'Ore', 7: 'Volcano terrain', 9: 'Traversable', 11: 'Quarry',
+    5: 'Ore', 7: 'Volcano terrain', 9: 'Open Field', 11: 'Quarry',
     12: 'Volcano terrain', 13: 'Volcano', 14: 'Woodland', 15: 'Fire spike',
     16: 'Lava split', 17: 'Obstructed', 18: 'Capital padding',
 };
@@ -242,30 +242,29 @@ function kmMapLoadOreIcons() {
 kmMapLoadOreIcons();
 // Ore icon regimes (v1.248, Matthew 2026-12-04: "I should be able
 // to see ores at .006 zoom level and they should be the same size
-// as the capitols red dots") — supersedes the v1.245 gate, which
-// only drew icons in the parcel-detail range (40px/hex, scale
-// ~= 0.104 on Continent 7): Matthew could not see any ores at the
-// zooms he actually browses. Two regimes now:
+// as the capitols red dots"; sized up in v1.251, Matthew
+// 2026-12-04: "make the ores 30px, at .006 until .125 or whenever
+// they switch to the big ones") — supersedes the v1.245 gate,
+// which only drew icons in the parcel-detail range (40px/hex,
+// scale ~= 0.104 on Continent 7): Matthew could not see any ores
+// at the zooms he actually browses. Two regimes now:
 //   DOT regime — from scale 0.006 (the renderer's scale, the unit
-//   the v1.246 zoom readout shows) up to the cluster crossover,
-//   each county's ore is a fixed screen-size marker the size of a
-//   state-capital red dot: 10px across (the dot is a fixed 5px
-//   radius at every zoom — see the capitals pass in
-//   kmMapDrawScene). Fixed size means zooming in through this
-//   regime neither grows nor multiplies the markers, so they can
-//   never dominate the map the way the v1.243 world-sized icons
-//   did at full-continent zoom.
-//   CLUSTER regime — from the crossover (40px per hex, the old
-//   v1.245 gate, scale ~= 0.104 on Continent 7) upward, the icons
-//   take the v1.245/v1.246 cluster sizing: world span of the
-//   hub+spokes box clamped into the capital-style screen band
+//   the v1.246 zoom readout shows) up to the crossover at scale
+//   0.125, each county's ore is a fixed 30px screen-size marker.
+//   (v1.248 shipped this regime at 10px — the state-capital red
+//   dot's exact size — but at browsing zooms that read too small,
+//   so Matthew set 30px.) Fixed size means zooming in through
+//   this regime neither grows nor multiplies the markers.
+//   CLUSTER regime — from scale 0.125 upward, the icons take the
+//   v1.245/v1.246 cluster sizing: world span of the hub+spokes
+//   box clamped into the capital-style screen band
 //   (kmMapOreIconPx below), covering the mine at parcel detail.
 // The gate is scale 0.006, or the dataset's fitted full-continent
 // scale when that is LOWER (a map whose fitted view sits below
 // 0.006 still shows its ores in that fitted view).
 var KM_ORE_ICON_DOT_SCALE = 0.006;
-var KM_ORE_ICON_DOT_PX = 10;
-var KM_ORE_ICON_CLUSTER_HEX_PX = 40;
+var KM_ORE_ICON_DOT_PX = 30;
+var KM_ORE_ICON_CLUSTER_SCALE = 0.125;
 function kmMapOreGateScale(fittedScale) {
     return (fittedScale && fittedScale < KM_ORE_ICON_DOT_SCALE) ? fittedScale : KM_ORE_ICON_DOT_SCALE;
 }
@@ -274,7 +273,7 @@ function kmMapOreIconsVisible(scale, fittedScale) {
 }
 function kmMapOreIconSize(scale, parcelHexW, sizeWorld, fittedScale) {
     if (!kmMapOreIconsVisible(scale, fittedScale)) return 0;
-    if ((parcelHexW || 500) * scale < KM_ORE_ICON_CLUSTER_HEX_PX) return KM_ORE_ICON_DOT_PX;
+    if (scale < KM_ORE_ICON_CLUSTER_SCALE) return KM_ORE_ICON_DOT_PX;
     return kmMapOreIconPx(scale, sizeWorld);
 }
 // Ore icon SIZE in the CLUSTER regime (v1.246, Matthew 2026-12-04:
@@ -323,6 +322,20 @@ function kmMapCountyOres(mapId, countyName) {
 // the handmade maps, which carry no factions) stays plain "Sulfur".
 function kmMapOreDisplayName(faction, ore) {
     return (faction === 'Cinderbones' && ore === 'Sulfur') ? 'Rich Sulfur' : ore;
+}
+// Rich ores (v1.251, Matthew 2026-12-04): a county whose ore's
+// DISPLAY name starts with "Rich " (Rich Sulfur today; the zone
+// data may also carry Rich Steel / Rich Sapphire names directly)
+// gets a GOLD marker backdrop on the map instead of the usual
+// dark disc — in both marker regimes. Coded against the name
+// prefix so it works however the name got there: stored in the
+// data with the prefix, or produced by the display-name rule
+// above.
+var KM_ORE_RICH_BACKDROP = 'rgba(212,175,55,0.9)';
+function kmMapOreIsRich(faction, ore) {
+    if (!ore) return false;
+    if (ore.indexOf('Rich ') === 0) return true;
+    return kmMapOreDisplayName(faction, ore).indexOf('Rich ') === 0;
 }
 // "icon + name" HTML for an ore list — the same rendering in the Ores
 // layer, the parcel popup and the county panel (Matthew, 2026-12-04).
@@ -1439,23 +1452,28 @@ function kmMapDrawScene(ctx, w, h, v, d) {
     }
 
     // Ores (v1.243; world sizing v1.245; hybrid band v1.246; dot
-    // regime v1.248): each county with a known ore shows the
-    // resource's own icon over its mine cluster (precomputed in
-    // kmMapPrepareDataset). From scale 0.006 up to the cluster
-    // crossover the marker is a fixed 10px dot — the state-capital
-    // red dot's exact screen size — so ores are visible at browsing
-    // zooms without dominating the map; from the crossover up, the
-    // icon takes its cluster size (kmMapOreIconSize). Below the
-    // gate the layer draws nothing. A county with several known
-    // ores draws them in a row.
+    // regime v1.248, 30px since v1.251): each county with a known
+    // ore shows the resource's own icon over its mine cluster
+    // (precomputed in kmMapPrepareDataset). From scale 0.006 up to
+    // the 0.125 crossover the marker is a fixed 30px screen icon,
+    // so ores are visible at browsing zooms; from the crossover
+    // up, the icon takes its cluster size (kmMapOreIconSize).
+    // Below the gate the layer draws nothing. A county with
+    // several known ores draws them in a row. Rich ores (display
+    // name starting "Rich ") get a gold backdrop disc instead of
+    // the dark one (kmMapOreIsRich).
     var oreFittedScale = kmMapFittedScale(d, w, h);
     if (L.ores && d.countyOreAnchors && kmMapOreIconsVisible(v.scale, oreFittedScale)) {
         Object.keys(d.countyOreAnchors).forEach(function (ciKey) {
             var entry = d.countyOreAnchors[ciKey];
             var oreSize = kmMapOreIconSize(v.scale, d.parcelHexW, entry.sizeWorld, oreFittedScale);
             var ax = toX(entry.x), ay = toY(entry.y);
-            var ready = entry.ores.map(function (o) { return kmMapOreIcons[o]; })
-                .filter(function (e) { return e && e.ready; });
+            var oreFaction = kmMapCountyFaction(kmMapState.currentId, d.counties[ciKey] ? d.counties[ciKey].n : null);
+            var ready = entry.ores.map(function (o) {
+                // Icon keyed on the base ore name (a data-carried
+                // "Rich X" name falls back to X's icon).
+                return { rich: kmMapOreIsRich(oreFaction, o), icon: kmMapOreIcons[o] || kmMapOreIcons[o.replace(/^Rich /, '')] };
+            }).filter(function (e) { return e.icon && e.icon.ready; });
             if (!ready.length) return;
             var gapPx = oreSize * 0.08;
             var totalW = ready.length * oreSize + (ready.length - 1) * gapPx;
@@ -1464,9 +1482,9 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 var cxp = ax - totalW / 2 + oreSize / 2 + k * (oreSize + gapPx);
                 ctx.beginPath();
                 ctx.arc(cxp, ay, oreSize * 0.62, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(8,14,24,0.45)';
+                ctx.fillStyle = e.rich ? KM_ORE_RICH_BACKDROP : 'rgba(8,14,24,0.45)';
                 ctx.fill();
-                ctx.drawImage(e.img, cxp - oreSize / 2, ay - oreSize / 2, oreSize, oreSize);
+                ctx.drawImage(e.icon.img, cxp - oreSize / 2, ay - oreSize / 2, oreSize, oreSize);
             });
         });
     }
@@ -1851,10 +1869,11 @@ window.__kmMap = {
     levelColor: kmMapLevelColor,
     bandHtml: kmMapBandHtml,
     oreDisplayName: kmMapOreDisplayName,
+    oreIsRich: kmMapOreIsRich,
     countyFaction: kmMapCountyFaction,
     oreDotScale: KM_ORE_ICON_DOT_SCALE,
     oreDotPx: KM_ORE_ICON_DOT_PX,
-    oreCrossoverHexPx: KM_ORE_ICON_CLUSTER_HEX_PX,
+    oreCrossoverScale: KM_ORE_ICON_CLUSTER_SCALE,
     factionColors: KM_FACTION_COLORS,
     blockingTypes: KM_PT_BLOCKING,
     biomeOfCounty: kmMapBiomeOfCounty,
