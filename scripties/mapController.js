@@ -225,6 +225,28 @@ function kmMapFactionBannerHtml(faction) {
 function kmMapZoneTypePrefKey(faction) {
     return 'KmMapZoneType_' + faction.replace(/[^A-Za-z]/g, '');
 }
+// Ore types for the Ores layer's per-ore gear toggles (v1.268,
+// Matthew 2026-12-04): every BASE ore the app knows — the ten
+// resource ores plus Mysterious, and the three hoards as their own
+// entries. "Rich X" is not an entry of its own: it follows its base
+// ore's toggle, exactly as it follows the base ore's icon, spoke
+// variant and mine picture everywhere else (kmMapOreBaseName). The
+// list is the known ore set, NOT per-map: an ore with no counties
+// on the currently open map still gets its checkbox, so the gear
+// looks the same on every continent.
+var KM_ORE_TYPES = ['Ruby', 'Bronze', 'Salt', 'Emerald', 'Iron', 'Sulfur', 'Sapphire', 'Steel', 'Mercury', 'Gold', 'Mysterious', 'Dragon Hoard', 'Undead Hoard', 'Orc Hoard'];
+// localStorage key for one ore type's Ores-layer toggle: the ore
+// name minus its spaces/punctuation (Dragon Hoard -> DragonHoard).
+function kmMapOreTypePrefKey(ore) {
+    return 'KmMapOreType_' + ore.replace(/[^A-Za-z]/g, '');
+}
+// Are this ore's markers shown by the Ores layer? Resolved on the
+// BASE name, so a stored "Rich Steel" answers with Steel's toggle.
+// An ore missing from the state table (none today) defaults ON.
+function kmMapOreTypeOn(ore) {
+    var t = kmMapState.oreTypes[kmMapOreBaseName(ore)];
+    return t === undefined ? true : !!t;
+}
 // Levels band colouring (v1.246, Matthew): the band's numbers are
 // coloured on a 1-50 scale — green at the low end, scaling smoothly
 // through yellow and orange to red at 50 — and the colouring is PER
@@ -713,6 +735,19 @@ var kmMapState = {
         'Graveborn': kmMapBoolPref(kmMapZoneTypePrefKey('Graveborn'), true),
         "Ga'shari": kmMapBoolPref(kmMapZoneTypePrefKey("Ga'shari"), true),
     },
+    // Ores layer per-ore toggles (v1.268, Matthew): inside the Ores
+    // layer's gear, each ore type's markers can be switched off
+    // independently (e.g. Ores on with only Sapphire hidden). All
+    // default ON; the Ores layer toggle above remains the master
+    // switch exactly as before. These gate ONLY the Ores layer's
+    // markers — mine-hub pictures, spokes, the county panel's Ore
+    // row and the parcel popup are not the Ores layer and are
+    // unaffected.
+    oreTypes: (function () {
+        var o = {};
+        KM_ORE_TYPES.forEach(function (t) { o[t] = kmMapBoolPref(kmMapOreTypePrefKey(t), true); });
+        return o;
+    })(),
     borderColor: kmMapStoredPref('KmMapBorderColor', '#141414'),
     borderWidth: parseFloat(kmMapStoredPref('KmMapBorderWidth', '1')) || 1,
     outlineOpacity: parseFloat(kmMapStoredPref('KmMapOutlineOpacity', '0.5')) || 0.5,
@@ -806,11 +841,11 @@ function kmMapBuildChrome() {
 
     // Each layer row: checkbox + label + (for the layers that have
     // style settings) a settings GEAR. The gear expands that layer's
-    // style inputs inline (kmMapBuildLayerSettings). Ores is a plain
-    // toggle with no style settings, so its row carries no gear; the
-    // Zone highlight gear holds its per-faction toggles (v1.245).
+    // style inputs inline (kmMapBuildLayerSettings). The Zone
+    // highlight gear holds its per-faction toggles (v1.245); the
+    // Ores gear holds its per-ore toggles (v1.268).
     // Toggle states AND every style setting persist (localStorage).
-    var GEAR_KEYS = { fills: 1, borders: 1, names: 1, capitals: 1, parcels: 1, parcelOutlines: 1, legend: 1, zoneHighlight: 1 };
+    var GEAR_KEYS = { fills: 1, borders: 1, names: 1, capitals: 1, parcels: 1, parcelOutlines: 1, legend: 1, zoneHighlight: 1, ores: 1 };
     // NOTE (v1.246, Matthew): there is deliberately NO 'County fills'
     // row — he doesn't find the setting useful, so the control is
     // hidden from the panel. The fills layer itself is untouched:
@@ -1018,6 +1053,43 @@ function kmMapBuildLayerSettings(key, box) {
             nm.style.color = KM_FACTION_COLORS[f];
             nm.style.fontWeight = '600';
             lab.appendChild(nm);
+            row.appendChild(lab);
+            box.appendChild(row);
+        });
+    } else if (key === 'ores') {
+        // Per-ore toggles (v1.268, Matthew): one checkbox per ore
+        // type, with the ore's own icon before its name — the same
+        // presentation as the Enemy Zones gear's faction rows. Each
+        // persists like the other gear settings. Turning a type off
+        // removes only that ore's markers from the Ores layer (both
+        // zoom regimes draw from the same filtered list); "Rich X"
+        // follows its base ore. An ore whose icon is not wired yet
+        // (none once the hoard icons land) stays text-only, like
+        // Ga'shari's banner in the zone gear.
+        KM_ORE_TYPES.forEach(function (t) {
+            var row = document.createElement('div');
+            row.className = 'mapSpecialRow';
+            var lab = document.createElement('label');
+            lab.className = 'mapLayerToggle';
+            var cbx = document.createElement('input');
+            cbx.type = 'checkbox';
+            cbx.checked = !!S.oreTypes[t];
+            cbx.setAttribute('data-ore-type', t);
+            cbx.onchange = function () {
+                S.oreTypes[t] = cbx.checked;
+                kmMapStorePref(kmMapOreTypePrefKey(t), cbx.checked ? '1' : '0');
+                scene();
+            };
+            lab.appendChild(cbx);
+            var url = kmMapOreIconUrl(t);
+            if (url) {
+                var oimg = document.createElement('img');
+                oimg.className = 'mapOreIcon';
+                oimg.src = url;
+                oimg.alt = '';
+                lab.appendChild(oimg);
+            }
+            lab.appendChild(document.createTextNode(' ' + t));
             row.appendChild(lab);
             box.appendChild(row);
         });
@@ -1896,15 +1968,21 @@ function kmMapDrawScene(ctx, w, h, v, d) {
     // Below the gate the layer draws nothing. A county with
     // several known ores draws them in a row. Rich ores (display
     // name starting "Rich ") get a gold backdrop disc instead of
-    // the dark one (kmMapOreIsRich).
+    // the dark one (kmMapOreIsRich). Per-ore gear toggles (v1.268)
+    // filter the county's ore list before anything draws — both
+    // regimes share this one pass, so an unchecked ore loses its
+    // markers at every zoom, and a county whose ores are ALL
+    // unchecked draws nothing (not even the icon-less disc below).
     var oreFittedScale = kmMapFittedScale(d, w, h);
     if (L.ores && d.countyOreAnchors && kmMapOreIconsVisible(v.scale, oreFittedScale)) {
         Object.keys(d.countyOreAnchors).forEach(function (ciKey) {
             var entry = d.countyOreAnchors[ciKey];
+            var shownOres = entry.ores.filter(function (o) { return kmMapOreTypeOn(o); });
+            if (!shownOres.length) return;
             var oreSize = kmMapOreIconSize(v.scale, d.parcelHexW, entry.sizeWorld, oreFittedScale);
             var ax = toX(entry.x), ay = toY(entry.y);
             var oreFaction = kmMapCountyFaction(kmMapState.currentId, d.counties[ciKey] ? d.counties[ciKey].n : null);
-            var ready = entry.ores.map(function (o) {
+            var ready = shownOres.map(function (o) {
                 // Icon keyed on the base ore name (a data-carried
                 // "Rich X" name falls back to X's icon).
                 return { rich: kmMapOreIsRich(oreFaction, o), icon: kmMapOreIcons[o] || kmMapOreIcons[o.replace(/^Rich /, '')] };
@@ -2353,6 +2431,9 @@ window.__kmMap = {
     oreDisplayName: kmMapOreDisplayName,
     oreBaseName: kmMapOreBaseName,
     oreIconUrl: kmMapOreIconUrl,
+    oreTypeOn: kmMapOreTypeOn,
+    oreTypeList: KM_ORE_TYPES,
+    oreTypePrefKey: kmMapOreTypePrefKey,
     oreIsRich: kmMapOreIsRich,
     countyFaction: kmMapCountyFaction,
     oreDotScale: KM_ORE_ICON_DOT_SCALE,
