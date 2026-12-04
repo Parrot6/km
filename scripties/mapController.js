@@ -269,9 +269,9 @@ var KM_FACTION_COLORS = {
 // resource-icon spot, faction spots included (v1.280) — the same
 // files KM_ORE_ICON_URLS below resolves for the hoard ores.
 var KM_FACTION_BANNERS = {
-    'Cinderbones': 'assets/Icons/horde-orc.png?v=1',
-    'Graveborn': 'assets/Icons/horde-undead.png?v=1',
-    "Ga'shari": 'assets/Icons/horde-dragon.png?v=1',
+    'Cinderbones': 'assets/Icons/horde-orc.png?v=2',
+    'Graveborn': 'assets/Icons/horde-undead.png?v=2',
+    "Ga'shari": 'assets/Icons/horde-dragon.png?v=2',
 };
 function kmMapFactionBannerHtml(faction) {
     var url = KM_FACTION_BANNERS[faction];
@@ -433,7 +433,7 @@ function kmMapRgba(hex, alpha) {
 // text/html), and keeps retrying with backoff until the real
 // image arrives — a poisoned first fetch can no longer latch a
 // fallback.
-var KM_ICON_TAG = { Dragonmine: 2, Dragonore: 2 };
+var KM_ICON_TAG = { Dragonmine: 2, Dragonore: 2, Orcmine: 2, Undeadmin: 2 };
 function kmMapIconUrl(file) {
     return 'assets/Icons/' + file + '.webp?v=' + (KM_ICON_TAG[file] || 1);
 }
@@ -486,9 +486,9 @@ var KM_ORE_ICON_FILES = {
 // *ore.webp files stay in the repo unused; the MINE HUB pictures
 // (Dragonmine/Undeadmin/Orcmine) are NOT affected.
 var KM_ORE_ICON_URLS = {
-    'Dragon Hoard': 'assets/Icons/horde-dragon.png?v=1',
-    'Undead Hoard': 'assets/Icons/horde-undead.png?v=1',
-    'Orc Hoard': 'assets/Icons/horde-orc.png?v=1',
+    'Dragon Hoard': 'assets/Icons/horde-dragon.png?v=2',
+    'Undead Hoard': 'assets/Icons/horde-undead.png?v=2',
+    'Orc Hoard': 'assets/Icons/horde-orc.png?v=2',
 };
 var kmMapOreIcons = {}; // ore name -> {img, ready}
 function kmMapLoadOreIcons() {
