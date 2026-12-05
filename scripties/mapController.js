@@ -787,12 +787,13 @@ var KM_NAMED_ICONS = [
     'ground-grass', 'ground-lava', 'ground-snow', 'ground-desert', 'ground-rock',
     'farm-snow', 'woodland-snow', 'rubble-grass', 'rubble-snow',
     'obstructed-grass', 'obstructed-snow',
-    // Border dead-tile art (v1.290, Matthew 2026-12-04): the mountain
-    // ridge spanned across paired dead parcels on a county border and
-    // the wall segment drawn along a lone dead parcel's border edge
-    // (see the border pairing in kmMapPrepareDataset). Not per-type
-    // tiles — they live here with the other named assets.
-    'mountain-ridge', 'wall-segment',
+    // County-border dead-band art (v1.290, re-pointed v1.291,
+    // Matthew 2026-12-04): the mountain ridge and wall segment drawn
+    // along the no-parcel bands between counties, and the wall
+    // run-end tower (a crop of the wall segment's own centre tower,
+    // v1.291) — see the dead-band pass in kmMapPrepareDataset. Not
+    // per-type tiles — they live here with the other named assets.
+    'mountain-ridge', 'wall-segment', 'wall-tower',
 ];
 var kmMapNamedIcons = {}; // asset name -> {canvas, ready}
 function kmMapGroundIcon(biome) {
@@ -811,7 +812,7 @@ function kmMapSpecialIcon(pt, biome) {
 // blocking types' canonical tiles became the v2 object art in
 // v1.275). Same rule for the named biome variants below.
 var KM_PT_ICON_TAG = { 2: 5, 5: 5, 3: 5, 7: 5, 12: 5, 13: 5, 15: 5, 16: 5, 17: 5 };
-var KM_NAMED_ICON_TAG = { 'rubble-grass': 3, 'rubble-snow': 3, 'obstructed-grass': 3, 'obstructed-snow': 3, 'mountain-ridge': 1, 'wall-segment': 1 };
+var KM_NAMED_ICON_TAG = { 'rubble-grass': 3, 'rubble-snow': 3, 'obstructed-grass': 3, 'obstructed-snow': 3, 'mountain-ridge': 1, 'wall-segment': 1, 'wall-tower': 1 };
 function kmMapLoadTileIcons() {
     var prerender = function (store, key, src) {
         var img = new Image();
@@ -1627,134 +1628,271 @@ function kmMapPrepareDataset(id, d) {
             }
         }
     })();
-    // Border dead-tile pairing (v1.290, Matthew 2026-12-04): in the
-    // game, the DEAD (blocking-only, KM_PT_BLOCKING) parcels on a
-    // county border form the border feature itself — dead parcels
-    // on BOTH sides of the border make a MOUNTAIN ridge running down
-    // the centre line between the counties, and a dead parcel on ONE
-    // side only makes a WALL along its edge facing the neighbouring
-    // county. Computed here, mirroring the gate pairing above:
-    // parcels share an edge iff their polygons have two corner
-    // points in common (the same 0.5-unit grid).
-    //   d.ridgePairs    — greedy one-to-one pairs of dead parcels
-    //                     across a county border (gate-style record:
-    //                     midpoint, centre-line angle, span)
-    //   d.wallSegments  — one per (dead parcel, border edge whose
-    //                     other side is NOT dead): the edge midpoint,
-    //                     the unit direction toward the dead parcel's
-    //                     own centre (the wall hugs the dead side),
-    //                     the edge's direction angle and length
-    //   d.borderCovered — parcels a ridge/wall covers; the tile pass
-    //                     draws their ground only, no scattered object
-    // Dead parcels NOT on a county border are untouched, and a dead
-    // parcel whose only border neighbours are dead but which lost
-    // the greedy ridge match keeps its scattered object, like an
-    // unpaired gate keeps its single icon.
-    // Population, measured on the shipped datasets: the border-dead
-    // set is SMALL — most blocking parcels sit in county interiors
-    // (volcano complexes, the capital's rubble ring) and keep their
-    // object art. C7: 29 of 1,502 dead parcels touch another county,
-    // every one of them one-sided (0 ridge pairs, 53 wall segments —
-    // Georidge's volcano-terrain ring is the big contributor).
-    // C3: 0 ridge pairs, 83 wall segments. C6: 2 ridge pairs,
-    // 121 wall segments.
-    d.ridgePairs = [];
-    d.ridgePairOf = new Array(meta.length / 4).fill(-1);
-    d.wallSegments = [];
-    d.borderCovered = new Array(meta.length / 4).fill(false);
+    // County-border DEAD BANDS (v1.291, Matthew 2026-12-04): the
+    // "dead tiles" in Matthew's screenshot are not parcels at all —
+    // they are the gaps where the parcel tiling stops short of the
+    // county polygons: bands of no-parcel ground hugging every
+    // county border, showing on the map as dark-blue strips (the
+    // scene background under the county tint). In the game those
+    // dead bands are the border mountains and walls.
+    // This REPLACES the v1.290 rule, which wrongly keyed the same
+    // art off the blocking parcel types (KM_PT_BLOCKING): that
+    // treatment is completely removed — no ridge or wall is derived
+    // from a parcel type, nothing suppresses a blocking parcel's
+    // scattered object, and border blocking parcels (Georidge's
+    // volcano ring included) draw exactly as they did in v1.289.
+    // Detection, from the geometry alone:
+    //   - A parcel-mesh BOUNDARY EDGE (a polygon edge used by
+    //     exactly one parcel) is a BAND edge when a point just past
+    //     it, away from its own parcel, still lies inside a county
+    //     polygon — the tiling stopped short inside the county.
+    //     Boundary edges whose outside is outside every county are
+    //     the continent coast and get nothing.
+    //   - Each band edge is paired with the band edge it FACES
+    //     across the band: a ray cast from its midpoint, away from
+    //     its parcel, hitting a band edge of a DIFFERENT county
+    //     (greedy one-to-one, like the gate pairing). The pair's
+    //     thickness — the facing distance projected on the ray, so
+    //     a diagonal crossing of a thin band still measures thin —
+    //     is the band's width there: one dead tile (~215 world
+    //     units between facing edges) or two (~430).
+    //   - Matthew's rule: a ONE-tile band takes a WALL segment on
+    //     the band's centre line; a TWO-tile (or wider) band takes
+    //     a MOUNTAIN RIDGE down its centre line.
+    //   - Band edges that win no facing pair (band ends, junctions)
+    //     take a fallback WALL segment on their own edge, shifted
+    //     toward the band — but only when a different county's band
+    //     edge is nearby and no paired segment already covers the
+    //     spot; edges ringing a hole inside ONE county (the volcano
+    //     crater) get nothing.
+    //   - Contiguous wall segments chain into RUNS, and each run
+    //     ends with a TOWER at both ends (Matthew, v1.291: "the
+    //     wall sections should end with a tower that extends past
+    //     the walls"): the cap sits past the run's last segment,
+    //     along the run's direction.
+    // Outputs:
+    //   d.ridgeSegs   — {x, y, angle, len, width} centre-line segs
+    //   d.wallSegs    — same shape (paired + fallback)
+    //   d.wallTowers  — {x, y, angle, size} run-end caps
+    //   d.wallRunCount
+    // The band's dark-blue base stays as shipped: the county tint
+    // over the scene background — the ridge/wall art draws over it
+    // in the after-loop pass, like the gate spans.
+    d.ridgeSegs = [];
+    d.wallSegs = [];
+    d.wallTowers = [];
+    d.wallRunCount = 0;
     (function () {
         var N = meta.length / 4;
         var corners = d.parcels.corners, starts = d.parcels.cornerStart;
-        var isDead = function (pi) { return !!KM_PT_BLOCKING[meta[pi * 4 + 2]]; };
         var cornerKey = function (x, y) { return Math.round(x * 2) + ',' + Math.round(y * 2); };
-        // Corner point -> dead parcels touching it.
-        var deadOwners = {};
-        for (var di = 0; di < N; di++) {
-            if (!isDead(di)) continue;
-            var dpx = meta[di * 4], dpy = meta[di * 4 + 1];
-            for (var dk = starts[di]; dk < starts[di + 1]; dk += 2) {
-                var dkey = cornerKey(dpx + corners[dk], dpy + corners[dk + 1]);
-                (deadOwners[dkey] = deadOwners[dkey] || []).push(di);
+        // County polygons with bboxes, for the band point test.
+        var polys = (d.counties || []).map(function (c) {
+            var pts = [];
+            for (var j = 0; j < c.poly.length; j += 2) pts.push([c.poly[j], c.poly[j + 1]]);
+            return pts;
+        });
+        var pbbox = polys.map(function (pts) {
+            var b = [Infinity, Infinity, -Infinity, -Infinity];
+            pts.forEach(function (p) {
+                if (p[0] < b[0]) b[0] = p[0]; if (p[1] < b[1]) b[1] = p[1];
+                if (p[0] > b[2]) b[2] = p[0]; if (p[1] > b[3]) b[3] = p[1];
+            });
+            return b;
+        });
+        var inAnyCounty = function (x, y) {
+            for (var ci = 0; ci < polys.length; ci++) {
+                var b = pbbox[ci];
+                if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
+                var pts = polys[ci], ins = false;
+                for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+                    var xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+                    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) ins = !ins;
+                }
+                if (ins) return true;
             }
+            return false;
+        };
+        // Boundary edges: polygon edges used by exactly one parcel.
+        var edgeUse = {}, edgeList = [];
+        var addEdge = function (x1, y1, x2, y2, owner) {
+            var ka = cornerKey(x1, y1), kb = cornerKey(x2, y2);
+            var key = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+            var rec = edgeUse[key];
+            if (rec) { rec.count++; return; }
+            rec = { count: 1, owner: owner, x1: x1, y1: y1, x2: x2, y2: y2 };
+            edgeUse[key] = rec; edgeList.push(rec);
+        };
+        for (var pi = 0; pi < N; pi++) {
+            var px = meta[pi * 4], py = meta[pi * 4 + 1];
+            var fx = 0, fy = 0, pvx = 0, pvy = 0, firstPt = true;
+            for (var k = starts[pi]; k < starts[pi + 1]; k += 2) {
+                var vx = px + corners[k], vy = py + corners[k + 1];
+                if (firstPt) { fx = vx; fy = vy; firstPt = false; }
+                else addEdge(pvx, pvy, vx, vy, pi);
+                pvx = vx; pvy = vy;
+            }
+            if (!firstPt) addEdge(pvx, pvy, fx, fy, pi);
         }
-        // Shared corner points for every (dead, other) parcel pair:
-        // walk every parcel's corners once, looking them up in the
-        // dead owners map. Points are deduped per pair (a dead-dead
-        // pair is found from both sides).
-        var pairPts = {}; // 'a_b' (a<b) -> {a, b, seen:{}, pts:[[x,y],...]}
-        for (var qi = 0; qi < N; qi++) {
-            var qpx = meta[qi * 4], qpy = meta[qi * 4 + 1];
-            for (var qk = starts[qi]; qk < starts[qi + 1]; qk += 2) {
-                var gx = qpx + corners[qk], gy = qpy + corners[qk + 1];
-                var owners = deadOwners[cornerKey(gx, gy)];
-                if (!owners) continue;
-                for (var qo = 0; qo < owners.length; qo++) {
-                    var deadIdx = owners[qo];
-                    if (deadIdx === qi) continue;
-                    var a = Math.min(deadIdx, qi), b = Math.max(deadIdx, qi);
-                    var pk = a + '_' + b;
-                    var rec = pairPts[pk];
-                    if (!rec) rec = pairPts[pk] = { a: a, b: b, seen: {}, pts: [] };
-                    var sk = cornerKey(gx, gy);
-                    if (!rec.seen[sk]) { rec.seen[sk] = true; rec.pts.push([gx, gy]); }
+        // Band edges: the ground just past the edge is still inside
+        // a county polygon.
+        var band = [];
+        edgeList.forEach(function (e) {
+            if (e.count !== 1) return;
+            e.mx = (e.x1 + e.x2) / 2; e.my = (e.y1 + e.y2) / 2;
+            e.county = meta[e.owner * 4 + 3];
+            var ox = meta[e.owner * 4], oy = meta[e.owner * 4 + 1];
+            var ux = e.mx - ox, uy = e.my - oy, ul = Math.hypot(ux, uy) || 1;
+            e.ux = ux / ul; e.uy = uy / ul;
+            e.len = Math.hypot(e.x2 - e.x1, e.y2 - e.y1);
+            e.used = false;
+            if (inAnyCounty(e.mx + e.ux * 45, e.my + e.uy * 45)) band.push(e);
+        });
+        // Spatial hash of band edges by midpoint (350-unit cells).
+        var hash = {};
+        band.forEach(function (e, idx) {
+            var k = Math.floor(e.mx / 350) + ',' + Math.floor(e.my / 350);
+            (hash[k] = hash[k] || []).push(idx);
+        });
+        var eachNear = function (x, y, fn) {
+            var gx = Math.floor(x / 350), gy = Math.floor(y / 350);
+            for (var a = -3; a <= 3; a++) for (var b = -3; b <= 3; b++) {
+                var lst = hash[(gx + a) + ',' + (gy + b)];
+                if (!lst) continue;
+                for (var q = 0; q < lst.length; q++) fn(band[lst[q]]);
+            }
+        };
+        // Ray cast across the band: the nearest different-county
+        // band edge the outward ray from e's midpoint hits.
+        var rayHit = function (e) {
+            var best = null, bestT = 700;
+            eachNear(e.mx, e.my, function (o) {
+                if (o === e || o.county === e.county) return;
+                var vx = o.x2 - o.x1, vy = o.y2 - o.y1;
+                var den = e.ux * vy - e.uy * vx;
+                if (Math.abs(den) < 1e-9) return;
+                var dx = o.x1 - e.mx, dy = o.y1 - e.my;
+                var t = (dx * vy - dy * vx) / den;
+                var s = (dx * e.uy - dy * e.ux) / den;
+                if (t > 5 && t < bestT && s >= -0.05 && s <= 1.05) { bestT = t; best = o; }
+            });
+            return best ? { o: best, t: bestT } : null;
+        };
+        var pushSeg = function (list, e, o, width) {
+            var dx = (e.x2 - e.x1) + (o.x2 - o.x1), dy = (e.y2 - e.y1) + (o.y2 - o.y1);
+            if (Math.hypot(dx, dy) < 1) { dx = e.x2 - e.x1; dy = e.y2 - e.y1; }
+            list.push({
+                x: (e.mx + o.mx) / 2, y: (e.my + o.my) / 2,
+                angle: Math.atan2(-dy, dx),
+                len: Math.max(e.len, o.len) * 1.45,
+                width: width,
+            });
+        };
+        band.forEach(function (e) {
+            if (e.used) return;
+            var hit = rayHit(e);
+            if (!hit) return;
+            e.used = true; hit.o.used = true;
+            var w = (hit.o.mx - e.mx) * e.ux + (hit.o.my - e.my) * e.uy;
+            pushSeg(w < 320 ? d.wallSegs : d.ridgeSegs, e, hit.o, w);
+        });
+        // Fallback wall segments for unpaired band edges that sit
+        // against a different county (band ends and junctions) AND
+        // have no paired segment nearby — an edge whose facing
+        // partner was consumed by a staggered neighbour's pairing
+        // is already covered by that pair's segment and gets none.
+        var pairedHash = {};
+        d.ridgeSegs.concat(d.wallSegs).forEach(function (s) {
+            var k = Math.floor(s.x / 260) + ',' + Math.floor(s.y / 260);
+            (pairedHash[k] = pairedHash[k] || []).push(s);
+        });
+        var pairedNear = function (x, y) {
+            var gx = Math.floor(x / 260), gy = Math.floor(y / 260);
+            for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) {
+                var lst = pairedHash[(gx + a) + ',' + (gy + b)];
+                if (!lst) continue;
+                for (var q = 0; q < lst.length; q++) {
+                    if (Math.hypot(lst[q].x - x, lst[q].y - y) < 260) return true;
                 }
             }
-        }
-        // Adjacency with edge endpoints: >= 2 shared points = a
-        // shared edge; the edge runs between the two farthest-apart
-        // shared points (parcels can share a subdivided edge).
-        var adj = {}; // pi -> [{other, x1, y1, x2, y2}]
-        Object.keys(pairPts).forEach(function (pk) {
-            var rec = pairPts[pk];
-            if (rec.pts.length < 2) return;
-            var p1 = rec.pts[0], p2 = rec.pts[1], best = -1;
-            for (var i = 0; i < rec.pts.length; i++) for (var j = i + 1; j < rec.pts.length; j++) {
-                var dd = (rec.pts[i][0] - rec.pts[j][0]) * (rec.pts[i][0] - rec.pts[j][0])
-                    + (rec.pts[i][1] - rec.pts[j][1]) * (rec.pts[i][1] - rec.pts[j][1]);
-                if (dd > best) { best = dd; p1 = rec.pts[i]; p2 = rec.pts[j]; }
-            }
-            (adj[rec.a] = adj[rec.a] || []).push({ other: rec.b, x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1] });
-            (adj[rec.b] = adj[rec.b] || []).push({ other: rec.a, x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1] });
+            return false;
+        };
+        band.forEach(function (e) {
+            if (e.used) return;
+            if (pairedNear(e.mx, e.my)) return;
+            var near = false;
+            eachNear(e.mx, e.my, function (o) {
+                if (o !== e && o.county !== e.county && Math.hypot(o.mx - e.mx, o.my - e.my) < 450) near = true;
+            });
+            if (!near) return;
+            e.used = true;
+            d.wallSegs.push({
+                x: e.mx + e.ux * 110, y: e.my + e.uy * 110,
+                angle: Math.atan2(-(e.y2 - e.y1), e.x2 - e.x1),
+                len: e.len * 1.3, width: 215, fallback: true,
+            });
         });
-        var crossBorder = function (pi, pj) { return meta[pi * 4 + 3] !== meta[pj * 4 + 3]; };
-        // Ridge pairing: greedy, in parcel order, like the gates.
-        for (var ri = 0; ri < N; ri++) {
-            if (!isDead(ri) || d.ridgePairOf[ri] !== -1 || !adj[ri]) continue;
-            for (var rj = 0; rj < adj[ri].length; rj++) {
-                var partner = adj[ri][rj].other;
-                if (!crossBorder(ri, partner) || !isDead(partner) || d.ridgePairOf[partner] !== -1) continue;
-                var rIdx = d.ridgePairs.length;
-                d.ridgePairOf[ri] = rIdx; d.ridgePairOf[partner] = rIdx;
-                var rax = meta[ri * 4], ray = meta[ri * 4 + 1], rbx = meta[partner * 4], rby = meta[partner * 4 + 1];
-                d.ridgePairs.push({
-                    a: ri, b: partner,
-                    x: (rax + rbx) / 2, y: (ray + rby) / 2,
-                    angle: Math.atan2(-(rby - ray), rbx - rax),
-                    span: Math.hypot(rbx - rax, rby - ray) + (d.parcelSize[ri] + d.parcelSize[partner]) / 2,
+        // Wall runs and their end towers: chain wall segments by
+        // centre proximity (centres sit about one edge length apart
+        // along the band), growing each run from both ends; a tower
+        // caps each run end, placed past the end segment along the
+        // run's direction so it protrudes beyond the wall line.
+        (function () {
+            var segs = d.wallSegs;
+            var inRun = new Array(segs.length).fill(false);
+            var hashS = {};
+            segs.forEach(function (s, idx) {
+                var k = Math.floor(s.x / 300) + ',' + Math.floor(s.y / 300);
+                (hashS[k] = hashS[k] || []).push(idx);
+            });
+            var nearestFree = function (x, y, maxD) {
+                var best = -1, bd = maxD;
+                var gx = Math.floor(x / 300), gy = Math.floor(y / 300);
+                for (var a = -2; a <= 2; a++) for (var b = -2; b <= 2; b++) {
+                    var lst = hashS[(gx + a) + ',' + (gy + b)];
+                    if (!lst) continue;
+                    for (var q = 0; q < lst.length; q++) {
+                        if (inRun[lst[q]]) continue;
+                        var dd = Math.hypot(segs[lst[q]].x - x, segs[lst[q]].y - y);
+                        if (dd < bd) { bd = dd; best = lst[q]; }
+                    }
+                }
+                return best;
+            };
+            for (var si = 0; si < segs.length; si++) {
+                if (inRun[si]) continue;
+                var run = [si]; inRun[si] = true;
+                for (var end = 0; end < 2; end++) {
+                    for (;;) {
+                        var tip = run[end === 0 ? 0 : run.length - 1];
+                        var nx = nearestFree(segs[tip].x, segs[tip].y, 420);
+                        if (nx < 0) break;
+                        inRun[nx] = true;
+                        if (end === 0) run.unshift(nx); else run.push(nx);
+                    }
+                }
+                d.wallRunCount++;
+                // Both ends get a tower; a one-segment run still
+                // has two distinct ends (the same segment visited
+                // twice, once per direction).
+                [0, run.length - 1].forEach(function (pos, which) {
+                    var s = segs[run[pos]];
+                    var nb = run.length === 1 ? undefined : segs[run[pos === 0 ? 1 : run.length - 2]];
+                    var dx, dy;
+                    if (nb === undefined) {
+                        var sgn = which === 0 ? -1 : 1;
+                        dx = Math.cos(s.angle) * sgn; dy = -Math.sin(s.angle) * sgn;
+                    } else {
+                        dx = s.x - nb.x; dy = s.y - nb.y;
+                        var dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+                    }
+                    d.wallTowers.push({
+                        x: s.x + dx * s.len * 0.62, y: s.y + dy * s.len * 0.62,
+                        angle: s.angle, size: 250,
+                    });
                 });
-                d.borderCovered[ri] = true; d.borderCovered[partner] = true;
-                break;
             }
-        }
-        // Wall segments: every border edge of a dead parcel whose
-        // other side is NOT dead.
-        for (var wi = 0; wi < N; wi++) {
-            if (!isDead(wi) || !adj[wi]) continue;
-            var wx = meta[wi * 4], wy = meta[wi * 4 + 1];
-            for (var wj = 0; wj < adj[wi].length; wj++) {
-                var e2 = adj[wi][wj];
-                if (!crossBorder(wi, e2.other) || isDead(e2.other)) continue;
-                var mx = (e2.x1 + e2.x2) / 2, my = (e2.y1 + e2.y2) / 2;
-                var ux = wx - mx, uy = wy - my, ul = Math.hypot(ux, uy) || 1;
-                d.wallSegments.push({
-                    parcel: wi,
-                    x: mx, y: my, ux: ux / ul, uy: uy / ul,
-                    angle: Math.atan2(-(e2.y2 - e2.y1), e2.x2 - e2.x1),
-                    size: Math.hypot(e2.x2 - e2.x1, e2.y2 - e2.y1),
-                });
-                d.borderCovered[wi] = true;
-            }
-        }
+        })();
     })();
     // Spoke -> hub rotation (v1.261, Matthew 2026-12-04): every
     // Mine spoke (pt 5) belongs to a mine cluster — the Mine hub
@@ -2232,14 +2370,13 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 // keeps the in-parcel rendering below, as do all
                 // other types. A PAIRED gate parcel likewise skips
                 // its own icon here — the pair's single spanning
-                // icon is drawn in the same after-loop pass. A
-                // BORDER-COVERED blocking parcel (v1.290: it carries
-                // a mountain ridge or a wall, drawn in the same
-                // after-loop pass) likewise skips its scattered
-                // object here — only its ground underlay is laid down.
+                // icon is drawn in the same after-loop pass. (The
+                // v1.290 border-covered skip that suppressed border
+                // blocking parcels' objects is REMOVED in v1.291 —
+                // every blocking parcel draws its scattered object
+                // again, on borders exactly as in v1.289.)
                 var deferIcon = (ptI === 0 || (ptI === 4 && mineIcon)) ? icon : null;
                 var skipIcon = ptI === 2 && d.gatePairOf && d.gatePairOf[ii / 4] >= 0;
-                var borderSkip = !!KM_PT_BLOCKING[ptI] && !!(d.borderCovered && d.borderCovered[ii / 4]);
                 if (!icon || !icon.ready) continue;
                 var ipx = iMeta[ii], ipy = iMeta[ii + 1];
                 if (ipx < minWx - 220 || ipx > maxWx + 220 || ipy < minWy - 220 || ipy > maxWy + 220) continue;
@@ -2272,7 +2409,7 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                     overflowIcons.push({ canvas: deferIcon.canvas, x: ipx, y: ipy, size: ptI === 0
                         ? 0.72 * (d.parcelHexW || 500)
                         : KM_MINE_OVERFLOW_FACTOR * ((d.parcelSize && d.parcelSize[ii / 4]) || (d.parcelHexW || 500)) });
-                } else if (!skipIcon && !borderSkip) {
+                } else if (!skipIcon) {
                     if (ptI === 5) {
                         ctx.save();
                         ctx.translate(toX(ipx), toY(ipy));
@@ -2321,47 +2458,54 @@ function kmMapDrawScene(ctx, w, h, v, d) {
                 });
                 ctx.globalAlpha = 1;
             }
-            // Border dead tiles (v1.290, Matthew 2026-12-04): the
-            // mountain ridges and walls computed in dataset prep,
-            // drawn here in the same after-loop style as the gate
-            // spans so they sit over the terrain. A ridge is ONE
-            // asset spanning a dead-dead border pair, centred on the
-            // pair's midpoint with its long axis (the file's
-            // vertical) on the centre-to-centre line — the gate
-            // treatment exactly. A wall is one segment per border
-            // edge of a lone dead parcel: its long axis lies along
-            // the shared edge, and the segment is shifted toward the
-            // dead parcel's centre by half the wall band's width so
-            // the band's outer edge sits on the border line and the
-            // wall body stands on the dead side (the band fraction
-            // comes from the loaded icon's own subject bbox).
+            // County-border dead bands (v1.291, Matthew
+            // 2026-12-04): the mountain ridges, walls and wall-run
+            // end towers computed in dataset prep, drawn here in
+            // the same after-loop style as the gate spans so they
+            // sit over the terrain and over the county tint that
+            // fills the band. Each segment is drawn as a RECTANGLE:
+            // the asset's long axis (the file's vertical) lies
+            // along the band (rotate angle - 90 degrees, as the
+            // gates), the drawn length along the band is the
+            // segment length, and the drawn width across is scaled
+            // from the MEASURED band width so the asset's rock band
+            // covers it: the ridge subject is ~41% of its frame,
+            // so the frame is drawn at width x 2.0 across (rock
+            // about 0.82 of the band); the wall subject is ~59% of
+            // its frame, drawn at width x 1.05 across (rock about
+            // 0.62 of the band). The run-end towers draw last, over
+            // the wall ends they cap.
+            var drawBandSeg = function (icon, s, acrossFactor) {
+                if (s.x < minWx - 900 || s.x > maxWx + 900 || s.y < minWy - 900 || s.y > maxWy + 900) return;
+                var lenPx = s.len * v.scale, widPx = s.width * acrossFactor * v.scale;
+                ctx.save();
+                ctx.translate(toX(s.x), toY(s.y));
+                ctx.rotate(s.angle - Math.PI / 2);
+                ctx.drawImage(icon.canvas, -widPx / 2, -lenPx / 2, widPx, lenPx);
+                ctx.restore();
+            };
             var ridgeIcon = kmMapNamedIcons['mountain-ridge'];
-            if (ridgeIcon && ridgeIcon.ready && d.ridgePairs && d.ridgePairs.length) {
+            if (ridgeIcon && ridgeIcon.ready && d.ridgeSegs && d.ridgeSegs.length) {
                 ctx.globalAlpha = kmMapState.parcelsOpacity;
-                d.ridgePairs.forEach(function (r) {
-                    if (r.x < minWx - r.span || r.x > maxWx + r.span || r.y < minWy - r.span || r.y > maxWy + r.span) return;
-                    var rs = r.span * v.scale;
-                    ctx.save();
-                    ctx.translate(toX(r.x), toY(r.y));
-                    ctx.rotate(r.angle - Math.PI / 2);
-                    ctx.drawImage(ridgeIcon.canvas, -rs / 2, -rs / 2, rs, rs);
-                    ctx.restore();
-                });
+                d.ridgeSegs.forEach(function (s) { drawBandSeg(ridgeIcon, s, 2.0); });
                 ctx.globalAlpha = 1;
             }
             var wallIcon = kmMapNamedIcons['wall-segment'];
-            if (wallIcon && wallIcon.ready && d.wallSegments && d.wallSegments.length) {
-                var wallBand = wallIcon.bbox ? (wallIcon.bbox[2] - wallIcon.bbox[0]) : 0.594;
+            if (wallIcon && wallIcon.ready && d.wallSegs && d.wallSegs.length) {
                 ctx.globalAlpha = kmMapState.parcelsOpacity;
-                d.wallSegments.forEach(function (w) {
-                    if (w.x < minWx - w.size || w.x > maxWx + w.size || w.y < minWy - w.size || w.y > maxWy + w.size) return;
-                    var ws = w.size * v.scale;
-                    var wcx = w.x + w.ux * (wallBand / 2) * w.size;
-                    var wcy = w.y + w.uy * (wallBand / 2) * w.size;
+                d.wallSegs.forEach(function (s) { drawBandSeg(wallIcon, s, 1.05); });
+                ctx.globalAlpha = 1;
+            }
+            var towerIcon = kmMapNamedIcons['wall-tower'];
+            if (towerIcon && towerIcon.ready && d.wallTowers && d.wallTowers.length) {
+                ctx.globalAlpha = kmMapState.parcelsOpacity;
+                d.wallTowers.forEach(function (t) {
+                    if (t.x < minWx - 400 || t.x > maxWx + 400 || t.y < minWy - 400 || t.y > maxWy + 400) return;
+                    var ts = t.size * v.scale;
                     ctx.save();
-                    ctx.translate(toX(wcx), toY(wcy));
-                    ctx.rotate(w.angle - Math.PI / 2);
-                    ctx.drawImage(wallIcon.canvas, -ws / 2, -ws / 2, ws, ws);
+                    ctx.translate(toX(t.x), toY(t.y));
+                    ctx.rotate(t.angle - Math.PI / 2);
+                    ctx.drawImage(towerIcon.canvas, -ts / 2, -ts / 2, ts, ts);
                     ctx.restore();
                 });
                 ctx.globalAlpha = 1;
@@ -2964,17 +3108,36 @@ window.__kmMap = {
         var d = kmMapState.datasets[kmMapState.currentId];
         return d ? d.gatePairOf : null;
     },
+    ridgeSegs: function () {
+        var d = kmMapState.datasets[kmMapState.currentId];
+        return d ? d.ridgeSegs : null;
+    },
+    wallSegs: function () {
+        var d = kmMapState.datasets[kmMapState.currentId];
+        return d ? d.wallSegs : null;
+    },
+    wallTowers: function () {
+        var d = kmMapState.datasets[kmMapState.currentId];
+        return d ? d.wallTowers : null;
+    },
+    wallRunCount: function () {
+        var d = kmMapState.datasets[kmMapState.currentId];
+        return d ? d.wallRunCount : null;
+    },
+    // v1.290's blocking-type border structures are GONE in v1.291
+    // (the dead-band rule replaced them); the old accessors stay as
+    // aliases/null so stale probes fail loudly instead of reading a
+    // structure that no longer exists.
     ridgePairs: function () {
         var d = kmMapState.datasets[kmMapState.currentId];
-        return d ? d.ridgePairs : null;
+        return d ? d.ridgeSegs : null;
     },
     wallSegments: function () {
         var d = kmMapState.datasets[kmMapState.currentId];
-        return d ? d.wallSegments : null;
+        return d ? d.wallSegs : null;
     },
     borderCovered: function () {
-        var d = kmMapState.datasets[kmMapState.currentId];
-        return d ? d.borderCovered : null;
+        return null;
     },
     parcelSize: function () {
         var d = kmMapState.datasets[kmMapState.currentId];
