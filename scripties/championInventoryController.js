@@ -46,7 +46,7 @@ function loadChampionCostsData() {
     if (championCostsLoading) return;
     championCostsLoading = true;
     var s = document.createElement('script');
-    s.src = 'scripties/championCosts.js?v=4';
+    s.src = 'scripties/championCosts.js?v=5';
     s.onload = function () {
         championCostsLoading = false;
         // A fired load event is NOT proof the dataset arrived: the host's
