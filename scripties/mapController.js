@@ -14,9 +14,9 @@
 var MapHome = { X: 1000, Y: 1000 }; // kept for kmSync/mainController compat (old map's home pin)
 
 var KM_MAPS = [
-    { id: 'continent7', label: 'Continent 7', file: 'scripties/mapData7.js?v=1', varName: 'KmMapData_continent7' },
-    { id: 'continent3', label: 'New — Continent 3', file: 'scripties/mapData3.js?v=1', varName: 'KmMapData_continent3' },
-    { id: 'continent6', label: 'Large — Continent 6', file: 'scripties/mapData6.js?v=1', varName: 'KmMapData_continent6', countiesFrom: 'continent3' },
+    { id: 'continent7', label: 'Continent 7 (f003 data)', file: 'scripties/mapData7.js?v=1', varName: 'KmMapData_continent7' },
+    { id: 'continent3', label: 'Continent 3 (??? data)', file: 'scripties/mapData3.js?v=1', varName: 'KmMapData_continent3' },
+    { id: 'continent6', label: 'Continent 6 (??? data)', file: 'scripties/mapData6.js?v=1', varName: 'KmMapData_continent6', countiesFrom: 'continent3' },
 ];
 
 // Flat fallback fills (below the icon zoom threshold, and the county

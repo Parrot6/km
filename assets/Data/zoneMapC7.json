@@ -9,41 +9,44 @@
   },
   "Arabia": {
    "faction": "Cinderbones",
-   "band": "38-40"
+   "band": "38-40",
+   "ores": [
+    "Steel"
+   ]
   },
   "Bekarles": {
    "faction": "Cinderbones",
    "band": "31-50",
    "ores": [
-    "Mercury"
+    "Rich Sapphire"
    ]
   },
   "Aficakar": {
    "faction": "Cinderbones",
    "band": "31-50",
    "ores": [
-    "Steel"
+    "Mercury"
    ]
   },
   "Cornvar": {
    "faction": "Cinderbones",
    "band": "1-24",
    "ores": [
-    "Ruby"
+    "Rich Steel"
    ]
   },
   "Oldshire": {
    "faction": "Cinderbones",
    "band": "1-24",
    "ores": [
-    "Mercury"
+    "Sapphire"
    ]
   },
   "Tedune": {
    "faction": "Cinderbones",
    "band": "1-24",
    "ores": [
-    "Steel"
+    "Rich Mercury"
    ]
   },
   "Werland": {
@@ -64,14 +67,14 @@
    "faction": "Cinderbones",
    "band": "31-50",
    "ores": [
-    "Sapphire"
+    "Undead Hoard"
    ]
   },
   "Rustfall": {
    "faction": "Cinderbones",
    "band": "31-50",
    "ores": [
-    "Mercury"
+    "Orc Hoard"
    ]
   },
   "Shutree": {
@@ -85,14 +88,14 @@
    "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
-    "Sapphire"
+    "Orc Hoard"
    ]
   },
   "Cornfarm": {
    "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
-    "Mercury"
+    "Undead Hoard"
    ]
   },
   "Minshire": {
@@ -113,7 +116,7 @@
    "faction": "Cinderbones",
    "band": "31-50",
    "ores": [
-    "Sapphire"
+    "Rich Sapphire"
    ]
   },
   "Afcorade": {
@@ -127,7 +130,7 @@
    "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
-    "Steel"
+    "Rich Steel"
    ]
   },
   "Twidoros": {
@@ -141,7 +144,7 @@
    "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
-    "Mercury"
+    "Rich Mercury"
    ]
   },
   "Ordorbed": {
@@ -162,7 +165,7 @@
    "faction": "Ga'shari",
    "band": "31-34",
    "ores": [
-    "Sapphire"
+    "Rich Sapphire"
    ]
   },
   "Tolfall": {
@@ -190,7 +193,7 @@
    "faction": "Ga'shari",
    "band": "31-34",
    "ores": [
-    "Bronze"
+    "Rich Mercury"
    ]
   },
   "Oldicaos": {
@@ -204,32 +207,33 @@
    "faction": "Cinderbones",
    "ores": [
     "Steel"
-   ]
+   ],
+   "band": "31-50"
   },
   "Pandeus": {
    "faction": "Cinderbones",
    "band": "31-50",
    "ores": [
-    "Sapphire"
+    "Rich Sapphire"
    ]
   },
   "Forefold": {
    "faction": "Cinderbones",
    "band": "31-50",
    "ores": [
-    "Bronze"
+    "Mercury"
    ]
   },
   "Ortoples": {
    "faction": "Cinderbones",
    "band": "31-50",
    "ores": [
-    "Steel"
+    "Rich Steel"
    ]
   },
   "Orgurry": {
    "faction": "Cinderbones",
-   "band": "38-40",
+   "band": "31-50",
    "ores": [
     "Sapphire"
    ]
@@ -238,7 +242,7 @@
    "faction": "Cinderbones",
    "band": "31-50",
    "ores": [
-    "Mercury"
+    "Rich Mercury"
    ]
   },
   "Ordowns": {
@@ -259,7 +263,7 @@
    "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
-    "Sapphire"
+    "Rich Sapphire"
    ]
   },
   "Unstone": {
@@ -273,19 +277,19 @@
    "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
-    "Steel"
+    "Rich Steel"
    ]
   },
   "Diaend": {
    "faction": "Cinderbones",
-   "band": "31-50",
+   "band": "38-40",
    "ores": [
     "Sapphire"
    ]
   },
   "Aflesend": {
    "faction": "Cinderbones",
-   "band": "31-50",
+   "band": "38-40",
    "ores": [
     "Rich Mercury"
    ]
@@ -308,7 +312,7 @@
    "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
-    "Steel"
+    "Rich Sapphire"
    ]
   },
   "Twitopos": {
@@ -322,7 +326,7 @@
    "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
-    "Steel"
+    "Rich Steel"
    ]
   },
   "Contopos": {
@@ -336,7 +340,7 @@
    "faction": "Cinderbones",
    "band": "38-40",
    "ores": [
-    "Mercury"
+    "Rich Mercury"
    ]
   },
   "Werdrift": {
@@ -357,21 +361,21 @@
    "faction": "Cinderbones",
    "band": "35-37",
    "ores": [
-    "Sapphire"
+    "Rich Sapphire"
    ]
   },
   "Widshain": {
    "faction": "Cinderbones",
    "band": "35-37",
    "ores": [
-    "Steel"
+    "Mercury"
    ]
   },
   "Ladkar": {
    "faction": "Cinderbones",
    "band": "35-37",
    "ores": [
-    "Steel"
+    "Rich Steel"
    ]
   },
   "Orlorkar": {
@@ -385,7 +389,7 @@
    "faction": "Cinderbones",
    "band": "35-37",
    "ores": [
-    "Mercury"
+    "Rich Mercury"
    ]
   },
   "Whiteos": {
@@ -406,21 +410,21 @@
    "faction": "Cinderbones",
    "band": "31-37",
    "ores": [
-    "Sapphire"
+    "Rich Sapphire"
    ]
   },
   "Warcoros": {
    "faction": "Cinderbones",
    "band": "31-37",
    "ores": [
-    "Sapphire"
+    "Mercury"
    ]
   },
   "Unvarton": {
    "faction": "Cinderbones",
    "band": "35-37",
    "ores": [
-    "Sapphire"
+    "Rich Steel"
    ]
   },
   "Tekaros": {
@@ -434,7 +438,7 @@
    "faction": "Cinderbones",
    "band": "31-37",
    "ores": [
-    "Mercury"
+    "Rich Mercury"
    ]
   },
   "Diapeak": {
@@ -455,7 +459,7 @@
    "faction": "Cinderbones",
    "band": "31-34",
    "ores": [
-    "Sapphire"
+    "Rich Sapphire"
    ]
   },
   "Oxleston": {
@@ -469,7 +473,7 @@
    "faction": "Cinderbones",
    "band": "31-34",
    "ores": [
-    "Mercury"
+    "Rich Steel"
    ]
   },
   "Wilwich": {
@@ -483,7 +487,7 @@
    "faction": "Cinderbones",
    "band": "31-34",
    "ores": [
-    "Mercury"
+    "Rich Mercury"
    ]
   },
   "Bigully": {
@@ -497,12 +501,15 @@
    "faction": "Ga'shari",
    "band": "35-37",
    "ores": [
-    "Sapphire"
+    "Steel"
    ]
   },
   "Werdust": {
    "faction": "Ga'shari",
-   "band": "35-37"
+   "band": "35-37",
+   "ores": [
+    "Rich Sapphire"
+   ]
   },
   "Minfold": {
    "faction": "Ga'shari",
@@ -515,21 +522,21 @@
    "faction": "Ga'shari",
    "band": "35-37",
    "ores": [
-    "Steel"
+    "Rich Steel"
    ]
   },
   "Shropade": {
    "faction": "Ga'shari",
    "band": "35-37",
    "ores": [
-    "Mercury"
+    "Sapphire"
    ]
   },
   "Afend": {
    "faction": "Ga'shari",
    "band": "35-37",
    "ores": [
-    "Steel"
+    "Rich Mercury"
    ]
   },
   "Beoshead": {
@@ -550,7 +557,7 @@
    "faction": "Ga'shari",
    "band": "35-37",
    "ores": [
-    "Sapphire"
+    "Rich Sapphire"
    ]
   },
   "Fulfolk": {
@@ -564,21 +571,21 @@
    "faction": "Ga'shari",
    "band": "35-37",
    "ores": [
-    "Steel"
+    "Rich Steel"
    ]
   },
   "Lastrad": {
    "faction": "Ga'shari",
    "band": "35-37",
    "ores": [
-    "Mercury"
+    "Sapphire"
    ]
   },
   "Angsia": {
    "faction": "Ga'shari",
    "band": "35-37",
    "ores": [
-    "Bronze"
+    "Rich Mercury"
    ]
   },
   "Priflats": {
@@ -598,7 +605,7 @@
    "faction": "Ga'shari",
    "band": "38-40",
    "ores": [
-    "Sapphire"
+    "Rich Sapphire"
    ]
   },
   "Gadorvar": {
@@ -612,21 +619,21 @@
    "faction": "Ga'shari",
    "band": "1-24",
    "ores": [
-    "Steel"
+    "Rich Steel"
    ]
   },
   "Aflashos": {
    "faction": "Ga'shari",
    "band": "35-37",
    "ores": [
-    "Mercury"
+    "Sapphire"
    ]
   },
   "Werbedos": {
    "faction": "Ga'shari",
    "band": "35-37",
    "ores": [
-    "Steel"
+    "Rich Mercury"
    ]
   },
   "Oferbone": {
@@ -640,7 +647,7 @@
    "faction": "Ga'shari",
    "band": "38-40",
    "ores": [
-    "Sapphire"
+    "Steel"
    ]
   },
   "Heahtop": {
@@ -661,7 +668,7 @@
    "faction": "Ga'shari",
    "band": "38-40",
    "ores": [
-    "Bronze"
+    "Rich Steel"
    ]
   },
   "Godhead": {
@@ -671,11 +678,11 @@
     "Sapphire"
    ]
   },
-  "Andaluc\u00eda": {
+  "Andalucía": {
    "faction": "Ga'shari",
    "band": "35-37",
    "ores": [
-    "Mercury"
+    "Rich Mercury"
    ]
   },
   "Prysteen": {
@@ -689,39 +696,42 @@
    "faction": "Ga'shari",
    "band": "25-30",
    "ores": [
-    "Emerald"
+    "Iron"
    ]
   },
   "Tolesbed": {
    "faction": "Ga'shari",
    "band": "25-30",
    "ores": [
-    "Mercury"
+    "Rich Emerald"
    ]
   },
   "Unshain": {
    "faction": "Ga'shari",
-   "band": "25-30"
+   "band": "25-30",
+   "ores": [
+    "Sulfur"
+   ]
   },
   "Sambone": {
    "faction": "Ga'shari",
    "band": "25-30",
    "ores": [
-    "Steel"
+    "Rich Iron"
    ]
   },
   "Mindale": {
    "faction": "Ga'shari",
    "band": "25-30",
    "ores": [
-    "Iron"
+    "Emerald"
    ]
   },
   "Beplain": {
    "faction": "Ga'shari",
    "band": "25-30",
    "ores": [
-    "Emerald"
+    "Rich Sulfur"
    ]
   },
   "Davithar": {
@@ -742,7 +752,7 @@
    "faction": "Graveborn",
    "band": "35-37",
    "ores": [
-    "Sapphire"
+    "Rich Sapphire"
    ]
   },
   "Drygro": {
@@ -756,7 +766,7 @@
    "faction": "Graveborn",
    "band": "35-37",
    "ores": [
-    "Steel"
+    "Rich Steel"
    ]
   },
   "Bifolk": {
@@ -770,7 +780,7 @@
    "faction": "Graveborn",
    "band": "35-37",
    "ores": [
-    "Mercury"
+    "Rich Mercury"
    ]
   },
   "Eastgate": {
@@ -791,7 +801,7 @@
    "faction": "Graveborn",
    "band": "38-40",
    "ores": [
-    "Sapphire"
+    "Rich Sapphire"
    ]
   },
   "Aridbosk": {
@@ -805,21 +815,21 @@
    "faction": "Graveborn",
    "band": "38-40",
    "ores": [
-    "Steel"
+    "Rich Steel"
    ]
   },
   "Windridge": {
    "faction": "Graveborn",
    "band": "1-24",
    "ores": [
-    "Ruby"
+    "Sapphire"
    ]
   },
   "Geosiaos": {
    "faction": "Graveborn",
    "band": "38-40",
    "ores": [
-    "Mercury"
+    "Rich Mercury"
    ]
   },
   "Wipham": {
@@ -840,7 +850,7 @@
    "faction": "Graveborn",
    "band": "31-34",
    "ores": [
-    "Sapphire"
+    "Rich Sapphire"
    ]
   },
   "Orton": {
@@ -854,7 +864,7 @@
    "faction": "Graveborn",
    "band": "31-34",
    "ores": [
-    "Steel"
+    "Rich Steel"
    ]
   },
   "Lytstan": {
@@ -868,7 +878,7 @@
    "faction": "Graveborn",
    "band": "31-34",
    "ores": [
-    "Mercury"
+    "Rich Mercury"
    ]
   },
   "Geoham": {
@@ -889,7 +899,7 @@
    "faction": "Graveborn",
    "band": "38-40",
    "ores": [
-    "Sapphire"
+    "Rich Sapphire"
    ]
   },
   "Heahend": {
@@ -903,7 +913,7 @@
    "faction": "Graveborn",
    "band": "38-40",
    "ores": [
-    "Steel"
+    "Rich Steel"
    ]
   },
   "Belorica": {
@@ -917,7 +927,7 @@
    "faction": "Graveborn",
    "band": "38-40",
    "ores": [
-    "Mercury"
+    "Rich Mercury"
    ]
   },
   "Heahdale": {
@@ -931,28 +941,28 @@
    "faction": "Cinderbones",
    "band": "25-30",
    "ores": [
-    "Emerald"
+    "Iron"
    ]
   },
   "Prilaki": {
    "faction": "Cinderbones",
    "band": "25-30",
    "ores": [
-    "Sapphire"
+    "Rich Emerald"
    ]
   },
   "Warostop": {
    "faction": "Cinderbones",
    "band": "25-30",
    "ores": [
-    "Sapphire"
+    "Sulfur"
    ]
   },
   "Biton": {
    "faction": "Cinderbones",
    "band": "25-30",
    "ores": [
-    "Iron"
+    "Rich Iron"
    ]
   },
   "Werfrus": {
@@ -965,7 +975,7 @@
   "Thrupp": {
    "faction": "Cinderbones",
    "ores": [
-    "Sulfur"
+    "Rich Sulfur"
    ]
   },
   "Medsiaos": {
@@ -986,7 +996,7 @@
    "faction": "Graveborn",
    "band": "25-30",
    "ores": [
-    "Emerald"
+    "Rich Emerald"
    ]
   },
   "Slough": {
@@ -1000,7 +1010,7 @@
    "faction": "Graveborn",
    "band": "25-30",
    "ores": [
-    "Iron"
+    "Rich Iron"
    ]
   },
   "Windfold": {
@@ -1014,7 +1024,7 @@
    "faction": "Graveborn",
    "band": "25-30",
    "ores": [
-    "Sulfur"
+    "Rich Sulfur"
    ]
   },
   "Wifsnow": {
@@ -1035,7 +1045,7 @@
    "faction": "Graveborn",
    "band": "35-37",
    "ores": [
-    "Sapphire"
+    "Rich Sapphire"
    ]
   },
   "Maidenhead": {
@@ -1049,7 +1059,7 @@
    "faction": "Graveborn",
    "band": "25-30",
    "ores": [
-    "Steel"
+    "Rich Steel"
    ]
   },
   "Afcorkar": {
@@ -1063,24 +1073,25 @@
    "faction": "Graveborn",
    "band": "35-37",
    "ores": [
-    "Mercury"
+    "Rich Mercury"
    ]
   },
   "Georidge": {
    "band": "1-24",
-   "faction": "Cinderbones"
+   "faction": "Cinderbones",
+   "ores": []
   },
   "Conham": {
    "band": "1-24",
    "ores": [
-    "Dragon Hoard"
+    "Bronze"
    ],
    "faction": "Cinderbones"
   },
   "Bibedton": {
    "band": "1-24",
    "ores": [
-    "Sapphire"
+    "Rich Ruby"
    ],
    "faction": "Cinderbones"
   },
@@ -1094,7 +1105,7 @@
   "Osirsia": {
    "faction": "Cinderbones",
    "ores": [
-    "Salt"
+    "Rich Bronze"
    ]
   },
   "Shuhole": {
@@ -1106,7 +1117,7 @@
   "Ealdham": {
    "faction": "Cinderbones",
    "ores": [
-    "Salt"
+    "Rich Salt"
    ]
   },
   "Underlor": {
@@ -1127,21 +1138,21 @@
    "faction": "Ga'shari",
    "band": "1-24",
    "ores": [
-    "Sapphire"
+    "Rich Ruby"
    ]
   },
   "Wilgully": {
    "faction": "Ga'shari",
    "band": "1-24",
    "ores": [
-    "Bronze"
+    "Salt"
    ]
   },
   "Shufold": {
    "faction": "Ga'shari",
    "band": "1-24",
    "ores": [
-    "Salt"
+    "Rich Bronze"
    ]
   },
   "Falakade": {
@@ -1154,7 +1165,7 @@
    "faction": "Ga'shari",
    "band": "1-24",
    "ores": [
-    "Salt"
+    "Rich Salt"
    ]
   },
   "Sethtop": {
@@ -1175,21 +1186,21 @@
    "faction": "Graveborn",
    "band": "1-24",
    "ores": [
-    "Steel"
+    "Rich Ruby"
    ]
   },
   "Zortheim": {
    "faction": "Graveborn",
    "band": "1-24",
    "ores": [
-    "Ruby"
+    "Salt"
    ]
   },
   "Fairdust": {
    "faction": "Graveborn",
    "band": "1-24",
    "ores": [
-    "Bronze"
+    "Rich Bronze"
    ]
   },
   "Pridune": {
@@ -1202,7 +1213,7 @@
   "Warplain": {
    "band": "1-24",
    "ores": [
-    "Salt"
+    "Rich Salt"
    ],
    "faction": "Graveborn"
   }
