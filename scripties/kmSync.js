@@ -576,6 +576,13 @@
         } finally { suppressDirty = false; }
     }
 
+    // Additive tool-state keys: absence from an incoming doc is NOT a
+    // deletion. These keys accumulate user state (an inventory, a plan),
+    // and an older or partial doc — this device's own previous upload
+    // echoed back, a doc written before the key existed — must never
+    // erase them by omission.
+    var ADDITIVE_BLOB_KEYS = { ChampionInventory: true, ResearchPlan: true, ResearchPlanBaseline: true };
+
     // Write a blob doc's entries back into localStorage (+ live globals for
     // the keys other screens hold in memory).
     function applyBlobDoc(stateKey, docObj) {
@@ -586,7 +593,10 @@
         Object.keys(entries).forEach(function (k) { groupKeys[k] = true; });
         Object.keys(groupKeys).forEach(function (k) {
             try {
-                if (entries[k] === undefined || entries[k] === null) localStorage.removeItem(k);
+                if (entries[k] === undefined && ADDITIVE_BLOB_KEYS[k]) {
+                    // absent ≠ deleted for additive keys — keep the local value
+                }
+                else if (entries[k] === undefined || entries[k] === null) localStorage.removeItem(k);
                 else localStorage.setItem(k, entries[k]);
             } catch (e) { /* ignore */ }
         });
@@ -1322,6 +1332,8 @@
         var fpAfterPull = null;
         var summaryAtStart = summaryText;
         var changedThisFlush = lastSyncedFingerprint !== null && fpAtStart !== lastSyncedFingerprint;
+        var applied = { nobles: 0, blobs: 0 };
+        var pushLanded = false;
         mode = 'syncing';
         statusText = 'Syncing…';
         renderPanel();
@@ -1358,6 +1370,7 @@
             }
             return postTombstones(list).then(function (results) {
                 if (!results) return; // transport failure: entries stay, retried next flush
+                pushLanded = true;
                 var retries = [];
                 list.forEach(function (t) {
                     var r = results[t.uuid];
@@ -1395,15 +1408,21 @@
 
         var work = Promise.resolve();
 
-        // 1) Pull the delta since our last confirmed counter; apply as
-        // additions/updates/tombstones only.
-        work = work.then(function () {
+        // Fetch the delta since the marker's counter and apply it as
+        // additions/updates/tombstones only. Blob rows carry the same
+        // two protections the noble path has: a row whose hash is the
+        // marker's confirmed hash for its key is never re-applied (it
+        // is this client's own earlier upload echoed back because the
+        // pull counter had not yet advanced past it — re-applying it
+        // rolled local state back to that upload), and a row that
+        // would overwrite a locally-dirty blob is skipped so the
+        // push/conflict path in step 2 settles which side wins.
+        function pullDelta() {
             return kmApi('syncState?since=' + encodeURIComponent(marker.syncCounter || 0)).then(function (res) {
                 if (res.status === 503) { mode = 'cloud-off'; throw new Error('cloud-off'); }
                 if (res.status === 401) { onUnauthorized(); throw new Error('unauthorized'); }
                 if (!res.ok || !res.json) throw new Error('delta fetch failed');
                 noteSuccess();
-                var applied = { nobles: 0, blobs: 0 };
                 var deltaNobles = res.json.nobles || [];
                 var deltaBlobs = res.json.blobs || [];
                 return localNobles().then(function (currentLocal) {
@@ -1419,26 +1438,44 @@
                     deltaNobles.forEach(function (row) {
                         chain = chain.then(function () { return applyDeltaNoble(row); });
                     });
-                    return chain.then(function () {
                     deltaBlobs.forEach(function (row) {
+                        chain = chain.then(function () { return applyDeltaBlob(row); });
+                    });
+                    return chain.then(function () {
+                        if (res.json.sync_counter != null) marker.syncCounter = res.json.sync_counter;
+                        saveMarker();
+                    });
+
+                    function applyDeltaBlob(row) {
                         var key = row.state_key || row.key;
+                        if (!key) return Promise.resolve();
                         if (row.deleted || row.deleted_at) {
                             delete marker.blobVersions[key];
                             delete marker.blobHashes[key];
-                            return;
+                            return Promise.resolve();
                         }
-                        if (row.doc == null) return;
-                        var docObj = Pure.parseBlobDoc(row.doc);
-                        if (!docObj) return;
-                        applyBlobDoc(key, docObj);
-                        marker.blobVersions[key] = row.version || 1;
-                        marker.blobHashes[key] = row.hash;
-                        applied.blobs++;
-                    });
-                    if (res.json.sync_counter != null) marker.syncCounter = res.json.sync_counter;
-                    if (applied.nobles || applied.blobs) { changedThisFlush = true; persistLocal(); }
-                    saveMarker();
-                    });
+                        if (row.doc == null) return Promise.resolve();
+                        // Self-echo: the row is exactly what the marker
+                        // last confirmed for this key. Never re-apply it
+                        // over local state.
+                        if (row.hash && marker.blobHashes[key] === row.hash) {
+                            marker.blobVersions[key] = row.version || marker.blobVersions[key] || 1;
+                            return Promise.resolve();
+                        }
+                        return localBlob(key).then(function (local) {
+                            // Locally dirty: local content moved since
+                            // the last confirmed sync. The cloud row must
+                            // not overwrite it here; step 2's push (and
+                            // its conflict path) settles it.
+                            if (marker.blobHashes[key] !== undefined && local.hash !== marker.blobHashes[key]) return;
+                            var docObj = Pure.parseBlobDoc(row.doc);
+                            if (!docObj) return;
+                            applyBlobDoc(key, docObj);
+                            marker.blobVersions[key] = row.version || 1;
+                            marker.blobHashes[key] = row.hash;
+                            applied.blobs++;
+                        });
+                    }
 
                     function applyDeltaNoble(row) {
                         var syncedHash = marker.nobleHashes[row.uuid];
@@ -1517,7 +1554,20 @@
                     }
                 });
             });
-        });
+        }
+
+        // Pull, then write back anything the pull changed (sync's own
+        // write-backs must not read as fresh local edits afterwards).
+        function pullAndPersist() {
+            var before = applied.nobles + applied.blobs;
+            return pullDelta().then(function () {
+                if (applied.nobles + applied.blobs > before) { changedThisFlush = true; persistLocal(); }
+                saveMarker();
+            });
+        }
+
+        // 1) Pull the delta since our last confirmed counter.
+        work = work.then(pullAndPersist);
 
         // 2) Push local changes detected by hash-diff against the marker,
         // plus tombstones for previously-synced nobles deleted locally.
@@ -1553,6 +1603,7 @@
                     chain = chain.then(function () {
                         return postNobleChunk(chunk).then(function (results) {
                             if (!results) throw new Error('upload failed');
+                            pushLanded = true;
                             var remints = [];
                             chunk.forEach(function (item) {
                                 var r = results[item.uuid];
@@ -1603,6 +1654,7 @@
                         if (marker.blobHashes[b.key] === undefined) stamp = Date.now();
                         marker.blobTimes[b.key] = stamp;
                         return putBlob(b.key, b.doc, b.hash, marker.blobVersions[b.key] || 0, new Date(stamp).toISOString()).then(function (res) {
+                            if (res.outcome !== 'failed') pushLanded = true;
                             if (res.outcome === 'accepted') {
                                 marker.blobVersions[b.key] = res.version;
                                 marker.blobHashes[b.key] = b.hash;
@@ -1633,6 +1685,22 @@
 
                 return chain.then(function () { persistLocal(); });
             });
+        });
+
+        // 3) If this flush wrote anything, pull once more. The writes
+        // advanced the server's sync counter past the value step 1
+        // pulled with; the marker must move past our own writes, or
+        // the NEXT flush receives this flush's uploads as a "delta"
+        // and (before the guards above) re-applied them over newer
+        // local data. The guarded pull makes the catch-up safe: our
+        // own rows return with the marker's confirmed hashes and are
+        // skipped, locally-dirty rows are left to the push/conflict
+        // path, and anything another device wrote meanwhile still
+        // lands. A failed catch-up is not fatal — the counter just
+        // stays stale and the guards protect the next flush.
+        work = work.then(function () {
+            if (!pushLanded) return;
+            return pullAndPersist().catch(function () { /* counter stays stale; guards protect the next flush */ });
         });
 
         return work.then(function () {

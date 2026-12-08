@@ -98,9 +98,17 @@ function sanitizeChampionInventory() {
     if (typeof ChampionCosts === 'undefined') return;
     var clean = {};
     Object.keys(championInventory).forEach(function (id) {
-        var data = ChampionCosts[id];
-        if (!data) return;
         var entry = championInventory[id] || {};
+        var data = ChampionCosts[id];
+        if (!data) {
+            // Unknown to the current dataset (a champion this dataset
+            // build doesn't carry yet, or a stale dataset copy):
+            // preserve the record untouched instead of deleting it —
+            // sanitize must never be a data-loss path. It renders again
+            // as soon as a dataset that knows the id is in place.
+            clean[id] = entry;
+            return;
+        }
         var rank, targetRank, level, targetLevel;
         if (entry.rank === undefined && entry.targetRank === undefined && entry.targetLevel === undefined) {
             // v1.210 shape { level, target, live }: `level` was the shard
@@ -127,12 +135,15 @@ function sanitizeChampionInventory() {
 
 // Called by kmSync after a cloud settings doc is applied: storage already
 // holds the applied values, so reload and re-render if the sheet is open.
+// Reload + re-render ONLY — never sanitize-and-save here: sanitize writes
+// storage and marks the inventory dirty, which cements whatever doc the
+// sync just applied as this device's own state. Sanitizing belongs to the
+// dataset-load path (loadChampionCostsData), not to a sync refresh.
 function refreshChampionInventoryFromSync() {
     championInventoryLoaded = false;
     loadChampionInventory();
     var sheet = document.getElementById('championsSheet');
-    if (sheet && sheet.classList.contains('active') && typeof ChampionCosts !== 'undefined') {
-        sanitizeChampionInventory();
+    if (sheet && sheet.classList.contains('active')) {
         renderChampionInventory();
     }
 }
@@ -161,6 +172,7 @@ function champToTarget(id) {
 function champTotals() {
     var spent = { shards: 0, xp: 0 }, planned = { shards: 0, xp: 0 };
     Object.keys(championInventory).forEach(function (id) {
+        if (typeof ChampionCosts === 'undefined' || !ChampionCosts[id]) return; // preserved unknown id: stored, not counted
         var s = champSpent(id), p = champToTarget(id);
         spent.shards += s.shards; spent.xp += s.xp;
         planned.shards += p.shards; planned.xp += p.xp;
@@ -234,6 +246,7 @@ function renderChampionInventory() {
     if (typeof ChampionCosts === 'undefined') return;
     var totals = champTotals();
     var ownedIds = Object.keys(championInventory)
+        .filter(id => !!ChampionCosts[id]) // preserved unknown ids stay in storage, unrendered
         .sort((a, b) => ChampionCosts[a].name.localeCompare(ChampionCosts[b].name));
     var html = '';
     html += '<div class="ciTotalsBar"><span class="ciTotalsTitle">Champion Inventory</span>'
