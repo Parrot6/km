@@ -153,6 +153,14 @@ var TabRouter = Backbone.Router.extend({
 
     },
     wiki: function(){
+        // LIVE WIKI RULE (Matthew, 2026-12-03): on live /km the wiki route
+        // is closed — send the user to the home sheet instead of opening it.
+        // KmWikiPublic is set by the inline gate in index.html and is false
+        // only when the app is served from /km (kmtest keeps the full wiki).
+        if (window.KmWikiPublic === false) {
+            document.location.href = BaseUrl('#icons');
+            return;
+        }
         resetButtons();
         if (typeof initializeWikiScreen === 'function') initializeWikiScreen();
         document.getElementById('wiki').classList.add("active");

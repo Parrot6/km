@@ -8,6 +8,20 @@
 <head>
     <meta charset="utf-8">
     <title>KM Companion</title>
+    <script>
+        // LIVE WIKI RULE (Matthew, 2026-12-03): the wiki must NEVER be public
+        // on the live /km build; kmtest keeps the full wiki. When this app is
+        // served from /km itself (not /kmtest, not localhost), flag the page
+        // before anything renders: the wiki entry points stay hidden (style
+        // below) and the #wiki route stays closed (navigationLogic.js reads
+        // the same flag). KmWikiPublic is only ever false on live /km.
+        window.KmWikiPublic = !/\/km(\/index\.html)?\/?$/.test(window.location.pathname);
+        if (!window.KmWikiPublic) document.documentElement.classList.add('kmLiveNoWiki');
+    </script>
+    <style>
+        html.kmLiveNoWiki #wiki,
+        html.kmLiveNoWiki li:has(> a.fullscreenMenuItem[href="#wiki"]) { display: none !important; }
+    </style>
     <link rel="icon" type="image/x-icon" href="parrot.ico">
     <link rel="manifest" href="manifest.json?v=4">
     <meta name="theme-color" content="#0a1a34">
@@ -2023,7 +2037,7 @@
 <script src="scripties/data.js?v=56"></script>
 <script src="scripties/talentStatsData.js?v=1"></script>
 <script src="scripties/buildingData.js?v=1"></script>
-<script src="scripties/mainController.js?v=268"></script>
+<script src="scripties/mainController.js?v=269"></script>
 <script src="scripties/whatsNew.js?v=9"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
@@ -2043,7 +2057,7 @@
 <script src="scripties/championInventoryController.js?v=3"></script>
 <script src="scripties/kmAuth.js?v=45"></script>
 <script src="scripties/kmSync.js?v=86"></script>
-<script src="scripties/navigationLogic.js?v=5"></script>
+<script src="scripties/navigationLogic.js?v=6"></script>
 <script src="scripties/countyNotes.js?v=13"></script>
 <script src="scripties/mapBiomes.js?v=1"></script>
 <script src="scripties/mapController.js?v=64"></script>
