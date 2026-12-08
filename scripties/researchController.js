@@ -9,8 +9,13 @@
 // Plan persistence: localStorage['ResearchPlan'] = { nodeId: level }.
 // The key rides the cloud-sync 'settings' blob group (see kmSync.js), the
 // same group that carries the other tools' state (keywordColoringDic).
+// Zero out stores a baseline snapshot in localStorage['ResearchPlanBaseline']
+// (same shape, same sync group): the totals then count only the levels
+// ABOVE the baseline, so costs can be totalled from a chosen point without
+// clearing any selections.
 
 var researchPlan = {};
+var researchBaseline = {};
 var researchPlanLoaded = false;
 var researchDataLoading = false;
 var researchCurrentCat = null; // null = category screen
@@ -70,10 +75,19 @@ function researchLoadPlan() {
     } catch (e) {
         researchPlan = {};
     }
+    try {
+        researchBaseline = JSON.parse(localStorage['ResearchPlanBaseline'] || '{}') || {};
+    } catch (e) {
+        researchBaseline = {};
+    }
 }
 
 function researchSavePlan() {
+    // An emptied plan has nothing baselined either — the baseline only
+    // makes sense against selections that still exist.
+    if (!Object.keys(researchPlan).length) researchBaseline = {};
     localStorage['ResearchPlan'] = JSON.stringify(researchPlan);
+    localStorage['ResearchPlanBaseline'] = JSON.stringify(researchBaseline);
 }
 
 function researchSanitizePlan() {
@@ -87,6 +101,16 @@ function researchSanitizePlan() {
         if (lv > 0) clean[id] = lv;
     });
     researchPlan = clean;
+    var cleanBase = {};
+    Object.keys(researchBaseline).forEach(function (id) {
+        var node = ResearchData.nodes[id];
+        if (!node) return;
+        var lv = parseInt(researchBaseline[id], 10);
+        if (isNaN(lv)) return;
+        lv = Math.max(0, Math.min(node.lv.length, lv));
+        if (lv > 0) cleanBase[id] = lv;
+    });
+    researchBaseline = cleanBase;
     researchEnforceLegality();
     researchSavePlan();
 }
@@ -177,12 +201,14 @@ function researchReset(cat) {
     if (researchPopupNode) researchRenderPopup();
 }
 
-// Zero out: the from-scratch action — every planned level in ALL five trees
-// goes to 0 and the totals clear, in one step. Same confirm-guard style as
-// Reset; the zeroed plan persists and syncs like any other plan state.
+// Zero out: snapshot the current selections as the new baseline. The plan
+// itself is NOT touched — the cost/time totals restart from zero and count
+// only the levels added above the baseline from this point on (Matthew,
+// 2026-12-08). The baseline persists and syncs like any other plan state.
 function researchZeroOut() {
-    if (!confirm('Zero out the entire research plan? Every planned level in all five trees goes to 0.')) return;
-    researchPlan = {};
+    if (!confirm('Zero out the costs so far? Your selections stay exactly as they are — the totals restart from zero and count only what you add from here.')) return;
+    researchBaseline = {};
+    Object.keys(researchPlan).forEach(function (id) { researchBaseline[id] = researchPlan[id]; });
     researchSavePlan();
     researchRender();
     if (researchPopupNode) researchRenderPopup();
@@ -194,13 +220,16 @@ function researchZeroOut() {
 function researchTotals(cat) {
     var totals = {};
     var time = 0;
-    var levels = 0;
+    var levels = 0;     // levels added above the Zero-out baseline
+    var planLevels = 0; // every planned level (progress pills)
     Object.keys(researchPlan).forEach(function (id) {
         var node = ResearchData.nodes[id];
         if (!node || (cat && node.c !== cat)) return;
         var lv = researchLevel(id);
-        levels += lv;
-        for (var l = 0; l < lv; l++) {
+        planLevels += lv;
+        var from = Math.min(researchBaseline[id] || 0, lv);
+        levels += lv - from;
+        for (var l = from; l < lv; l++) {
             var rec = node.lv[l];
             Object.keys(rec.c).forEach(function (res) {
                 totals[res] = (totals[res] || 0) + rec.c[res];
@@ -208,7 +237,7 @@ function researchTotals(cat) {
             time += rec.tm || 0;
         }
     });
-    return { totals: totals, time: time, levels: levels };
+    return { totals: totals, time: time, levels: levels, planLevels: planLevels };
 }
 
 function researchTotalsHtml(cat, title) {
@@ -218,8 +247,9 @@ function researchTotalsHtml(cat, title) {
         var amt = t.totals[res.id];
         if (amt) parts.push(GetResourceIconHTML(res.icon, res.name) + researchFmtNum(amt));
     });
+    var baselined = Object.keys(researchBaseline).length > 0;
     var html = '<div class="rtTotalsBar"><span class="rtTotalsTitle">' + title + '</span>' +
-        (parts.length ? parts.join('&nbsp;&nbsp;&nbsp;') : 'Nothing planned yet') +
+        (parts.length ? parts.join('&nbsp;&nbsp;&nbsp;') : (baselined && t.planLevels ? 'Nothing added since Zero out' : 'Nothing planned yet')) +
         '<span class="rtTime">' + t.levels + ' research levels' +
         (t.time ? ' · total research time ' + researchFmtTime(t.time) : '') + '</span></div>';
     // Have / shortfall against the player's recorded stock (My
@@ -284,7 +314,7 @@ function researchRenderCategories() {
         '<button class="rtBtn rtBtnDanger" onclick="researchZeroOut()">Zero out</button></div>';
     html += '<div class="rtCats">';
     ResearchData.cats.forEach(function (cat) {
-        var planned = researchTotals(cat.id).levels;
+        var planned = researchTotals(cat.id).planLevels;
         html += '<div class="rtCatCard" onclick="researchOpenCategory(\'' + cat.id + '\')">' +
             '<div class="rtCatName">' + researchEsc(cat.name) + '</div>' +
             '<div class="rtCatPill">' + planned + '/' + cat.total + '</div>' +
