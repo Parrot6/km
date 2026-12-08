@@ -1205,12 +1205,21 @@ function rankNobles() {
             }
 
             function getScoreFromTrait(thisTrait, isMatching) {
+                var thisTraitAbilityList = thisTrait.TraitAbilityList;
                 if (thisTrait.MythicTier) {
+                    // Score the trait at its max ultra tier WITHOUT
+                    // mutating the stored trait. This used to call
+                    // SetMythicTier(max) on the player's live trait
+                    // object, so a Compare All run silently maxed every
+                    // Mythical trait's level and the next save/sync
+                    // persisted the maxed values (player report
+                    // 2026-12-08: "it sets it to max lvl").
                     var maxTierIndex = Math.max(0, ultraTierCount(thisTrait.Name) - 1);
-                    thisTrait.SetMythicTier(MythicalTiers[maxTierIndex]);
+                    if (MythicalTiers[maxTierIndex] !== thisTrait.MythicTier) {
+                        thisTraitAbilityList = getUltraTraitAbilityList(thisTrait.Name, thisTrait.Catagory, maxTierIndex) ?? thisTraitAbilityList;
+                    }
                 }
                 var thisTotalSoFar = 0;
-                var thisTraitAbilityList = thisTrait.TraitAbilityList;
                 thisTraitAbilityList.forEach(ability => {
                     var thisAbilityEFfectType = ability.EffectType;
                     if (source[thisAbilityEFfectType]) {
