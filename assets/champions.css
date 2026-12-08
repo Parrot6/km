@@ -61,10 +61,10 @@
     padding: 8px;
 }
 .ciPortrait {
-    /* Portraits are the full grid tiles (141x166) since v1.230 — keep
-       the tile aspect so nothing is cropped. */
+    /* Portraits are the cleaned grid tiles (141x136) since v1.300 — keep
+       the tile aspect so nothing is cropped or stretched. */
     width: 57px;
-    height: 67px;
+    height: 55px;
     object-fit: cover;
     border-radius: 6px;
     border: 1px solid #6fa8dc;
@@ -150,7 +150,7 @@
 .ciCatalogCard.ciOwned { border-color: #c9a227; }
 .ciCatalogCard .ciPortrait {
     width: 71px;
-    height: 83px;
+    height: 68px;
 }
 .ciCatalogCard .ciRemoveBtn { margin-left: 0; margin-top: 6px; }
 
@@ -191,7 +191,7 @@
 }
 .ciPreviewPortrait {
     width: 141px;
-    height: 166px;
+    height: 136px;
     border-radius: 8px;
     border: 1px solid #6fa8dc;
     background: #0a1a34;
