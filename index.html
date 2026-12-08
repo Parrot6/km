@@ -26,7 +26,7 @@
     <link rel="manifest" href="manifest.json?v=4">
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
-    <link rel="stylesheet" href="assets/app.css?v=77">
+    <link rel="stylesheet" href="assets/app.css?v=78">
     <link rel="stylesheet" href="assets/tools.css?v=2">
     <link rel="stylesheet" href="assets/nursery.css?v=21">
     <link rel="stylesheet" href="assets/multiSim.css?v=13">
@@ -128,7 +128,7 @@
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#army" />
             </a></li>
         <li><a class="fullscreenMenuItem" href="#champions">
-                <img id="armyIcon" src="assets/Images/army.png">
+                <img id="championInventoryIcon" src="assets/Icons/championInventory.png?v=1">
                 Champion Inventory
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#champions" />
             </a></li>
@@ -139,7 +139,9 @@
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#trading" />
             </a></li>
         <li><a class="fullscreenMenuItem" href="#tools/buildingCosts">Building Cost Calculator</a></li>
-        <li><a class="fullscreenMenuItem" href="#tools/researchTree">Research Tree Planner</a></li>
+        <li><a class="fullscreenMenuItem" href="#tools/researchTree">
+                <img id="researchPlannerIcon" src="assets/Icons/researchPlanner.png?v=1">
+                Research Tree Planner</a></li>
         <li><a class="fullscreenMenuItem" href="#tools/myResources">My Resources</a></li>
         <h6 class="hrAbove d-none">Alliance</h6>
         <li class="d-none"><a class="fullscreenMenuItem" href="#alliance">
@@ -211,7 +213,7 @@
                     <img id="armyIcon" src="assets/Images/army2.png"></a>
             </div>
             <div id="champions" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#champions">
-                    <img id="armyIcon" src="assets/Images/army.png"></a>
+                    <img id="championInventoryIcon" src="assets/Icons/championInventory.png?v=1"></a>
             </div>
             <div id="map" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#map">
                     <img id="mapIcon" src="assets/Images/mapIcon.png?v=1"></a>
@@ -1481,7 +1483,7 @@
             <div class="col-12 px-2 mt-2">
                 <parrot6-app-strip current-app="KM Companion"></parrot6-app-strip>
             </div>
-            <script src="https://parrot6.com/app-strip/app-strip.js?v=8" defer></script>
+            <script src="https://parrot6.com/app-strip/app-strip.js?v=9" defer></script>
             <div class="col-12 text-center mt-3">
                 <h6 class="mb-0">Version</h6>
             </div>
@@ -2037,7 +2039,7 @@
 <script src="scripties/data.js?v=56"></script>
 <script src="scripties/talentStatsData.js?v=1"></script>
 <script src="scripties/buildingData.js?v=1"></script>
-<script src="scripties/mainController.js?v=269"></script>
+<script src="scripties/mainController.js?v=270"></script>
 <script src="scripties/whatsNew.js?v=9"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
