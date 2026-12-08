@@ -25,6 +25,15 @@
 // silent marker write on a device's first-ever run, so a fresh install
 // never gets an "upgrade" popup.)
 var WhatsNewNotes = {
+    "1.303": {
+        title: "The World Map is here!!",
+        lines: [
+            "Remade Map",
+            "Explore every county, mine and ore",
+            "Research Tree Planner",
+            "Champion Inventory keeps your champions"
+        ]
+    },
     "1.158": {
         title: "Alliances are here!!",
         icon: "assets/Icons/alliancePortal.png",
