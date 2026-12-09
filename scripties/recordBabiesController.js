@@ -651,19 +651,35 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 // average is total baby traits over total parent entries. A record
 // whose parent trait arrays are missing is excluded from the math
 // entirely (its baby counts would have no knowable denominator).
+// Status traits a baby can never inherit (Inbred / Bastard / Married)
+// are not entries at all: they describe the parent, never had a chance
+// to be inherited, and would only dilute every denominator. Uploads
+// still carry them in XX/XY untouched — only the stats skip them.
 
 var RecordBabyTierByNumber = { 0: 'Normal', 1: 'Impressive', 2: 'Exceptional', 3: 'Legendary', 4: 'Mythical' };
+var RecordBabyTierNames = ['Exceptional', 'Impressive', 'Legendary', 'Mythical', 'Normal'];
+var RecordBabyNonInheritableTraits = { Inbred: true, Bastard: true, Married: true };
 
 function recordBabyRarityOfTraitId(id) {
     if (typeof TraitList !== 'undefined' && TraitList[id] && typeof TraitList[id].Tier === 'number') {
         return RecordBabyTierByNumber[TraitList[id].Tier] || null;
     }
     // Trait ID = trait name + tier name; read the rarity off the tail.
-    var names = ['Exceptional', 'Impressive', 'Legendary', 'Mythical', 'Normal'];
-    for (var i = 0; i < names.length; i++) {
-        if (id.length > names[i].length && id.slice(-names[i].length) === names[i]) return names[i];
+    for (var i = 0; i < RecordBabyTierNames.length; i++) {
+        if (id.length > RecordBabyTierNames[i].length && id.slice(-RecordBabyTierNames[i].length) === RecordBabyTierNames[i]) return RecordBabyTierNames[i];
     }
     return null;
+}
+
+function recordBabyBaseNameOfTraitId(id) {
+    // Trait ID = trait name + tier name; the base name is what is left
+    // once the tier name comes off the tail.
+    for (var i = 0; i < RecordBabyTierNames.length; i++) {
+        if (id.length > RecordBabyTierNames[i].length && id.slice(-RecordBabyTierNames[i].length) === RecordBabyTierNames[i]) {
+            return id.slice(0, id.length - RecordBabyTierNames[i].length);
+        }
+    }
+    return id;
 }
 
 function recordBabyInheritanceStats() {
@@ -676,7 +692,9 @@ function recordBabyInheritanceStats() {
         usable++;
         [r.breeder1.traits, r.breeder2.traits].forEach(function (arr) {
             arr.forEach(function (id) {
-                var rarity = recordBabyRarityOfTraitId(String(id));
+                id = String(id);
+                if (RecordBabyNonInheritableTraits[recordBabyBaseNameOfTraitId(id)]) return;
+                var rarity = recordBabyRarityOfTraitId(id);
                 if (rarity) entries[rarity]++;
             });
         });
