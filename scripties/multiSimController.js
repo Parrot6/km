@@ -161,7 +161,7 @@ function multiSimContextSignature() {
         nobleView.rankMetric || '',
         SelectedSuitor ? SelectedSuitor.Name : '',
         nobleView.poolAlliance ? ('pool:' + nobleView.poolAllianceId) : '',
-        nobleView.restrictClasses ? ('res:' + nobleView.restrictCats.slice().sort().join(',')) : '',
+        nobleView.restrictCat ? ('res:' + nobleView.restrictCat) : '',
         nobleView.sort, nobleView.gender, nobleView.search
     ];
     Object.keys(Nobles).sort().forEach(function (k) {

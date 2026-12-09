@@ -1299,8 +1299,7 @@ function saveRankPoolSetting() {
         localStorage.setItem(RankPoolSettingKey, JSON.stringify({
             on: !!nobleView.poolAlliance,
             id: nobleView.poolAllianceId != null ? String(nobleView.poolAllianceId) : null,
-            restrict: !!nobleView.restrictClasses,
-            cats: (nobleView.restrictCats || []).slice()
+            restrictCat: nobleView.restrictCat || null
         }));
     } catch (e) { /* storage unavailable */ }
 }
@@ -1321,11 +1320,18 @@ function clearRankPoolSetting() {
         }
         // The class restriction restores independently of the alliance
         // pool selection — it applies to the whole ranking pool.
-        if (saved.restrict && typeof RANK_RESTRICT_CATEGORIES !== 'undefined') {
-            nobleView.restrictClasses = true;
-            nobleView.restrictCats = (saved.cats || []).filter(function (c) {
-                return RANK_RESTRICT_CATEGORIES.indexOf(c) >= 0;
-            });
+        // Current shape: one restrictCat (or null). The pre-v1.315 shape
+        // saved a restrict flag + a cats array; translate it only when
+        // it names exactly one category, otherwise fall back to All.
+        if (typeof RANK_RESTRICT_CATEGORIES !== 'undefined') {
+            if (RANK_RESTRICT_CATEGORIES.indexOf(saved.restrictCat) >= 0) {
+                nobleView.restrictCat = saved.restrictCat;
+            } else if (saved.restrict) {
+                var oldCats = (saved.cats || []).filter(function (c) {
+                    return RANK_RESTRICT_CATEGORIES.indexOf(c) >= 0;
+                });
+                nobleView.restrictCat = oldCats.length === 1 ? oldCats[0] : null;
+            }
         }
     } catch (e) { /* ignore */ }
 })();
