@@ -23,14 +23,16 @@ var nobleScreenInitialized = false;
 // this object; the old selects + globals (currentFilter etc.) are gone.
 var nobleView = {
     search: "",
-    sort: "newest",            // "newest" | "oldest"
+    sort: "newest",            // "newest" | "oldest" | "name" | "role"
     gender: "all",             // "all" | "Male" | "Female"
     rankCategory: null,        // null | "Combat" | "Exploring" | "Trading" | "Mining"
     rankSub: "None",
     rankMetric: "Breeding Score",
     compareAll: false,
     poolAlliance: false,       // Rank pool: false = Mine only, true = Mine + Alliance
-    poolAllianceId: null
+    poolAllianceId: null,
+    restrictClasses: false,    // Rank pool: true = candidates limited to restrictCats
+    restrictCats: []           // subset of RANK_RESTRICT_CATEGORIES
 };
 var SelectedBreedingScore = false;
 
@@ -108,6 +110,36 @@ function nobleListVisible(name) {
     return true;
 }
 
+// Display order for a list of noble keys under the current Filter sort.
+// "newest"/"oldest" ride the Nobles map's insertion order (reversed for
+// newest); "name" is A-Z on the noble's name; "role" groups by class in
+// Roles declaration order with name A-Z as the tiebreak inside a group.
+var NOBLE_ROLE_SORT_ORDER = ["Captain", "Knight", "Merchant", "Subjugator", "Explorer", "Collier"];
+function nobleSortName(key) {
+    var n = nobleByKey(key);
+    return (n && n.Name) ? n.Name : key;
+}
+function nobleRoleSortIndex(role) {
+    var i = NOBLE_ROLE_SORT_ORDER.indexOf(role);
+    return i < 0 ? NOBLE_ROLE_SORT_ORDER.length : i;
+}
+function sortNobleKeys(keys) {
+    var out = keys.slice();
+    if (nobleView.sort == "name") {
+        out.sort(function (a, b) { return nobleSortName(a).localeCompare(nobleSortName(b)); });
+    } else if (nobleView.sort == "role") {
+        out.sort(function (a, b) {
+            var na = nobleByKey(a), nb = nobleByKey(b);
+            var d = nobleRoleSortIndex(na ? na.Role : null) - nobleRoleSortIndex(nb ? nb.Role : null);
+            if (d) return d;
+            return nobleSortName(a).localeCompare(nobleSortName(b));
+        });
+    } else if (nobleView.sort != "oldest") {
+        out.reverse();
+    }
+    return out;
+}
+
 // Local nobles win; alliance pool entries (memory-only, never persisted)
 // are reachable by their pool key while the Rank pool includes them.
 function nobleByKey(key) {
@@ -116,9 +148,32 @@ function nobleByKey(key) {
     return null;
 }
 
+// The four categories the Rank "Restrict classes" filter offers — the
+// same labels as the Rank By categories. A noble belongs to a category
+// through its Role, via the app's existing class->category mapping
+// (classCategoryForRole in traitBuilderController.js: Captain / Knight /
+// Subjugator -> Combat, Merchant -> Trading, Collier -> Mining,
+// Explorer -> Exploration). "Exploration" is the TraitCatagories name
+// for the category the Rank UI calls "Exploring". A noble whose role
+// maps to no category (or has no role) belongs to none and is excluded
+// while the restriction is on.
+var RANK_RESTRICT_CATEGORIES = ["Combat", "Trading", "Mining", "Exploring"];
+function nobleRankCategory(noble) {
+    if (!noble || typeof classCategoryForRole !== 'function') return null;
+    var cat = classCategoryForRole(noble.Role);
+    if (cat == "Exploration") cat = "Exploring";
+    return RANK_RESTRICT_CATEGORIES.indexOf(cat) >= 0 ? cat : null;
+}
+function noblePassesClassRestriction(noble) {
+    if (!nobleView.restrictClasses) return true;
+    var cat = nobleRankCategory(noble);
+    return cat != null && nobleView.restrictCats.indexOf(cat) >= 0;
+}
+
 // The candidate map ranking runs over: local Nobles plus, when the Rank
 // pool is "Mine + Alliance", the selected alliance's pooled nobles.
 // Compare All pairing caps pool entries (singles ranking is uncapped).
+// With "Restrict classes" on, only nobles in a ticked category remain.
 function rankCandidateMap(forCompareAll) {
     var map = {};
     for (var k in Nobles) map[k] = Nobles[k];
@@ -130,6 +185,11 @@ function rankCandidateMap(forCompareAll) {
                 entries = entries.slice(0, ALLIANCE_COMPARE_POOL_CAP);
             }
             entries.forEach(function (n) { map[n.__poolKey] = n; });
+        }
+    }
+    if (nobleView.restrictClasses) {
+        for (var key in map) {
+            if (!noblePassesClassRestriction(map[key])) delete map[key];
         }
     }
     return map;
@@ -145,6 +205,8 @@ function resetNobleView() {
     nobleView.compareAll = false;
     nobleView.poolAlliance = false;
     nobleView.poolAllianceId = null;
+    nobleView.restrictClasses = false;
+    nobleView.restrictCats = [];
     if (typeof AlliancePoolNobles !== 'undefined') AlliancePoolNobles = {};
     if (typeof clearRankPoolSetting === 'function') clearRankPoolSetting();
     SelectedSuitor = null;
@@ -165,7 +227,7 @@ function setResetBtnState(id, atDefaults) {
 function nobleViewIsDefault() {
     return nobleView.search == "" && nobleView.sort == "newest" && nobleView.gender == "all"
         && nobleView.rankCategory == null && nobleView.rankSub == "None"
-        && nobleView.rankMetric == "Breeding Score" && !nobleView.compareAll && !nobleView.poolAlliance && !SelectedSuitor;
+        && nobleView.rankMetric == "Breeding Score" && !nobleView.compareAll && !nobleView.poolAlliance && !nobleView.restrictClasses && !SelectedSuitor;
 }
 
 // Per-popup resets: each restores only its own controls to defaults.
@@ -182,6 +244,8 @@ function resetNobleRank() {
     nobleView.compareAll = false;
     nobleView.poolAlliance = false;
     nobleView.poolAllianceId = null;
+    nobleView.restrictClasses = false;
+    nobleView.restrictCats = [];
     if (typeof AlliancePoolNobles !== 'undefined') AlliancePoolNobles = {};
     if (typeof clearRankPoolSetting === 'function') clearRankPoolSetting();
     drawNobles();
@@ -212,7 +276,7 @@ function updateNobleBarStates() {
     var filterBtnEl = document.getElementById('nobleFilterBtn');
     if (filterBtnEl) filterBtnEl.classList.toggle('nobleBtnActive', nobleView.sort != "newest" || nobleView.gender != "all");
     var rankBtnEl = document.getElementById('nobleRankBtn');
-    if (rankBtnEl) rankBtnEl.classList.toggle('nobleBtnActive', nobleView.rankCategory != null || nobleView.compareAll || nobleView.poolAlliance);
+    if (rankBtnEl) rankBtnEl.classList.toggle('nobleBtnActive', nobleView.rankCategory != null || nobleView.compareAll || nobleView.poolAlliance || nobleView.restrictClasses);
     // While ranking is active the Filter button greys out, disabled-style:
     // sort order is meaningless under a ranking and the list is rank-driven.
     var filterBtn = document.getElementById('nobleFilterBtn');
@@ -331,6 +395,8 @@ function renderNobleFilterPop() {
     sortRow.innerHTML = '';
     sortRow.appendChild(makeNobleChip('Newest first', nobleView.sort == "newest", () => { nobleView.sort = "newest"; drawNobles(); renderNobleFilterPop(); }));
     sortRow.appendChild(makeNobleChip('Oldest first', nobleView.sort == "oldest", () => { nobleView.sort = "oldest"; drawNobles(); renderNobleFilterPop(); }));
+    sortRow.appendChild(makeNobleChip('Name A-Z', nobleView.sort == "name", () => { nobleView.sort = "name"; drawNobles(); renderNobleFilterPop(); }));
+    sortRow.appendChild(makeNobleChip('Role / Class', nobleView.sort == "role", () => { nobleView.sort = "role"; drawNobles(); renderNobleFilterPop(); }));
     var genderRow = document.getElementById('nobleGenderChips');
     genderRow.innerHTML = '';
     genderRow.appendChild(makeNobleChip('All', nobleView.gender == "all", () => { nobleView.gender = "all"; drawNobles(); renderNobleFilterPop(); }));
@@ -358,6 +424,38 @@ function setRankMetric(value) {
     nobleView.rankMetric = value;
     drawNobles();
     renderNobleRankPop();
+}
+// "Restrict classes" pool filter: the switch reveals the four category
+// chips; the pool becomes nobles in ANY ticked category. Turning it on
+// with nothing ticked ticks all four, so the pool only narrows once the
+// user unticks a category. State rides the saved kmRankPool setting.
+function setRankRestrict(on) {
+    nobleView.restrictClasses = !!on;
+    if (on && nobleView.restrictCats.length == 0) nobleView.restrictCats = RANK_RESTRICT_CATEGORIES.slice();
+    if (typeof saveRankPoolSetting === 'function') saveRankPoolSetting();
+    drawNobles();
+    renderNobleRankPop();
+}
+function toggleRankRestrictCat(cat) {
+    var i = nobleView.restrictCats.indexOf(cat);
+    if (i >= 0) nobleView.restrictCats.splice(i, 1);
+    else nobleView.restrictCats.push(cat);
+    if (typeof saveRankPoolSetting === 'function') saveRankPoolSetting();
+    drawNobles();
+    renderNobleRankPop();
+}
+function renderRankRestrictControls() {
+    var rSwitch = document.getElementById('nobleRankRestrictSwitch');
+    if (!rSwitch) return;
+    rSwitch.checked = !!nobleView.restrictClasses;
+    var chips = document.getElementById('nobleRankRestrictChips');
+    if (!chips) return;
+    chips.style.display = nobleView.restrictClasses ? '' : 'none';
+    chips.innerHTML = '';
+    if (!nobleView.restrictClasses) return;
+    RANK_RESTRICT_CATEGORIES.forEach(function (cat) {
+        chips.appendChild(makeNobleChip(cat, nobleView.restrictCats.indexOf(cat) >= 0, function () { toggleRankRestrictCat(cat); }));
+    });
 }
 function fillRankSelect(sel, values, current) {
     sel.innerHTML = '';
@@ -410,10 +508,12 @@ function renderNobleRankPop() {
         && nobleView.rankSub == "None"
         && nobleView.rankMetric == "Breeding Score"
         && !nobleView.compareAll
-        && !nobleView.poolAlliance);
+        && !nobleView.poolAlliance
+        && !nobleView.restrictClasses);
     // Alliance pool row (hidden unless the portal flag is on, signed in,
     // and the user belongs to at least one alliance).
     if (typeof renderRankPoolControls === 'function') renderRankPoolControls();
+    renderRankRestrictControls();
 }
 
 var NoblesByRank = new Array();
@@ -1681,8 +1781,7 @@ function drawNobles() {
             nobleHolder.innerHTML += '<div class="row my-5"><h1 class="text-center my-5">No nobles match.</h1></div>';
         }
     } else {
-        var keys = Object.keys(Nobles).filter(nobleListVisible);
-        if (nobleView.sort != "oldest") keys.reverse();
+        var keys = sortNobleKeys(Object.keys(Nobles).filter(nobleListVisible));
         for (var i = 0; i < keys.length; i++) {
             Nobles[keys[i]].DrawNoble(nobleHolder);
         }

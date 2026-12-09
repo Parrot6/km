@@ -1298,7 +1298,9 @@ function saveRankPoolSetting() {
     try {
         localStorage.setItem(RankPoolSettingKey, JSON.stringify({
             on: !!nobleView.poolAlliance,
-            id: nobleView.poolAllianceId != null ? String(nobleView.poolAllianceId) : null
+            id: nobleView.poolAllianceId != null ? String(nobleView.poolAllianceId) : null,
+            restrict: !!nobleView.restrictClasses,
+            cats: (nobleView.restrictCats || []).slice()
         }));
     } catch (e) { /* storage unavailable */ }
 }
@@ -1312,9 +1314,18 @@ function clearRankPoolSetting() {
         var raw = localStorage.getItem(RankPoolSettingKey);
         if (!raw) return;
         var saved = JSON.parse(raw);
-        if (saved && saved.on && saved.id) {
+        if (!saved) return;
+        if (saved.on && saved.id) {
             nobleView.poolAlliance = true;
             nobleView.poolAllianceId = saved.id;
+        }
+        // The class restriction restores independently of the alliance
+        // pool selection — it applies to the whole ranking pool.
+        if (saved.restrict && typeof RANK_RESTRICT_CATEGORIES !== 'undefined') {
+            nobleView.restrictClasses = true;
+            nobleView.restrictCats = (saved.cats || []).filter(function (c) {
+                return RANK_RESTRICT_CATEGORIES.indexOf(c) >= 0;
+            });
         }
     } catch (e) { /* ignore */ }
 })();

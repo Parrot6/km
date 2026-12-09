@@ -10,6 +10,15 @@ var multiSimCount = 1;
 var multiSimCountChosen = false;   // until the user picks a count, the count sits at the 2nd-highest IT on offer
 var multiSimMcTrials = 10000;
 var multiSimMcRunId = 0;
+var multiSimPairSort = 'source'; // 'source' | 'scoreDesc' | 'scoreAsc' | 'expectedDesc' | 'nameAsc'
+// Sheet-preservation state: the context signature the current pairs were
+// built from, the summary line rendered for them, and which view (pair
+// list vs results) the user left on screen. initializeMultiSimScreen
+// compares the signature on entry: unchanged context restores the sheet
+// exactly as left instead of rebuilding (and wiping) the simulation.
+var multiSimBuiltSignature = null;
+var multiSimBuiltSummary = '';
+var multiSimView = 'pairs'; // 'pairs' | 'results'
 
 function multiSimGenderBlocked(a, b) {
     // The pairing rule from the nobles sheet: only defined + equal blocks.
@@ -100,9 +109,9 @@ function multiSimBuildPairs() {
             multiSimSource = nobleView.rankCategory + ' ranking order';
             names = NoblesByRank.filter(function (e) { return !e.name2; }).map(function (e) { return e.name; });
         } else {
-            multiSimSource = 'All visible nobles · ' + (nobleView.sort == 'oldest' ? 'Oldest first' : 'Newest first');
-            names = Object.keys(Nobles).filter(nobleListVisible);
-            if (nobleView.sort != 'oldest') names.reverse();
+            var sortLabels = { newest: 'Newest first', oldest: 'Oldest first', name: 'Name A-Z', role: 'Role / Class' };
+            multiSimSource = 'All visible nobles · ' + (sortLabels[nobleView.sort] || 'Newest first');
+            names = sortNobleKeys(Object.keys(Nobles).filter(nobleListVisible));
         }
         for (var i = 0; i < names.length; i++) {
             for (var j = i + 1; j < names.length; j++) {
@@ -140,16 +149,62 @@ function multiSimSummaryText() {
         + (NoblesByRank.length > 49 ? " - showing 50 results of" : "") + " " + NoblesByRank.length + " matches";
 }
 
+// Everything the built pairs (and their trait data) depend on: the
+// ranking settings, the pool/restriction state, the list filters, and a
+// per-noble fingerprint (tier, level, trait ids). If none of it changed
+// while the user was away, the simulation is still valid as left.
+function multiSimContextSignature() {
+    var parts = [
+        nobleView.rankCategory || '',
+        nobleView.compareAll ? 'cmp' : '',
+        nobleView.rankSub || '',
+        nobleView.rankMetric || '',
+        SelectedSuitor ? SelectedSuitor.Name : '',
+        nobleView.poolAlliance ? ('pool:' + nobleView.poolAllianceId) : '',
+        nobleView.restrictClasses ? ('res:' + nobleView.restrictCats.slice().sort().join(',')) : '',
+        nobleView.sort, nobleView.gender, nobleView.search
+    ];
+    Object.keys(Nobles).sort().forEach(function (k) {
+        var n = Nobles[k];
+        var ids = [];
+        [n.InheretedTraits, n.InnateTraits].forEach(function (list) {
+            for (var id in list) ids.push(id);
+        });
+        parts.push(k + ':' + n.Tier + ':' + n.Level + ':' + ids.sort().join(','));
+    });
+    return parts.join('::');
+}
+
 function initializeMultiSimScreen() {
+    document.getElementById('multiSimPairPreview').style.display = 'none';
+    // Returning to the sheet with the context unchanged (e.g. after
+    // loading a pair into the Nursery): restore the simulation exactly
+    // as left — pairs, selections, results view, engine/metric/count —
+    // instead of rebuilding it from scratch.
+    if (multiSimPairs.length && multiSimBuiltSignature === multiSimContextSignature()) {
+        document.getElementById('multiSimNoRanking').style.display = 'none';
+        document.getElementById('multiSimControls').style.display = 'block';
+        document.getElementById('multiSimSource').innerText = multiSimBuiltSummary;
+        if (multiSimView == 'results') {
+            multiSimShowResults();
+        } else {
+            document.getElementById('multiSimResults').style.display = 'none';
+            document.getElementById('multiSimMain').style.display = 'block';
+            renderMultiSimPairList();
+        }
+        return;
+    }
     multiSimMcRunId++; // cancel any Monte Carlo run in flight
     document.getElementById('multiSimResults').style.display = 'none';
     document.getElementById('multiSimMain').style.display = 'block';
-    document.getElementById('multiSimPairPreview').style.display = 'none';
     // Pairs come only from a breeding-pairs ranking on the nobles page:
     // Compare All Breeding Combinations, or a suitor's ranked candidates.
     // A plain singles ranking (e.g. Rank by Combat) has no pairs → prompt.
     if (nobleView.rankCategory == null || (!nobleView.compareAll && !SelectedSuitor)) {
         multiSimPairs = [];
+        multiSimBuiltSignature = null;
+        multiSimBuiltSummary = '';
+        multiSimView = 'pairs';
         document.getElementById('multiSimSource').innerText = '';
         document.getElementById('multiSimControls').style.display = 'none';
         document.getElementById('multiSimNoRanking').style.display = 'block';
@@ -158,11 +213,17 @@ function initializeMultiSimScreen() {
     document.getElementById('multiSimNoRanking').style.display = 'none';
     document.getElementById('multiSimControls').style.display = 'block';
     multiSimPairs = multiSimBuildPairs();
-    document.getElementById('multiSimSource').innerText = multiSimSummaryText();
+    multiSimSortPairs();
+    multiSimBuiltSignature = multiSimContextSignature();
+    multiSimBuiltSummary = multiSimSummaryText();
+    multiSimView = 'pairs';
+    document.getElementById('multiSimSource').innerText = multiSimBuiltSummary;
     renderMultiSimPairList();
 }
 
 function renderMultiSimPairList() {
+    var sortSel = document.getElementById('multiSimPairSortSelect');
+    if (sortSel) sortSel.value = multiSimPairSort;
     var list = document.getElementById('multiSimPairList');
     list.innerHTML = '';
     multiSimPairs.forEach(function (p, idx) {
@@ -275,6 +336,34 @@ function multiSimSelectAll(on) {
     renderMultiSimPairList();
 }
 
+// Pair-picker ordering. Sorting reorders multiSimPairs itself, so the
+// rendered checkboxes, the results and the selection state (carried on
+// the pair objects) all follow the same order. Scoreless pairs (no
+// ranking score) sink to the end in both score directions.
+function multiSimSortPairs() {
+    if (multiSimPairSort == 'scoreDesc' || multiSimPairSort == 'scoreAsc') {
+        var dir = multiSimPairSort == 'scoreDesc' ? -1 : 1;
+        multiSimPairs.sort(function (x, y) {
+            var xs = (x.score == null || isNaN(x.score)) ? null : x.score;
+            var ys = (y.score == null || isNaN(y.score)) ? null : y.score;
+            if (xs == null && ys == null) return 0;
+            if (xs == null) return 1;
+            if (ys == null) return -1;
+            return (xs - ys) * dir;
+        });
+    } else if (multiSimPairSort == 'expectedDesc') {
+        multiSimPairs.sort(function (x, y) { return y.expected - x.expected; });
+    } else if (multiSimPairSort == 'nameAsc') {
+        multiSimPairs.sort(function (x, y) { return (x.a + ' × ' + x.b).localeCompare(y.a + ' × ' + y.b); });
+    }
+}
+
+function multiSimSetPairSort(mode) {
+    multiSimPairSort = mode;
+    multiSimSortPairs();
+    renderMultiSimPairList();
+}
+
 function multiSimApplyBulkFilters() {
     var minU = parseInt(document.getElementById('multiSimMinUnique').value);
     var maxM = parseInt(document.getElementById('multiSimMaxMatching').value);
@@ -293,6 +382,7 @@ function openMultiSimFromRank() {
 }
 
 function multiSimShowResults() {
+    multiSimView = 'results';
     document.getElementById('multiSimMain').style.display = 'none';
     document.getElementById('multiSimResults').style.display = 'block';
     renderMultiSimResults();
@@ -322,6 +412,7 @@ function multiSimModifyPairs() {
 }
 
 function multiSimBackToPairs() {
+    multiSimView = 'pairs';
     multiSimMcRunId++;
     document.getElementById('multiSimResults').style.display = 'none';
     document.getElementById('multiSimMain').style.display = 'block';
