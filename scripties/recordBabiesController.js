@@ -574,7 +574,16 @@ function recordBabyTraitIdOf(entry) {
 }
 
 function recordBabyNormalizeTraits(value) {
-    if (typeof value === 'string') return recordBabyParseTraitArray(value);
+    if (typeof value === 'string') {
+        // A string-stored list heals into an array only when it
+        // parses whole. An unparseable string (a clipped table copy
+        // that reached storage) is kept VERBATIM: rewriting it to []
+        // here would persist the loss on every load, and the stats
+        // already leave a record with a non-array list out of both
+        // sides of the math, so keeping it costs nothing.
+        var parsed = recordBabyParseTraitArrayStrict(value);
+        return parsed === null ? value : parsed;
+    }
     if (!Array.isArray(value)) return [];
     var out = [];
     value.forEach(function (entry) {
@@ -634,6 +643,26 @@ function recordBabyContentKey(traits1, traits2, counts, mythicalUnknown) {
         + ',' + (counts.Impressive || 0) + ',' + (counts.Normal || 0);
 }
 
+// The lists a fetched row may hand a local record, per parent.
+// Adoption is one-directional: a row's list replaces the local one
+// only when it parses AND is at least as long as the local list.
+// Anything else — an unparseable (clipped) value, or a parseable
+// list that is SHORTER than the local one — keeps the local list.
+// A shorter row list is damaged goods, not a correction: the table
+// clipped long XX/XY at their column length, the pre-widening post
+// payload could drop entries it could not map, and an earlier merge
+// build parsed a clipped row to [] and overwrote good local lists
+// with it, permanently — the record kept its baby counts, lost
+// every parent entry, and the inheritance stats inflated a little
+// more on every fetch that returned the row. Local device-born
+// lists are never shortened by any sync path, by construction.
+function recordBabyAdoptRowTraits(localTraits, rowJson) {
+    var parsed = recordBabyParseTraitArrayStrict(rowJson);
+    if (parsed === null) return localTraits;
+    if (!Array.isArray(localTraits)) return parsed;
+    return parsed.length >= localTraits.length ? parsed : localTraits;
+}
+
 function applyRecordBabyServerRow(record, row, keepLocalMythical) {
     var counts = recordBabyCountsFromServerRow(row);
     record.breeder1 = record.breeder1 || { name: '', uuid: null, traits: [] };
@@ -643,10 +672,10 @@ function applyRecordBabyServerRow(record, row, keepLocalMythical) {
     // record would keep its baby counts but lose every parent
     // entry, and the inheritance stats would inflate on the spot.
     // The local lists stay; the row's counts still refresh below.
-    var rowTraits1 = recordBabyParseTraitArrayStrict(row.XX);
-    var rowTraits2 = recordBabyParseTraitArrayStrict(row.XY);
-    if (rowTraits1 !== null) record.breeder1.traits = rowTraits1;
-    if (rowTraits2 !== null) record.breeder2.traits = rowTraits2;
+    // A row that parses but is SHORTER than the local list is kept
+    // out for the same reason (see recordBabyAdoptRowTraits).
+    record.breeder1.traits = recordBabyAdoptRowTraits(record.breeder1.traits, row.XX);
+    record.breeder2.traits = recordBabyAdoptRowTraits(record.breeder2.traits, row.XY);
     var localCounts = recordBabyCountsOf(record);
     record.counts = {
         Normal: counts.Normal,
@@ -1126,28 +1155,72 @@ function recordBabyBaseNameOfTraitId(id) {
 function recordBabyInheritanceStats() {
     var entries = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
     var babies = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
+    // The breakdown's spelled-out components, accumulated in the
+    // same pass under the same per-record gate: each parent's
+    // entries counted separately (Parent 1 is the sheet's Breeder 1,
+    // Parent 2 its Breeder 2), and the Inbred / Bastard / Married
+    // entries that were left out, counted on their own instead of
+    // vanishing into the explanation text.
+    var entriesParent1 = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
+    var entriesParent2 = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
+    var excluded = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
     var usable = 0;
+    // ONE pass over ONE record set, with the numerator and the
+    // denominator accumulated together inside a single per-record
+    // gate — structurally, not by two filters that can drift
+    // apart. The gate is the v1.322 "excluded entirely" rule,
+    // enforced at the record level: a record whose parent lists
+    // yield NO countable entries at all — lists missing, or lists
+    // an old damaged merge emptied to [] — is excluded ENTIRELY,
+    // babies and entries alike. (The old shape of this function
+    // counted the babies of any record whose lists were merely
+    // arrays, so a wiped record added its babies against zero
+    // entries; pooled over a list where most records were wiped,
+    // the rates ran past 100% — 266 babies against the 10
+    // surviving records' 290 entries read as 91.7%.)
     visibleRecordedBabies().forEach(function (r) {
         if (!r || !r.breeder1 || !r.breeder2) return;
         if (!Array.isArray(r.breeder1.traits) || !Array.isArray(r.breeder2.traits)) return;
-        usable++;
-        [r.breeder1.traits, r.breeder2.traits].forEach(function (arr) {
-            arr.forEach(function (id) {
+        var recEntries = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
+        var recEntriesParent1 = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
+        var recEntriesParent2 = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
+        var recExcluded = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
+        [[r.breeder1.traits, recEntriesParent1], [r.breeder2.traits, recEntriesParent2]].forEach(function (side) {
+            side[0].forEach(function (id) {
                 id = String(id);
-                if (RecordBabyNonInheritableTraits[recordBabyBaseNameOfTraitId(id)]) return;
                 var rarity = recordBabyRarityOfTraitId(id);
-                if (rarity) entries[rarity]++;
+                if (RecordBabyNonInheritableTraits[recordBabyBaseNameOfTraitId(id)]) {
+                    if (rarity) recExcluded[rarity]++;
+                    return;
+                }
+                if (rarity) { recEntries[rarity]++; side[1][rarity]++; }
             });
         });
+        var recTotalEntries = 0;
+        RecordedBabyRarities.forEach(function (rarity) { recTotalEntries += recEntries[rarity]; });
+        if (recTotalEntries === 0) return;
         var counts = recordBabyCountsOf(r);
-        RecordedBabyRarities.forEach(function (rarity) { babies[rarity] += counts[rarity]; });
+        RecordedBabyRarities.forEach(function (rarity) {
+            entries[rarity] += recEntries[rarity];
+            entriesParent1[rarity] += recEntriesParent1[rarity];
+            entriesParent2[rarity] += recEntriesParent2[rarity];
+            excluded[rarity] += recExcluded[rarity];
+            babies[rarity] += counts[rarity];
+        });
+        usable++;
     });
-    var totalEntries = 0, totalBabies = 0;
+    var totalEntries = 0, totalBabies = 0, totalExcluded = 0;
     RecordedBabyRarities.forEach(function (rarity) {
         totalEntries += entries[rarity];
         totalBabies += babies[rarity];
+        totalExcluded += excluded[rarity];
     });
-    return { usable: usable, entries: entries, babies: babies, totalEntries: totalEntries, totalBabies: totalBabies };
+    return {
+        usable: usable, entries: entries, babies: babies,
+        entriesParent1: entriesParent1, entriesParent2: entriesParent2,
+        excluded: excluded, totalExcluded: totalExcluded,
+        totalEntries: totalEntries, totalBabies: totalBabies
+    };
 }
 
 function recordBabyPct(num, den) {
@@ -1184,42 +1257,158 @@ function renderRecordBabyStats() {
 // re-rendered on every stats render — new record, delete, fetch
 // merge — because renderRecordBabyStats is the sheet's one stats
 // entry point.
+// ---- KaTeX for the breakdown's equations -----------------------------
+// Loaded lazily, the first time the breakdown expander is opened —
+// the app has no reason to carry a math library for a sheet most
+// sessions never expand. The load follows the app's splash-guard
+// discipline (the wiki / map dataset loaders): a fired load event
+// is NOT proof the library arrived — the host's bot check can
+// answer a script request with its HTML splash — so the load counts
+// only when the katex global has actually registered. Anything
+// short of that leaves the state unloaded (the next open retries)
+// and the breakdown keeps its plain-text spelled-out lines, which
+// carry every number with its label either way: the typesetting is
+// presentation, never the only copy of the math.
+var RecordBabyKatexCssUrl = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css';
+var RecordBabyKatexJsUrl = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js';
+var recordBabyKatexState = 'idle'; // idle | loading | loaded
+
+function recordBabyKatexReady() {
+    return typeof window !== 'undefined' && !!window.katex && typeof window.katex.render === 'function';
+}
+
+function ensureRecordBabyKatex() {
+    if (recordBabyKatexReady()) { recordBabyKatexState = 'loaded'; return; }
+    if (recordBabyKatexState === 'loading') return;
+    recordBabyKatexState = 'loading';
+    if (!document.getElementById('recordBabyKatexCss')) {
+        var link = document.createElement('link');
+        link.id = 'recordBabyKatexCss';
+        link.rel = 'stylesheet';
+        link.href = RecordBabyKatexCssUrl;
+        document.head.appendChild(link);
+    }
+    var s = document.createElement('script');
+    s.src = RecordBabyKatexJsUrl;
+    s.onload = function () {
+        if (recordBabyKatexReady()) {
+            recordBabyKatexState = 'loaded';
+            // Re-render so the equations typeset now the library is
+            // here (a no-op if the sheet is not on screen).
+            renderRecordBabyStats();
+        } else {
+            // A splash or an empty answer: not loaded, not latched —
+            // the next expander open tries again, and the plain-text
+            // lines stay up in the meantime.
+            recordBabyKatexState = 'idle';
+        }
+    };
+    s.onerror = function () { recordBabyKatexState = 'idle'; };
+    document.head.appendChild(s);
+}
+
+// One equation element: typeset with KaTeX when the library is
+// ready, the same equation as plain text when it is not (or if the
+// typeset itself throws) — the expander is never left broken or
+// blank waiting on a CDN.
+function recordBabyFormulaElement(tex, plainText) {
+    var div = document.createElement('div');
+    div.className = 'recordBabyFormula';
+    if (recordBabyKatexReady()) {
+        try {
+            window.katex.render(tex, div, { throwOnError: false });
+            if (div.textContent) return div;
+        } catch (e) { /* fall through to the plain text */ }
+        div.innerHTML = '';
+    }
+    div.textContent = plainText;
+    return div;
+}
+
 function renderRecordBabyStatsBreakdown(s) {
     var body = document.getElementById('recordBabyStatsBreakdownBody');
     if (!body) return;
     body.innerHTML = '';
-    function formulaLine(rarity, babies, entries) {
-        var div = document.createElement('div');
-        if (rarity) {
-            var word = document.createElement('span');
-            word.className = 'recordBabyStat' + rarity;
-            word.textContent = rarity;
-            div.appendChild(word);
-            div.appendChild(document.createTextNode(': '));
-        } else {
-            div.appendChild(document.createTextNode('Average: '));
-        }
-        div.appendChild(document.createTextNode(
-            babies + ' ÷ ' + entries + ' = ' + recordBabyPct(babies, entries)));
-        return div;
-    }
-    ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'].forEach(function (rarity) {
-        body.appendChild(formulaLine(rarity, s.babies[rarity], s.entries[rarity]));
+    var order = ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'];
+    // Every number on screen is a real counted thing with its own
+    // label — nothing is condensed into a single merged figure.
+    // Per rarity: the traits inherited (the sheet's counts are
+    // TRAIT counts — one baby can inherit 2 Mythical, and it is the
+    // 2 that is counted), each parent's entries shown separately
+    // before they are added, the per-record structure stated (each
+    // parent's entries are counted once for every record), the
+    // records counted, and the Inbred / Bastard / Married entries
+    // left out shown as their own count.
+    var counted = document.createElement('div');
+    counted.className = 'recordBabyBreakdownParts';
+    counted.textContent = 'Records counted: ' + s.usable;
+    body.appendChild(counted);
+    order.forEach(function (rarity) {
+        var block = document.createElement('div');
+        block.className = 'recordBabyBreakdownRarity';
+        var parts = document.createElement('div');
+        parts.className = 'recordBabyBreakdownParts';
+        var word = document.createElement('span');
+        word.className = 'recordBabyStat' + rarity;
+        word.textContent = rarity;
+        parts.appendChild(word);
+        parts.appendChild(document.createTextNode(
+            ' traits inherited: ' + s.babies[rarity]
+            + '. ' + rarity + ' entries on Parent 1: ' + s.entriesParent1[rarity]
+            + ', counted once for each of the ' + s.usable + ' records'
+            + '. ' + rarity + ' entries on Parent 2: ' + s.entriesParent2[rarity]
+            + ', counted once for each of the ' + s.usable + ' records'
+            + '. Inbred, Bastard and Married entries left out of the ' + rarity + ' entries: ' + s.excluded[rarity] + '.'));
+        block.appendChild(parts);
+        var tex = '\\frac{\\text{' + s.babies[rarity] + ' ' + rarity + ' traits inherited}}'
+            + '{\\text{' + s.entriesParent1[rarity] + ' ' + rarity + ' entries on Parent 1} + \\text{'
+            + s.entriesParent2[rarity] + ' ' + rarity + ' entries on Parent 2}} = '
+            + recordBabyPct(s.babies[rarity], s.entries[rarity]).replace('%', '\\%');
+        var plain = s.babies[rarity] + ' ÷ (' + s.entriesParent1[rarity] + ' + ' + s.entriesParent2[rarity]
+            + ') = ' + recordBabyPct(s.babies[rarity], s.entries[rarity]);
+        block.appendChild(recordBabyFormulaElement(tex, plain));
+        body.appendChild(block);
     });
-    body.appendChild(formulaLine(null, s.totalBabies, s.totalEntries));
+    // The Average, spelled out the same way: the sum of the five
+    // rarities' traits inherited over the sum of the five
+    // rarities' entry pairs, every component visible.
+    var avgBlock = document.createElement('div');
+    avgBlock.className = 'recordBabyBreakdownRarity';
+    var numSum = order.map(function (rarity) { return s.babies[rarity]; }).join(' + ');
+    var denPairs = order.map(function (rarity) {
+        return '(' + s.entriesParent1[rarity] + ' + ' + s.entriesParent2[rarity] + ')';
+    }).join(' + ');
+    var avgParts = document.createElement('div');
+    avgParts.className = 'recordBabyBreakdownParts';
+    avgParts.textContent = 'Average: traits inherited in total: ' + numSum + ' = ' + s.totalBabies
+        + '. Parent entries in total: ' + denPairs + ' = ' + s.totalEntries
+        + '. Inbred, Bastard and Married entries left out in total: ' + s.totalExcluded + '.';
+    avgBlock.appendChild(avgParts);
+    var avgTex = '\\frac{\\text{(' + numSum + ') traits inherited in total}}'
+        + '{\\text{' + denPairs + ' parent entries in total}} = '
+        + recordBabyPct(s.totalBabies, s.totalEntries).replace('%', '\\%');
+    var avgPlain = '(' + numSum + ') ÷ ' + denPairs + ' = ' + recordBabyPct(s.totalBabies, s.totalEntries);
+    avgBlock.appendChild(recordBabyFormulaElement(avgTex, avgPlain));
+    body.appendChild(avgBlock);
     var rules = document.createElement('div');
     rules.className = 'recordBabyBreakdownRules';
-    rules.textContent = 'Each percentage is the babies who inherited at that rarity divided by the '
-        + 'parent trait entries counted at that rarity. Entries are counted across both parents — '
-        + 'a trait on both parents counts twice. Inbred, Bastard and Married entries are excluded '
-        + 'from the counts. Records without both parents\u2019 trait lists are left out.';
+    rules.textContent = 'Each percentage is the traits inherited at that rarity divided by the '
+        + 'parent trait entries counted at that rarity. An entry is one trait on one parent, '
+        + 'counted once per record — a trait on both parents counts twice. Inbred, Bastard and '
+        + 'Married entries are left out of the entry counts, because a baby can never inherit '
+        + 'them. Records without both parents\u2019 trait lists, and records whose lists hold no '
+        + 'countable entries, are left out entirely.';
     body.appendChild(rules);
 }
 
 function toggleRecordBabyBreakdown() {
     var body = document.getElementById('recordBabyStatsBreakdown');
     if (!body) return;
-    body.style.display = body.style.display === 'none' ? '' : 'none';
+    var opening = body.style.display === 'none';
+    body.style.display = opening ? '' : 'none';
+    // First open starts the KaTeX lazy load; when it lands, the
+    // breakdown re-renders typeset (see ensureRecordBabyKatex).
+    if (opening) ensureRecordBabyKatex();
 }
 
 // ---- records list -----------------------------------------------------

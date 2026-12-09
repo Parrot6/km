@@ -754,13 +754,31 @@
     max-width: 720px;
     text-align: center;
 }
-/* The worked-calculation expander at the bottom of the sheet: one
-   compact formula line per rarity plus the counting rules. */
+/* The worked-calculation expander at the bottom of the sheet: per
+   rarity, a spelled-out parts line (every factor a labelled,
+   counted number) and the equation itself — typeset with KaTeX
+   when the library has loaded, the same equation as plain text
+   when it has not. */
 .recordBabyBreakdown {
     margin: 8px auto 0;
     max-width: 720px;
     text-align: center;
     line-height: 1.5;
+}
+.recordBabyBreakdownRarity {
+    margin-top: 10px;
+}
+.recordBabyBreakdownParts {
+    margin-top: 4px;
+}
+.recordBabyFormula {
+    margin-top: 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 2px;
+}
+.recordBabyFormula .katex {
+    font-size: 1.05em;
 }
 .recordBabyBreakdownRules {
     margin-top: 6px;
