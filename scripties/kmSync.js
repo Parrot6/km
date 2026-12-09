@@ -451,12 +451,29 @@
         return fetch(ApiUrl(path), fetchOpts).then(function (res) {
             return res.text().then(function (text) {
                 var trimmed = (text || '').trim();
-                var looksHtml = trimmed.charAt(0) === '<' ||
-                    (res.headers.get('content-type') || '').indexOf('text/html') >= 0;
+                // Judge the answer by its BODY, not its Content-Type
+                // header. A bot-check splash is a markup body: it
+                // starts with '<' and never parses as JSON. Real JSON
+                // labelled text/html has reached this app before —
+                // the recordBaby endpoint served its {"ok":true}
+                // answer as text/html until the server was fixed
+                // (PR #679) — and a header-based veto throws the body
+                // away unparsed, so the caller can never recover data
+                // that was actually fine; the Record Babies sheet's
+                // own pre-kmApi fetch judged by body shape alone for
+                // exactly this reason (v1.320). So: a body that parses
+                // as JSON is data whatever its header claims; a body
+                // that does not parse keeps the splash treatment
+                // (markup, an HTML header, or any non-empty non-JSON
+                // body is never data).
                 var json = null;
-                if (!looksHtml && trimmed) {
-                    try { json = JSON.parse(trimmed); } catch (e) { looksHtml = true; }
+                var parsed = false;
+                if (trimmed && trimmed.charAt(0) !== '<') {
+                    try { json = JSON.parse(trimmed); parsed = true; } catch (e) { /* not JSON */ }
                 }
+                var looksHtml = !parsed && (trimmed.charAt(0) === '<' ||
+                    (res.headers.get('content-type') || '').indexOf('text/html') >= 0 ||
+                    trimmed.length > 0);
                 return { ok: res.ok, status: res.status, json: json, html: looksHtml };
             });
         }).catch(function () {

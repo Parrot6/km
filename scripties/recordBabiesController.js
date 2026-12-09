@@ -761,9 +761,15 @@ var recordBabyFetchInFlight = false;
 // single splash — or a dropped connection — surfaced as "Couldn't
 // fetch your records" even though the endpoint and the session were
 // fine. Retry only the transient classes (splash, network failure,
-// 5xx) on a short backoff; a definitive answer (a 401, or a 200 whose
-// body is not the records shape) fails at once.
-var RecordBabyFetchRetryDelaysMs = [700, 1500, 3000];
+// 429, 5xx) on a backoff; a definitive answer (a 401, or a 200 whose
+// body is not the records shape) fails at once. The 429 class matters:
+// the server gate rate-limits reads per account (120/min, shared with
+// every sync call), and its 429 is an explicit "slow down", not a
+// verdict — the first build of this retry loop left 429 out of the
+// transient set, so a fetch that arrived while sync had the read
+// budget spent failed on the spot with no retry at all, while sync
+// itself backed off and recovered around it.
+var RecordBabyFetchRetryDelaysMs = [700, 1500, 3000, 6000];
 
 var recordBabyFetchPromise = null;
 
@@ -828,7 +834,7 @@ function fetchRecordedBabies() {
                 recordBabyLastFetchOutcome = 'unauthorized';
                 return false;
             }
-            var transient = !res || res.html || !!res.networkError || res.status === 0 || res.status >= 500;
+            var transient = !res || res.html || !!res.networkError || res.status === 0 || res.status === 429 || res.status >= 500;
             if (transient && retriesUsed < RecordBabyFetchRetryDelaysMs.length) {
                 var delay = RecordBabyFetchRetryDelaysMs[retriesUsed++];
                 return new Promise(function (resolve) { setTimeout(resolve, delay); }).then(tryOnce);
