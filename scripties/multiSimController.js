@@ -10,7 +10,7 @@ var multiSimCount = 1;
 var multiSimCountChosen = false;   // until the user picks a count, the count sits at the 2nd-highest IT on offer
 var multiSimMcTrials = 10000;
 var multiSimMcRunId = 0;
-var multiSimPairSort = 'source'; // 'source' | 'scoreDesc' | 'scoreAsc' | 'expectedDesc' | 'nameAsc'
+var multiSimPairSort = 'source'; // 'source' | 'totalDesc' | 'matchingDesc' | 'uniqueDesc'
 // Sheet-preservation state: the context signature the current pairs were
 // built from, the summary line rendered for them, and which view (pair
 // list vs results) the user left on screen. initializeMultiSimScreen
@@ -336,25 +336,32 @@ function multiSimSelectAll(on) {
     renderMultiSimPairList();
 }
 
+// The Nursery's pair totals for a Multi-Sim pair, derived from the
+// per-pair counts multiSimPairTraitData already computed: p.matching is
+// the number of distinct traits both parents carry, p.unique the number
+// carried by exactly one parent. In Nursery terms: Matching = matching,
+// Unique (the pair's union) = matching + unique, and Total (every trait
+// entry on both parents combined) = 2 * matching + unique.
+function multiSimPairTraitTotals(p) {
+    return {
+        total: 2 * p.matching + p.unique,
+        matching: p.matching,
+        unique: p.matching + p.unique
+    };
+}
+
 // Pair-picker ordering. Sorting reorders multiSimPairs itself, so the
 // rendered checkboxes, the results and the selection state (carried on
-// the pair objects) all follow the same order. Scoreless pairs (no
-// ranking score) sink to the end in both score directions.
+// the pair objects) all follow the same order.
 function multiSimSortPairs() {
-    if (multiSimPairSort == 'scoreDesc' || multiSimPairSort == 'scoreAsc') {
-        var dir = multiSimPairSort == 'scoreDesc' ? -1 : 1;
+    var key = null;
+    if (multiSimPairSort == 'totalDesc') key = 'total';
+    else if (multiSimPairSort == 'matchingDesc') key = 'matching';
+    else if (multiSimPairSort == 'uniqueDesc') key = 'unique';
+    if (key) {
         multiSimPairs.sort(function (x, y) {
-            var xs = (x.score == null || isNaN(x.score)) ? null : x.score;
-            var ys = (y.score == null || isNaN(y.score)) ? null : y.score;
-            if (xs == null && ys == null) return 0;
-            if (xs == null) return 1;
-            if (ys == null) return -1;
-            return (xs - ys) * dir;
+            return multiSimPairTraitTotals(y)[key] - multiSimPairTraitTotals(x)[key];
         });
-    } else if (multiSimPairSort == 'expectedDesc') {
-        multiSimPairs.sort(function (x, y) { return y.expected - x.expected; });
-    } else if (multiSimPairSort == 'nameAsc') {
-        multiSimPairs.sort(function (x, y) { return (x.a + ' × ' + x.b).localeCompare(y.a + ' × ' + y.b); });
     }
 }
 
