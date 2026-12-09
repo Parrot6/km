@@ -78,7 +78,7 @@ function mainControllerEngage() {
         // server cache pins fixed URLs so hard that update checks kept
         // receiving the ancient script and the worker never updated.
         // Bump the query together with the cache name inside sw.js.
-        const swUrl = new URL('sw.js?v=309', window.location.href);
+        const swUrl = new URL('sw.js?v=310', window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {
@@ -946,6 +946,35 @@ function loadState() {
         } catch (e) {
             if (window.console && console.error) console.error('[loadState] noble failed to load, skipping', key, e);
         }
+    }
+
+    // Name cleanup (Matthew, 2026-12-08): the "(from this device,
+    // <date>)" suffix sync's old conflict copies baked into stored
+    // names comes off — plain names only. Nobles are identified by
+    // uuid, so re-keying by the plain name is safe; when two nobles
+    // clean down to the same plain name the later one takes "(2)",
+    // "(3)", ... rather than overwriting the first in the roster.
+    // The cleaned names persist via saveState, and the one-time
+    // content change rides the next sync as an ordinary edit.
+    if (window.kmSyncPure && typeof window.kmSyncPure.stripDeviceSuffix === 'function') {
+        var renamedAny = false;
+        Object.keys(Nobles).forEach(function (k) {
+            var n = Nobles[k];
+            if (!n || !n.Name) return;
+            var plain = window.kmSyncPure.stripDeviceSuffix(n.Name);
+            if (plain === n.Name && plain === k) return;
+            delete Nobles[k];
+            var target = plain;
+            if (Nobles[target] && Nobles[target] !== n) {
+                var ri = 2;
+                while (Nobles[plain + ' (' + ri + ')'] && Nobles[plain + ' (' + ri + ')'] !== n) ri++;
+                target = plain + ' (' + ri + ')';
+            }
+            n.Name = target;
+            Nobles[target] = n;
+            renamedAny = true;
+        });
+        if (renamedAny && typeof saveState === 'function') saveState();
     }
 
     if (localStorage['IsHelpShown'] != undefined) {

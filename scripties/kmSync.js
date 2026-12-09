@@ -50,6 +50,24 @@
         return name + ' (from this device, ' + dateStamp(d) + ')';
     }
 
+    // Strip the "(from this device, <date>)" conflict-copy suffix from
+    // a noble name — repeatedly, since a copy of a copy stacked it.
+    // Matthew ordered the suffix gone (2026-12-08): copies keep the
+    // plain name now, and names already carrying it are cleaned on
+    // load/install. Display- and storage-safe: nobles are identified
+    // by uuid everywhere it matters; the name is only the roster key.
+    function stripDeviceSuffix(name) {
+        if (typeof name !== 'string') return name;
+        var out = name;
+        var prev = null;
+        while (prev !== out) {
+            prev = out;
+            out = out.replace(/\s*\(from this device,[^)]*\)\s*$/, '');
+        }
+        out = out.trim();
+        return out === '' ? name : out;
+    }
+
     function conflictDocKey(stateKey, d) {
         return stateKey + '.conflict-' + isoDate(d);
     }
@@ -305,6 +323,7 @@
         dateStamp: dateStamp,
         isoDate: isoDate,
         suffixedCopyName: suffixedCopyName,
+        stripDeviceSuffix: stripDeviceSuffix,
         conflictDocKey: conflictDocKey,
         stableStringify: stableStringify,
         nobleJsonEqual: nobleJsonEqual,
@@ -582,10 +601,32 @@
     }
 
     // Insert/replace a noble in the local roster from its cloud JSON.
-    function installCloudNoble(jsonString) {
+    // The server row's uuid is the noble's identity: legacy rows can
+    // carry a noble_json whose embedded UUID is stale or missing, and
+    // installing one of those under its embedded id made the noble
+    // unrecognisable to sync (the reconcile Download "did nothing":
+    // the rows installed, but under ids the cloud does not know, so
+    // they still counted as missing — and the next flush re-uploaded
+    // them as duplicates). Callers with a cloud row pass its uuid.
+    function installCloudNoble(jsonString, authoritativeUuid) {
         var noble = rehydrate(jsonString);
         if (!noble || !noble.Name) return null;
-        Nobles[noble.Name] = noble;
+        if (authoritativeUuid && noble.UUID !== authoritativeUuid) {
+            noble.UUID = authoritativeUuid;
+        }
+        // Name cleanup: the "(from this device, ...)" suffix never
+        // belongs on a roster name. If the plain name is held by a
+        // DIFFERENT noble, take the next free "(n)" form rather than
+        // overwriting it in the name-keyed roster.
+        var plain = Pure.stripDeviceSuffix(noble.Name);
+        var finalName = plain;
+        if (Nobles[finalName] && Nobles[finalName].UUID !== noble.UUID) {
+            var i = 2;
+            while (Nobles[plain + ' (' + i + ')'] && Nobles[plain + ' (' + i + ')'].UUID !== noble.UUID) i++;
+            finalName = plain + ' (' + i + ')';
+        }
+        noble.Name = finalName;
+        Nobles[finalName] = noble;
         return noble;
     }
 
@@ -1080,10 +1121,16 @@
                                 saveProgress();
                                 return;
                             }
-                            // Build the local copy under a fresh uuid + suffix.
-                            var copyName = Pure.suffixedCopyName(localNoble.name, new Date());
+                            // Build the local copy under a fresh uuid.
+                            // Plain name (no "(from this device, ...)"
+                            // suffix — Matthew ordered it gone); the
+                            // cloud version's name is reserved below so
+                            // the copy steps aside to "(2)" when both
+                            // carry the same plain name.
+                            var copyName = Pure.stripDeviceSuffix(localNoble.name);
                             var taken = {};
                             Object.keys(Nobles).forEach(function (k) { taken[k] = true; });
+                            if (cloudObj && cloudObj.Name) taken[Pure.stripDeviceSuffix(cloudObj.Name)] = true;
                             var finalName = copyName;
                             var i = 2;
                             while (taken[finalName]) { finalName = copyName + ' (' + i + ')'; i++; }
@@ -1112,7 +1159,7 @@
                                     var copyNoble = rehydrate(copyJson);
                                     if (copyNoble) Nobles[finalName] = copyNoble;
                                     delete Nobles[localNoble.name];
-                                    installCloudNoble(cloudRow.noble_json);
+                                    installCloudNoble(cloudRow.noble_json, uuid);
                                     progress.confirmedNobles[uuid] = cloudRow.version || cloudNobleByUuid[uuid].version || 1;
                                     progress.adoptedHashes[uuid] = cloudRow.hash || cloudNobleByUuid[uuid].hash;
                                     counts.conflicts++;
@@ -1146,7 +1193,7 @@
                         progress.failures.push({ kind: 'noble', id: uuid, reason: 'cloud content unavailable' });
                         return;
                     }
-                    if (installCloudNoble(row.noble_json)) {
+                    if (installCloudNoble(row.noble_json, uuid)) {
                         progress.confirmedNobles[uuid] = row.version || cloudNobleByUuid[uuid].version || 1;
                         progress.adoptedHashes[uuid] = row.hash || cloudNobleByUuid[uuid].hash;
                         counts.downloaded++;
@@ -1417,7 +1464,7 @@
                         if (applyResult(t, r2)) return;
                         var cur2 = (r2 && r2.current) || (t.first && t.first.current) || {};
                         if (cur2.deleted || cur2.deleted_at) { clearEntry(t.uuid); return; }
-                        if (cur2.noble_json && installCloudNoble(cur2.noble_json)) {
+                        if (cur2.noble_json && installCloudNoble(cur2.noble_json, t.uuid)) {
                             marker.nobleVersions[t.uuid] = cur2.version || (r2 && r2.version) || 1;
                             if (cur2.hash) marker.nobleHashes[t.uuid] = cur2.hash;
                             var restoredName = t.uuid;
@@ -1562,7 +1609,7 @@
                         var cloudObj = null;
                         try { cloudObj = JSON.parse(row.noble_json); } catch (e) { cloudObj = null; }
                         if (!cloudObj) {
-                            if (installCloudNoble(row.noble_json)) applied.nobles++;
+                            if (installCloudNoble(row.noble_json, row.uuid)) applied.nobles++;
                             marker.nobleVersions[row.uuid] = row.version || 1;
                             marker.nobleHashes[row.uuid] = row.hash;
                             return Promise.resolve();
@@ -1573,21 +1620,23 @@
                                 // display state differs between the two
                                 // records. Take the cloud record so both
                                 // sides converge; never a conflict copy.
-                                if (installCloudNoble(row.noble_json)) applied.nobles++;
+                                if (installCloudNoble(row.noble_json, row.uuid)) applied.nobles++;
                                 marker.nobleVersions[row.uuid] = row.version || 1;
                                 marker.nobleHashes[row.uuid] = row.hash;
                                 return;
                             }
                             if (locallyDirty) {
                                 // Both sides moved: cloud keeps the uuid, local
-                                // version is kept as a suffixed copy (section 4.3).
+                                // version is kept as a plain-named copy
+                                // (section 4.3; no device suffix any more).
                                 var localName = null;
                                 Object.keys(Nobles).forEach(function (k) { if (Nobles[k].UUID === row.uuid) localName = k; });
                                 if (localName) {
                                     var copyObj = JSON.parse(JSON.stringify(Nobles[localName]));
-                                    var copyName = Pure.suffixedCopyName(localName, new Date());
+                                    var copyName = Pure.stripDeviceSuffix(localName);
                                     var taken = {};
                                     Object.keys(Nobles).forEach(function (k) { taken[k] = true; });
+                                    if (cloudObj && cloudObj.Name) taken[Pure.stripDeviceSuffix(cloudObj.Name)] = true;
                                     var finalName = copyName, i = 2;
                                     while (taken[finalName]) { finalName = copyName + ' (' + i + ')'; i++; }
                                     copyObj.Name = finalName;
@@ -1597,7 +1646,7 @@
                                     delete Nobles[localName];
                                 }
                             }
-                            if (installCloudNoble(row.noble_json)) applied.nobles++;
+                            if (installCloudNoble(row.noble_json, row.uuid)) applied.nobles++;
                             marker.nobleVersions[row.uuid] = row.version || 1;
                             marker.nobleHashes[row.uuid] = row.hash;
                         });
@@ -1674,11 +1723,16 @@
                                 } else if (action === 'remint') {
                                     remints.push(item);
                                 } else if (action === 'conflict' && r.current && r.current.noble_json) {
-                                    // Cloud keeps the uuid; local becomes a copy.
+                                    // Cloud keeps the uuid; local becomes a
+                                    // plain-named copy (no device suffix).
                                     var copyObj = JSON.parse(item.json);
-                                    var copyName = Pure.suffixedCopyName(item.name, new Date());
+                                    var copyName = Pure.stripDeviceSuffix(item.name);
                                     var taken = {};
                                     Object.keys(Nobles).forEach(function (k) { taken[k] = true; });
+                                    try {
+                                        var cloudCurName = JSON.parse(r.current.noble_json).Name;
+                                        if (cloudCurName) taken[Pure.stripDeviceSuffix(cloudCurName)] = true;
+                                    } catch (e) { /* cloud name unparseable: roster keys still guard */ }
                                     var finalName = copyName, i = 2;
                                     while (taken[finalName]) { finalName = copyName + ' (' + i + ')'; i++; }
                                     copyObj.Name = finalName;
@@ -1686,7 +1740,7 @@
                                     var copyNoble = rehydrate(JSON.stringify(copyObj));
                                     if (copyNoble) Nobles[finalName] = copyNoble;
                                     delete Nobles[item.name];
-                                    installCloudNoble(r.current.noble_json);
+                                    installCloudNoble(r.current.noble_json, item.uuid);
                                     marker.nobleVersions[item.uuid] = r.version || r.current.version || 1;
                                     marker.nobleHashes[item.uuid] = r.current.hash || item.hash;
                                     summaryText = 'A noble edited in two places was kept as a copy: ' + finalName;
@@ -1967,7 +2021,7 @@
     function deletedSummary(row) {
         var noble = null;
         try { noble = JSON.parse(row.noble_json || ''); } catch (e) { noble = null; }
-        var name = (noble && noble.Name) || row.player_name || 'Unknown noble';
+        var name = Pure.stripDeviceSuffix((noble && noble.Name) || row.player_name || 'Unknown noble');
         var meta = [];
         if (noble) {
             if (noble.Level != null && noble.Level !== '') meta.push('Level ' + noble.Level);
@@ -2196,7 +2250,7 @@
                 var installed = 0;
                 res.json.nobles.forEach(function (row) {
                     if (!row || !row.noble_json) return;
-                    if (installCloudNoble(row.noble_json)) {
+                    if (installCloudNoble(row.noble_json, row.uuid)) {
                         installed++;
                         if (marker) {
                             marker.nobleVersions = marker.nobleVersions || {};
