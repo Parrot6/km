@@ -2416,6 +2416,11 @@
         init: init,
         notifyDirty: notifyDirty,
         noteLocalDeletion: noteLocalDeletion,
+        // The one authenticated KM call, shared so other sheets (the
+        // Record Babies sheet's post + fetch) ride the same token
+        // path, splash discipline and {ok, status, json, html} shape
+        // instead of hand-rolling their own fetch.
+        api: kmApi,
         toggleDeletedNobles: toggleDeletedNobles,
         toggleMissingNobles: toggleMissingNobles,
         retryDeletedNobles: retryDeletedNobles,
