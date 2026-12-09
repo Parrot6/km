@@ -837,13 +837,47 @@ function parseImage(imgElement, additional = false) {
                         // a single colour plateau inside the art does
                         // not survive the outside-in order, since the
                         // frame rings are met first.
+                        //
+                        // The pair may only CORROBORATE the frame, never
+                        // outvote it: the outermost ring sits at the
+                        // frame itself, so when its median hue is in a
+                        // rarity band, a pair reporting a DIFFERENT hue
+                        // is reading the icon's art, not the frame -
+                        // Formidable's gold armour is exactly such a
+                        // plateau (etta-justicar / etta-panel: the
+                        // purple-framed innate Formidable's 0.49 ring
+                        // medians 269-272, Legendary, but at 0.40-0.55
+                        // agreement no single ring qualifies, and the
+                        // 0.47/0.455 pair both cross the gold helm and
+                        // called it Mythical at saturation 0.61-0.63,
+                        // eating the real FormidableMythical's dedup
+                        // slot). When a pair is vetoed, the frame
+                        // ring's own median is the verdict: it is the
+                        // only read taken AT the frame, and the
+                        // alternatives are worse - the frame-template
+                        // strips read the same icon Exceptional in
+                        // etta-panel (0.69 vs Legendary 0.39) while
+                        // the ring median sits at 269, squarely
+                        // Legendary, in both Etta screenshots.
+                        const frameRing = ringStats.length ? ringStats[ringStats.length - 1] : null;
+                        const frameBand = frameRing && frameRing.rf >= 0.455 ? bandOf(frameRing.medHue) : null;
+                        let pairVetoedByFrame = false;
                         for (let i = ringStats.length - 2; i >= 0 && !hueRarity; i--) {
                             let outer = ringStats[i + 1], inner = ringStats[i];
                             if (outer.rf < 0.455 || outer.agree < 0.5 || inner.agree < 0.5) continue;
                             let dh = Math.abs(outer.medHue - inner.medHue);
                             if (Math.min(dh, 360 - dh) > 10) continue;
-                            hueRarity = bandOf((outer.medHue + inner.medHue) / 2);
+                            let pairHue = (outer.medHue + inner.medHue) / 2;
+                            if (frameBand) {
+                                let fdh = Math.abs(pairHue - frameRing.medHue);
+                                if (Math.min(fdh, 360 - fdh) > 10) { pairVetoedByFrame = true; continue; }
+                            }
+                            hueRarity = bandOf(pairHue);
                             if (hueRarity) hueSat = Math.min(outer.medSat, inner.medSat);
+                        }
+                        if (!hueRarity && pairVetoedByFrame && frameBand) {
+                            hueRarity = frameBand;
+                            hueSat = frameRing.medSat;
                         }
                         // A Mythical verdict needs DEEP gold, not just a
                         // warm hue. The gold frame is a strongly saturated

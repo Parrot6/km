@@ -187,9 +187,9 @@
       "MartialLegendary",
       "BellicoseLegendary",
       "BellicoseMythical",
-      "FormidableMythical"
+      "FormidableLegendary"
     ],
-    "notes": "Joachim (Matthew, 2026-11-30), Mythical Sentinel, ~24 icons (23 searchable; doves not searched). Same noble as joachim-squished. PHONE TRUTH (Matthew's on-device v1.108 test): the normal view misses only ~1 trait - the v1.108 harness measured 10/23 because estimateIconScale's quarter-size probe picks 0.78 on this soft/downscaled copy while the true icon scale is ~0.84 (the phone parses a larger, sharper original). v1.109's two-stage probe (quarter grid + half-size refine) picks 0.84 and the harness now finds all 23 searchable traits, agreeing with the phone. One rarity slip among the 23: the knight bust (Formidable, inner-right column) has a PURPLE frame = Legendary (verified in the screenshot and by ring-hue sampling at the icon's centre, median ~270), but the parser reads Mythical. v1.110: Formidable is now found in the MAIN pass (96%) with the realigned asset, yet the slip persists in THIS view (the hue ring still lands on the bust's gold armour); in the squished view the same icon now reads Legendary correctly. Recorded here as read, as a known limitation. The v1.108 Tough slip is fixed at the correct scale: Tough now reads Legendary (purple frame) in both views.",
+    "notes": "Joachim (Matthew, 2026-11-30), Mythical Sentinel, ~24 icons (23 searchable; doves not searched). Same noble as joachim-squished. PHONE TRUTH (Matthew's on-device v1.108 test): the normal view misses only ~1 trait - the v1.108 harness measured 10/23 because estimateIconScale's quarter-size probe picks 0.78 on this soft/downscaled copy while the true icon scale is ~0.84 (the phone parses a larger, sharper original). v1.109's two-stage probe (quarter grid + half-size refine) picks 0.84 and the harness now finds all 23 searchable traits, agreeing with the phone. The knight bust (Formidable, inner-right column) has a PURPLE frame = Legendary (verified in the screenshot and by ring-hue sampling at the icon's centre, median ~270). v1.110-v1.319 read it Mythical - a known limitation recorded here as read: the hue pair-corroboration crossed the bust's gold armour and outvoted the frame ring. FIXED in v1.320: a corroborating pair may no longer contradict the outermost (frame) ring's in-band median, and a vetoed pair leaves the frame ring's median as the verdict - this icon now reads Legendary, matching the squished view. The v1.108 Tough slip is fixed at the correct scale: Tough now reads Legendary (purple frame) in both views.",
     "ocr": "Joachim Sgarbossa\nSentinel, 141, Married to Caitlyn\nMythical\n",
     "tier": "Mythical"
   },
@@ -252,6 +252,58 @@
     ],
     "notes": "Abdiel (Matthew, 2026-12-01), Mythical Agent (Trading pool; Bastard also searched). 14 icons visible, all searchable. Ground truth read icon by icon from the screenshot: FOUR Shrewd (scribe) at four different rarities - inherited staggered one has the plain GREY frame = ShrewdNormal, inherited bottom one GREEN = ShrewdImpressive, innate top GOLD = ShrewdMythical, innate middle PURPLE = ShrewdLegendary. The long-nose mask (innate, grey frame) is BastardNormal. Matthew's phone parse confused the ShrewdNormal with ShrewdMythical. Fixed in v1.165: a Mythical hue verdict now requires deep saturation (verdict ring median saturation >= 0.5) - the plain frame under warm light reads warm but pale (0.39-0.45) and is called Normal; true gold frames read 0.87+.",
     "ocr": "Abdiel Parrot6\nAgent, 75, Single\nMythical\n",
+    "tier": "Mythical"
+  },
+  "etta-justicar.jpg": {
+    "inherited": [
+      "FanaticalExceptional",
+      "InspiringMythical",
+      "FanaticalMythical",
+      "InspiringLegendary",
+      "ToughLegendary",
+      "CunningMythical",
+      "ToughMythical",
+      "WiseLegendary",
+      "FormidableMythical",
+      "MartialMythical",
+      "CunningLegendary"
+    ],
+    "innate": [
+      "FanaticalLegendary",
+      "StaunchLegendary",
+      "WiseExceptional",
+      "MartialLegendary",
+      "MartialExceptional",
+      "FormidableLegendary"
+    ],
+    "notes": "JPEG screenshot, full view. Etta Parrot6, Mythical Justicar. Ground truth read from the screenshot: the innate (right) knight-bust Formidable wears a PURPLE (Legendary) frame - the parser's ring read used to call it Mythical from the gold armour inside the icon and drop it as a duplicate of the inherited gold-framed FormidableMythical.",
+    "ocr": "Etta Parrot6\nMythical Justicar\n",
+    "tier": "Mythical"
+  },
+  "etta-panel.jpg": {
+    "inherited": [
+      "FanaticalExceptional",
+      "InspiringMythical",
+      "FanaticalMythical",
+      "InspiringLegendary",
+      "ToughLegendary",
+      "CunningMythical",
+      "ToughMythical",
+      "WiseLegendary",
+      "FormidableMythical",
+      "MartialMythical",
+      "CunningLegendary"
+    ],
+    "innate": [
+      "FanaticalLegendary",
+      "StaunchLegendary",
+      "WiseExceptional",
+      "MartialLegendary",
+      "MartialExceptional",
+      "FormidableLegendary"
+    ],
+    "notes": "JPEG screenshot, same noble as etta-justicar.jpg but with the trait detail panel open at the bottom (the game shifts the trait columns up; the same 17 icons are visible). Matthew's phone report: the panel-open import mislabelled the Legendary Formidable as Mythical and skipped the real one. Expected output is identical to etta-justicar.jpg.",
+    "ocr": "Etta Parrot6\nMythical Justicar\n",
     "tier": "Mythical"
   }
 }
