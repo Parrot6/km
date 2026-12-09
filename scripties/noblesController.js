@@ -23,8 +23,9 @@ var nobleScreenInitialized = false;
 // this object; the old selects + globals (currentFilter etc.) are gone.
 var nobleView = {
     search: "",
-    sort: "newest",            // "newest" | "oldest" | "name" | "role"
+    sort: "newest",            // "newest" | "oldest" | "name"
     gender: "all",             // "all" | "Male" | "Female"
+    showCat: "all",            // Filter "Show": "all" | "Combat" | "Trading" | "Mining" | "Exploring"
     rankCategory: null,        // null | "Combat" | "Exploring" | "Trading" | "Mining"
     rankSub: "None",
     rankMetric: "Breeding Score",
@@ -97,42 +98,34 @@ function nobleSearchMatches(name) {
     var q = nobleView.search.trim().toLowerCase();
     return q == "" || name.toLowerCase().includes(q);
 }
-// Search + gender gate for the plain list and ranked singles. Gender: a
-// noble with no gender set stays visible under Male and Female.
+// Search + gender + Show-category gate for the plain list and ranked
+// singles. Gender: a noble with no gender set stays visible under Male
+// and Female. Show: a noble whose role maps to no category is visible
+// only under "all".
 function nobleListVisible(name) {
     if (!nobleSearchMatches(name)) return false;
+    var n = nobleByKey(name);
     if (nobleView.gender != "all") {
-        var n = nobleByKey(name);
         var g = n ? n.Gender : null;
         if (g && g != nobleView.gender) return false;
+    }
+    if (nobleView.showCat != "all") {
+        if (nobleRankCategory(n) !== nobleView.showCat) return false;
     }
     return true;
 }
 
 // Display order for a list of noble keys under the current Filter sort.
 // "newest"/"oldest" ride the Nobles map's insertion order (reversed for
-// newest); "name" is A-Z on the noble's name; "role" groups by class in
-// Roles declaration order with name A-Z as the tiebreak inside a group.
-var NOBLE_ROLE_SORT_ORDER = ["Captain", "Knight", "Merchant", "Subjugator", "Explorer", "Collier"];
+// newest); "name" is A-Z on the noble's name.
 function nobleSortName(key) {
     var n = nobleByKey(key);
     return (n && n.Name) ? n.Name : key;
-}
-function nobleRoleSortIndex(role) {
-    var i = NOBLE_ROLE_SORT_ORDER.indexOf(role);
-    return i < 0 ? NOBLE_ROLE_SORT_ORDER.length : i;
 }
 function sortNobleKeys(keys) {
     var out = keys.slice();
     if (nobleView.sort == "name") {
         out.sort(function (a, b) { return nobleSortName(a).localeCompare(nobleSortName(b)); });
-    } else if (nobleView.sort == "role") {
-        out.sort(function (a, b) {
-            var na = nobleByKey(a), nb = nobleByKey(b);
-            var d = nobleRoleSortIndex(na ? na.Role : null) - nobleRoleSortIndex(nb ? nb.Role : null);
-            if (d) return d;
-            return nobleSortName(a).localeCompare(nobleSortName(b));
-        });
     } else if (nobleView.sort != "oldest") {
         out.reverse();
     }
@@ -197,6 +190,7 @@ function resetNobleView() {
     nobleView.search = "";
     nobleView.sort = "newest";
     nobleView.gender = "all";
+    nobleView.showCat = "all";
     nobleView.rankCategory = null;
     nobleView.rankSub = "None";
     nobleView.rankMetric = "Breeding Score";
@@ -222,7 +216,7 @@ function setResetBtnState(id, atDefaults) {
     btn.classList.toggle('nobleBtnDisabled', atDefaults);
 }
 function nobleViewIsDefault() {
-    return nobleView.search == "" && nobleView.sort == "newest" && nobleView.gender == "all"
+    return nobleView.search == "" && nobleView.sort == "newest" && nobleView.gender == "all" && nobleView.showCat == "all"
         && nobleView.rankCategory == null && nobleView.rankSub == "None"
         && nobleView.rankMetric == "Breeding Score" && !nobleView.compareAll && !nobleView.poolAlliance && !nobleView.restrictCat && !SelectedSuitor;
 }
@@ -231,6 +225,7 @@ function nobleViewIsDefault() {
 function resetNobleFilter() {
     nobleView.sort = "newest";
     nobleView.gender = "all";
+    nobleView.showCat = "all";
     drawNobles();
     renderNobleFilterPop();
 }
@@ -270,7 +265,7 @@ function syncSuitorBanner() {
 function updateNobleBarStates() {
     // Active state is a green gradient on the button itself (no dots).
     var filterBtnEl = document.getElementById('nobleFilterBtn');
-    if (filterBtnEl) filterBtnEl.classList.toggle('nobleBtnActive', nobleView.sort != "newest" || nobleView.gender != "all");
+    if (filterBtnEl) filterBtnEl.classList.toggle('nobleBtnActive', nobleView.sort != "newest" || nobleView.gender != "all" || nobleView.showCat != "all");
     var rankBtnEl = document.getElementById('nobleRankBtn');
     if (rankBtnEl) rankBtnEl.classList.toggle('nobleBtnActive', nobleView.rankCategory != null || nobleView.compareAll || nobleView.poolAlliance || !!nobleView.restrictCat);
     // While ranking is active the Filter button greys out, disabled-style:
@@ -385,6 +380,15 @@ function makeNobleChip(label, selected, onclick, disabled) {
     return chip;
 }
 
+// Filter "Show" combo: "All" or one category ("Combat Only", ...).
+// The list shows only nobles whose role maps to the chosen category
+// (nobleListVisible applies it next to the gender gate).
+function setNobleShowCat(value) {
+    nobleView.showCat = RANK_RESTRICT_CATEGORIES.indexOf(value) >= 0 ? value : "all";
+    drawNobles();
+    renderNobleFilterPop();
+}
+
 function renderNobleFilterPop() {
     var sortRow = document.getElementById('nobleSortChips');
     if (!sortRow) return;
@@ -392,13 +396,20 @@ function renderNobleFilterPop() {
     sortRow.appendChild(makeNobleChip('Newest first', nobleView.sort == "newest", () => { nobleView.sort = "newest"; drawNobles(); renderNobleFilterPop(); }));
     sortRow.appendChild(makeNobleChip('Oldest first', nobleView.sort == "oldest", () => { nobleView.sort = "oldest"; drawNobles(); renderNobleFilterPop(); }));
     sortRow.appendChild(makeNobleChip('Name A-Z', nobleView.sort == "name", () => { nobleView.sort = "name"; drawNobles(); renderNobleFilterPop(); }));
-    sortRow.appendChild(makeNobleChip('Role / Class', nobleView.sort == "role", () => { nobleView.sort = "role"; drawNobles(); renderNobleFilterPop(); }));
     var genderRow = document.getElementById('nobleGenderChips');
     genderRow.innerHTML = '';
     genderRow.appendChild(makeNobleChip('All', nobleView.gender == "all", () => { nobleView.gender = "all"; drawNobles(); renderNobleFilterPop(); }));
     genderRow.appendChild(makeNobleChip('Male', nobleView.gender == "Male", () => { nobleView.gender = "Male"; drawNobles(); renderNobleFilterPop(); }));
     genderRow.appendChild(makeNobleChip('Female', nobleView.gender == "Female", () => { nobleView.gender = "Female"; drawNobles(); renderNobleFilterPop(); }));
-    setResetBtnState('nobleFilterResetBtn', nobleView.sort == "newest" && nobleView.gender == "all");
+    var showSel = document.getElementById('nobleShowSelect');
+    if (showSel) {
+        var showValues = [{ value: 'all', label: 'All' }];
+        RANK_RESTRICT_CATEGORIES.forEach(function (cat) {
+            showValues.push({ value: cat, label: cat + ' Only' });
+        });
+        fillRankSelect(showSel, showValues, nobleView.showCat);
+    }
+    setResetBtnState('nobleFilterResetBtn', nobleView.sort == "newest" && nobleView.gender == "all" && nobleView.showCat == "all");
 }
 
 // Rank popup controls: Category / Sub-filter / pair metric are selects
