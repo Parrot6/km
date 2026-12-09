@@ -161,7 +161,6 @@ function showTool(id) {
     document.getElementById(id).style.display = "flex";
     if (id === 'researchTree' && typeof initializeResearchTree === 'function') initializeResearchTree();
     if (id === 'myResources' && typeof initializeMyResources === 'function') initializeMyResources();
-    if (id === 'recordBabies' && typeof initializeRecordedBabies === 'function') initializeRecordedBabies();
 }
 
 function uploadPlayerUserData(){

@@ -11,6 +11,7 @@ var TabRouter = Backbone.Router.extend({
         "tools": "tools",
         "nursery": "nursery",
         "multiSim": "multiSim",
+        "recordBabies": "recordBabies",
         "army": "army",
         "champions": "champions",
         "base": "base",
@@ -113,7 +114,21 @@ var TabRouter = Backbone.Router.extend({
         document.getElementById('mapSheet').style.display = "block";
         document.getElementById('mapSheet').classList.add("active");
     },
+    recordBabies: function(){
+        resetButtons();
+        if (typeof initializeRecordedBabies === 'function') initializeRecordedBabies();
+
+        document.getElementById('recordBabies').classList.add("active");
+        document.getElementById('recordBabiesSheet').style.display = "block";
+        document.getElementById('recordBabiesSheet').classList.add("active");
+    },
     tools: function (tool) {
+        // Record Babies was promoted to a standalone sheet (v1.328);
+        // old #tools/recordBabies links land on its own route instead.
+        if(tool === 'recordBabies') {
+            document.location.href = BaseUrl('#recordBabies');
+            return;
+        }
         resetButtons();
         initializeToolsScreen();
 

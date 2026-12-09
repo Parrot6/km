@@ -440,7 +440,7 @@ function flushRecordBabyOutbox() {
     });
     return chain.then(function () {
         recordBabyFlushInFlight = false;
-        if (document.getElementById('recordBabies')) renderRecordedBabiesList();
+        if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
     });
 }
 
@@ -578,7 +578,7 @@ function fetchRecordedBabies() {
         recordBabyFetchInFlight = false;
         if (!res || !res.ok || res.html || !res.json || !Array.isArray(res.json.records)) return false;
         mergeRecordedBabiesFromServer(res.json.records);
-        if (document.getElementById('recordBabies')) renderRecordedBabiesList();
+        if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
         return true;
     }, function () {
         recordBabyFetchInFlight = false;

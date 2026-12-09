@@ -26,7 +26,7 @@
     <link rel="manifest" href="manifest.json?v=4">
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
-    <link rel="stylesheet" href="assets/app.css?v=81">
+    <link rel="stylesheet" href="assets/app.css?v=82">
     <link rel="stylesheet" href="assets/tools.css?v=8">
     <link rel="stylesheet" href="assets/nursery.css?v=22">
     <link rel="stylesheet" href="assets/multiSim.css?v=13">
@@ -86,6 +86,11 @@
                 <img id="sexIcon" src="assets/Images/sex.png" />
                 Nursery
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#nursery" />
+            </a></li>
+        <li><a class="fullscreenMenuItem" href="#recordBabies">
+                <img id="recordBabiesIcon" src="assets/Icons/recordBabies.png?v=1">
+                Record Babies
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#recordBabies" />
             </a></li>
         <li><a class="fullscreenMenuItem" href="#multiSim">
                 <img id="multiSimIcon" src="assets/Icons/multiSim.png?v=1" />
@@ -162,7 +167,6 @@
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#map" />
             </a></li>
         <li><a class="fullscreenMenuItem" href="#tools/textDecoration">Colored Text Generator</a></li>
-        <li><a class="fullscreenMenuItem" href="#tools/recordBabies">Record Babies</a></li>
         <li><a class="fullscreenMenuItem" href="#tools">
                 <img id="mapIcon" src="assets/Images/settings2.png?v=1">
                 Tools
@@ -206,6 +210,9 @@
             </div>
             <div id="multiSim" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#multiSim"><img
                         id="multiSimIcon" src="assets/Icons/multiSim.png?v=1"></a>
+            </div>
+            <div id="recordBabies" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a
+                    href="#recordBabies"><img id="recordBabiesIcon" src="assets/Icons/recordBabies.png?v=1"></a>
             </div>
             <div id="base" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#base">
                     <img id="armyIcon" src="assets/Icons/icon_lg_traits_wallhpbuff_mRes.png"></a>
@@ -1598,80 +1605,6 @@
                 <div id="resourceStockContainer" class="mt-2"></div>
             </div>
         </div>
-        <div class="toolSheet row g-0" id="recordBabies">
-            <button class="toolSheetClose" onclick="window.location='#tools'">X</button>
-            <h1 class="text-center mb-1 pb-1 toolTitleRow">Record Babies</h1>
-            <div class="col-12 text-center">
-                <div class="row">
-                    <div class="col-12 col-md-6">
-                        <h5>Breeder 1</h5>
-                        <div id="recordBabyBreeder1" class="breederPairSlot"></div>
-                    </div>
-                    <div class="col-12 col-md-6">
-                        <h5>Breeder 2</h5>
-                        <div id="recordBabyBreeder2" class="breederPairSlot"></div>
-                    </div>
-                </div>
-                <div class="mt-2">
-                    <button type="button" onclick="swapRecordBabyPair()">Swap Breeders</button>
-                </div>
-                <h5 class="mt-3">Baby's Inherited Traits Rarity Counts</h5>
-                <div class="recordBabyCountRow recordBabyRowNormal">
-                    <label for="recordBabyCountNormal">Normal</label>
-                    <input type="number" id="recordBabyCountNormal" min="0" value="0">
-                    <button type="button" onclick="addRecordBabyCount('Normal', 1)">+1</button>
-                    <button type="button" onclick="addRecordBabyCount('Normal', 2)">+2</button>
-                    <button type="button" onclick="addRecordBabyCount('Normal', 3)">+3</button>
-                    <button type="button" class="recordBabyResetBtn" onclick="resetRecordBabyCount('Normal')">0</button>
-                </div>
-                <div class="recordBabyCountRow recordBabyRowImpressive">
-                    <label for="recordBabyCountImpressive">Impressive</label>
-                    <input type="number" id="recordBabyCountImpressive" min="0" value="0">
-                    <button type="button" onclick="addRecordBabyCount('Impressive', 1)">+1</button>
-                    <button type="button" onclick="addRecordBabyCount('Impressive', 2)">+2</button>
-                    <button type="button" onclick="addRecordBabyCount('Impressive', 3)">+3</button>
-                    <button type="button" class="recordBabyResetBtn" onclick="resetRecordBabyCount('Impressive')">0</button>
-                </div>
-                <div class="recordBabyCountRow recordBabyRowExceptional">
-                    <label for="recordBabyCountExceptional">Exceptional</label>
-                    <input type="number" id="recordBabyCountExceptional" min="0" value="0">
-                    <button type="button" onclick="addRecordBabyCount('Exceptional', 1)">+1</button>
-                    <button type="button" onclick="addRecordBabyCount('Exceptional', 2)">+2</button>
-                    <button type="button" onclick="addRecordBabyCount('Exceptional', 3)">+3</button>
-                    <button type="button" class="recordBabyResetBtn" onclick="resetRecordBabyCount('Exceptional')">0</button>
-                </div>
-                <div class="recordBabyCountRow recordBabyRowLegendary">
-                    <label for="recordBabyCountLegendary">Legendary</label>
-                    <input type="number" id="recordBabyCountLegendary" min="0" value="0">
-                    <button type="button" onclick="addRecordBabyCount('Legendary', 1)">+1</button>
-                    <button type="button" onclick="addRecordBabyCount('Legendary', 2)">+2</button>
-                    <button type="button" onclick="addRecordBabyCount('Legendary', 3)">+3</button>
-                    <button type="button" class="recordBabyResetBtn" onclick="resetRecordBabyCount('Legendary')">0</button>
-                </div>
-                <div class="recordBabyCountRow recordBabyRowMythical">
-                    <label for="recordBabyCountMythical">Mythical</label>
-                    <input type="number" id="recordBabyCountMythical" min="0" value="0">
-                    <button type="button" onclick="addRecordBabyCount('Mythical', 1)">+1</button>
-                    <button type="button" onclick="addRecordBabyCount('Mythical', 2)">+2</button>
-                    <button type="button" onclick="addRecordBabyCount('Mythical', 3)">+3</button>
-                    <button type="button" class="recordBabyResetBtn" onclick="resetRecordBabyCount('Mythical')">0</button>
-                </div>
-                <div class="mt-3">
-                    <button type="button" class="editBtn" onclick="saveRecordedBaby()">Save Record</button>
-                </div>
-                <hr class="mt-4">
-                <div id="recordBabyStats" class="recordBabyStats"></div>
-                <h5 class="mt-3"><span id="recordBabyListTitle">Recorded Babies (0)</span><button type="button" id="recordBabyFetchBtn" class="recordBabyFetchBtn" title="Fetch your records" aria-label="Fetch your records from the server" onclick="recordBabyFetchButton()"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></button></h5>
-                <div id="recordBabyFetchStatus" class="recordBabyFetchStatus"></div>
-                <div id="recordBabyRecordsScroll" class="recordBabyRecordsScroll">
-                    <div id="recordBabyRecordsList"></div>
-                </div>
-                <div id="recordBabyPager" class="recordBabyPager"></div>
-                <div class="mt-2">
-                    <button type="button" onclick="exportRecordedBabiesCsv()">Export all records to CSV</button>
-                </div>
-            </div>
-        </div>
         <div id="researchPopup" onclick="if(event.target===this)closeResearchPopup()">
             <div class="rtPopupPanel" id="researchPopupPanel"></div>
         </div>
@@ -1768,6 +1701,80 @@
     </div>
     </div>
     </div>
+    <div class="sheet container-fluid" id="recordBabiesSheet">
+        <h1 class="text-center mb-1 pb-1 toolTitleRow">Record Babies</h1>
+        <div class="col-12 text-center">
+            <div class="row">
+                <div class="col-12 col-md-6">
+                    <h5>Breeder 1</h5>
+                    <div id="recordBabyBreeder1" class="breederPairSlot"></div>
+                </div>
+                <div class="col-12 col-md-6">
+                    <h5>Breeder 2</h5>
+                    <div id="recordBabyBreeder2" class="breederPairSlot"></div>
+                </div>
+            </div>
+            <div class="mt-2">
+                <button type="button" onclick="swapRecordBabyPair()">Swap Breeders</button>
+            </div>
+            <h5 class="mt-3">Baby's Inherited Traits Rarity Counts</h5>
+            <div class="recordBabyCountRow recordBabyRowNormal">
+                <label for="recordBabyCountNormal">Normal</label>
+                <input type="number" id="recordBabyCountNormal" min="0" value="0">
+                <button type="button" onclick="addRecordBabyCount('Normal', 1)">+1</button>
+                <button type="button" onclick="addRecordBabyCount('Normal', 2)">+2</button>
+                <button type="button" onclick="addRecordBabyCount('Normal', 3)">+3</button>
+                <button type="button" class="recordBabyResetBtn" onclick="resetRecordBabyCount('Normal')">0</button>
+            </div>
+            <div class="recordBabyCountRow recordBabyRowImpressive">
+                <label for="recordBabyCountImpressive">Impressive</label>
+                <input type="number" id="recordBabyCountImpressive" min="0" value="0">
+                <button type="button" onclick="addRecordBabyCount('Impressive', 1)">+1</button>
+                <button type="button" onclick="addRecordBabyCount('Impressive', 2)">+2</button>
+                <button type="button" onclick="addRecordBabyCount('Impressive', 3)">+3</button>
+                <button type="button" class="recordBabyResetBtn" onclick="resetRecordBabyCount('Impressive')">0</button>
+            </div>
+            <div class="recordBabyCountRow recordBabyRowExceptional">
+                <label for="recordBabyCountExceptional">Exceptional</label>
+                <input type="number" id="recordBabyCountExceptional" min="0" value="0">
+                <button type="button" onclick="addRecordBabyCount('Exceptional', 1)">+1</button>
+                <button type="button" onclick="addRecordBabyCount('Exceptional', 2)">+2</button>
+                <button type="button" onclick="addRecordBabyCount('Exceptional', 3)">+3</button>
+                <button type="button" class="recordBabyResetBtn" onclick="resetRecordBabyCount('Exceptional')">0</button>
+            </div>
+            <div class="recordBabyCountRow recordBabyRowLegendary">
+                <label for="recordBabyCountLegendary">Legendary</label>
+                <input type="number" id="recordBabyCountLegendary" min="0" value="0">
+                <button type="button" onclick="addRecordBabyCount('Legendary', 1)">+1</button>
+                <button type="button" onclick="addRecordBabyCount('Legendary', 2)">+2</button>
+                <button type="button" onclick="addRecordBabyCount('Legendary', 3)">+3</button>
+                <button type="button" class="recordBabyResetBtn" onclick="resetRecordBabyCount('Legendary')">0</button>
+            </div>
+            <div class="recordBabyCountRow recordBabyRowMythical">
+                <label for="recordBabyCountMythical">Mythical</label>
+                <input type="number" id="recordBabyCountMythical" min="0" value="0">
+                <button type="button" onclick="addRecordBabyCount('Mythical', 1)">+1</button>
+                <button type="button" onclick="addRecordBabyCount('Mythical', 2)">+2</button>
+                <button type="button" onclick="addRecordBabyCount('Mythical', 3)">+3</button>
+                <button type="button" class="recordBabyResetBtn" onclick="resetRecordBabyCount('Mythical')">0</button>
+            </div>
+            <div class="mt-3">
+                <button type="button" class="editBtn" onclick="saveRecordedBaby()">Save Record</button>
+            </div>
+            <hr class="mt-4">
+            <div id="recordBabyStats" class="recordBabyStats"></div>
+            <h5 class="mt-3"><span id="recordBabyListTitle">Recorded Babies (0)</span><button type="button" id="recordBabyFetchBtn" class="recordBabyFetchBtn" title="Fetch your records" aria-label="Fetch your records from the server" onclick="recordBabyFetchButton()"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></button></h5>
+            <div id="recordBabyFetchStatus" class="recordBabyFetchStatus"></div>
+            <div id="recordBabyRecordsScroll" class="recordBabyRecordsScroll">
+                <div id="recordBabyRecordsList"></div>
+            </div>
+            <div id="recordBabyPager" class="recordBabyPager"></div>
+            <div class="mt-2">
+                <button type="button" onclick="exportRecordedBabiesCsv()">Export all records to CSV</button>
+            </div>
+        </div>
+    </div>
+
     <div class="sheet container-fluid g-0" id="mapSheet">
         <button id="mapSheetClose" onclick="closeMapScreen()">X</button>
         <div id="mapCanvasWrap">
@@ -2133,7 +2140,7 @@
 <script src="scripties/data.js?v=58"></script>
 <script src="scripties/talentStatsData.js?v=1"></script>
 <script src="scripties/buildingData.js?v=1"></script>
-<script src="scripties/mainController.js?v=297"></script>
+<script src="scripties/mainController.js?v=298"></script>
 <script src="scripties/whatsNew.js?v=10"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
@@ -2141,7 +2148,7 @@
 <script src="scripties/tradingPostController.js?v=5"></script>
 <script src="scripties/allianceController.js"></script>
 <script src="scripties/nurseryController.js?v=80"></script>
-<script src="scripties/recordBabiesController.js?v=10"></script>
+<script src="scripties/recordBabiesController.js?v=11"></script>
 <script src="scripties/baseDesignController.js"></script>
 <script src="scripties/armyController.js?v=5"></script>
     <script src="scripties/armyTemplates.js?v=6"></script>
@@ -2149,12 +2156,12 @@
     <script src="scripties/resourceImport.js?v=1"></script>
 <script src="scripties/discordWebHook.js"></script>
 <script src="scripties/upload.js?v=3"></script>
-<script src="scripties/toolsController.js?v=5"></script>
+<script src="scripties/toolsController.js?v=6"></script>
 <script src="scripties/researchController.js?v=5"></script>
 <script src="scripties/championInventoryController.js?v=6"></script>
 <script src="scripties/kmAuth.js?v=45"></script>
 <script src="scripties/kmSync.js?v=95"></script>
-<script src="scripties/navigationLogic.js?v=6"></script>
+<script src="scripties/navigationLogic.js?v=7"></script>
 <script src="scripties/countyNotes.js?v=13"></script>
 <script src="scripties/mapBiomes.js?v=1"></script>
 <script src="scripties/mapController.js?v=64"></script>
