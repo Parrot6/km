@@ -570,20 +570,46 @@ function mergeRecordedBabiesFromServer(rows) {
 
 var recordBabyFetchInFlight = false;
 
+// One fetch of the account's rows, retried past transient answers.
+// The host's bot check intermittently answers this GET with its HTML
+// splash page at HTTP 200 (probed live 2026-12-09: a clean JSON 401
+// and two splashes interleaved from the same egress), and kmApi flags
+// that as html — never data. Every neighbouring flow survives a
+// splash by retrying (sync backs off and retries; the outbox retries
+// on its triggers); this fetch originally made ONE attempt, so a
+// single splash — or a dropped connection — surfaced as "Couldn't
+// fetch your records" even though the endpoint and the session were
+// fine. Retry only the transient classes (splash, network failure,
+// 5xx) on a short backoff; a definitive answer (a 401, or a 200 whose
+// body is not the records shape) fails at once.
+var RecordBabyFetchRetryDelaysMs = [700, 1500, 3000];
+
 function fetchRecordedBabies() {
     var api = recordBabyApi();
     if (!api || recordBabyFetchInFlight) return Promise.resolve(false);
     recordBabyFetchInFlight = true;
-    return api('recordedBabies').then(function (res) {
-        recordBabyFetchInFlight = false;
-        if (!res || !res.ok || res.html || !res.json || !Array.isArray(res.json.records)) return false;
-        mergeRecordedBabiesFromServer(res.json.records);
-        if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
-        return true;
-    }, function () {
-        recordBabyFetchInFlight = false;
-        return false;
-    });
+    var retriesUsed = 0;
+    function tryOnce() {
+        return api('recordedBabies').then(function (res) {
+            if (res && res.ok && !res.html && res.json && Array.isArray(res.json.records)) {
+                recordBabyFetchInFlight = false;
+                mergeRecordedBabiesFromServer(res.json.records);
+                if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
+                return true;
+            }
+            var transient = !res || res.html || !!res.networkError || res.status === 0 || res.status >= 500;
+            if (transient && retriesUsed < RecordBabyFetchRetryDelaysMs.length) {
+                var delay = RecordBabyFetchRetryDelaysMs[retriesUsed++];
+                return new Promise(function (resolve) { setTimeout(resolve, delay); }).then(tryOnce);
+            }
+            recordBabyFetchInFlight = false;
+            return false;
+        }, function () {
+            recordBabyFetchInFlight = false;
+            return false;
+        });
+    }
+    return tryOnce();
 }
 
 // ---- manual fetch button (beside the list title) ----------------------
