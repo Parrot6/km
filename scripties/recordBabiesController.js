@@ -108,6 +108,21 @@ function readRecordBabyCounts() {
     return counts;
 }
 
+// The quick buttons on each rarity row: +1 / +2 / +3 add to that
+// row's count (never below zero), and the 0 button resets the row.
+function addRecordBabyCount(rarity, amount) {
+    var el = recordBabyCountInput(rarity);
+    if (!el) return;
+    var n = parseInt(el.value, 10);
+    if (isNaN(n) || n < 0) n = 0;
+    el.value = String(n + amount);
+}
+
+function resetRecordBabyCount(rarity) {
+    var el = recordBabyCountInput(rarity);
+    if (el) el.value = '0';
+}
+
 function resetRecordBabyCounts() {
     RecordedBabyRarities.forEach(function (rarity) {
         var el = recordBabyCountInput(rarity);
