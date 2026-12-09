@@ -440,14 +440,22 @@ function recordBabySignedIn() {
 }
 
 var recordBabyFlushInFlight = false;
+var recordBabyFlushAgain = false;
 
 // Posts every unsent record, oldest first. Success is the endpoint's
 // real answer only: kmApi already refuses to hand back a WebShield
 // splash as data (html flag set, json null), and anything short of
 // HTTP-ok + {"ok": true} leaves the record unsent to retry later.
 // A landed post pins the server row id onto the local record.
+//
+// A call that arrives while a flush is already running is NOT
+// dropped: it arms one coalesced re-run for when the current flush
+// settles. The fetch's re-queue depends on this — its records only
+// became unsent mid-flight (the running flush captured its pending
+// list before they were re-queued), so a dropped call would leave
+// them sitting in the outbox until some unrelated trigger.
 function flushRecordBabyOutbox() {
-    if (recordBabyFlushInFlight) return Promise.resolve();
+    if (recordBabyFlushInFlight) { recordBabyFlushAgain = true; return Promise.resolve(); }
     var pending = visibleRecordedBabies().filter(function (r) { return r.sent !== true; });
     if (!pending.length) return Promise.resolve();
     var api = recordBabyApi();
@@ -494,6 +502,10 @@ function flushRecordBabyOutbox() {
             }
         }
         if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
+        if (recordBabyFlushAgain) {
+            recordBabyFlushAgain = false;
+            return flushRecordBabyOutbox();
+        }
     });
 }
 
@@ -656,9 +668,12 @@ function applyRecordBabyServerRow(record, row, keepLocalMythical) {
 // How many brand-new records the last successful fetch added, and
 // how many duplicate fetched copies it pruned (the manual fetch
 // button reports the added count; adoptions and refreshes of records
-// already on this device do not count as added).
+// already on this device do not count as added). Requeued counts the
+// device-born records the fetch sent back to the outbox because
+// their server rows are gone (phase 5 of the merge).
 var recordBabyLastFetchAdded = 0;
 var recordBabyLastFetchPruned = 0;
+var recordBabyLastFetchRequeued = 0;
 
 // Reconcile the local list with the account's server rows. The rows
 // are the truth for uploaded records, and the merge is one-to-one:
@@ -694,6 +709,17 @@ var recordBabyLastFetchPruned = 0;
 //     to the truth on the next successful fetch. A fetched record
 //     with no device-born twin always stays — it may be the only
 //     copy of a record made elsewhere.
+//   Phase 5 — re-queue: a device-born record marked sent whose
+//     server id is ABSENT from the returned row set has lost its
+//     table row (the rows were dropped — e.g. the clipped-XX/XY
+//     cleanup — while the phone kept its copies pinned to ids that
+//     no longer exist). The merge only ever runs on a complete,
+//     successful fetch, so absence here is a fact, not a transient:
+//     the record goes back to the outbox (server id cleared, marked
+//     unsent) and the normal flush re-posts it exactly once, pinning
+//     the fresh row id. Records carrying no server id keep the
+//     phase-2 adoption path only — with no id there is nothing to
+//     prove absent.
 //
 // Local UNSENT records with no server counterpart are never touched:
 // they are still this device's outbox.
@@ -825,8 +851,26 @@ function mergeRecordedBabiesFromServer(rows) {
         return true;
     });
 
+    // Phase 5: re-queue device-born records whose server row is
+    // gone. The returned set is judged on the RAW rows (a locally
+    // hidden id still names a live row — it must not re-queue
+    // anything). Fetched records are not touched here: they were
+    // born from rows, and phase 4 is their only removal path.
+    var returnedIds = {};
+    (rows || []).forEach(function (row) { if (row && row.id) returnedIds[row.id] = true; });
+    var requeued = 0;
+    list.forEach(function (r) {
+        if (!r || r.deleted || r.fetched) return;
+        if (r.sent !== true || !r.serverId) return;
+        if (returnedIds[r.serverId]) return;
+        r.sent = false;
+        delete r.serverId;
+        requeued++;
+    });
+
     recordBabyLastFetchAdded = added;
     recordBabyLastFetchPruned = pruned;
+    recordBabyLastFetchRequeued = requeued;
     storeRecordedBabies(list);
 }
 
@@ -897,6 +941,7 @@ function fetchRecordedBabies() {
     if (recordBabyFetchInFlight && recordBabyFetchPromise) return recordBabyFetchPromise;
     recordBabyFetchInFlight = true;
     recordBabyLastFetchAdded = 0;
+    recordBabyLastFetchRequeued = 0;
     var retriesUsed = 0;
     function tryOnce() {
         return api('recordedBabies').then(function (res) {
@@ -905,6 +950,11 @@ function fetchRecordedBabies() {
                 recordBabyLastFetchOutcome = 'ok';
                 mergeRecordedBabiesFromServer(res.json.records);
                 if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
+                // Records the merge re-queued (their server rows
+                // are gone) go straight back out through the normal
+                // outbox, which re-posts each exactly once and pins
+                // its fresh row id.
+                if (recordBabyLastFetchRequeued > 0) flushRecordBabyOutbox();
                 return true;
             }
             if (res && res.status === 401) {
