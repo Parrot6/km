@@ -442,11 +442,271 @@ function recordBabySignedIn() {
 var recordBabyFlushInFlight = false;
 var recordBabyFlushAgain = false;
 
-// Posts every unsent record, oldest first. Success is the endpoint's
-// real answer only: kmApi already refuses to hand back a WebShield
-// splash as data (html flag set, json null), and anything short of
-// HTTP-ok + {"ok": true} leaves the record unsent to retry later.
+// ---- bulk drain -------------------------------------------------------
+// The outbox posts through POST /KM/recordBabiesBulk: one request
+// carries a whole chunk of the queue, so draining N records costs
+// ceil(N / cap) hits against the server gate's write budget
+// (60/min per account, shared with every sync write) instead of N.
+// The old one-POST-per-record drain could never land a 130-record
+// queue inside one window: it burned a write per record, hit the
+// gate's 429 partway, and the whole flush failed with the queue
+// still sitting there. The bulk answer carries a per-record result
+// in request order; a record flips to sent only with its OWN
+// returned id — exactly-once is preserved per record, and a record
+// the server refused stays queued with the refusal surfaced.
+// The cap mirrors the server's MAX_BULK_RECORD_BABIES.
+var RecordBabyBulkCap = 100;
+var RecordBabyBulkPath = 'recordBabiesBulk';
+// Latched for the session when the bulk endpoint answers 404 (a
+// server predating it): from then on the flush posts singly
+// through recordBaby, so the client never hard-depends on bulk.
+var recordBabyBulkUnavailable = false;
+
+// Pacing for one call's transient answers: wait and retry the
+// SAME call inside the flush. Two schedules, picked by the latest
+// answer's class. A 429 is the gate asking for the rest of its
+// 60-second window, so its schedule sums past the window — a queue
+// that arrives while the window is spent usually drains in the
+// same flush after all. The gate sends no Retry-After hint (its
+// 429 is a bare JSON body, and kmApi does not surface headers), so
+// the schedule is the hint. Splashes, network failures and 5xx get
+// the fetch's shorter schedule, so a genuine refusal surfaces in
+// seconds, not a minute. A call still refused after its schedule
+// is a stopped flush, not a failed record.
+var RecordBabyOutboxRetryDelaysMs = [700, 1500, 3000, 6000];
+var RecordBabyOutbox429DelaysMs = [3000, 8000, 20000, 45000];
+var RecordBabyOutboxMaxRetries = 4;
+// A flush that ends with records still queued purely because of
+// rate limiting schedules its own continuation for when the window
+// has rolled — the gate's window length — instead of depending on
+// the sheet-open / online / foreground triggers, none of which
+// fire while the player is looking at the sheet.
+var RecordBabyOutboxContinuationMs = 60000;
+var recordBabyOutboxContinuationTimer = null;
+
+function recordBabyOutboxDelay(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+}
+
+function recordBabyScheduleOutboxContinuation() {
+    if (recordBabyOutboxContinuationTimer !== null) return;
+    recordBabyOutboxContinuationTimer = setTimeout(function () {
+        recordBabyOutboxContinuationTimer = null;
+        flushRecordBabyOutbox();
+    }, RecordBabyOutboxContinuationMs);
+}
+
+function recordBabyClearOutboxContinuation() {
+    if (recordBabyOutboxContinuationTimer !== null) {
+        clearTimeout(recordBabyOutboxContinuationTimer);
+        recordBabyOutboxContinuationTimer = null;
+    }
+}
+
+// The status line under the list title is shared with the fetch
+// flow, which reconciles its own lines there (v1.330/v1.333). The
+// upload path only ever writes over a line that is empty or one of
+// its own (an Uploading… progress line or a Couldn’t upload…
+// refusal): a flush the fetch's re-queue triggered runs INSIDE the
+// fetch, and its progress must not stomp the fetch's result line
+// ("Fetched your records — N new.") that lands right behind it.
+function recordBabySetUploadStatus(message) {
+    var el = document.getElementById('recordBabyFetchStatus');
+    if (!el) return;
+    var current = el.textContent || '';
+    if (current === '' || current.indexOf('Uploading') === 0 || current.indexOf('Couldn\u2019t upload') === 0) {
+        el.textContent = message;
+    }
+}
+
+function recordBabyUploadProgress(sent, total) {
+    if (total > 1) {
+        recordBabySetUploadStatus('Uploading your records… ' + sent + ' of ' + total + ' uploaded.');
+    }
+}
+
 // A landed post pins the server row id onto the local record.
+function recordBabyMarkSent(record, serverId) {
+    var list = loadRecordedBabies();
+    list.forEach(function (r) {
+        if (r && r.id === record.id) {
+            r.sent = true;
+            if (serverId) r.serverId = serverId;
+        }
+    });
+    storeRecordedBabies(list);
+}
+
+function recordBabyResIsTransient(res) {
+    return !res || res.html || !!res.networkError || res.status === 0 || res.status === 429 || res.status >= 500;
+}
+
+function recordBabyRealStatus(res) {
+    return (res && typeof res.status === 'number' && res.status >= 400) ? res.status : null;
+}
+
+// One bulk call for one chunk, paced past transient answers.
+// Resolves {kind:'ok', results} | {kind:'missing'} (404 — the
+// caller falls back to single posts) | {kind:'rateLimited'} (a 429
+// outlasted the pacing schedule) | {kind:'refused', status}.
+function recordBabyPostBulkChunk(api, chunk) {
+    var body = { records: chunk.map(function (record) { return recordBabyPostPayload(record); }) };
+    var retries = 0;
+    function attempt() {
+        return api(RecordBabyBulkPath, { method: 'POST', body: body }).then(function (res) {
+            if (res && res.status === 404) return { kind: 'missing' };
+            if (res && res.ok && !res.html && res.json && Array.isArray(res.json.results)) {
+                return { kind: 'ok', results: res.json.results };
+            }
+            if (recordBabyResIsTransient(res) && retries < RecordBabyOutboxMaxRetries) {
+                var schedule = (res && res.status === 429) ? RecordBabyOutbox429DelaysMs : RecordBabyOutboxRetryDelaysMs;
+                var delay = schedule[Math.min(retries, schedule.length - 1)];
+                retries++;
+                return recordBabyOutboxDelay(delay).then(attempt);
+            }
+            if (res && res.status === 429) return { kind: 'rateLimited' };
+            return { kind: 'refused', status: recordBabyRealStatus(res) };
+        });
+    }
+    return attempt();
+}
+
+// One single post (the fallback path), with a 429 paced the same
+// way: wait and retry the SAME record inside the flush instead of
+// burning the remaining budget on the records behind it.
+// Resolves {kind:'ok', id} | {kind:'rateLimited'} | {kind:'failed', status}.
+function recordBabyPostOne(api, record) {
+    var retries = 0;
+    function attempt() {
+        return api('recordBaby', { method: 'POST', body: recordBabyPostPayload(record) }).then(function (res) {
+            if (res && res.ok && !res.html && res.json && res.json.ok === true) {
+                return { kind: 'ok', id: res.json.id || null };
+            }
+            if (res && res.status === 429) {
+                if (retries < RecordBabyOutboxMaxRetries) {
+                    var delay = RecordBabyOutbox429DelaysMs[Math.min(retries, RecordBabyOutbox429DelaysMs.length - 1)];
+                    retries++;
+                    return recordBabyOutboxDelay(delay).then(attempt);
+                }
+                return { kind: 'rateLimited' };
+            }
+            return { kind: 'failed', status: recordBabyRealStatus(res) };
+        });
+    }
+    return attempt();
+}
+
+// The single-post drain: every unsent record, oldest first. A
+// definitive server refusal (a real status, not a splash or a
+// dropped connection) is worth surfacing: silently retrying a
+// refused post forever reads as "uploads are broken" with no clue
+// which side refused. A 429 stops the drain (the records behind
+// this one would only earn the same answer).
+function recordBabyDrainSingle(api, records, state) {
+    var chain = Promise.resolve();
+    records.forEach(function (record) {
+        chain = chain.then(function () {
+            if (state.stopped) return;
+            return recordBabyPostOne(api, record).then(function (outcome) {
+                if (outcome.kind === 'ok') {
+                    state.sent++;
+                    recordBabyMarkSent(record, outcome.id);
+                    recordBabyUploadProgress(state.sent, state.total);
+                } else if (outcome.kind === 'rateLimited') {
+                    state.rateLimited = true;
+                    state.stopped = true;
+                } else if (outcome.status !== null && state.refusedStatus === null) {
+                    state.refusedStatus = outcome.status;
+                }
+            });
+        });
+    });
+    return chain;
+}
+
+// The bulk drain: chunk the queue at the cap and post each chunk.
+// A 404 hands the REMAINING queue (this chunk included) to the
+// single-post drain — nothing in the chunk was marked sent, so
+// nothing can double-post.
+function recordBabyDrainBulk(api, pending, state) {
+    var chunks = [];
+    for (var i = 0; i < pending.length; i += RecordBabyBulkCap) {
+        chunks.push(pending.slice(i, i + RecordBabyBulkCap));
+    }
+    var chain = Promise.resolve();
+    chunks.forEach(function (chunk, chunkIndex) {
+        chain = chain.then(function () {
+            if (state.stopped || state.bulkDone) return;
+            return recordBabyPostBulkChunk(api, chunk).then(function (outcome) {
+                if (outcome.kind === 'ok') {
+                    outcome.results.forEach(function (entry) {
+                        var record = chunk[entry && entry.index];
+                        if (!record || !entry) return;
+                        if (entry.ok === true && entry.id) {
+                            state.sent++;
+                            recordBabyMarkSent(record, entry.id);
+                        } else if (state.refusedError === null) {
+                            state.refusedError = entry.error || 'the server refused a record';
+                        }
+                    });
+                    recordBabyUploadProgress(state.sent, state.total);
+                    return;
+                }
+                if (outcome.kind === 'missing') {
+                    recordBabyBulkUnavailable = true;
+                    state.bulkDone = true;
+                    var remaining = [];
+                    for (var c = chunkIndex; c < chunks.length; c++) remaining = remaining.concat(chunks[c]);
+                    return recordBabyDrainSingle(api, remaining, state);
+                }
+                if (outcome.kind === 'rateLimited') {
+                    state.rateLimited = true;
+                    state.stopped = true;
+                    return;
+                }
+                state.refusedStatus = outcome.status;
+                state.stopped = true;
+            });
+        });
+    });
+    return chain;
+}
+
+// Settles the status line (and the continuation timer) at the end
+// of a flush. The line stays honest: a fully drained queue clears
+// any upload line; a queue stopped by rate limiting says it will
+// retry on its own — and now actually does, on the continuation
+// timer armed here; a genuine refusal names the server's answer.
+function recordBabyFinishFlush(state) {
+    var remaining = state.total - state.sent;
+    if (remaining <= 0) {
+        recordBabyClearOutboxContinuation();
+        var el = document.getElementById('recordBabyFetchStatus');
+        if (el && (el.textContent.indexOf('Uploading') === 0 || el.textContent.indexOf('Couldn\u2019t upload') === 0)) {
+            el.textContent = '';
+        }
+        return;
+    }
+    if (state.rateLimited) recordBabyScheduleOutboxContinuation();
+    if (state.refusedStatus !== null) {
+        recordBabySetUploadStatus('Couldn\u2019t upload your records — the server answered '
+            + state.refusedStatus + '. They stay saved on this device and will retry on their own.');
+    } else if (state.refusedError !== null) {
+        recordBabySetUploadStatus('Couldn\u2019t upload ' + remaining + (remaining === 1 ? ' record' : ' records')
+            + ' — ' + state.refusedError + '. They stay saved on this device and will retry on their own.');
+    } else if (state.rateLimited) {
+        recordBabySetUploadStatus('Uploading paused — the server is rate limiting. '
+            + remaining + (remaining === 1 ? ' record stays' : ' records stay')
+            + ' saved on this device and will retry on their own.');
+    }
+}
+
+// Posts every unsent record, oldest first — through the bulk
+// endpoint in capped chunks, or singly when bulk is unavailable.
+// Success is the endpoint's real answer only: kmApi already refuses
+// to hand back a WebShield splash as data (html flag set, json
+// null), and anything short of a per-record {"ok": true, "id": N}
+// leaves that record unsent to retry later.
 //
 // A call that arrives while a flush is already running is NOT
 // dropped: it arms one coalesced re-run for when the current flush
@@ -457,50 +717,22 @@ var recordBabyFlushAgain = false;
 function flushRecordBabyOutbox() {
     if (recordBabyFlushInFlight) { recordBabyFlushAgain = true; return Promise.resolve(); }
     var pending = visibleRecordedBabies().filter(function (r) { return r.sent !== true; });
-    if (!pending.length) return Promise.resolve();
+    if (!pending.length) { recordBabyClearOutboxContinuation(); return Promise.resolve(); }
     var api = recordBabyApi();
     if (!api || !recordBabySignedIn()) return Promise.resolve();
     recordBabyFlushInFlight = true;
-    var sentCount = 0;
-    var refusedStatus = null;
-    var chain = Promise.resolve();
-    pending.forEach(function (record) {
-        chain = chain.then(function () {
-            return api('recordBaby', { method: 'POST', body: recordBabyPostPayload(record) }).then(function (res) {
-                if (!res || !res.ok || res.html || !res.json || res.json.ok !== true) {
-                    // A definitive server refusal (a real status, not
-                    // a splash or a dropped connection) is worth
-                    // surfacing: silently retrying a refused post
-                    // forever reads as "uploads are broken" with no
-                    // clue which side refused.
-                    if (res && typeof res.status === 'number' && res.status > 0 && refusedStatus === null) {
-                        refusedStatus = res.status;
-                    }
-                    return;
-                }
-                sentCount++;
-                var list = loadRecordedBabies();
-                list.forEach(function (r) {
-                    if (r && r.id === record.id) {
-                        r.sent = true;
-                        if (res.json.id) r.serverId = res.json.id;
-                    }
-                });
-                storeRecordedBabies(list);
-            });
-        });
-    });
-    return chain.then(function () {
+    var state = {
+        total: pending.length, sent: 0,
+        refusedStatus: null, refusedError: null,
+        rateLimited: false, stopped: false, bulkDone: false
+    };
+    recordBabyUploadProgress(0, state.total);
+    var drain = recordBabyBulkUnavailable
+        ? recordBabyDrainSingle(api, pending, state)
+        : recordBabyDrainBulk(api, pending, state);
+    return drain.then(function () {
         recordBabyFlushInFlight = false;
-        var statusEl = document.getElementById('recordBabyFetchStatus');
-        if (statusEl) {
-            if (sentCount === 0 && refusedStatus !== null) {
-                statusEl.textContent = 'Couldn\u2019t upload your records — the server answered '
-                    + refusedStatus + '. They stay saved on this device and will retry on their own.';
-            } else if (sentCount > 0 && statusEl.textContent.indexOf('Couldn\u2019t upload') === 0) {
-                statusEl.textContent = '';
-            }
-        }
+        recordBabyFinishFlush(state);
         if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
         if (recordBabyFlushAgain) {
             recordBabyFlushAgain = false;
