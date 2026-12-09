@@ -7,6 +7,7 @@
 // breeder picker popup (with the alliance pool control) as the
 // Nursery, but independent state: this pair is NOT the Nursery's
 // SelectedXX / SelectedXY, and neither pair's picks affect the other.
+// The pair is remembered across reloads (localStorage, by uuid).
 //
 // Baby: how many inherited traits it got at each rarity — Normal /
 // Impressive / Exceptional / Legendary / Mythical — as count inputs,
@@ -53,6 +54,9 @@ function recordBabyEsc(s) {
 // ---- sheet lifecycle ------------------------------------------------
 
 function initializeRecordedBabies() {
+    // Restore the remembered pair first (it renders the slots itself);
+    // renderRecordBabyParents below covers the nothing-remembered case.
+    restoreRecordBabyPair();
     renderRecordBabyParents();
     renderRecordedBabiesList();
     // Opening the sheet is one of the outbox retry triggers.
@@ -70,9 +74,123 @@ var RecordBabyPairState = { XX: null, XY: null };
 var RecordBabyPairControl = {
     showNotes: false,
     get: function (slot) { return RecordBabyPairState[slot]; },
-    set: function (slot, noble) { RecordBabyPairState[slot] = noble; },
+    set: function (slot, noble) { RecordBabyPairState[slot] = noble; persistRecordBabyPair(); },
     onPicked: function () { renderRecordBabyParents(); }
 };
+
+// ---- pair persistence -------------------------------------------------
+// The sheet remembers its pair across reloads and app restarts: the
+// two slots' noble uuids live in localStorage['RecordBabyPair']. A
+// borrowed (alliance) breeder also keeps its descriptor — the same
+// shape saveState persists for the Nursery pair — so it can be
+// re-fetched from the pool on load. This is the sheet's OWN pair only:
+// the Nursery's SelectedXX / SelectedXY persistence is untouched.
+var RecordBabyPairStorageKey = 'RecordBabyPair';
+
+function persistRecordBabyPair() {
+    var stored = { XX: null, XY: null };
+    ['XX', 'XY'].forEach(function (slot) {
+        var noble = RecordBabyPairState[slot];
+        if (noble && noble.UUID) {
+            stored[slot] = { uuid: noble.UUID };
+            if (noble.AllianceBorrowed) stored[slot].borrowed = noble.AllianceBorrowed;
+        }
+    });
+    try { localStorage[RecordBabyPairStorageKey] = JSON.stringify(stored); } catch (e) { /* storage unavailable — the pair just won't persist */ }
+}
+
+function readRecordBabyPairStorage() {
+    try {
+        var stored = JSON.parse(localStorage[RecordBabyPairStorageKey] || 'null');
+        return (stored && typeof stored === 'object') ? stored : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function findLocalNobleByUuid(uuid) {
+    if (!uuid || typeof Nobles === 'undefined') return null;
+    for (var name in Nobles) {
+        if (Nobles[name] && Nobles[name].UUID === uuid) return Nobles[name];
+    }
+    return null;
+}
+
+// Forget one remembered slot (its noble is definitively gone), leaving
+// the other slot's memory untouched.
+function forgetRecordBabyPairSlot(slot, uuid) {
+    var stored = readRecordBabyPairStorage();
+    if (stored && stored[slot] && stored[slot].uuid === uuid) {
+        stored[slot] = null;
+        try { localStorage[RecordBabyPairStorageKey] = JSON.stringify(stored); } catch (e) { /* ignore */ }
+    }
+}
+
+function restoreRecordBabyPair() {
+    var stored = readRecordBabyPairStorage();
+    if (!stored) return;
+    ['XX', 'XY'].forEach(function (slot) {
+        var entry = stored[slot];
+        if (!entry || !entry.uuid) return;
+        if (RecordBabyPairState[slot]) return; // a pick this session already filled it
+        if (entry.borrowed) {
+            restoreRecordBabyBorrowed(slot, entry);
+            return;
+        }
+        var noble = findLocalNobleByUuid(entry.uuid);
+        if (noble) {
+            RecordBabyPairState[slot] = noble;
+        } else {
+            // The remembered noble no longer exists on this device —
+            // clear just this slot (state and memory), keep the other.
+            forgetRecordBabyPairSlot(slot, entry.uuid);
+        }
+    });
+    renderRecordBabyParents();
+}
+
+// A remembered borrowed breeder is re-fetched from its alliance pool,
+// mirroring the Nursery's restoreBorrowed. A pool that loads without
+// the noble means it is gone for good (forget the slot); a load that
+// fails (offline, portal off) leaves the memory in place to retry on
+// a later open.
+var recordBabyBorrowedRestoreInFlight = {};
+function restoreRecordBabyBorrowed(slot, entry) {
+    if (recordBabyBorrowedRestoreInFlight[slot]) return;
+    var descriptor = entry.borrowed;
+    if (!descriptor || !descriptor.alliance_id || !window.AlliancePortal
+        || typeof AlliancePortal.ensurePool !== 'function' || typeof AlliancePortal.ensureMine !== 'function') {
+        return;
+    }
+    recordBabyBorrowedRestoreInFlight[slot] = true;
+    var chain = (typeof AlliancePortal.probe === 'function') ? AlliancePortal.probe() : Promise.resolve(true);
+    chain.then(function (enabled) {
+        if (!enabled) throw new Error('alliance portal off');
+        return AlliancePortal.ensureMine();
+    }).then(function () {
+        return AlliancePortal.ensurePool(descriptor.alliance_id, true);
+    }).then(function (pool) {
+        delete recordBabyBorrowedRestoreInFlight[slot];
+        if (RecordBabyPairState[slot]) return; // picked someone else meanwhile
+        var found = null;
+        (pool.list || []).forEach(function (n) { if (n.UUID === entry.uuid) found = n; });
+        if (found) {
+            found.AllianceBorrowed = {
+                source: 'alliance',
+                alliance_id: descriptor.alliance_id,
+                uuid: descriptor.uuid,
+                owner_display_name: descriptor.owner_display_name || found.AllianceOwner || ''
+            };
+            RecordBabyPairState[slot] = found;
+            renderRecordBabyParents();
+        } else {
+            forgetRecordBabyPairSlot(slot, entry.uuid);
+            renderRecordBabyParents();
+        }
+    }).catch(function () {
+        delete recordBabyBorrowedRestoreInFlight[slot];
+    });
+}
 
 function renderRecordBabyParents() {
     if (typeof renderBreederPairSlot !== 'function') return;
@@ -86,6 +204,7 @@ function swapRecordBabyPair() {
     var tmp = RecordBabyPairState.XX;
     RecordBabyPairState.XX = RecordBabyPairState.XY;
     RecordBabyPairState.XY = tmp;
+    persistRecordBabyPair();
     renderRecordBabyParents();
 }
 
@@ -244,12 +363,17 @@ function recordBabyPostPayload(record) {
 // check answers some requests with an HTML splash at HTTP 200 — that
 // is NOT a success, and neither is a network failure; the record stays
 // unsent in both cases.
+//
+// The splash test is the BODY, never the content type: the endpoint
+// returns its JSON as a plain string, which the framework serves as
+// text/html — a content-type veto marks every real success a failure
+// (the v1.314 "Not uploaded yet" bug: the insert landed every time and
+// the record still never flipped to sent). A splash is an HTML
+// document, so a body that is or starts as markup is the splash test.
 function recordBabyResponseIsSuccess(res, text) {
     if (!res || !res.ok) return false;
-    var contentType = '';
-    try { contentType = res.headers.get('content-type') || ''; } catch (e) { /* ignore */ }
     var trimmed = (text || '').trim();
-    if (!trimmed || trimmed.charAt(0) === '<' || contentType.indexOf('text/html') >= 0) return false;
+    if (!trimmed || trimmed.charAt(0) === '<') return false;
     try {
         var json = JSON.parse(trimmed);
         return !!(json && json.ok === true);
