@@ -1,46 +1,9 @@
 function initializeNurseryScreen() {
-    var xx = document.getElementById('SelectedXXPreview');
-    var xy = document.getElementById('SelectedXYPreview');
-    xx.innerHTML = "";
-    xy.innerHTML = "";
-    SelectedXX?.DrawNoble(xx, true);
-    SelectedXY?.DrawNoble(xy, true);
-    if (!SelectedXX) xx.innerHTML = '<div class="breederPlaceholder"><div class="breederPlaceholderTitle">Breeder 1</div><div>Tap to select a breeder</div></div>';
-    if (!SelectedXY) xy.innerHTML = '<div class="breederPlaceholder"><div class="breederPlaceholderTitle">Breeder 2</div><div>Tap to select a breeder</div></div>';
-    // Borrowed (alliance) breeders carry owner attribution on the preview;
-    // a borrowed breeder that could not be re-fetched leaves a note.
-    [['XX', xx, SelectedXX], ['XY', xy, SelectedXY]].forEach(function (slot) {
-        if (slot[2] && slot[2].AllianceBorrowed) {
-            var chip = document.createElement('div');
-            chip.className = 'allianceOwnerChip';
-            chip.innerText = slot[2].Name + ' — from ' + (slot[2].AllianceBorrowed.owner_display_name || slot[2].AllianceOwner || '') + ' · ' + (slot[2].AllianceName || 'Alliance');
-            slot[1].appendChild(chip);
-        } else if (!slot[2] && BorrowedBreederNotes[slot[0]]) {
-            var note = document.createElement('div');
-            note.className = 'breederBorrowedNote';
-            note.innerText = BorrowedBreederNotes[slot[0]];
-            slot[1].appendChild(note);
-        }
-    });
-    // Tapping an EMPTY slot (the "Tap to select a breeder" placeholder)
-    // opens the picker. Once a breeder is selected, tapping its card does
-    // nothing — only the swap button overlaid on the card opens the picker.
-    xx.onclick = function () { if (!SelectedXX) openBreederPicker('XX'); };
-    xy.onclick = function () { if (!SelectedXY) openBreederPicker('XY'); };
-    // One swap button floating over each breeder card (and each
-    // placeholder): it opens the full-screen picker for THAT slot so a
-    // different noble can be swapped in. Its click must not also
-    // trigger the card's own picker handler.
-    [[xx, 'XX'], [xy, 'XY']].forEach(function (pair) {
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'breederSwapBtn';
-        btn.title = 'Swap breeder';
-        btn.setAttribute('aria-label', 'Swap breeder');
-        btn.innerHTML = '<img src="assets/Icons/swap.png?v=1" alt="Swap breeder">';
-        btn.onclick = function (e) { e.stopPropagation(); openBreederPicker(pair[1]); };
-        pair[0].appendChild(btn);
-    });
+    // The pair previews are the shared breeder-pair control's slots
+    // (see renderBreederPairSlot below), bound to the Nursery's own
+    // SelectedXX / SelectedXY via NurseryPairControl.
+    renderBreederPairSlot(NurseryPairControl, 'XX', document.getElementById('SelectedXXPreview'));
+    renderBreederPairSlot(NurseryPairControl, 'XY', document.getElementById('SelectedXYPreview'));
 
     renderNurseryFilterPop();
     updateNurseryBarStates();
@@ -824,6 +787,79 @@ var breederPickerWired = false;
 // (§8.3 pool control in alliancePortalController.js).
 // slot -> message when a borrowed breeder could not be re-fetched on load.
 var BorrowedBreederNotes = {};
+
+// ---- Shared breeder-pair control ----
+// ONE control, several instances. A pair control is two slots
+// (Breeder 1 / Breeder 2) rendered the Nursery's way by
+// renderBreederPairSlot: placeholder or noble card, owner chip for a
+// borrowed breeder, and a swap button floating over the card that
+// opens the breeder picker for THAT slot (tapping an empty slot opens
+// it too). An instance is only state — get/set per slot — plus an
+// onPicked callback, so each sheet holds its OWN pair: the Nursery
+// instance wraps SelectedXX / SelectedXY; the Record Babies instance
+// (recordBabiesController.js) wraps its own private state. Picking or
+// swapping in one instance never touches the other. The picker popup
+// itself is shared and serves whichever control opened it
+// (breederPickTarget).
+var NurseryPairControl = {
+    showNotes: true,
+    get: function (slot) { return slot == 'XX' ? SelectedXX : SelectedXY; },
+    set: function (slot, noble) { if (slot == 'XX') SelectedXX = noble; else SelectedXY = noble; },
+    onPicked: function () {
+        saveState();
+        refreshNobles();
+        // A new pairing invalidates the old babies and stats — clear them.
+        deleteBabies();
+    }
+};
+var breederPickTarget = NurseryPairControl;
+
+function openBreederPickerFor(control, slot) {
+    breederPickTarget = control || NurseryPairControl;
+    openBreederPicker(slot);
+}
+
+// Render one pair-control slot into holder: the card (or placeholder),
+// the borrowed-owner chip / re-fetch note, the empty-slot tap handler
+// and the swap-button overlay — exactly the Nursery's slot behaviour.
+function renderBreederPairSlot(control, slot, holder) {
+    if (!holder) return;
+    var noble = control.get(slot);
+    holder.innerHTML = '';
+    if (noble) noble.copy().DrawNoble(holder, true);
+    else holder.innerHTML = '<div class="breederPlaceholder"><div class="breederPlaceholderTitle">' + (slot == 'XX' ? 'Breeder 1' : 'Breeder 2') + '</div><div>Tap to select a breeder</div></div>';
+    // Borrowed (alliance) breeders carry owner attribution on the preview;
+    // a borrowed breeder that could not be re-fetched leaves a note
+    // (Nursery instance only — its notes are load-time state).
+    if (noble && noble.AllianceBorrowed) {
+        var chip = document.createElement('div');
+        chip.className = 'allianceOwnerChip';
+        chip.innerText = noble.Name + ' — from ' + (noble.AllianceBorrowed.owner_display_name || noble.AllianceOwner || '') + ' · ' + (noble.AllianceName || 'Alliance');
+        holder.appendChild(chip);
+    } else if (!noble && control.showNotes && BorrowedBreederNotes[slot]) {
+        var note = document.createElement('div');
+        note.className = 'breederBorrowedNote';
+        note.innerText = BorrowedBreederNotes[slot];
+        holder.appendChild(note);
+    }
+    // Tapping an EMPTY slot (the "Tap to select a breeder" placeholder)
+    // opens the picker. Once a breeder is selected, tapping its card does
+    // nothing — only the swap button overlaid on the card opens the picker.
+    holder.onclick = function () { if (!control.get(slot)) openBreederPickerFor(control, slot); };
+    // One swap button floating over each breeder card (and each
+    // placeholder): it opens the full-screen picker for THAT slot so a
+    // different noble can be swapped in. Its click must not also
+    // trigger the card's own picker handler.
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'breederSwapBtn';
+    btn.title = 'Swap breeder';
+    btn.setAttribute('aria-label', 'Swap breeder');
+    btn.innerHTML = '<img src="assets/Icons/swap.png?v=1" alt="Swap breeder">';
+    btn.onclick = function (e) { e.stopPropagation(); openBreederPickerFor(control, slot); };
+    holder.appendChild(btn);
+}
+
 function openBreederPicker(slot) {
     breederPickSlot = slot;
     document.getElementById('breederPickerTitle').innerText = slot == 'XX' ? 'Select Breeder 1' : 'Select Breeder 2';
@@ -856,8 +892,9 @@ function renderBreederPickerList() {
     // that has since been re-filtered or switched back to Mine only.
     var token = ++breederPickerRenderToken;
     var q = (document.getElementById('breederPickerSearch').value || '').toLowerCase();
-    var current = breederPickSlot == 'XX' ? SelectedXX : SelectedXY;
-    var other = breederPickSlot == 'XX' ? SelectedXY : SelectedXX;
+    var control = breederPickTarget || NurseryPairControl;
+    var current = control.get(breederPickSlot);
+    var other = control.get(breederPickSlot == 'XX' ? 'XY' : 'XX');
     list.innerHTML = '';
     var shown = 0;
     function appendCard(n, poolKey) {
@@ -921,25 +958,21 @@ function renderBreederPickerList() {
 function pickBreeder(name) {
     var noble = Nobles[name];
     if (!noble) { closeBreederPicker(); return; }
-    var current = breederPickSlot == 'XX' ? SelectedXX : SelectedXY;
+    var control = breederPickTarget || NurseryPairControl;
+    var current = control.get(breederPickSlot);
     if (noble == current) { closeBreederPicker(); return; }
-    var other = breederPickSlot == 'XX' ? SelectedXY : SelectedXX;
-    if (breederPickSlot == 'XX') SelectedXX = noble; else SelectedXY = noble;
+    var otherSlot = breederPickSlot == 'XX' ? 'XY' : 'XX';
+    var other = control.get(otherSlot);
+    control.set(breederPickSlot, noble);
     if (noble == other) {
         // Picked the other breeder — the two swap slots.
-        if (breederPickSlot == 'XX') SelectedXY = current; else SelectedXX = current;
+        control.set(otherSlot, current);
     }
     // Cross-source (other slot holds a borrowed copy of this noble): no
     // swap — the slots simply hold their own source's noble (§8.3).
-    delete BorrowedBreederNotes[breederPickSlot];
-    saveState();
+    if (control === NurseryPairControl) delete BorrowedBreederNotes[breederPickSlot];
     closeBreederPicker();
-    refreshNobles();
-    // A new pairing invalidates the old babies and stats — clear them.
-    deleteBabies();
-    // Other sheets that pick parents through this same picker (Record
-    // Babies) re-render their parent slots from the new selection.
-    if (typeof onBreederPickerPicked === 'function') onBreederPickerPicked(breederPickSlot);
+    control.onPicked();
 }
 
 // Pick a pooled alliance noble as a borrowed breeder: the Noble object is
@@ -948,28 +981,27 @@ function pickBreeder(name) {
 function pickBorrowedBreeder(poolKey) {
     var noble = (typeof AlliancePoolNobles !== 'undefined' && AlliancePoolNobles[poolKey]) || null;
     if (!noble) { closeBreederPicker(); return; }
-    var current = breederPickSlot == 'XX' ? SelectedXX : SelectedXY;
+    var control = breederPickTarget || NurseryPairControl;
+    var current = control.get(breederPickSlot);
     if (noble == current) { closeBreederPicker(); return; }
-    var other = breederPickSlot == 'XX' ? SelectedXY : SelectedXX;
+    var otherSlot = breederPickSlot == 'XX' ? 'XY' : 'XX';
+    var other = control.get(otherSlot);
     noble.AllianceBorrowed = {
         source: 'alliance',
         alliance_id: noble.AllianceId,
         uuid: noble.UUID,
         owner_display_name: noble.AllianceOwner || ''
     };
-    if (breederPickSlot == 'XX') SelectedXX = noble; else SelectedXY = noble;
+    control.set(breederPickSlot, noble);
     if (other && other.UUID && noble.UUID && other.UUID === noble.UUID && other.AllianceBorrowed && String(other.AllianceBorrowed.alliance_id) === String(noble.AllianceId)) {
         // Same noble picked for the other slot from the same source — the
         // existing same-noble rule applies: the two swap slots.
-        if (breederPickSlot == 'XX') SelectedXY = current; else SelectedXX = current;
+        control.set(otherSlot, current);
     }
     // Cross-source same-uuid in the other slot: no swap (§8.3).
-    delete BorrowedBreederNotes[breederPickSlot];
-    saveState();
+    if (control === NurseryPairControl) delete BorrowedBreederNotes[breederPickSlot];
     closeBreederPicker();
-    refreshNobles();
-    deleteBabies();
-    if (typeof onBreederPickerPicked === 'function') onBreederPickerPicked(breederPickSlot);
+    control.onPicked();
 }
 function confirmResetNursery() {
     if (confirm('Reset the nursery? This clears the selected breeders, the filter, the baby count, every simulated baby and the current counts.')) {

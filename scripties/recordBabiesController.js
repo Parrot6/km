@@ -2,24 +2,26 @@
 // "Other" section). Re-added 2026-12-08 at Matthew's order as its own
 // sheet instead of the old Nursery popup.
 //
-// Parents: the sheet's Breeder 1 / Breeder 2 ARE the Nursery's
-// SelectedXX / SelectedXY, chosen through the Nursery's own breeder
-// picker (openBreederPicker — same popup, same alliance pool control).
-// No parallel picker exists.
+// Parents: the sheet's Breeder 1 / Breeder 2 are its own instance of
+// the shared breeder-pair control — same slots, swap buttons and
+// breeder picker popup (with the alliance pool control) as the
+// Nursery, but independent state: this pair is NOT the Nursery's
+// SelectedXX / SelectedXY, and neither pair's picks affect the other.
 //
-// Baby: the baby's inherited traits, each with its rarity — Normal /
-// Impressive / Exceptional / Legendary / Mythical. No baby quality and
-// no quality-bonus inputs (Matthew: not wanted).
+// Baby: how many inherited traits it got at each rarity — Normal /
+// Impressive / Exceptional / Legendary / Mythical — as count inputs,
+// like the old form (and the record_babies table's own shape). No baby
+// quality and no quality-bonus inputs (Matthew: not wanted).
 //
-// Records persist in localStorage['RecordedBabies'] (a JSON array) and
-// ride the cloud sync settings group (kmSync settings.keys), so a saved
-// record uploads automatically on the normal sync cycle. Each record
-// carries a stable id + ts; kmSync merges the list per record on apply,
-// so two devices' records union instead of overwriting, and a deletion
-// (a tombstone record state) propagates the same way.
+// Records live ONLY in the server record_babies table (Matthew's call,
+// 2026-12-08: not on the profile / cloud-sync side). Saving a record
+// posts it automatically to the /KM/recordBaby endpoint — no toggle,
+// no manual step. The list on this device is a local outbox + history
+// (localStorage['RecordedBabies'], never synced): a record whose post
+// has not landed yet is retried when the sheet opens and when the app
+// comes back online / to the foreground.
 
 var RecordedBabyRarities = ['Normal', 'Impressive', 'Exceptional', 'Legendary', 'Mythical'];
-var recordBabyDraftTraits = [];
 
 function loadRecordedBabies() {
     try {
@@ -32,9 +34,6 @@ function loadRecordedBabies() {
 
 function storeRecordedBabies(list) {
     localStorage['RecordedBabies'] = JSON.stringify(list);
-    // The key rides the settings sync group; notifyDirty is what makes
-    // the upload automatic (debounced flush, no manual step).
-    if (window.kmSync && typeof kmSync.notifyDirty === 'function') kmSync.notifyDirty();
 }
 
 function visibleRecordedBabies() {
@@ -54,128 +53,94 @@ function recordBabyEsc(s) {
 // ---- sheet lifecycle ------------------------------------------------
 
 function initializeRecordedBabies() {
-    populateRecordBabyTraitNames();
-    renderRecordBabyParents();
-    renderRecordBabyDraftTraits();
-    renderRecordedBabiesList();
-}
-
-// Called from kmSync when a settings doc carrying RecordedBabies is
-// applied (same refresh-hook pattern as ChampionInventory): the merged
-// list is already in localStorage; just re-render if the sheet exists.
-function refreshRecordedBabiesFromSync() {
-    if (!document.getElementById('recordBabies')) return;
     renderRecordBabyParents();
     renderRecordedBabiesList();
+    // Opening the sheet is one of the outbox retry triggers.
+    flushRecordBabyOutbox();
 }
 
-// ---- parents (Nursery picker) ---------------------------------------
+// ---- parents (shared breeder-pair control) ---------------------------
+// This sheet's pair is its OWN instance of the shared breeder-pair
+// control (nurseryController.js): same slots, same swap buttons, same
+// picker popup and pool control — but private state. It does NOT use
+// the Nursery's SelectedXX / SelectedXY: picking or swapping here
+// never touches the Nursery pair, and vice versa.
 
-function openRecordBabyPicker(slot) {
-    // The exact Nursery mechanism: same popup, same pool behaviour.
-    openBreederPicker(slot);
-}
-
-// Hook called by nurseryController's pick functions after a pick lands,
-// so an open Record Babies sheet re-renders its parent slots at once.
-function onBreederPickerPicked(slot) {
-    if (!document.getElementById('recordBabies')) return;
-    renderRecordBabyParents();
-}
+var RecordBabyPairState = { XX: null, XY: null };
+var RecordBabyPairControl = {
+    showNotes: false,
+    get: function (slot) { return RecordBabyPairState[slot]; },
+    set: function (slot, noble) { RecordBabyPairState[slot] = noble; },
+    onPicked: function () { renderRecordBabyParents(); }
+};
 
 function renderRecordBabyParents() {
-    renderRecordBabyParent('recordBabyBreeder1', typeof SelectedXX !== 'undefined' ? SelectedXX : null);
-    renderRecordBabyParent('recordBabyBreeder2', typeof SelectedXY !== 'undefined' ? SelectedXY : null);
+    if (typeof renderBreederPairSlot !== 'function') return;
+    renderBreederPairSlot(RecordBabyPairControl, 'XX', document.getElementById('recordBabyBreeder1'));
+    renderBreederPairSlot(RecordBabyPairControl, 'XY', document.getElementById('recordBabyBreeder2'));
 }
 
-function renderRecordBabyParent(holderId, noble) {
-    var holder = document.getElementById(holderId);
-    if (!holder) return;
-    holder.innerHTML = '';
-    if (!noble) {
-        var empty = document.createElement('div');
-        empty.className = 'recordBabyNoBreeder';
-        empty.textContent = 'No breeder selected yet.';
-        holder.appendChild(empty);
-        return;
-    }
-    var card = document.createElement('div');
-    holder.appendChild(card);
-    noble.copy().DrawNoble(card, true);
+// The pair swap: Breeder 1 and Breeder 2 exchange places (this
+// instance only).
+function swapRecordBabyPair() {
+    var tmp = RecordBabyPairState.XX;
+    RecordBabyPairState.XX = RecordBabyPairState.XY;
+    RecordBabyPairState.XY = tmp;
+    renderRecordBabyParents();
 }
 
-// ---- baby trait editor ----------------------------------------------
+// ---- baby trait counts (the old form's shape) -------------------------
+// The baby's inherited traits are recorded as a count per rarity —
+// Normal / Impressive / Exceptional / Legendary / Mythical — exactly
+// the record_babies table's columns. No individual trait picking.
 
-function recordBabyTraitNames() {
-    var seen = {};
-    var names = [];
-    if (typeof TraitList !== 'undefined') {
-        Object.keys(TraitList).forEach(function (id) {
-            var t = TraitList[id];
-            if (t && t.Name && !seen[t.Name]) {
-                seen[t.Name] = true;
-                names.push(t.Name);
-            }
+function recordBabyCountInput(rarity) {
+    return document.getElementById('recordBabyCount' + rarity);
+}
+
+function readRecordBabyCounts() {
+    var counts = {};
+    RecordedBabyRarities.forEach(function (rarity) {
+        var el = recordBabyCountInput(rarity);
+        var n = el ? parseInt(el.value, 10) : 0;
+        counts[rarity] = (isNaN(n) || n < 0) ? 0 : n;
+    });
+    return counts;
+}
+
+function resetRecordBabyCounts() {
+    RecordedBabyRarities.forEach(function (rarity) {
+        var el = recordBabyCountInput(rarity);
+        if (el) el.value = '0';
+    });
+}
+
+// A record's counts: stored directly on new records; records saved by
+// the short-lived trait-list form (v1.313) carry a traits array
+// instead — derive their counts so they list, export and post the
+// same way.
+function recordBabyCountsOf(record) {
+    var counts = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
+    if (record.counts) {
+        RecordedBabyRarities.forEach(function (rarity) {
+            var n = parseInt(record.counts[rarity], 10);
+            counts[rarity] = isNaN(n) ? 0 : n;
+        });
+    } else if (Array.isArray(record.traits)) {
+        record.traits.forEach(function (t) {
+            if (t && counts[t.rarity] !== undefined) counts[t.rarity]++;
         });
     }
-    names.sort();
-    return names;
+    return counts;
 }
 
-function populateRecordBabyTraitNames() {
-    var select = document.getElementById('recordBabyTraitName');
-    if (!select || select.options.length) return;
-    recordBabyTraitNames().forEach(function (name) {
-        var opt = document.createElement('option');
-        opt.value = name;
-        opt.textContent = name;
-        select.appendChild(opt);
+function recordBabyCountsText(record) {
+    var counts = recordBabyCountsOf(record);
+    var parts = [];
+    ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'].forEach(function (rarity) {
+        if (counts[rarity] > 0) parts.push(rarity + ' ' + counts[rarity]);
     });
-}
-
-function addRecordBabyTrait() {
-    var nameEl = document.getElementById('recordBabyTraitName');
-    var rarityEl = document.getElementById('recordBabyTraitRarity');
-    if (!nameEl || !rarityEl) return;
-    var name = nameEl.value;
-    var rarity = rarityEl.value;
-    if (!name) return;
-    // A noble can never hold the same trait at the same rarity twice;
-    // the same trait at a different rarity is a different entry.
-    var dupe = recordBabyDraftTraits.some(function (t) { return t.name === name && t.rarity === rarity; });
-    if (dupe) return;
-    recordBabyDraftTraits.push({ name: name, rarity: rarity });
-    renderRecordBabyDraftTraits();
-}
-
-function removeRecordBabyTrait(index) {
-    recordBabyDraftTraits.splice(index, 1);
-    renderRecordBabyDraftTraits();
-}
-
-function renderRecordBabyDraftTraits() {
-    var holder = document.getElementById('recordBabyDraftTraits');
-    if (!holder) return;
-    holder.innerHTML = '';
-    if (!recordBabyDraftTraits.length) {
-        holder.innerHTML = '<div class="recordBabyHint">No traits added yet — a baby with no inherited traits can be saved too.</div>';
-        return;
-    }
-    recordBabyDraftTraits.forEach(function (t, i) {
-        var chip = document.createElement('span');
-        chip.className = 'recordBabyTraitChip';
-        var label = document.createElement('span');
-        label.className = t.rarity.toLowerCase();
-        label.textContent = t.name + ' ' + t.rarity;
-        chip.appendChild(label);
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'recordBabyTraitRemove';
-        btn.textContent = 'X';
-        btn.onclick = function () { removeRecordBabyTrait(i); };
-        chip.appendChild(btn);
-        holder.appendChild(chip);
-    });
+    return parts.length ? parts.join(' · ') : 'No inherited traits';
 }
 
 // ---- save / delete ----------------------------------------------------
@@ -192,8 +157,8 @@ function recordBabyParentSnapshot(noble) {
 }
 
 function saveRecordedBaby() {
-    var xx = typeof SelectedXX !== 'undefined' ? SelectedXX : null;
-    var xy = typeof SelectedXY !== 'undefined' ? SelectedXY : null;
+    var xx = RecordBabyPairState.XX;
+    var xy = RecordBabyPairState.XY;
     if (!xx || !xy) {
         alert('Select Breeder 1 and Breeder 2 first.');
         return;
@@ -205,32 +170,116 @@ function saveRecordedBaby() {
         date: new Date(now).toISOString(),
         breeder1: recordBabyParentSnapshot(xx),
         breeder2: recordBabyParentSnapshot(xy),
-        traits: recordBabyDraftTraits.map(function (t) { return { name: t.name, rarity: t.rarity }; })
+        counts: readRecordBabyCounts(),
+        sent: false
     };
     var list = loadRecordedBabies();
     list.push(record);
     storeRecordedBabies(list);
-    recordBabyDraftTraits = [];
-    renderRecordBabyDraftTraits();
+    resetRecordBabyCounts();
     renderRecordedBabiesList();
+    // Auto-post to the record_babies table (no toggle). On failure the
+    // record stays in the outbox and the retry triggers pick it up.
+    flushRecordBabyOutbox();
 }
 
 function deleteRecordedBaby(id) {
+    // Local list only: the server table is append-only history, and the
+    // local list no longer syncs anywhere, so a delete is a plain drop.
     var list = loadRecordedBabies();
-    var changed = false;
-    list.forEach(function (r) {
-        if (r && r.id === id && !r.deleted) {
-            // Tombstone, don't drop: the deletion has to travel through
-            // sync or another device would resurrect the record.
-            r.deleted = true;
-            r.ts = Date.now();
-            changed = true;
-        }
-    });
-    if (changed) {
-        storeRecordedBabies(list);
+    var kept = list.filter(function (r) { return !r || r.id !== id; });
+    if (kept.length !== list.length) {
+        storeRecordedBabies(kept);
         renderRecordedBabiesList();
     }
+}
+
+// ---- outbox: auto-post to the record_babies table ---------------------
+
+// The endpoint's historical field shape (the old Nursery form's post):
+// XX / XY are the parents' trait id arrays as JSON strings, the rarity
+// fields are counts of the BABY's inherited traits at that rarity, and
+// player_name attributes the row. No Quality / ParentTier — the form
+// has no such inputs and the endpoint doesn't require them.
+function recordBabyPostPayload(record) {
+    var counts = recordBabyCountsOf(record);
+    var payload = {
+        XX: JSON.stringify(record.breeder1 ? (record.breeder1.traits || []) : []),
+        XY: JSON.stringify(record.breeder2 ? (record.breeder2.traits || []) : []),
+        Legendary: counts.Legendary,
+        Exceptional: counts.Exceptional,
+        Impressive: counts.Impressive,
+        Normal: counts.Normal,
+        Mythical: counts.Mythical
+    };
+    // The player name lives in the Settings input (saveState mirrors it
+    // into localStorage from there) — read the input first, like the
+    // old form and the online screens do, stored value as fallback.
+    var playerName = '';
+    try {
+        var nameInput = document.getElementById('playerNameInput');
+        playerName = (nameInput && nameInput.value) || localStorage.getItem('playerNameInput') || '';
+    } catch (e) { playerName = ''; }
+    if (playerName) payload.player_name = playerName;
+    return payload;
+}
+
+// Success is the endpoint's real answer only: HTTP 2xx with the JSON
+// {"ok":true} body (or the legacy bare "1"). The host's WebShield bot
+// check answers some requests with an HTML splash at HTTP 200 — that
+// is NOT a success, and neither is a network failure; the record stays
+// unsent in both cases.
+function recordBabyResponseIsSuccess(res, text) {
+    if (!res || !res.ok) return false;
+    var contentType = '';
+    try { contentType = res.headers.get('content-type') || ''; } catch (e) { /* ignore */ }
+    var trimmed = (text || '').trim();
+    if (!trimmed || trimmed.charAt(0) === '<' || contentType.indexOf('text/html') >= 0) return false;
+    try {
+        var json = JSON.parse(trimmed);
+        return !!(json && json.ok === true);
+    } catch (e) {
+        return trimmed === '1';
+    }
+}
+
+var recordBabyFlushInFlight = false;
+
+function flushRecordBabyOutbox() {
+    if (recordBabyFlushInFlight) return;
+    var pending = visibleRecordedBabies().filter(function (r) { return r.sent !== true; });
+    if (!pending.length) return;
+    if (typeof fetch !== 'function' || typeof ApiUrl !== 'function') return;
+    recordBabyFlushInFlight = true;
+    var chain = Promise.resolve();
+    pending.forEach(function (record) {
+        chain = chain.then(function () {
+            var body = new URLSearchParams();
+            var payload = recordBabyPostPayload(record);
+            Object.keys(payload).forEach(function (k) { body.append(k, String(payload[k])); });
+            return fetch(ApiUrl('recordBaby'), { method: 'POST', body: body }).then(function (res) {
+                return res.text().then(function (text) {
+                    if (!recordBabyResponseIsSuccess(res, text)) return;
+                    var list = loadRecordedBabies();
+                    list.forEach(function (r) { if (r && r.id === record.id) r.sent = true; });
+                    storeRecordedBabies(list);
+                });
+            }).catch(function () { /* offline / network error — stays unsent */ });
+        });
+    });
+    chain.then(function () {
+        recordBabyFlushInFlight = false;
+        if (document.getElementById('recordBabies')) renderRecordedBabiesList();
+    });
+}
+
+// Retry triggers: coming back online, and the app returning to the
+// foreground (the sheet-open trigger is in initializeRecordedBabies).
+if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('online', function () { flushRecordBabyOutbox(); });
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) flushRecordBabyOutbox();
+    });
 }
 
 // ---- records list -----------------------------------------------------
@@ -253,18 +302,15 @@ function renderRecordedBabiesList() {
         head.textContent = when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
             + ' — ' + (r.breeder1 ? r.breeder1.name : '?') + ' + ' + (r.breeder2 ? r.breeder2.name : '?');
         row.appendChild(head);
-        var traits = document.createElement('div');
-        if (r.traits && r.traits.length) {
-            r.traits.forEach(function (t) {
-                var chip = document.createElement('span');
-                chip.className = 'recordBabyTraitChip ' + String(t.rarity || '').toLowerCase();
-                chip.textContent = t.name + ' ' + t.rarity;
-                traits.appendChild(chip);
-            });
-        } else {
-            traits.innerHTML = '<span class="recordBabyHint">No inherited traits</span>';
+        if (r.sent !== true) {
+            var unsent = document.createElement('div');
+            unsent.className = 'recordBabyHint';
+            unsent.textContent = 'Not uploaded yet — it retries on its own.';
+            row.appendChild(unsent);
         }
-        row.appendChild(traits);
+        var countsLine = document.createElement('div');
+        countsLine.textContent = recordBabyCountsText(r);
+        row.appendChild(countsLine);
         var del = document.createElement('button');
         del.type = 'button';
         del.className = 'deleteBtn recordBabyDelete';
@@ -284,18 +330,19 @@ function recordBabyCsvCell(value) {
 
 // All records, one CSV, in the historical record_babies column spirit:
 // parents (with their trait id arrays, like the old XX / XY columns),
-// then the baby's traits as "NameRarity" ids plus per-rarity counts.
+// then the baby's per-rarity inherited-trait counts. (BabyTraits keeps
+// the trait id list for legacy records saved by the v1.313 trait-list
+// form; count records have no trait list — the counts are the data.)
 function buildRecordedBabiesCsv() {
     var records = visibleRecordedBabies().slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
     var header = ['Id', 'Date', 'Breeder1', 'Breeder2', 'Breeder1Traits', 'Breeder2Traits',
         'BabyTraits', 'Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'];
     var lines = [header.map(recordBabyCsvCell).join(',')];
     records.forEach(function (r, i) {
-        var counts = { Mythical: 0, Legendary: 0, Exceptional: 0, Impressive: 0, Normal: 0 };
-        var babyTraits = (r.traits || []).map(function (t) {
-            if (counts[t.rarity] !== undefined) counts[t.rarity]++;
-            return t.name + t.rarity;
-        });
+        var counts = recordBabyCountsOf(r);
+        var babyTraits = Array.isArray(r.traits)
+            ? r.traits.map(function (t) { return t.name + t.rarity; })
+            : [];
         var row = [
             i + 1,
             r.date || '',

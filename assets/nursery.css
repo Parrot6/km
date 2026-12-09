@@ -111,6 +111,12 @@
     cursor: pointer;
     position: relative;
 }
+/* Shared breeder-pair control slots on other sheets (Record Babies):
+   same positioning context the swap-button overlay needs. */
+.breederPairSlot {
+    cursor: pointer;
+    position: relative;
+}
 .breederSwapBtn {
     position: absolute;
     top: 6px;
