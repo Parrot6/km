@@ -420,6 +420,7 @@
         if (!uuid) return;
         var list = loadDeletes();
         if (list.indexOf(uuid) === -1) { list.push(uuid); saveDeletes(list); }
+        invalidateDeletedPanel();
         notifyDirty();
     }
     function forgetLocalDeletion(uuid) {
@@ -1405,6 +1406,7 @@
         var fpAfterPull = null;
         var summaryAtStart = summaryText;
         var changedThisFlush = lastSyncedFingerprint !== null && fpAtStart !== lastSyncedFingerprint;
+        var tombstonesSettled = false;
         var applied = { nobles: 0, blobs: 0 };
         var pushLanded = false;
         mode = 'syncing';
@@ -1420,6 +1422,7 @@
         // later sync.
         function settleTombstones(list) {
             function clearEntry(uuid) {
+                settledCount++;
                 delete marker.nobleVersions[uuid];
                 delete marker.nobleHashes[uuid];
                 forgetLocalDeletion(uuid);
@@ -1442,8 +1445,9 @@
                 }
                 return false;
             }
+            var settledCount = 0;
             return postTombstones(list).then(function (results) {
-                if (!results) return; // transport failure: entries stay, retried next flush
+                if (!results) return 0; // transport failure: entries stay, retried next flush
                 pushLanded = true;
                 var retries = [];
                 list.forEach(function (t) {
@@ -1456,15 +1460,16 @@
                     // next flush — a delete is never silently dropped.
                 });
                 saveMarker();
-                if (!retries.length) return;
+                if (!retries.length) return settledCount;
                 return postTombstones(retries).then(function (results2) {
-                    if (!results2) return;
+                    if (!results2) return settledCount;
                     retries.forEach(function (t) {
                         var r2 = results2[t.uuid];
                         if (applyResult(t, r2)) return;
                         var cur2 = (r2 && r2.current) || (t.first && t.first.current) || {};
                         if (cur2.deleted || cur2.deleted_at) { clearEntry(t.uuid); return; }
                         if (cur2.noble_json && installCloudNoble(cur2.noble_json, t.uuid)) {
+                            settledCount++;
                             marker.nobleVersions[t.uuid] = cur2.version || (r2 && r2.version) || 1;
                             if (cur2.hash) marker.nobleHashes[t.uuid] = cur2.hash;
                             var restoredName = t.uuid;
@@ -1476,6 +1481,7 @@
                         // the tombstone is retried next flush.
                     });
                     saveMarker();
+                    return settledCount;
                 });
             });
         }
@@ -1706,7 +1712,7 @@
                 if (tombstones.length) {
                     chain = chain.then(function () {
                         return settleTombstones(tombstones);
-                    });
+                    }).then(function (settled) { if (settled > 0) tombstonesSettled = true; });
                 }
                 Pure.chunkNobles(dirty).forEach(function (chunk) {
                     chain = chain.then(function () {
@@ -1838,6 +1844,13 @@
             mode = 'idle';
             statusText = 'Synced · ' + new Date(marker.lastSyncAt).toLocaleTimeString();
             renderPanel();
+            // A flush that settled tombstones changed what the
+            // recovery panel should show — refetch it now rather
+            // than leaving the counts stale until some later visit.
+            if (tombstonesSettled) {
+                invalidateDeletedPanel();
+                maybeFetchDeletedNobles();
+            }
         }).catch(function (err) {
             if ((err && err.message === 'cloud-off') || mode === 'cloud-off') {
                 mode = 'cloud-off';
@@ -1998,7 +2011,15 @@
     // No internal ids — just what a player would want to see.
     function compactSummary() {
         if (!marker) return '';
-        var nobles = Object.keys(marker.nobleVersions || {}).length;
+        // The count is the LOCAL roster — the number the Nobles
+        // screen shows. It used to count marker.nobleVersions, which
+        // still holds entries for nobles that are no longer here
+        // (just-deleted ones whose tombstones have not settled,
+        // cloud-only rows), so the line read 17 while the roster
+        // held 6 (Matthew, 2026-12-08).
+        var nobles = (typeof Nobles !== 'undefined' && Nobles)
+            ? Object.keys(Nobles).length
+            : Object.keys(marker.nobleVersions || {}).length;
         var when = marker.lastChangeAt || marker.lastSyncAt;
         var text = nobles + (nobles === 1 ? ' noble' : ' nobles') + ' · settings backed up';
         if (when) {
@@ -2060,7 +2081,25 @@
         var local = localNobleUuidSet();
         var journal = {};
         loadDeletes().forEach(function (u) { journal[u] = true; });
-        return deletedState.activeUuids.filter(function (u) { return !local[u] && !journal[u]; });
+        // A tombstoned noble is never "missing": the same fetch
+        // returns the account's deleted rows, and excluding them here
+        // keeps the missing set correct even against a stale
+        // active_uuids snapshot (the 11 nobles Matthew had just
+        // deleted showed up in BOTH expanders, 2026-12-08). The
+        // server's active_uuids is active-only (deleted_at IS NULL)
+        // — this subtraction is the client-side guarantee.
+        var tombstoned = {};
+        (deletedState.nobles || []).forEach(function (r) { if (r && r.uuid) tombstoned[r.uuid] = true; });
+        return deletedState.activeUuids.filter(function (u) { return !local[u] && !journal[u] && !tombstoned[u]; });
+    }
+
+    // The recovery panel's data is a snapshot; anything that changes
+    // the truth — a local deletion, a flush that settled tombstones,
+    // opening the Settings sheet — invalidates it so the next render
+    // refetches instead of showing stale counts.
+    function invalidateDeletedPanel() {
+        deletedState.loaded = false;
+        deletedState.error = false;
     }
 
     function fetchDeletedNobles() {
@@ -2355,7 +2394,13 @@
         // navigated to; the Google button measures its (hidden) container
         // at render time and comes out misplaced. Re-render on arrival.
         window.addEventListener('hashchange', function () {
-            if (location.hash === '#tools') renderPanel();
+            if (location.hash === '#tools') {
+                // Opening Settings always refreshes the recovery
+                // panel's snapshot — its counts must be current when
+                // the player looks, not as of the last fetch.
+                invalidateDeletedPanel();
+                renderPanel();
+            }
         });
         renderPanel();
         if (authToken()) onAuthChanged();
