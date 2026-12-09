@@ -1825,7 +1825,7 @@ input[type=number]::-webkit-outer-spin-button {
     font-size: 0.9rem;
     max-width: 520px;
     margin: 10px auto 0;
-    text-align: left;
+    text-align: center;
 }
 #kmDeletedNoblesPanel .kmDeletedHeader {
     cursor: pointer;
@@ -1853,11 +1853,14 @@ input[type=number]::-webkit-outer-spin-button {
 }
 #kmDeletedNoblesPanel .kmDeletedRow {
     display: flex;
-    justify-content: space-between;
+    justify-content: center;
     align-items: center;
     gap: 10px;
     padding: 6px 4px;
     border-top: 1px solid rgba(255, 255, 255, 0.25);
+}
+#kmDeletedNoblesPanel .kmDeletedRow > div {
+    text-align: left;
 }
 #kmDeletedNoblesPanel .kmDeletedName {
     font-weight: 600;

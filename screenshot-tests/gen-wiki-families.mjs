@@ -176,7 +176,12 @@ for (const fam of famIds) {
     const rowCounts = [];
     chunks.forEach((c, i) => {
         const gz = zlib.gzipSync(c.body, { level: 9 });
-        fs.writeFileSync(path.join(outDir, fam + '.' + i + '.gz'), gz);
+        // Windows reserved device names (con, prn, aux, nul, com1-9,
+        // lpt1-9) can't be filenames on the Windows deploy runners, so
+        // those families are written as <fam>_ — wikiController.js's
+        // wikiFamFileStem maps the id back when fetching.
+        const fileStem = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(fam) ? fam + '_' : fam;
+        fs.writeFileSync(path.join(outDir, fileStem + '.' + i + '.gz'), gz);
         totalGz += gz.length;
         totalPlain += c.body.length;
         rowCounts.push(c.rows);
