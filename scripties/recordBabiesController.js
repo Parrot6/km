@@ -724,16 +724,22 @@ function renderRecordBabyStats() {
     avg.textContent = 'Average inheritance chance: ' + recordBabyPct(s.totalBabies, s.totalEntries);
     holder.appendChild(avg);
     var line = document.createElement('div');
-    line.textContent = ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'].map(function (rarity) {
-        return rarity + ' ' + recordBabyPct(s.babies[rarity], s.entries[rarity]);
-    }).join(' · ');
+    ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'].forEach(function (rarity, i) {
+        if (i) line.appendChild(document.createTextNode(' · '));
+        var word = document.createElement('span');
+        word.className = 'recordBabyStat' + rarity;
+        word.textContent = rarity;
+        line.appendChild(word);
+        line.appendChild(document.createTextNode(' ' + recordBabyPct(s.babies[rarity], s.entries[rarity])));
+    });
     holder.appendChild(line);
 }
 
 // ---- records list -----------------------------------------------------
 // Titled "Recorded Babies (N)", paged 10 at a time, most recent first,
 // inside a bounded scroll container. The stats block above it (and the
-// Export button above that) always cover ALL records, not the page.
+// Export button at the very bottom of the sheet, below the pager)
+// always cover ALL records, not the page.
 
 var RecordBabyPageSize = 10;
 var RecordBabyPage = 1;
@@ -861,5 +867,37 @@ function buildRecordedBabiesCsv() {
 }
 
 function exportRecordedBabiesCsv() {
-    download(buildRecordedBabiesCsv(), 'record_babies');
+    recordBabyDeliverCsv(buildRecordedBabiesCsv(), 'record_babies');
+}
+
+// The old code called a global download() from downloadObjects.js —
+// a file index.html never loads — so tapping Export threw and did
+// nothing at all. Delivery is self-contained here now. In an
+// installed (standalone) Android PWA, programmatic blob-anchor
+// downloads are often swallowed, so standalone mode hands the CSV to
+// the share sheet as a file when the device supports file sharing —
+// that always lands somewhere the player can keep it. Everywhere
+// else the anchor download runs, with the anchor IN the document (a
+// detached anchor's click is dropped by some Android browsers) and
+// the object URL revoked only after a delay.
+function recordBabyDeliverCsv(csv, filename) {
+    var file = null;
+    try { file = new File([csv], filename + '.csv', { type: 'text/csv' }); } catch (e) { /* older engines */ }
+    var standalone = false;
+    try { standalone = !!window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches; } catch (e) { /* ignore */ }
+    if (file && standalone && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file] }).catch(function () { recordBabyAnchorDownload(csv, filename); });
+        return;
+    }
+    recordBabyAnchorDownload(csv, filename);
+}
+
+function recordBabyAnchorDownload(csv, filename) {
+    var url = window.URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { a.remove(); window.URL.revokeObjectURL(url); }, 4000);
 }

@@ -717,6 +717,30 @@
     border-color: #f5c542;
     box-shadow: 0 0 8px rgba(245, 197, 66, .55);
 }
+/* The rarity WORDS take their rarity colour too — the count-row
+   labels and the stats-line words. Numbers stay the default colour.
+   (Normal's border grey #9a9a9a is too dark to read as text, so the
+   word uses a lighter grey; the other four match their borders.) */
+.recordBabyRowNormal label,
+.recordBabyStatNormal {
+    color: #c9c9c9;
+}
+.recordBabyRowImpressive label,
+.recordBabyStatImpressive {
+    color: #2fbf4f;
+}
+.recordBabyRowExceptional label,
+.recordBabyStatExceptional {
+    color: #19c2c2;
+}
+.recordBabyRowLegendary label,
+.recordBabyStatLegendary {
+    color: #9b30ff;
+}
+.recordBabyRowMythical label,
+.recordBabyStatMythical {
+    color: #f5c542;
+}
 .recordBabyNoBreeder,
 .recordBabyHint {
     opacity: .75;
