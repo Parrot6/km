@@ -78,7 +78,7 @@ function mainControllerEngage() {
         // server cache pins fixed URLs so hard that update checks kept
         // receiving the ancient script and the worker never updated.
         // Bump the query together with the cache name inside sw.js.
-        const swUrl = new URL('sw.js?v=330', window.location.href);
+        const swUrl = new URL('sw.js?v=331', window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {
@@ -95,43 +95,33 @@ function mainControllerEngage() {
                         if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
                             // Auto-activate: no prompt. The worker also
                             // skipWaiting()s on install; this is a fallback.
-                            // controllerchange below reloads into the new
-                            // build so the page never runs a mixed set.
+                            // The open page is NOT reloaded into the new
+                            // build: its files are immutable tagged URLs,
+                            // so the session stays one consistent set, and
+                            // the new build applies at the next cold start.
                             newWorker.postMessage({ action: 'skipWaiting' });
                         }
                     };
                 });
 
-                // A page that stays open (an installed PWA resumed from
-                // recents) never navigates, so after boot nothing would
-                // ever check for a newer worker: a deploy that lands while
-                // the page sits open stays invisible to it and the page
-                // keeps running its boot-time files. Check whenever the
-                // app returns to the foreground (and periodically while
-                // open); a found worker activates and the controllerchange
-                // handler below reloads into the new build as one set.
-                // [sw-resume-update-check]
-                const checkForSwUpdate = () => {
-                    if (reg.update) { try { const p = reg.update(); if (p && p.catch) p.catch(() => { /* offline etc. */ }); } catch (e) { /* noop */ } }
-                };
-                document.addEventListener('visibilitychange', () => {
-                    if (document.visibilityState === 'visible') checkForSwUpdate();
-                });
-                window.addEventListener('pageshow', checkForSwUpdate);
-                setInterval(checkForSwUpdate, 10 * 60 * 1000);
-                // [/sw-resume-update-check]
-
-                // Listen for controller change to refresh the page — but
-                // only when this page was already controlled (a real
-                // update), never for the first-ever install claim.
-                var hadController = !!navigator.serviceWorker.controller;
-                var reloadingForUpdate = false;
-                navigator.serviceWorker.addEventListener('controllerchange', () => {
-                    if (!hadController || reloadingForUpdate) return;
-                    reloadingForUpdate = true;
-                    console.log('New Service Worker activated, refreshing page');
-                    window.location.reload();
-                });
+                // No mid-session update checks and no reload on
+                // controllerchange. [sw-no-mid-session-updates]
+                // Until v1.329 this page re-checked for a new worker on
+                // every foreground return, on pageshow and every 10
+                // minutes, and reloaded itself into each build it found —
+                // a phone sitting open through a day of builds downloaded
+                // (and reloaded into) EVERY interim build, and the old
+                // worker's network-first handler re-downloaded the whole
+                // asset set on each one. Now an update is discovered the
+                // only way it can be: the document is network-first, so
+                // the next cold start fetches the latest build's tag set
+                // directly — interim builds are never requested — and the
+                // worker serves every unchanged tagged asset from its
+                // stable cache, so only the files whose tags moved are
+                // downloaded. The open page never needs the new worker:
+                // its own tagged URLs are immutable, so it runs one
+                // consistent set for the whole session.
+                // [/sw-no-mid-session-updates]
             })
             .catch((error) => {
                 console.error('Service Worker Registration Failed:', error.message);
