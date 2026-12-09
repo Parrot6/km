@@ -384,9 +384,22 @@ function hideRecordBabyServerId(serverId) {
 // has no such inputs and the endpoint doesn't require them.
 function recordBabyPostPayload(record) {
     var counts = recordBabyCountsOf(record);
+    // The wire carries trait ID STRINGS only (the historical shape):
+    // a stored entry that carries no readable id is left out of the
+    // post rather than sent as a raw object the table would store
+    // verbatim and no reader could parse back.
+    function idArray(breeder) {
+        if (!breeder || !Array.isArray(breeder.traits)) return [];
+        var out = [];
+        breeder.traits.forEach(function (entry) {
+            var id = recordBabyTraitIdOf(entry);
+            if (id !== null) out.push(id);
+        });
+        return out;
+    }
     var payload = {
-        XX: JSON.stringify(record.breeder1 ? (record.breeder1.traits || []) : []),
-        XY: JSON.stringify(record.breeder2 ? (record.breeder2.traits || []) : []),
+        XX: JSON.stringify(idArray(record.breeder1)),
+        XY: JSON.stringify(idArray(record.breeder2)),
         Legendary: counts.Legendary,
         Exceptional: counts.Exceptional,
         Impressive: counts.Impressive,
@@ -440,11 +453,24 @@ function flushRecordBabyOutbox() {
     var api = recordBabyApi();
     if (!api || !recordBabySignedIn()) return Promise.resolve();
     recordBabyFlushInFlight = true;
+    var sentCount = 0;
+    var refusedStatus = null;
     var chain = Promise.resolve();
     pending.forEach(function (record) {
         chain = chain.then(function () {
             return api('recordBaby', { method: 'POST', body: recordBabyPostPayload(record) }).then(function (res) {
-                if (!res || !res.ok || res.html || !res.json || res.json.ok !== true) return;
+                if (!res || !res.ok || res.html || !res.json || res.json.ok !== true) {
+                    // A definitive server refusal (a real status, not
+                    // a splash or a dropped connection) is worth
+                    // surfacing: silently retrying a refused post
+                    // forever reads as "uploads are broken" with no
+                    // clue which side refused.
+                    if (res && typeof res.status === 'number' && res.status > 0 && refusedStatus === null) {
+                        refusedStatus = res.status;
+                    }
+                    return;
+                }
+                sentCount++;
                 var list = loadRecordedBabies();
                 list.forEach(function (r) {
                     if (r && r.id === record.id) {
@@ -458,6 +484,15 @@ function flushRecordBabyOutbox() {
     });
     return chain.then(function () {
         recordBabyFlushInFlight = false;
+        var statusEl = document.getElementById('recordBabyFetchStatus');
+        if (statusEl) {
+            if (sentCount === 0 && refusedStatus !== null) {
+                statusEl.textContent = 'Couldn\u2019t upload your records — the server answered '
+                    + refusedStatus + '. They stay saved on this device and will retry on their own.';
+            } else if (sentCount > 0 && statusEl.textContent.indexOf('Couldn\u2019t upload') === 0) {
+                statusEl.textContent = '';
+            }
+        }
         if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
     });
 }
@@ -484,6 +519,24 @@ function recordBabyParseTraitArray(json) {
     }
 }
 
+// The strict sibling: null when the stored value is not a readable
+// trait array at all (absent, or a string that does not parse — the
+// table's XX/XY columns truncate a long parent list at their length,
+// and a truncated JSON string parses as NOTHING). Callers that would
+// otherwise overwrite a good local list with the lenient [] use this
+// to tell "the row genuinely has no list" from "the row's list is
+// damaged": damaged keeps the local copy, which is the better one.
+function recordBabyParseTraitArrayStrict(json) {
+    if (Array.isArray(json)) return json.slice();
+    if (typeof json !== 'string' || !json) return null;
+    try {
+        var parsed = JSON.parse(json);
+        return Array.isArray(parsed) ? parsed : null;
+    } catch (e) {
+        return null;
+    }
+}
+
 // A record's parent trait lists must be arrays of trait-id strings —
 // that is what the save path writes and what the server-row merge
 // produces (it parses the table's XX / XY JSON strings). A list that
@@ -494,17 +547,34 @@ function recordBabyParseTraitArray(json) {
 // only of such records shows every percentage as a dash. Normalize
 // defensively wherever records are read, so the shape heals itself
 // on any device no matter which build or path stored it.
+// The trait-id string for one stored entry, or null when the entry
+// carries no readable id. Shared by the load-time healing (which
+// rewrites mappable entries to plain id strings) and the post
+// payload (which must send id strings, the historical wire shape).
+function recordBabyTraitIdOf(entry) {
+    if (typeof entry === 'string') return entry;
+    if (entry && typeof entry === 'object') {
+        if (typeof entry.ID === 'string' && entry.ID) return entry.ID;
+        if (entry.name && entry.rarity) return String(entry.name) + String(entry.rarity);
+        if (entry.Name && entry.Rarity) return String(entry.Name) + String(entry.Rarity);
+    }
+    return null;
+}
+
 function recordBabyNormalizeTraits(value) {
     if (typeof value === 'string') return recordBabyParseTraitArray(value);
     if (!Array.isArray(value)) return [];
     var out = [];
     value.forEach(function (entry) {
-        if (typeof entry === 'string') { out.push(entry); return; }
-        if (entry && typeof entry === 'object') {
-            if (typeof entry.ID === 'string' && entry.ID) { out.push(entry.ID); return; }
-            if (entry.name && entry.rarity) { out.push(String(entry.name) + String(entry.rarity)); return; }
-            if (entry.Name && entry.Rarity) { out.push(String(entry.Name) + String(entry.Rarity)); return; }
-        }
+        var id = recordBabyTraitIdOf(entry);
+        // An entry that cannot be mapped is KEPT VERBATIM, never
+        // dropped. Dropping it (the old behaviour) silently shrank
+        // the stored list — and with it the stats' parent-entry
+        // denominators — and the healed (smaller) list was then
+        // persisted, so the loss survived every later load. The
+        // stats skip entries that are not id strings; storage is
+        // not theirs to edit down.
+        out.push(id !== null ? id : entry);
     });
     return out;
 }
@@ -556,8 +626,15 @@ function applyRecordBabyServerRow(record, row, keepLocalMythical) {
     var counts = recordBabyCountsFromServerRow(row);
     record.breeder1 = record.breeder1 || { name: '', uuid: null, traits: [] };
     record.breeder2 = record.breeder2 || { name: '', uuid: null, traits: [] };
-    record.breeder1.traits = recordBabyParseTraitArray(row.XX);
-    record.breeder2.traits = recordBabyParseTraitArray(row.XY);
+    // A row whose stored XX/XY does not parse (truncated at the
+    // column length) must not wipe the local parent lists: the
+    // record would keep its baby counts but lose every parent
+    // entry, and the inheritance stats would inflate on the spot.
+    // The local lists stay; the row's counts still refresh below.
+    var rowTraits1 = recordBabyParseTraitArrayStrict(row.XX);
+    var rowTraits2 = recordBabyParseTraitArrayStrict(row.XY);
+    if (rowTraits1 !== null) record.breeder1.traits = rowTraits1;
+    if (rowTraits2 !== null) record.breeder2.traits = rowTraits2;
     var localCounts = recordBabyCountsOf(record);
     record.counts = {
         Normal: counts.Normal,
@@ -709,8 +786,12 @@ function mergeRecordedBabiesFromServer(rows) {
             ts: row.id,
             date: null,
             fetched: true,
-            breeder1: { name: '', uuid: null, traits: recordBabyParseTraitArray(row.XX) },
-            breeder2: { name: '', uuid: null, traits: recordBabyParseTraitArray(row.XY) },
+            // Strict parse: a damaged row (truncated XX/XY) joins
+            // with NO trait list rather than an empty one, so the
+            // stats leave the record out entirely instead of
+            // counting its babies against zero parent entries.
+            breeder1: { name: '', uuid: null, traits: recordBabyParseTraitArrayStrict(row.XX) },
+            breeder2: { name: '', uuid: null, traits: recordBabyParseTraitArrayStrict(row.XY) },
             counts: {
                 Normal: counts.Normal, Impressive: counts.Impressive,
                 Exceptional: counts.Exceptional, Legendary: counts.Legendary,
@@ -960,15 +1041,21 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 // to be inherited, and would only dilute every denominator. Uploads
 // still carry them in XX/XY untouched — only the stats skip them.
 
-var RecordBabyTierByNumber = { 0: 'Normal', 1: 'Impressive', 2: 'Exceptional', 3: 'Legendary', 4: 'Mythical' };
 var RecordBabyTierNames = ['Exceptional', 'Impressive', 'Legendary', 'Mythical', 'Normal'];
 var RecordBabyNonInheritableTraits = { Inbred: true, Bastard: true, Married: true };
 
 function recordBabyRarityOfTraitId(id) {
-    if (typeof TraitList !== 'undefined' && TraitList[id] && typeof TraitList[id].Tier === 'number') {
-        return RecordBabyTierByNumber[TraitList[id].Tier] || null;
-    }
-    // Trait ID = trait name + tier name; read the rarity off the tail.
+    // Trait ID = trait name + tier name; the rarity is read off the
+    // ID's tail, as a pure function of the stored record. This used
+    // to consult the live TraitList first — but TraitList is only
+    // populated once the Trait Builder has been opened, so the same
+    // stored records could compute different percentages depending
+    // on where the app had been in the session (the stats changed
+    // across a refresh with the records untouched). The tail reading
+    // was verified to agree with TraitList's Tier for every trait
+    // the app's data defines, so nothing is lost by dropping the
+    // live lookup — and the stats are now identical before and
+    // after any reload, by construction.
     for (var i = 0; i < RecordBabyTierNames.length; i++) {
         if (id.length > RecordBabyTierNames[i].length && id.slice(-RecordBabyTierNames[i].length) === RecordBabyTierNames[i]) return RecordBabyTierNames[i];
     }
@@ -1037,6 +1124,52 @@ function renderRecordBabyStats() {
         line.appendChild(document.createTextNode(' ' + recordBabyPct(s.babies[rarity], s.entries[rarity])));
     });
     holder.appendChild(line);
+    renderRecordBabyStatsBreakdown(s);
+}
+
+// The worked calculation behind the stats block, in the collapsed
+// expander at the bottom of the sheet. It reads the SAME computed
+// object the headline renders (recordBabyInheritanceStats' return),
+// so the breakdown and the headline can never disagree, and it is
+// re-rendered on every stats render — new record, delete, fetch
+// merge — because renderRecordBabyStats is the sheet's one stats
+// entry point.
+function renderRecordBabyStatsBreakdown(s) {
+    var body = document.getElementById('recordBabyStatsBreakdownBody');
+    if (!body) return;
+    body.innerHTML = '';
+    function formulaLine(rarity, babies, entries) {
+        var div = document.createElement('div');
+        if (rarity) {
+            var word = document.createElement('span');
+            word.className = 'recordBabyStat' + rarity;
+            word.textContent = rarity;
+            div.appendChild(word);
+            div.appendChild(document.createTextNode(': '));
+        } else {
+            div.appendChild(document.createTextNode('Average: '));
+        }
+        div.appendChild(document.createTextNode(
+            babies + ' ÷ ' + entries + ' = ' + recordBabyPct(babies, entries)));
+        return div;
+    }
+    ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'].forEach(function (rarity) {
+        body.appendChild(formulaLine(rarity, s.babies[rarity], s.entries[rarity]));
+    });
+    body.appendChild(formulaLine(null, s.totalBabies, s.totalEntries));
+    var rules = document.createElement('div');
+    rules.className = 'recordBabyBreakdownRules';
+    rules.textContent = 'Each percentage is the babies who inherited at that rarity divided by the '
+        + 'parent trait entries counted at that rarity. Entries are counted across both parents — '
+        + 'a trait on both parents counts twice. Inbred, Bastard and Married entries are excluded '
+        + 'from the counts. Records without both parents\u2019 trait lists are left out.';
+    body.appendChild(rules);
+}
+
+function toggleRecordBabyBreakdown() {
+    var body = document.getElementById('recordBabyStatsBreakdown');
+    if (!body) return;
+    body.style.display = body.style.display === 'none' ? '' : 'none';
 }
 
 // ---- records list -----------------------------------------------------
@@ -1185,15 +1318,22 @@ function exportRecordedBabiesCsv() {
 // detached anchor's click is dropped by some Android browsers) and
 // the object URL revoked only after a delay.
 function recordBabyDeliverCsv(csv, filename) {
+    // A plain download is what the player asked for, in every mode:
+    // the anchor download runs FIRST, always. (The earlier build led
+    // with the share sheet in standalone/PWA mode, which reads as
+    // "send it to someone", not "save the file".) The share sheet is
+    // only a fallback for an engine where the download demonstrably
+    // cannot trigger — creating the object URL or clicking the
+    // anchor throws — and it is never offered otherwise.
+    try {
+        recordBabyAnchorDownload(csv, filename);
+        return;
+    } catch (e) { /* download could not trigger — fall through to share */ }
     var file = null;
     try { file = new File([csv], filename + '.csv', { type: 'text/csv' }); } catch (e) { /* older engines */ }
-    var standalone = false;
-    try { standalone = !!window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches; } catch (e) { /* ignore */ }
-    if (file && standalone && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file] }).catch(function () { recordBabyAnchorDownload(csv, filename); });
-        return;
+    if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file] }).catch(function () { /* nothing left to try */ });
     }
-    recordBabyAnchorDownload(csv, filename);
 }
 
 function recordBabyAnchorDownload(csv, filename) {

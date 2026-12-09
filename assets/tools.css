@@ -754,6 +754,19 @@
     max-width: 720px;
     text-align: center;
 }
+/* The worked-calculation expander at the bottom of the sheet: one
+   compact formula line per rarity plus the counting rules. */
+.recordBabyBreakdown {
+    margin: 8px auto 0;
+    max-width: 720px;
+    text-align: center;
+    line-height: 1.5;
+}
+.recordBabyBreakdownRules {
+    margin-top: 6px;
+    font-size: .92em;
+    opacity: .85;
+}
 .recordBabyStatsAvg {
     font-weight: 700;
 }
