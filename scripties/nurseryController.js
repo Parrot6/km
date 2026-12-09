@@ -937,6 +937,9 @@ function pickBreeder(name) {
     refreshNobles();
     // A new pairing invalidates the old babies and stats — clear them.
     deleteBabies();
+    // Other sheets that pick parents through this same picker (Record
+    // Babies) re-render their parent slots from the new selection.
+    if (typeof onBreederPickerPicked === 'function') onBreederPickerPicked(breederPickSlot);
 }
 
 // Pick a pooled alliance noble as a borrowed breeder: the Noble object is
@@ -966,6 +969,7 @@ function pickBorrowedBreeder(poolKey) {
     closeBreederPicker();
     refreshNobles();
     deleteBabies();
+    if (typeof onBreederPickerPicked === 'function') onBreederPickerPicked(breederPickSlot);
 }
 function confirmResetNursery() {
     if (confirm('Reset the nursery? This clears the selected breeders, the filter, the baby count, every simulated baby and the current counts.')) {

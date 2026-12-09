@@ -22,7 +22,7 @@
             keys: ['SelectedXX', 'SelectedXY', 'playerNameInput', 'allianceCodeInput',
                 'loadShardInput', 'NobleFilterEfficiencies', 'quickbarLinks',
                 'IsHelpShown', 'mapHomeX', 'mapHomeY', 'keywordColoringDic', 'ResearchPlan', 'ResearchPlanBaseline', 'ChampionInventory',
-                'SavedDiscordWebHooks', 'BuilderSeparateClassTraits', 'NoblesCompactView']
+                'SavedDiscordWebHooks', 'BuilderSeparateClassTraits', 'NoblesCompactView', 'RecordedBabies']
         },
         army: { keys: ['ArmyTemplates', 'ActiveArmyTemplate'] },
         trading: {
@@ -311,6 +311,34 @@
         return JSON.stringify(entries || {});
     }
 
+    // RecordedBabies is a list, not a scalar: merging the whole stored
+    // string last-write-wins would let two devices recording babies on
+    // the same day erase each other's records. Records carry a stable
+    // id + ts (a deletion is a record state with a fresh ts), so the
+    // merge is a per-record union: for each id the newer-ts state wins,
+    // and no record is ever dropped just because the other side lacks
+    // it. Returns the merged list as a stored string.
+    function mergeRecordedBabies(localRaw, remoteRaw) {
+        function parse(raw) {
+            if (raw == null) return [];
+            try {
+                var v = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                return Array.isArray(v) ? v : [];
+            } catch (e) { return []; }
+        }
+        var byId = {};
+        function offer(rec) {
+            if (!rec || rec.id == null) return;
+            var cur = byId[rec.id];
+            if (!cur || (rec.ts || 0) >= (cur.ts || 0)) byId[rec.id] = rec;
+        }
+        parse(localRaw).forEach(offer);
+        parse(remoteRaw).forEach(offer);
+        var out = Object.keys(byId).map(function (k) { return byId[k]; });
+        out.sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+        return JSON.stringify(out);
+    }
+
     function parseBlobDoc(docString) {
         if (docString == null) return null;
         if (typeof docString === 'object') return docString;
@@ -338,6 +366,7 @@
         deriveTombstones: deriveTombstones,
         buildBlobDocString: buildBlobDocString,
         parseBlobDoc: parseBlobDoc,
+        mergeRecordedBabies: mergeRecordedBabies,
         sha256Hex: null // attached below (needs crypto.subtle at call time)
     };
 
@@ -649,7 +678,7 @@
     // and an older or partial doc — this device's own previous upload
     // echoed back, a doc written before the key existed — must never
     // erase them by omission.
-    var ADDITIVE_BLOB_KEYS = { ChampionInventory: true, ResearchPlan: true, ResearchPlanBaseline: true };
+    var ADDITIVE_BLOB_KEYS = { ChampionInventory: true, ResearchPlan: true, ResearchPlanBaseline: true, RecordedBabies: true };
 
     // Write a blob doc's entries back into localStorage (+ live globals for
     // the keys other screens hold in memory).
@@ -661,7 +690,12 @@
         Object.keys(entries).forEach(function (k) { groupKeys[k] = true; });
         Object.keys(groupKeys).forEach(function (k) {
             try {
-                if (entries[k] === undefined && ADDITIVE_BLOB_KEYS[k]) {
+                if (k === 'RecordedBabies' && entries[k] !== undefined && entries[k] !== null) {
+                    // Per-record union merge, never a wholesale overwrite
+                    // (see Pure.mergeRecordedBabies).
+                    localStorage.setItem(k, Pure.mergeRecordedBabies(localStorage.getItem(k), entries[k]));
+                }
+                else if (entries[k] === undefined && ADDITIVE_BLOB_KEYS[k]) {
                     // absent ≠ deleted for additive keys — keep the local value
                 }
                 else if (entries[k] === undefined || entries[k] === null) localStorage.removeItem(k);
@@ -693,6 +727,11 @@
                     // localStorage already holds the applied value (above);
                     // reload the in-memory inventory and re-render if open.
                     refreshChampionInventoryFromSync();
+                }
+                if (entries.RecordedBabies !== undefined && typeof refreshRecordedBabiesFromSync === 'function') {
+                    // localStorage already holds the merged list (above);
+                    // re-render the Record Babies sheet if it is open.
+                    refreshRecordedBabiesFromSync();
                 }
             }
             if (stateKey === 'army' && typeof loadArmyTemplates === 'function') {

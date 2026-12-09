@@ -625,3 +625,40 @@
     bottom: 4px;
     right: 4px;
 }
+
+/* Record Babies sheet */
+.recordBabyTraitChip {
+    display: inline-block;
+    margin: 2px 4px 2px 0;
+    padding: 2px 8px;
+    border: 1px solid gray;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, .25);
+}
+.recordBabyTraitRemove {
+    margin-left: 6px;
+    padding: 0 6px;
+    line-height: 1.2;
+}
+.recordBabyRecordRow {
+    margin: 8px auto;
+    padding: 8px;
+    max-width: 720px;
+    border: 1px solid gray;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, .15);
+    text-align: center;
+}
+.recordBabyRecordHead {
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+.recordBabyDelete {
+    margin-top: 6px;
+}
+.recordBabyNoBreeder,
+.recordBabyHint {
+    opacity: .75;
+    font-style: italic;
+    padding: 6px;
+}
