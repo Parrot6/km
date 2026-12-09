@@ -357,6 +357,9 @@
     var statusText = '';
     var summaryText = '';
     var claimNote = '';
+    // Recently Deleted Nobles expander (settings account area).
+    var deletedState = { email: null, loaded: false, loading: false, error: false, open: false, nobles: [], activeUuids: null, downloading: false, restoring: {}, restoringAll: false, actionError: '' };
+    var lastDeletedHtml = null;
     var pendingPlan = null;   // first-sign-in plan awaiting confirmation
     var pendingManifests = null;
     var flushing = false;
@@ -1929,9 +1932,264 @@
         return text;
     }
 
+    // ---------------- deleted nobles recovery ----------------
+    // The expander lives directly under the account panel on the
+    // settings sheet. The list comes from GET /KM/deletedNobles and
+    // restores go through POST /KM/restoreNobles, whose fresh
+    // km_version stamps make the restored rows arrive on the next
+    // ordinary DELTA sync (flush below) — no marker reset, no
+    // first-sync. A splash/HTML or network answer is an ERROR state
+    // with a retry, never an empty list (section 5 rule).
+
+    function deletedSummary(row) {
+        var noble = null;
+        try { noble = JSON.parse(row.noble_json || ''); } catch (e) { noble = null; }
+        var name = (noble && noble.Name) || row.player_name || 'Unknown noble';
+        var meta = [];
+        if (noble) {
+            if (noble.Level != null && noble.Level !== '') meta.push('Level ' + noble.Level);
+            if (noble.Role) meta.push(String(noble.Role));
+            if (noble.Tier) meta.push(String(noble.Tier));
+        }
+        if (row.deleted_at) {
+            var d = new Date(String(row.deleted_at).replace(' ', 'T'));
+            if (!isNaN(d.getTime())) {
+                meta.push('Deleted ' + d.toLocaleDateString() + ' ' +
+                    d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+            }
+        }
+        return { name: name, meta: meta.join(' · ') };
+    }
+
+    // Uuids of the nobles in the local roster right now.
+    function localNobleUuidSet() {
+        var set = {};
+        if (typeof Nobles !== 'undefined' && Nobles) {
+            Object.keys(Nobles).forEach(function (k) {
+                if (Nobles[k] && Nobles[k].UUID) set[Nobles[k].UUID] = true;
+            });
+        }
+        return set;
+    }
+
+    // Active cloud nobles this device lacks: in the account's active
+    // uuid list, not in the local roster, and not in the local
+    // deletion journal (a journal entry means this device deleted it
+    // on purpose — it is not "missing"). These are typically rows
+    // un-deleted by hand server-side: active again, but their
+    // km_version was never bumped, so no delta will ever carry them.
+    function cloudMissingUuids() {
+        if (!deletedState.loaded || !Array.isArray(deletedState.activeUuids)) return [];
+        var local = localNobleUuidSet();
+        var journal = {};
+        loadDeletes().forEach(function (u) { journal[u] = true; });
+        return deletedState.activeUuids.filter(function (u) { return !local[u] && !journal[u]; });
+    }
+
+    function fetchDeletedNobles() {
+        if (deletedState.loading || !authToken()) return;
+        deletedState.loading = true;
+        deletedState.error = false;
+        renderDeletedPanel();
+        kmApi('deletedNobles?active_uuids=1').then(function (res) {
+            deletedState.loading = false;
+            if (res.ok && !res.html && res.json && Array.isArray(res.json.nobles)) {
+                deletedState.nobles = res.json.nobles;
+                // An older server without the reconcile half simply
+                // omits active_uuids: the restore list still works,
+                // the missing-download block stays hidden.
+                deletedState.activeUuids = Array.isArray(res.json.active_uuids) ? res.json.active_uuids : null;
+                deletedState.loaded = true;
+                deletedState.email = window.kmAuth ? window.kmAuth.getEmail() : null;
+            } else {
+                deletedState.error = true;
+            }
+            renderDeletedPanel();
+        });
+    }
+
+    function maybeFetchDeletedNobles() {
+        if (!authToken()) return;
+        var email = window.kmAuth ? window.kmAuth.getEmail() : null;
+        if (deletedState.loaded && deletedState.email !== email) {
+            deletedState.loaded = false;
+            deletedState.nobles = [];
+            deletedState.activeUuids = null;
+            deletedState.open = false;
+        }
+        if (!deletedState.loaded && !deletedState.loading && !deletedState.error) {
+            fetchDeletedNobles();
+        }
+    }
+
+    function renderDeletedPanel() {
+        var host = document.getElementById('kmDeletedNoblesPanel');
+        if (!host) return;
+        if (!authToken()) {
+            if (lastDeletedHtml !== '') { host.innerHTML = ''; lastDeletedHtml = ''; }
+            return;
+        }
+        var html = '';
+        var title = 'Recently Deleted Nobles';
+        if (deletedState.loaded) title += ' (' + deletedState.nobles.length + ')';
+        html += '<div class="kmDeletedHeader" onclick="kmSync.toggleDeletedNobles()">' +
+            '<span>' + esc(title) + '</span>' +
+            '<span class="kmDeletedChevron">' + (deletedState.open ? '▾' : '▸') + '</span></div>';
+        if (deletedState.open) {
+            html += '<div class="kmDeletedBody">';
+            if (deletedState.loading) {
+                html += '<div class="kmDeletedNote">Loading…</div>';
+            } else if (deletedState.error) {
+                html += '<div class="kmDeletedError">Couldn\'t load your deleted nobles.<br>' +
+                    '<button onclick="kmSync.retryDeletedNobles()">Retry</button></div>';
+            } else {
+                var missing = cloudMissingUuids();
+                if (missing.length > 0) {
+                    html += '<div class="kmDeletedRow"><div>' +
+                        '<div class="kmDeletedName">In the cloud but not on this device (' + missing.length + ')</div>' +
+                        '<div class="kmDeletedMeta">Active in your cloud backup, missing here.</div>' +
+                        '</div><button onclick="kmSync.downloadMissingNobles()"' +
+                        (deletedState.downloading ? ' disabled' : '') + '>Download</button></div>';
+                }
+                if (deletedState.actionError) {
+                    html += '<div class="kmDeletedError">' + esc(deletedState.actionError) + '</div>';
+                }
+                if (deletedState.nobles.length === 0) {
+                    if (missing.length === 0) {
+                        html += '<div class="kmDeletedNote">No deleted nobles.</div>';
+                    }
+                } else {
+                    html += '<div class="kmDeletedNote">Deleted nobles are kept for 60 days.</div>';
+                    html += '<button class="kmDeletedRestoreAll" onclick="kmSync.restoreAllDeletedNobles()"' +
+                        (deletedState.restoringAll ? ' disabled' : '') + '>Restore all</button>';
+                }
+                deletedState.nobles.forEach(function (row) {
+                    var s = deletedSummary(row);
+                    html += '<div class="kmDeletedRow"><div>' +
+                        '<div class="kmDeletedName">' + esc(s.name) + '</div>' +
+                        (s.meta ? '<div class="kmDeletedMeta">' + esc(s.meta) + '</div>' : '') +
+                        '</div><button onclick="kmSync.restoreDeletedNoble(\'' + esc(row.uuid) + '\')"' +
+                        (deletedState.restoring[row.uuid] ? ' disabled' : '') + '>Restore</button></div>';
+                });
+            }
+            html += '</div>';
+        }
+        if (html === lastDeletedHtml) return;
+        lastDeletedHtml = html;
+        host.innerHTML = html;
+    }
+
+    function toggleDeletedNobles() {
+        deletedState.open = !deletedState.open;
+        // An errored load stays an error with a Retry button until the
+        // user retries — opening the expander must not silently
+        // re-fetch and mask that the first answer was a splash.
+        if (deletedState.open && !deletedState.loaded && !deletedState.loading && !deletedState.error) fetchDeletedNobles();
+        renderDeletedPanel();
+    }
+
+    function retryDeletedNobles() {
+        deletedState.error = false;
+        fetchDeletedNobles();
+    }
+
+    function restoreDeletedNoble(uuid) {
+        if (!uuid || deletedState.restoring[uuid]) return;
+        deletedState.restoring[uuid] = true;
+        deletedState.actionError = '';
+        renderDeletedPanel();
+        kmApi('restoreNobles', { method: 'POST', body: { uuids: [uuid] } }).then(function (res) {
+            delete deletedState.restoring[uuid];
+            var restored = false;
+            if (res.ok && !res.html && res.json && Array.isArray(res.json.results)) {
+                res.json.results.forEach(function (r) {
+                    if (r && r.uuid === uuid && r.status === 'restored') restored = true;
+                });
+            }
+            if (restored) {
+                forgetLocalDeletion(uuid);
+                deletedState.nobles = deletedState.nobles.filter(function (row) { return row.uuid !== uuid; });
+                renderDeletedPanel();
+                flush();
+            } else if (res.ok && !res.html && res.json) {
+                // Server says it is not a deleted noble of this account
+                // (restored elsewhere, or pruned): refresh the list.
+                deletedState.loaded = false;
+                renderDeletedPanel();
+                fetchDeletedNobles();
+            } else {
+                deletedState.actionError = 'Restore didn\'t go through — check your connection and try again.';
+                renderDeletedPanel();
+            }
+        });
+    }
+
+    // Download the active-but-missing nobles: the client sends the
+    // uuids it HAS, the server returns the account's active rows
+    // outside that set, and each installs through the normal
+    // cloud-noble path (installCloudNoble) and persists via
+    // persistLocal (saveState). The marker learns the rows' version
+    // and hash so later syncs treat them as ordinary synced nobles.
+    function downloadMissingNobles() {
+        if (deletedState.downloading) return;
+        deletedState.downloading = true;
+        deletedState.actionError = '';
+        renderDeletedPanel();
+        var have = Object.keys(localNobleUuidSet());
+        kmApi('downloadNobles', { method: 'POST', body: { have: have } }).then(function (res) {
+            deletedState.downloading = false;
+            if (res.ok && !res.html && res.json && Array.isArray(res.json.nobles)) {
+                var installed = 0;
+                res.json.nobles.forEach(function (row) {
+                    if (!row || !row.noble_json) return;
+                    if (installCloudNoble(row.noble_json)) {
+                        installed++;
+                        if (marker) {
+                            marker.nobleVersions = marker.nobleVersions || {};
+                            marker.nobleHashes = marker.nobleHashes || {};
+                            marker.nobleVersions[row.uuid] = row.version || 1;
+                            if (row.hash) marker.nobleHashes[row.uuid] = row.hash;
+                        }
+                    }
+                });
+                if (installed > 0) {
+                    saveMarker();
+                    persistLocal();
+                } else if (res.json.nobles.length > 0) {
+                    deletedState.actionError = 'Download didn\'t install — try again.';
+                }
+                renderDeletedPanel();
+            } else {
+                deletedState.actionError = 'Download didn\'t go through — check your connection and try again.';
+                renderDeletedPanel();
+            }
+        });
+    }
+
+    function restoreAllDeletedNobles() {
+        if (deletedState.restoringAll || deletedState.nobles.length === 0) return;
+        deletedState.restoringAll = true;
+        deletedState.actionError = '';
+        renderDeletedPanel();
+        kmApi('restoreNobles', { method: 'POST', body: { all: true } }).then(function (res) {
+            deletedState.restoringAll = false;
+            if (res.ok && !res.html && res.json && typeof res.json.restored === 'number') {
+                deletedState.nobles.forEach(function (row) { forgetLocalDeletion(row.uuid); });
+                deletedState.nobles = [];
+                renderDeletedPanel();
+                flush();
+            } else {
+                deletedState.actionError = 'Restore didn\'t go through — check your connection and try again.';
+                renderDeletedPanel();
+            }
+        });
+    }
+
     function renderPanel() {
         var panel = document.getElementById('kmAccountPanel');
         if (!panel) return;
+        renderDeletedPanel();
+        maybeFetchDeletedNobles();
         var email = window.kmAuth ? window.kmAuth.getEmail() : null;
         var signedIn = !!authToken();
         var html = '';
@@ -2005,6 +2263,11 @@
         init: init,
         notifyDirty: notifyDirty,
         noteLocalDeletion: noteLocalDeletion,
+        toggleDeletedNobles: toggleDeletedNobles,
+        retryDeletedNobles: retryDeletedNobles,
+        restoreDeletedNoble: restoreDeletedNoble,
+        restoreAllDeletedNobles: restoreAllDeletedNobles,
+        downloadMissingNobles: downloadMissingNobles,
         syncNow: syncNow,
         confirmFirstSync: confirmFirstSync,
         declineFirstSync: declineFirstSync,

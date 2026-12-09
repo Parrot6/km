@@ -1819,6 +1819,58 @@ input[type=number]::-webkit-outer-spin-button {
     margin-left: 8px;
 }
 
+/* Recently Deleted Nobles expander (under the account panel) */
+#kmDeletedNoblesPanel {
+    color: white;
+    font-size: 0.9rem;
+    max-width: 520px;
+    margin: 10px auto 0;
+    text-align: left;
+}
+#kmDeletedNoblesPanel .kmDeletedHeader {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 6px 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+#kmDeletedNoblesPanel .kmDeletedChevron {
+    margin-left: 8px;
+}
+#kmDeletedNoblesPanel .kmDeletedBody {
+    padding: 4px;
+}
+#kmDeletedNoblesPanel .kmDeletedNote {
+    font-size: 0.8rem;
+    opacity: 0.85;
+    margin-bottom: 8px;
+    text-align: center;
+}
+#kmDeletedNoblesPanel .kmDeletedRestoreAll {
+    display: block;
+    margin: 0 auto 10px;
+}
+#kmDeletedNoblesPanel .kmDeletedRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.25);
+}
+#kmDeletedNoblesPanel .kmDeletedName {
+    font-weight: 600;
+}
+#kmDeletedNoblesPanel .kmDeletedMeta {
+    font-size: 0.8rem;
+    opacity: 0.85;
+}
+#kmDeletedNoblesPanel .kmDeletedError {
+    text-align: center;
+    padding: 6px 0;
+}
+
 /* Builder class/all-class split (settings gear beside the noble name) */
 .builderSettingsBtn {
     padding: 2px 7px;
