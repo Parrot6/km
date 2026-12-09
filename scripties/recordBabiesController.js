@@ -30,12 +30,21 @@
 var RecordedBabyRarities = ['Normal', 'Impressive', 'Exceptional', 'Legendary', 'Mythical'];
 
 function loadRecordedBabies() {
+    var parsed;
     try {
-        var parsed = JSON.parse(localStorage['RecordedBabies'] || '[]');
-        return Array.isArray(parsed) ? parsed : [];
+        parsed = JSON.parse(localStorage['RecordedBabies'] || '[]');
     } catch (e) {
         return [];
     }
+    if (!Array.isArray(parsed)) return [];
+    // Heal any stored record whose parent trait lists are not plain
+    // string arrays (see recordBabyNormalizeRecord) and persist the
+    // healed shape once, so every reader — stats, list, export, the
+    // outbox payload — sees the same arrays a fresh save would write.
+    var healed = false;
+    parsed.forEach(function (r) { if (r && recordBabyNormalizeRecord(r)) healed = true; });
+    if (healed) storeRecordedBabies(parsed);
+    return parsed;
 }
 
 function storeRecordedBabies(list) {
@@ -466,6 +475,50 @@ function recordBabyParseTraitArray(json) {
     }
 }
 
+// A record's parent trait lists must be arrays of trait-id strings —
+// that is what the save path writes and what the server-row merge
+// produces (it parses the table's XX / XY JSON strings). A list that
+// reaches storage in any other shape — the raw JSON string unparsed,
+// or trait objects instead of id strings — is invisible to the
+// inheritance stats, which only count array entries: the record
+// lists and exports fine but contributes nothing, and a list made
+// only of such records shows every percentage as a dash. Normalize
+// defensively wherever records are read, so the shape heals itself
+// on any device no matter which build or path stored it.
+function recordBabyNormalizeTraits(value) {
+    if (typeof value === 'string') return recordBabyParseTraitArray(value);
+    if (!Array.isArray(value)) return [];
+    var out = [];
+    value.forEach(function (entry) {
+        if (typeof entry === 'string') { out.push(entry); return; }
+        if (entry && typeof entry === 'object') {
+            if (typeof entry.ID === 'string' && entry.ID) { out.push(entry.ID); return; }
+            if (entry.name && entry.rarity) { out.push(String(entry.name) + String(entry.rarity)); return; }
+            if (entry.Name && entry.Rarity) { out.push(String(entry.Name) + String(entry.Rarity)); return; }
+        }
+    });
+    return out;
+}
+
+function recordBabyNormalizeRecord(record) {
+    var changed = false;
+    ['breeder1', 'breeder2'].forEach(function (key) {
+        var breeder = record[key];
+        if (!breeder) return;
+        // Only a PRESENT list is normalized. A breeder with no trait
+        // list at all stays list-less on purpose: the stats exclude
+        // such records entirely (their denominator is unknowable),
+        // and inventing an empty array here would pull them in.
+        if (typeof breeder.traits !== 'string' && !Array.isArray(breeder.traits)) return;
+        var normalized = recordBabyNormalizeTraits(breeder.traits);
+        if (JSON.stringify(normalized) !== JSON.stringify(breeder.traits)) {
+            breeder.traits = normalized;
+            changed = true;
+        }
+    });
+    return changed;
+}
+
 function recordBabyCountsFromServerRow(row) {
     function n(v) { var x = parseInt(v, 10); return isNaN(x) ? 0 : x; }
     return {
@@ -511,9 +564,15 @@ function applyRecordBabyServerRow(record, row) {
     record.serverId = row.id;
 }
 
+// How many brand-new records the last successful fetch added (the
+// manual fetch button reports it; adoptions and refreshes of records
+// already on this device do not count).
+var recordBabyLastFetchAdded = 0;
+
 function mergeRecordedBabiesFromServer(rows) {
     var hidden = loadRecordBabyHiddenServerIds();
     var list = loadRecordedBabies();
+    var added = 0;
     var byServerId = {};
     list.forEach(function (r) { if (r && r.serverId) byServerId[r.serverId] = r; });
     var adopted = {};
@@ -563,8 +622,10 @@ function mergeRecordedBabiesFromServer(rows) {
             list.push(fresh);
             byServerId[row.id] = fresh;
             adopted[fresh.id] = true;
+            added++;
         }
     });
+    recordBabyLastFetchAdded = added;
     storeRecordedBabies(list);
 }
 
@@ -584,10 +645,18 @@ var recordBabyFetchInFlight = false;
 // body is not the records shape) fails at once.
 var RecordBabyFetchRetryDelaysMs = [700, 1500, 3000];
 
+var recordBabyFetchPromise = null;
+
 function fetchRecordedBabies() {
     var api = recordBabyApi();
-    if (!api || recordBabyFetchInFlight) return Promise.resolve(false);
+    if (!api) return Promise.resolve(false);
+    // A fetch is already running: hand back ITS promise instead of a
+    // silent false, so a caller arriving mid-flight (the download
+    // button while the sheet-open fetch is still out) still gets the
+    // outcome — and its feedback — when the fetch lands.
+    if (recordBabyFetchInFlight && recordBabyFetchPromise) return recordBabyFetchPromise;
     recordBabyFetchInFlight = true;
+    recordBabyLastFetchAdded = 0;
     var retriesUsed = 0;
     function tryOnce() {
         return api('recordedBabies').then(function (res) {
@@ -609,7 +678,14 @@ function fetchRecordedBabies() {
             return false;
         });
     }
-    return tryOnce();
+    recordBabyFetchPromise = tryOnce().then(function (ok) {
+        recordBabyFetchPromise = null;
+        return ok;
+    }, function () {
+        recordBabyFetchPromise = null;
+        return false;
+    });
+    return recordBabyFetchPromise;
 }
 
 // ---- manual fetch button (beside the list title) ----------------------
@@ -646,16 +722,34 @@ function recordBabyFetchButton() {
     if (btn) {
         btn.disabled = true;
         btn.classList.add('recordBabyFetchCooling');
+        btn.classList.add('recordBabyFetchBusy');
     }
     if (recordBabyFetchCooldownTimer) clearTimeout(recordBabyFetchCooldownTimer);
     recordBabyFetchCooldownTimer = setTimeout(recordBabyFetchCooldownFinish, RecordBabyFetchCooldownMs);
-    setRecordBabyFetchStatus('');
-    if (recordBabyFetchInFlight) return; // a fetch is already running; it refreshes the list itself
-    if (btn) btn.classList.add('recordBabyFetchBusy');
+    // Every click gets visible feedback: a "fetching" line and the
+    // pulsing icon while the fetch is out, then a result line — new
+    // records counted, an explicit up-to-date note when the fetch
+    // lands with nothing new, the error line on failure, and a
+    // sign-in note when there is no session to fetch with. (Before,
+    // a click that arrived while the sheet-open fetch was in flight
+    // returned silently, and a successful fetch said nothing at all,
+    // so the button could look completely dead.)
+    if (!recordBabyApi()) {
+        if (btn) btn.classList.remove('recordBabyFetchBusy');
+        setRecordBabyFetchStatus('Sign in to fetch your records.');
+        return;
+    }
+    setRecordBabyFetchStatus('Fetching your records…');
     fetchRecordedBabies().then(function (ok) {
         var b = document.getElementById('recordBabyFetchBtn');
         if (b) b.classList.remove('recordBabyFetchBusy');
-        if (!ok) setRecordBabyFetchStatus("Couldn't fetch your records — your saved records are unchanged.");
+        if (!ok) {
+            setRecordBabyFetchStatus("Couldn't fetch your records — your saved records are unchanged.");
+        } else if (recordBabyLastFetchAdded > 0) {
+            setRecordBabyFetchStatus('Fetched your records — ' + recordBabyLastFetchAdded + ' new.');
+        } else {
+            setRecordBabyFetchStatus('Your records are up to date.');
+        }
     });
 }
 
