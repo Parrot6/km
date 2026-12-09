@@ -358,7 +358,7 @@
     var summaryText = '';
     var claimNote = '';
     // Recently Deleted Nobles expander (settings account area).
-    var deletedState = { email: null, loaded: false, loading: false, error: false, open: false, nobles: [], activeUuids: null, downloading: false, restoring: {}, restoringAll: false, actionError: '' };
+    var deletedState = { email: null, loaded: false, loading: false, error: false, open: false, missingOpen: false, nobles: [], activeUuids: null, downloading: false, restoring: {}, restoringAll: false, actionError: '' };
     var lastDeletedHtml = null;
     var pendingPlan = null;   // first-sign-in plan awaiting confirmation
     var pendingManifests = null;
@@ -1445,7 +1445,22 @@
         // would overwrite a locally-dirty blob is skipped so the
         // push/conflict path in step 2 settles which side wins.
         function pullDelta() {
-            return kmApi('syncState?since=' + encodeURIComponent(marker.syncCounter || 0)).then(function (res) {
+            return pullDeltaPage(marker.syncCounter || 0);
+        }
+
+        // One delta page, then — while the server says more pages
+        // remain (complete=false) — the next page, all inside this
+        // one pull. The server caps a delta page at 500 merged rows
+        // ordered by km_version and answers page_counter = the
+        // largest stamp included; for an incomplete page the marker
+        // may only advance to page_counter, never to sync_counter.
+        // The pre-fix client confirmed sync_counter after page 1, so
+        // every row past the first page was skipped by that pull AND
+        // by every later delta (the marker already sat past them) —
+        // a restore-all of a large roster landed only partially and
+        // the rest stayed stranded as cloud-only nobles.
+        function pullDeltaPage(since) {
+            return kmApi('syncState?since=' + encodeURIComponent(since)).then(function (res) {
                 if (res.status === 503) { mode = 'cloud-off'; throw new Error('cloud-off'); }
                 if (res.status === 401) { onUnauthorized(); throw new Error('unauthorized'); }
                 if (!res.ok || !res.json) throw new Error('delta fetch failed');
@@ -1469,6 +1484,14 @@
                         chain = chain.then(function () { return applyDeltaBlob(row); });
                     });
                     return chain.then(function () {
+                        var morePages = res.json.complete === false
+                            && res.json.page_counter != null
+                            && res.json.page_counter > since;
+                        if (morePages) {
+                            marker.syncCounter = res.json.page_counter;
+                            saveMarker();
+                            return pullDeltaPage(res.json.page_counter);
+                        }
                         if (res.json.sync_counter != null) marker.syncCounter = res.json.sync_counter;
                         saveMarker();
                     });
@@ -2016,10 +2039,57 @@
             deletedState.nobles = [];
             deletedState.activeUuids = null;
             deletedState.open = false;
+            deletedState.missingOpen = false;
         }
         if (!deletedState.loaded && !deletedState.loading && !deletedState.error) {
             fetchDeletedNobles();
         }
+    }
+
+    // Body shared by both recovery expanders: the load states
+    // (loading / splash error) are identical because both sections
+    // compute from the one deletedNobles fetch; the loaded content
+    // differs — tombstones with Restore in the first expander, the
+    // active-but-missing Download in the second.
+    function deletedBodyHtml(forMissing) {
+        if (deletedState.loading) return '<div class="kmDeletedNote">Loading…</div>';
+        if (deletedState.error) {
+            return '<div class="kmDeletedError">Couldn\'t load your deleted nobles.<br>' +
+                '<button onclick="kmSync.retryDeletedNobles()">Retry</button></div>';
+        }
+        var html = '';
+        if (deletedState.actionError) {
+            html += '<div class="kmDeletedError">' + esc(deletedState.actionError) + '</div>';
+        }
+        if (forMissing) {
+            var missing = cloudMissingUuids();
+            if (missing.length === 0) {
+                html += '<div class="kmDeletedNote">Nothing missing — every cloud noble is on this device.</div>';
+            } else {
+                html += '<div class="kmDeletedRow"><div>' +
+                    '<div class="kmDeletedName">' + missing.length + (missing.length === 1 ? ' noble' : ' nobles') + '</div>' +
+                    '<div class="kmDeletedMeta">Active in your cloud backup, missing here.</div>' +
+                    '</div><button onclick="kmSync.downloadMissingNobles()"' +
+                    (deletedState.downloading ? ' disabled' : '') + '>Download</button></div>';
+            }
+            return html;
+        }
+        if (deletedState.nobles.length === 0) {
+            html += '<div class="kmDeletedNote">No deleted nobles.</div>';
+        } else {
+            html += '<div class="kmDeletedNote">Deleted nobles are kept for 60 days.</div>';
+            html += '<button class="kmDeletedRestoreAll" onclick="kmSync.restoreAllDeletedNobles()"' +
+                (deletedState.restoringAll ? ' disabled' : '') + '>Restore all</button>';
+        }
+        deletedState.nobles.forEach(function (row) {
+            var s = deletedSummary(row);
+            html += '<div class="kmDeletedRow"><div>' +
+                '<div class="kmDeletedName">' + esc(s.name) + '</div>' +
+                (s.meta ? '<div class="kmDeletedMeta">' + esc(s.meta) + '</div>' : '') +
+                '</div><button onclick="kmSync.restoreDeletedNoble(\'' + esc(row.uuid) + '\')"' +
+                (deletedState.restoring[row.uuid] ? ' disabled' : '') + '>Restore</button></div>';
+        });
+        return html;
     }
 
     function renderDeletedPanel() {
@@ -2037,41 +2107,17 @@
             '<span class="kmDeletedChevron">' + (deletedState.open ? '▾' : '▸') + '</span></div>';
         if (deletedState.open) {
             html += '<div class="kmDeletedBody">';
-            if (deletedState.loading) {
-                html += '<div class="kmDeletedNote">Loading…</div>';
-            } else if (deletedState.error) {
-                html += '<div class="kmDeletedError">Couldn\'t load your deleted nobles.<br>' +
-                    '<button onclick="kmSync.retryDeletedNobles()">Retry</button></div>';
-            } else {
-                var missing = cloudMissingUuids();
-                if (missing.length > 0) {
-                    html += '<div class="kmDeletedRow"><div>' +
-                        '<div class="kmDeletedName">In the cloud but not on this device (' + missing.length + ')</div>' +
-                        '<div class="kmDeletedMeta">Active in your cloud backup, missing here.</div>' +
-                        '</div><button onclick="kmSync.downloadMissingNobles()"' +
-                        (deletedState.downloading ? ' disabled' : '') + '>Download</button></div>';
-                }
-                if (deletedState.actionError) {
-                    html += '<div class="kmDeletedError">' + esc(deletedState.actionError) + '</div>';
-                }
-                if (deletedState.nobles.length === 0) {
-                    if (missing.length === 0) {
-                        html += '<div class="kmDeletedNote">No deleted nobles.</div>';
-                    }
-                } else {
-                    html += '<div class="kmDeletedNote">Deleted nobles are kept for 60 days.</div>';
-                    html += '<button class="kmDeletedRestoreAll" onclick="kmSync.restoreAllDeletedNobles()"' +
-                        (deletedState.restoringAll ? ' disabled' : '') + '>Restore all</button>';
-                }
-                deletedState.nobles.forEach(function (row) {
-                    var s = deletedSummary(row);
-                    html += '<div class="kmDeletedRow"><div>' +
-                        '<div class="kmDeletedName">' + esc(s.name) + '</div>' +
-                        (s.meta ? '<div class="kmDeletedMeta">' + esc(s.meta) + '</div>' : '') +
-                        '</div><button onclick="kmSync.restoreDeletedNoble(\'' + esc(row.uuid) + '\')"' +
-                        (deletedState.restoring[row.uuid] ? ' disabled' : '') + '>Restore</button></div>';
-                });
-            }
+            html += deletedBodyHtml(false);
+            html += '</div>';
+        }
+        var missingTitle = 'In the Cloud but Not on This Device';
+        if (deletedState.loaded) missingTitle += ' (' + cloudMissingUuids().length + ')';
+        html += '<div class="kmDeletedHeader" onclick="kmSync.toggleMissingNobles()">' +
+            '<span>' + esc(missingTitle) + '</span>' +
+            '<span class="kmDeletedChevron">' + (deletedState.missingOpen ? '▾' : '▸') + '</span></div>';
+        if (deletedState.missingOpen) {
+            html += '<div class="kmDeletedBody">';
+            html += deletedBodyHtml(true);
             html += '</div>';
         }
         if (html === lastDeletedHtml) return;
@@ -2085,6 +2131,14 @@
         // user retries — opening the expander must not silently
         // re-fetch and mask that the first answer was a splash.
         if (deletedState.open && !deletedState.loaded && !deletedState.loading && !deletedState.error) fetchDeletedNobles();
+        renderDeletedPanel();
+    }
+
+    function toggleMissingNobles() {
+        deletedState.missingOpen = !deletedState.missingOpen;
+        // Same discipline as the deleted expander: an errored load
+        // stays an error with a Retry button until the user retries.
+        if (deletedState.missingOpen && !deletedState.loaded && !deletedState.loading && !deletedState.error) fetchDeletedNobles();
         renderDeletedPanel();
     }
 
@@ -2264,6 +2318,7 @@
         notifyDirty: notifyDirty,
         noteLocalDeletion: noteLocalDeletion,
         toggleDeletedNobles: toggleDeletedNobles,
+        toggleMissingNobles: toggleMissingNobles,
         retryDeletedNobles: retryDeletedNobles,
         restoreDeletedNoble: restoreDeletedNoble,
         restoreAllDeletedNobles: restoreAllDeletedNobles,
