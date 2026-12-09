@@ -341,7 +341,7 @@ console.log('Part 2 B1: flush, tombstone conflict then retry accepted');
         nobleVersions: { 'uuid-ghost': 3 }, nobleHashes: { 'uuid-ghost': 'tag3' },
         blobVersions: {}, blobHashes: {}, blobTimes: {}
     };
-    const { ctx, page } = await newCasePage({ Nobles: {}, km_sync: markerSeed, km_sync_progress: null });
+    const { ctx, page } = await newCasePage({ Nobles: {}, km_sync: markerSeed, km_sync_progress: null, km_deleted_uuids: ['uuid-ghost'] });
     await page.waitForFunction(() => (JSON.parse(localStorage.getItem('km_sync') || '{}').nobleVersions || {})['uuid-ghost'] === undefined,
         null, { timeout: 25000 }).catch(() => {});
     const tombs = backend.log.filter(l => l.kind === 'tombstone' && l.uuid === 'uuid-ghost');
@@ -375,7 +375,7 @@ console.log('Part 2 B2: flush, tombstone double conflict restores the noble');
         nobleVersions: { 'uuid-ghost': 3 }, nobleHashes: { 'uuid-ghost': 'tag3' },
         blobVersions: {}, blobHashes: {}, blobTimes: {}
     };
-    const { ctx, page } = await newCasePage({ Nobles: {}, km_sync: markerSeed, km_sync_progress: null });
+    const { ctx, page } = await newCasePage({ Nobles: {}, km_sync: markerSeed, km_sync_progress: null, km_deleted_uuids: ['uuid-ghost'] });
     await page.waitForFunction(() => {
         const n = JSON.parse(localStorage.getItem('Nobles') || '{}');
         return !!n.Ghost;
@@ -388,6 +388,32 @@ console.log('Part 2 B2: flush, tombstone double conflict restores the noble');
         marker ? 'v=' + (marker.nobleVersions || {})['uuid-ghost'] : 'no marker');
     check('B2: user told about the restore', panelText.includes('restored because it changed elsewhere'),
         panelText.slice(0, 160));
+    await ctx.close();
+}
+
+// --- B3: flush, empty local roster + intact marker + NO deletion journal
+// -> NO tombstones. An empty local roster can mean the roster failed to
+// load (script 404 on a half-deployed build); absence is not deletion
+// intent. (The 2026-12-08 v1.305 wipe: this derivation deleted a whole
+// cloud roster on a real player's first load inside a promote window.)
+console.log('Part 2 B3: flush, empty local + marker + no journal -> protected');
+{
+    backend = freshBackend();
+    const ghost = noble('Ghost', 'uuid-ghost');
+    const ghostTag = await tagOf(ghost);
+    backend.nobles.set('uuid-ghost', { uuid: 'uuid-ghost', version: 3, hash: ghostTag, noble_json: JSON.stringify(ghost), deleted: false });
+    const markerSeed = {
+        account_id: 1, email: 'test@example.com', syncCounter: 10,
+        nobleVersions: { 'uuid-ghost': 3 }, nobleHashes: { 'uuid-ghost': ghostTag },
+        blobVersions: {}, blobHashes: {}, blobTimes: {}
+    };
+    const { ctx, page } = await newCasePage({ Nobles: {}, km_sync: markerSeed, km_sync_progress: null });
+    await page.waitForTimeout(6000);
+    const tombs = backend.log.filter(l => l.kind === 'tombstone');
+    const marker = await getMarker(page);
+    check('B3: no tombstone posted', tombs.length === 0, 'posts=' + tombs.length);
+    check('B3: server row still live', backend.nobles.get('uuid-ghost').deleted === false);
+    check('B3: marker entry kept', !!marker && (marker.nobleVersions || {})['uuid-ghost'] === 3);
     await ctx.close();
 }
 

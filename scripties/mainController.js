@@ -78,7 +78,7 @@ function mainControllerEngage() {
         // server cache pins fixed URLs so hard that update checks kept
         // receiving the ancient script and the worker never updated.
         // Bump the query together with the cache name inside sw.js.
-        const swUrl = new URL('sw.js?v=305', window.location.href);
+        const swUrl = new URL('sw.js?v=306', window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {
@@ -658,11 +658,25 @@ window.mobileCheck = function () {
 };
 
 
-function saveState() {
+function saveState(allowEmptyRoster) {
     if (Nobles == {} || Nobles == [] || Nobles == null || JSON.stringify(Nobles) == "" || JSON.stringify(Nobles) == '[]') {
         return;
     }
-    localStorage['Nobles'] = JSON.stringify(Nobles);
+    // Never let an empty in-memory roster overwrite a stored one: an empty
+    // Nobles here can mean the roster failed to load (e.g. a script failed
+    // on a half-deployed build), not that the player deleted everyone.
+    // The deliberate delete paths (deleteNoble, deleteAllImportedNobles)
+    // pass allowEmptyRoster after journaling the deletions for sync.
+    var skipRosterWrite = false;
+    if (!allowEmptyRoster && Object.keys(Nobles).length === 0) {
+        var storedCount = 0;
+        try { storedCount = Object.keys(JSON.parse(localStorage['Nobles'] || '{}')).length; } catch (e) { storedCount = 0; }
+        if (storedCount > 0) {
+            skipRosterWrite = true;
+            if (window.console && console.warn) console.warn('[saveState] refused to overwrite a stored roster of ' + storedCount + ' nobles with an empty in-memory roster');
+        }
+    }
+    if (!skipRosterWrite) localStorage['Nobles'] = JSON.stringify(Nobles);
     // Borrowed (alliance) breeders are never persisted as nobles: only the
     // descriptor {source:'alliance', alliance_id, uuid, owner_display_name}
     // is recorded, and the noble is re-fetched from the pool on load (§8.3).
@@ -919,11 +933,18 @@ function loadState() {
 
     for (key in stored) {
         var thisNoble = stored[key];
-        reloadTraits(thisNoble);
-        if (Nobles[key] == null) {
-            if (thisNoble.Name) {
-                Nobles[key] = rehydrateNobleJson(thisNoble);
+        // One noble failing to rehydrate must not abort the whole roster
+        // load — an aborted load leaves the roster empty, which used to be
+        // indistinguishable from "player deleted everything".
+        try {
+            reloadTraits(thisNoble);
+            if (Nobles[key] == null) {
+                if (thisNoble.Name) {
+                    Nobles[key] = rehydrateNobleJson(thisNoble);
+                }
             }
+        } catch (e) {
+            if (window.console && console.error) console.error('[loadState] noble failed to load, skipping', key, e);
         }
     }
 

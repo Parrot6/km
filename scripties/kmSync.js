@@ -348,6 +348,7 @@
 
     var MARKER_KEY = 'km_sync';
     var PROGRESS_KEY = 'km_sync_progress';
+    var DELETES_KEY = 'km_deleted_uuids';
 
     var marker = null;        // km_sync record (ongoing-sync mode) or null
     var progress = null;      // km_sync_progress record during first sign-in
@@ -382,6 +383,28 @@
 
     function loadMarker() { marker = storageGet(MARKER_KEY); }
     function saveMarker() { if (marker) storageSet(MARKER_KEY, marker); }
+
+    // Explicit local-deletion journal. A synced noble's cloud tombstone is
+    // derived ONLY from an entry here — recorded by the UI delete paths at
+    // the moment of deletion — never from a noble merely being absent
+    // locally. Absence can also mean the roster failed to load (a script
+    // 404/splash on a half-deployed build leaves the in-memory roster
+    // empty); treating that as "deleted everything" wiped a player's
+    // whole cloud roster on the v1.305 first load inside the promote
+    // window (2026-12-08). Deletion intent is now the only source.
+    function loadDeletes() { return storageGet(DELETES_KEY) || []; }
+    function saveDeletes(list) { storageSet(DELETES_KEY, list); }
+    function noteLocalDeletion(uuid) {
+        if (!uuid) return;
+        var list = loadDeletes();
+        if (list.indexOf(uuid) === -1) { list.push(uuid); saveDeletes(list); }
+        notifyDirty();
+    }
+    function forgetLocalDeletion(uuid) {
+        var list = loadDeletes();
+        var i = list.indexOf(uuid);
+        if (i !== -1) { list.splice(i, 1); saveDeletes(list); }
+    }
     function loadProgress() { progress = storageGet(PROGRESS_KEY); }
     function saveProgress() { if (progress) storageSet(PROGRESS_KEY, progress); }
     function clearProgress() { progress = null; storageRemove(PROGRESS_KEY); }
@@ -1349,6 +1372,7 @@
             function clearEntry(uuid) {
                 delete marker.nobleVersions[uuid];
                 delete marker.nobleHashes[uuid];
+                forgetLocalDeletion(uuid);
             }
             function nobleHeldLocally(uuid) {
                 if (typeof Nobles === 'undefined' || !Nobles) return false;
@@ -1583,8 +1607,18 @@
             fpAfterPull = localFingerprint();
             return buildLocalManifest().then(function (local) {
                 var localUuids = local.nobles.map(function (n) { return n.uuid; });
+                // Tombstones come ONLY from the explicit deletion journal
+                // (see loadDeletes): a synced noble missing locally is not,
+                // by itself, a deletion — the roster may simply have
+                // failed to load on this device.
+                var journal = loadDeletes();
                 var tombstones = Pure.deriveTombstones(Object.keys(marker.nobleVersions), localUuids)
+                    .filter(function (uuid) { return journal.indexOf(uuid) !== -1; })
                     .map(function (uuid) { return { uuid: uuid, baseVersion: marker.nobleVersions[uuid] || 0 }; });
+                // Journal hygiene: entries for nobles the marker no longer
+                // tracks (settled another way, or never synced) are dropped.
+                var liveJournal = journal.filter(function (uuid) { return marker.nobleVersions[uuid] !== undefined; });
+                if (liveJournal.length !== journal.length) saveDeletes(liveJournal);
                 var dirty = local.nobles.filter(function (n) {
                     return marker.nobleHashes[n.uuid] !== n.hash;
                 }).map(function (n) {
@@ -1970,6 +2004,7 @@
     window.kmSync = {
         init: init,
         notifyDirty: notifyDirty,
+        noteLocalDeletion: noteLocalDeletion,
         syncNow: syncNow,
         confirmFirstSync: confirmFirstSync,
         declineFirstSync: declineFirstSync,

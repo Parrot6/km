@@ -3252,8 +3252,12 @@ function deleteNoble(noble) {
     if (noble.OnlineTags["Online"] == true) {
         delistNoble(noble);
     }
+    // Record the deletion intent explicitly: cloud sync tombstones are
+    // derived only from these journal entries, never from a noble merely
+    // being absent locally (an absent roster can mean a failed load).
+    if (window.kmSync && noble.UUID) kmSync.noteLocalDeletion(noble.UUID);
     delete Nobles[noble.Name];
-    saveState();
+    saveState(true);
     initializeNoblesScreen();
 }
 

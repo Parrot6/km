@@ -341,8 +341,9 @@ function deleteAllImportedNobles(){
     for (var index in Nobles) {
         console.log(Nobles[index].OnlineTags["Imported"]);
         if(Nobles[index].OnlineTags["Imported"] == true){
+            if (window.kmSync && Nobles[index].UUID) kmSync.noteLocalDeletion(Nobles[index].UUID);
             delete Nobles[index];
         }
     }
-    saveState();
+    saveState(true);
 }
