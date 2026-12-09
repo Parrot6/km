@@ -586,6 +586,53 @@ function fetchRecordedBabies() {
     });
 }
 
+// ---- manual fetch button (beside the list title) ----------------------
+// Recorded babies are NOT tied to profile sync, so the sheet carries
+// this explicit download button as a manual fetch trigger alongside
+// the sheet-open fetch. A click always fetches fresh, then the button
+// cools down for 15 seconds (disabled + greyed) before it can be
+// clicked again. A failed fetch shows a short error line under the
+// title and leaves the local list exactly as it was.
+
+var RecordBabyFetchCooldownMs = 15000;
+var recordBabyFetchCooldownEnd = 0;
+var recordBabyFetchCooldownTimer = null;
+
+function setRecordBabyFetchStatus(message) {
+    var el = document.getElementById('recordBabyFetchStatus');
+    if (el) el.textContent = message || '';
+}
+
+function recordBabyFetchCooldownFinish() {
+    recordBabyFetchCooldownEnd = 0;
+    recordBabyFetchCooldownTimer = null;
+    var btn = document.getElementById('recordBabyFetchBtn');
+    if (btn) {
+        btn.disabled = false;
+        btn.classList.remove('recordBabyFetchCooling');
+    }
+}
+
+function recordBabyFetchButton() {
+    if (Date.now() < recordBabyFetchCooldownEnd) return;
+    recordBabyFetchCooldownEnd = Date.now() + RecordBabyFetchCooldownMs;
+    var btn = document.getElementById('recordBabyFetchBtn');
+    if (btn) {
+        btn.disabled = true;
+        btn.classList.add('recordBabyFetchCooling');
+    }
+    if (recordBabyFetchCooldownTimer) clearTimeout(recordBabyFetchCooldownTimer);
+    recordBabyFetchCooldownTimer = setTimeout(recordBabyFetchCooldownFinish, RecordBabyFetchCooldownMs);
+    setRecordBabyFetchStatus('');
+    if (recordBabyFetchInFlight) return; // a fetch is already running; it refreshes the list itself
+    if (btn) btn.classList.add('recordBabyFetchBusy');
+    fetchRecordedBabies().then(function (ok) {
+        var b = document.getElementById('recordBabyFetchBtn');
+        if (b) b.classList.remove('recordBabyFetchBusy');
+        if (!ok) setRecordBabyFetchStatus("Couldn't fetch your records — your saved records are unchanged.");
+    });
+}
+
 // Retry triggers: coming back online, and the app returning to the
 // foreground (the sheet-open trigger is in initializeRecordedBabies).
 if (typeof window !== 'undefined' && window.addEventListener) {

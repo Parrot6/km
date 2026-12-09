@@ -746,3 +746,31 @@
     margin: 0 8px;
     padding: 2px 12px;
 }
+/* Icon-only download button beside the "Recorded Babies (N)" title:
+   the manual fetch trigger (these records are not profile-synced).
+   After a click it sits disabled + greyed for a 15s cooldown. */
+.recordBabyFetchBtn {
+    margin-left: 8px;
+    padding: 3px 8px;
+    line-height: 1;
+    vertical-align: middle;
+}
+.recordBabyFetchBtn svg {
+    display: block;
+}
+.recordBabyFetchBtn:disabled {
+    opacity: .45;
+}
+.recordBabyFetchBtn.recordBabyFetchBusy svg {
+    animation: recordBabyFetchPulse .8s ease-in-out infinite;
+}
+@keyframes recordBabyFetchPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .3; }
+}
+.recordBabyFetchStatus {
+    min-height: 1.15em;
+    font-size: .92em;
+    text-align: center;
+    opacity: .9;
+}
