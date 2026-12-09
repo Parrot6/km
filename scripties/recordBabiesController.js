@@ -17,10 +17,15 @@
 // Records live ONLY in the server record_babies table (Matthew's call,
 // 2026-12-08: not on the profile / cloud-sync side). Saving a record
 // posts it automatically to the /KM/recordBaby endpoint — no toggle,
-// no manual step. The list on this device is a local outbox + history
-// (localStorage['RecordedBabies'], never synced): a record whose post
-// has not landed yet is retried when the sheet opens and when the app
-// comes back online / to the foreground.
+// no manual step. The post is authenticated (the kmSync api path):
+// the server stamps the row's created_by with the signed-in account
+// id, so the sheet can fetch the account's rows back via
+// /KM/recordedBabies and merge them in — server rows are the truth
+// for uploaded records. The list on this device is a local outbox +
+// cache of that table (localStorage['RecordedBabies'], never synced
+// through the profile blob): a record whose post has not landed yet
+// is retried when the sheet opens and when the app comes back
+// online / to the foreground.
 
 var RecordedBabyRarities = ['Normal', 'Impressive', 'Exceptional', 'Legendary', 'Mythical'];
 
@@ -59,8 +64,10 @@ function initializeRecordedBabies() {
     restoreRecordBabyPair();
     renderRecordBabyParents();
     renderRecordedBabiesList();
-    // Opening the sheet is one of the outbox retry triggers.
-    flushRecordBabyOutbox();
+    // Opening the sheet is one of the outbox retry triggers; once the
+    // outbox settles, fetch the account's server rows and merge them
+    // in (they are the truth for uploaded records).
+    flushRecordBabyOutbox().then(function () { fetchRecordedBabies(); });
 }
 
 // ---- parents (shared breeder-pair control) ---------------------------
@@ -320,13 +327,42 @@ function saveRecordedBaby() {
 }
 
 function deleteRecordedBaby(id) {
-    // Local list only: the server table is append-only history, and the
-    // local list no longer syncs anywhere, so a delete is a plain drop.
+    // Local list only: the server table is append-only history, so a
+    // delete is a plain drop from this device. If the record was an
+    // uploaded one, its server id is remembered as hidden so the next
+    // fetch doesn't resurrect a row the player just removed here.
     var list = loadRecordedBabies();
-    var kept = list.filter(function (r) { return !r || r.id !== id; });
+    var removed = null;
+    var kept = list.filter(function (r) {
+        if (r && r.id === id) { removed = r; return false; }
+        return true;
+    });
     if (kept.length !== list.length) {
+        if (removed && removed.serverId) hideRecordBabyServerId(removed.serverId);
         storeRecordedBabies(kept);
         renderRecordedBabiesList();
+    }
+}
+
+// Server ids the player deleted locally (see deleteRecordedBaby):
+// the fetch merge skips them, so a local delete sticks even though
+// the append-only table still holds the row.
+var RecordBabyHiddenServerIdsKey = 'RecordBabyHiddenServerIds';
+
+function loadRecordBabyHiddenServerIds() {
+    try {
+        var parsed = JSON.parse(localStorage[RecordBabyHiddenServerIdsKey] || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function hideRecordBabyServerId(serverId) {
+    var hidden = loadRecordBabyHiddenServerIds();
+    if (hidden.indexOf(serverId) === -1) {
+        hidden.push(serverId);
+        try { localStorage[RecordBabyHiddenServerIdsKey] = JSON.stringify(hidden); } catch (e) { /* ignore */ }
     }
 }
 
@@ -360,57 +396,193 @@ function recordBabyPostPayload(record) {
     return payload;
 }
 
-// Success is the endpoint's real answer only: HTTP 2xx with the JSON
-// {"ok":true} body (or the legacy bare "1"). The host's WebShield bot
-// check answers some requests with an HTML splash at HTTP 200 — that
-// is NOT a success, and neither is a network failure; the record stays
-// unsent in both cases.
-//
-// The splash test is the BODY, never the content type: the endpoint
-// returns its JSON as a plain string, which the framework serves as
-// text/html — a content-type veto marks every real success a failure
-// (the v1.314 "Not uploaded yet" bug: the insert landed every time and
-// the record still never flipped to sent). A splash is an HTML
-// document, so a body that is or starts as markup is the splash test.
-function recordBabyResponseIsSuccess(res, text) {
-    if (!res || !res.ok) return false;
-    var trimmed = (text || '').trim();
-    if (!trimmed || trimmed.charAt(0) === '<') return false;
-    try {
-        var json = JSON.parse(trimmed);
-        return !!(json && json.ok === true);
-    } catch (e) {
-        return trimmed === '1';
-    }
+// The sheet's server calls ride kmSync's authenticated api path
+// (the app's session token, the splash discipline, the
+// {ok, status, json, html} result shape). Without a signed-in
+// session there is nowhere to post TO — the server stamps rows with
+// the account id from the session — so records simply stay in the
+// local outbox until the player signs in.
+function recordBabyApi() {
+    if (!window.kmSync || typeof window.kmSync.api !== 'function') return null;
+    if (!window.kmAuth || typeof window.kmAuth.getToken !== 'function' || !window.kmAuth.getToken()) return null;
+    return window.kmSync.api;
 }
 
 var recordBabyFlushInFlight = false;
 
+// Posts every unsent record, oldest first. Success is the endpoint's
+// real answer only: kmApi already refuses to hand back a WebShield
+// splash as data (html flag set, json null), and anything short of
+// HTTP-ok + {"ok": true} leaves the record unsent to retry later.
+// A landed post pins the server row id onto the local record.
 function flushRecordBabyOutbox() {
-    if (recordBabyFlushInFlight) return;
+    if (recordBabyFlushInFlight) return Promise.resolve();
     var pending = visibleRecordedBabies().filter(function (r) { return r.sent !== true; });
-    if (!pending.length) return;
-    if (typeof fetch !== 'function' || typeof ApiUrl !== 'function') return;
+    if (!pending.length) return Promise.resolve();
+    var api = recordBabyApi();
+    if (!api) return Promise.resolve();
     recordBabyFlushInFlight = true;
     var chain = Promise.resolve();
     pending.forEach(function (record) {
         chain = chain.then(function () {
-            var body = new URLSearchParams();
-            var payload = recordBabyPostPayload(record);
-            Object.keys(payload).forEach(function (k) { body.append(k, String(payload[k])); });
-            return fetch(ApiUrl('recordBaby'), { method: 'POST', body: body }).then(function (res) {
-                return res.text().then(function (text) {
-                    if (!recordBabyResponseIsSuccess(res, text)) return;
-                    var list = loadRecordedBabies();
-                    list.forEach(function (r) { if (r && r.id === record.id) r.sent = true; });
-                    storeRecordedBabies(list);
+            return api('recordBaby', { method: 'POST', body: recordBabyPostPayload(record) }).then(function (res) {
+                if (!res || !res.ok || res.html || !res.json || res.json.ok !== true) return;
+                var list = loadRecordedBabies();
+                list.forEach(function (r) {
+                    if (r && r.id === record.id) {
+                        r.sent = true;
+                        if (res.json.id) r.serverId = res.json.id;
+                    }
                 });
-            }).catch(function () { /* offline / network error — stays unsent */ });
+                storeRecordedBabies(list);
+            });
         });
     });
-    chain.then(function () {
+    return chain.then(function () {
         recordBabyFlushInFlight = false;
         if (document.getElementById('recordBabies')) renderRecordedBabiesList();
+    });
+}
+
+// ---- fetch: the account's rows from the table -------------------------
+// GET /KM/recordedBabies returns the signed-in account's rows (the
+// server stamps created_by with the account id at post time). Those
+// rows are the truth for uploaded records: a local copy known by its
+// server id is refreshed from the row; a local copy posted before
+// the fetch existed (sent, but no server id yet) adopts the id of a
+// content-identical row; a row this device has never seen joins the
+// list as a fetched record. Local UNSENT records are never touched
+// by a fetch — they are still this device's outbox. A splash, a 401
+// or a network failure changes nothing at all: the local list is
+// never treated as replaceable by an answer that isn't data.
+
+function recordBabyParseTraitArray(json) {
+    if (Array.isArray(json)) return json.slice();
+    try {
+        var parsed = JSON.parse(json || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function recordBabyCountsFromServerRow(row) {
+    function n(v) { var x = parseInt(v, 10); return isNaN(x) ? 0 : x; }
+    return {
+        Normal: n(row.Normal),
+        Impressive: n(row.Impressive),
+        Exceptional: n(row.Exceptional),
+        Legendary: n(row.Legendary),
+        // Mythical is null while the column is missing from the table:
+        // the count is unknown server-side, not zero.
+        Mythical: (row.Mythical === null || row.Mythical === undefined) ? null : n(row.Mythical)
+    };
+}
+
+// The identity of a record's content: both parents' trait arrays and
+// the baby's five counts. When the server row's Mythical is unknown
+// (null), Mythical is left out of the key on BOTH sides — a local
+// record whose Mythical the server never stored still matches.
+function recordBabyContentKey(traits1, traits2, counts, mythicalUnknown) {
+    return JSON.stringify(traits1 || []) + '|' + JSON.stringify(traits2 || []) + '|'
+        + (mythicalUnknown ? '?' : String(counts.Mythical || 0))
+        + ',' + (counts.Legendary || 0) + ',' + (counts.Exceptional || 0)
+        + ',' + (counts.Impressive || 0) + ',' + (counts.Normal || 0);
+}
+
+function applyRecordBabyServerRow(record, row) {
+    var counts = recordBabyCountsFromServerRow(row);
+    record.breeder1 = record.breeder1 || { name: '', uuid: null, traits: [] };
+    record.breeder2 = record.breeder2 || { name: '', uuid: null, traits: [] };
+    record.breeder1.traits = recordBabyParseTraitArray(row.XX);
+    record.breeder2.traits = recordBabyParseTraitArray(row.XY);
+    var localCounts = recordBabyCountsOf(record);
+    record.counts = {
+        Normal: counts.Normal,
+        Impressive: counts.Impressive,
+        Exceptional: counts.Exceptional,
+        Legendary: counts.Legendary,
+        // Keep the local Mythical when the server's is unknown — the
+        // local copy is the only place that number survived.
+        Mythical: counts.Mythical === null ? localCounts.Mythical : counts.Mythical
+    };
+    delete record.traits; // the legacy trait-list shape is superseded
+    record.sent = true;
+    record.serverId = row.id;
+}
+
+function mergeRecordedBabiesFromServer(rows) {
+    var hidden = loadRecordBabyHiddenServerIds();
+    var list = loadRecordedBabies();
+    var byServerId = {};
+    list.forEach(function (r) { if (r && r.serverId) byServerId[r.serverId] = r; });
+    var adopted = {};
+    rows.forEach(function (row) {
+        if (!row || !row.id) return;
+        if (hidden.indexOf(row.id) !== -1) return;
+        var target = byServerId[row.id] || null;
+        if (!target) {
+            var mythicalUnknown = row.Mythical === null || row.Mythical === undefined;
+            var rowKey = recordBabyContentKey(
+                recordBabyParseTraitArray(row.XX), recordBabyParseTraitArray(row.XY),
+                recordBabyCountsFromServerRow(row), mythicalUnknown);
+            for (var i = 0; i < list.length; i++) {
+                var cand = list[i];
+                if (!cand || cand.deleted || cand.serverId || cand.sent !== true || adopted[cand.id]) continue;
+                var candKey = recordBabyContentKey(
+                    cand.breeder1 ? cand.breeder1.traits : [],
+                    cand.breeder2 ? cand.breeder2.traits : [],
+                    recordBabyCountsOf(cand), mythicalUnknown);
+                if (candKey === rowKey) { target = cand; break; }
+            }
+        }
+        if (target) {
+            applyRecordBabyServerRow(target, row);
+            adopted[target.id] = true;
+            byServerId[row.id] = target;
+        } else {
+            var counts = recordBabyCountsFromServerRow(row);
+            var fresh = {
+                id: 'srv-' + row.id,
+                serverId: row.id,
+                // No post time survives in the table (created_by is the
+                // owner stamp now); the row id is chronological, so it
+                // orders fetched records among themselves.
+                ts: row.id,
+                date: null,
+                fetched: true,
+                breeder1: { name: '', uuid: null, traits: recordBabyParseTraitArray(row.XX) },
+                breeder2: { name: '', uuid: null, traits: recordBabyParseTraitArray(row.XY) },
+                counts: {
+                    Normal: counts.Normal, Impressive: counts.Impressive,
+                    Exceptional: counts.Exceptional, Legendary: counts.Legendary,
+                    Mythical: counts.Mythical === null ? 0 : counts.Mythical
+                },
+                sent: true
+            };
+            list.push(fresh);
+            byServerId[row.id] = fresh;
+            adopted[fresh.id] = true;
+        }
+    });
+    storeRecordedBabies(list);
+}
+
+var recordBabyFetchInFlight = false;
+
+function fetchRecordedBabies() {
+    var api = recordBabyApi();
+    if (!api || recordBabyFetchInFlight) return Promise.resolve(false);
+    recordBabyFetchInFlight = true;
+    return api('recordedBabies').then(function (res) {
+        recordBabyFetchInFlight = false;
+        if (!res || !res.ok || res.html || !res.json || !Array.isArray(res.json.records)) return false;
+        mergeRecordedBabiesFromServer(res.json.records);
+        if (document.getElementById('recordBabies')) renderRecordedBabiesList();
+        return true;
+    }, function () {
+        recordBabyFetchInFlight = false;
+        return false;
     });
 }
 
@@ -552,9 +724,19 @@ function renderRecordedBabiesList() {
         row.className = 'recordBabyRecordRow';
         var head = document.createElement('div');
         head.className = 'recordBabyRecordHead';
-        var when = r.date ? new Date(r.date) : new Date(r.ts || 0);
-        head.textContent = when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-            + ' — ' + (r.breeder1 ? r.breeder1.name : '?') + ' + ' + (r.breeder2 ? r.breeder2.name : '?');
+        var b1Name = r.breeder1 ? r.breeder1.name : '';
+        var b2Name = r.breeder2 ? r.breeder2.name : '';
+        if (b1Name || b2Name) {
+            var when = r.date ? new Date(r.date) : new Date(r.ts || 0);
+            head.textContent = when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+                + ' — ' + (b1Name || '?') + ' + ' + (b2Name || '?');
+        } else {
+            // A row fetched from the table: it never stored parent
+            // names or a post date (only the trait arrays), so there
+            // is no name/date line to show — the counts below are
+            // the record.
+            head.textContent = 'Server record' + (r.serverId ? ' #' + r.serverId : '');
+        }
         row.appendChild(head);
         if (r.sent !== true) {
             var unsent = document.createElement('div');
