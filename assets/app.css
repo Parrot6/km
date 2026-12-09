@@ -416,6 +416,26 @@ input {
     margin-bottom: 4px;
     text-align: left;
 }
+/* Rank popup: "Restrict classes" label shares one row with its combo —
+   label on the left, combo beside it filling the rest of the row, the
+   same single-row layout as the neighbouring option rows. */
+#nobleRankRestrictBlock {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    margin-bottom: 4px;
+}
+#nobleRankRestrictBlock select {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.noblePopInlineLabel {
+    font-weight: 600;
+    text-align: left;
+    margin: 0;
+    white-space: nowrap;
+}
 /* Section header inside the Rank popup (Breeding): centred, a step
    bigger than the field labels, keeps its hrBelow rule. */
 .noblePopSectionHeader {
