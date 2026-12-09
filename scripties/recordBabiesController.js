@@ -18,8 +18,8 @@
 // 2026-12-08: not on the profile / cloud-sync side). Saving a record
 // posts it automatically to the /KM/recordBaby endpoint — no toggle,
 // no manual step. The post is authenticated (the kmSync api path):
-// the server stamps the row's created_by with the signed-in account
-// id, so the sheet can fetch the account's rows back via
+// the server stamps the row's account_id column with the signed-in
+// account id, so the sheet can fetch the account's rows back via
 // /KM/recordedBabies and merge them in — server rows are the truth
 // for uploaded records. The list on this device is a local outbox +
 // cache of that table (localStorage['RecordedBabies'], never synced
@@ -407,14 +407,23 @@ function recordBabyPostPayload(record) {
 
 // The sheet's server calls ride kmSync's authenticated api path
 // (the app's session token, the splash discipline, the
-// {ok, status, json, html} result shape). Without a signed-in
-// session there is nowhere to post TO — the server stamps rows with
-// the account id from the session — so records simply stay in the
-// local outbox until the player signs in.
+// {ok, status, json, html} result shape). The api function attaches
+// whatever token kmAuth holds, exactly like every sync call — so
+// this path deliberately does NOT gate on a token read of its own:
+// a second, private session test here can disagree with the app's
+// actual signed-in state (and did: the sheet announced "Sign in to
+// fetch your records" on a signed-in device whose sync was working).
+// Signed-in-ness is asked once, through kmAuth.isSignedIn() — the
+// app's public predicate, the same one the Alliance Portal uses —
+// and the server's own answer (a 401) is the only other authority
+// allowed to call a fetch "signed out".
 function recordBabyApi() {
     if (!window.kmSync || typeof window.kmSync.api !== 'function') return null;
-    if (!window.kmAuth || typeof window.kmAuth.getToken !== 'function' || !window.kmAuth.getToken()) return null;
     return window.kmSync.api;
+}
+
+function recordBabySignedIn() {
+    return !!(window.kmAuth && typeof window.kmAuth.isSignedIn === 'function' && window.kmAuth.isSignedIn());
 }
 
 var recordBabyFlushInFlight = false;
@@ -429,7 +438,7 @@ function flushRecordBabyOutbox() {
     var pending = visibleRecordedBabies().filter(function (r) { return r.sent !== true; });
     if (!pending.length) return Promise.resolve();
     var api = recordBabyApi();
-    if (!api) return Promise.resolve();
+    if (!api || !recordBabySignedIn()) return Promise.resolve();
     recordBabyFlushInFlight = true;
     var chain = Promise.resolve();
     pending.forEach(function (record) {
@@ -455,7 +464,7 @@ function flushRecordBabyOutbox() {
 
 // ---- fetch: the account's rows from the table -------------------------
 // GET /KM/recordedBabies returns the signed-in account's rows (the
-// server stamps created_by with the account id at post time). Those
+// server stamps account_id with the account id at post time). Those
 // rows are the truth for uploaded records: a local copy known by its
 // server id is refreshed from the row; a local copy posted before
 // the fetch existed (sent, but no server id yet) adopts the id of a
@@ -543,7 +552,7 @@ function recordBabyContentKey(traits1, traits2, counts, mythicalUnknown) {
         + ',' + (counts.Impressive || 0) + ',' + (counts.Normal || 0);
 }
 
-function applyRecordBabyServerRow(record, row) {
+function applyRecordBabyServerRow(record, row, keepLocalMythical) {
     var counts = recordBabyCountsFromServerRow(row);
     record.breeder1 = record.breeder1 || { name: '', uuid: null, traits: [] };
     record.breeder2 = record.breeder2 || { name: '', uuid: null, traits: [] };
@@ -556,76 +565,187 @@ function applyRecordBabyServerRow(record, row) {
         Exceptional: counts.Exceptional,
         Legendary: counts.Legendary,
         // Keep the local Mythical when the server's is unknown — the
-        // local copy is the only place that number survived.
-        Mythical: counts.Mythical === null ? localCounts.Mythical : counts.Mythical
+        // local copy is the only place that number survived. The
+        // loose-adoption path (see mergeRecordedBabiesFromServer)
+        // asks for the same treatment when the server's Mythical is
+        // a defaulted 0 the record never had.
+        Mythical: (counts.Mythical === null || keepLocalMythical) ? localCounts.Mythical : counts.Mythical
     };
     delete record.traits; // the legacy trait-list shape is superseded
     record.sent = true;
     record.serverId = row.id;
 }
 
-// How many brand-new records the last successful fetch added (the
-// manual fetch button reports it; adoptions and refreshes of records
-// already on this device do not count).
+// How many brand-new records the last successful fetch added, and
+// how many duplicate fetched copies it pruned (the manual fetch
+// button reports the added count; adoptions and refreshes of records
+// already on this device do not count as added).
 var recordBabyLastFetchAdded = 0;
+var recordBabyLastFetchPruned = 0;
 
+// Reconcile the local list with the account's server rows. The rows
+// are the truth for uploaded records, and the merge is one-to-one:
+// every row binds at most one local record, and every local record
+// absorbs at most one row — so a fetch can never inflate the list.
+//
+//   Phase 1 — a local record carrying the row's server id is that
+//     row's record; the row refreshes it.
+//   Phase 2 — a row with no id-match adopts the local record that
+//     demonstrably is the same record: identical parents' trait
+//     arrays and identical baby counts, paired chronologically
+//     (rows in ascending id = insert order, candidates in save
+//     order). A second pass relaxes only the Mythical count for the
+//     lost-Mythical signature (the table read 0 where the local
+//     record has a real count — rows posted before the Mythical
+//     column existed, or restored from the pre-Mythical export);
+//     the local Mythical survives the adoption.
+//   Phase 3 — a still-unmatched row whose content matches a
+//     device-born record that is already uploaded (bound to another
+//     row in this fetch, or carrying a server id of its own) is a
+//     SURPLUS copy of a record this device already has exactly
+//     once — the retry-storm shape, where one save posted several
+//     rows and only one id ever made it back into the local record.
+//     It is skipped, not added. (The pre-fix merge could never
+//     match such rows: adoption required a local with NO server
+//     id, so every surplus row fell through to "brand-new" and the
+//     list grew by the storm's copy count — 65 records became 95.)
+//     A row matching nothing on this device is genuinely new here
+//     (recorded on another device) and joins as a fetched record.
+//   Phase 4 — prune: a fetched record left over from an earlier,
+//     broken merge whose content duplicates a device-born uploaded
+//     record is removed, so an already-inflated list converges back
+//     to the truth on the next successful fetch. A fetched record
+//     with no device-born twin always stays — it may be the only
+//     copy of a record made elsewhere.
+//
+// Local UNSENT records with no server counterpart are never touched:
+// they are still this device's outbox.
 function mergeRecordedBabiesFromServer(rows) {
     var hidden = loadRecordBabyHiddenServerIds();
     var list = loadRecordedBabies();
     var added = 0;
+    var pruned = 0;
     var byServerId = {};
-    list.forEach(function (r) { if (r && r.serverId) byServerId[r.serverId] = r; });
-    var adopted = {};
-    rows.forEach(function (row) {
-        if (!row || !row.id) return;
-        if (hidden.indexOf(row.id) !== -1) return;
-        var target = byServerId[row.id] || null;
-        if (!target) {
-            var mythicalUnknown = row.Mythical === null || row.Mythical === undefined;
-            var rowKey = recordBabyContentKey(
-                recordBabyParseTraitArray(row.XX), recordBabyParseTraitArray(row.XY),
-                recordBabyCountsFromServerRow(row), mythicalUnknown);
-            for (var i = 0; i < list.length; i++) {
-                var cand = list[i];
-                if (!cand || cand.deleted || cand.serverId || cand.sent !== true || adopted[cand.id]) continue;
-                var candKey = recordBabyContentKey(
-                    cand.breeder1 ? cand.breeder1.traits : [],
-                    cand.breeder2 ? cand.breeder2.traits : [],
-                    recordBabyCountsOf(cand), mythicalUnknown);
-                if (candKey === rowKey) { target = cand; break; }
-            }
-        }
-        if (target) {
+    list.forEach(function (r) { if (r && !r.deleted && r.serverId) byServerId[r.serverId] = r; });
+    var boundRecords = {};
+    var boundRowIds = {};
+
+    function keyForRecord(record, loose) {
+        return recordBabyContentKey(
+            record.breeder1 ? record.breeder1.traits : [],
+            record.breeder2 ? record.breeder2.traits : [],
+            recordBabyCountsOf(record), !!loose);
+    }
+    function keyForRow(row, loose) {
+        var mythicalUnknown = !!loose || row.Mythical === null || row.Mythical === undefined;
+        return recordBabyContentKey(
+            recordBabyParseTraitArray(row.XX), recordBabyParseTraitArray(row.XY),
+            recordBabyCountsFromServerRow(row), mythicalUnknown);
+    }
+    function isUploadedDeviceBorn(record) {
+        return !!(record && !record.deleted && !record.fetched
+            && (record.sent === true || record.serverId));
+    }
+
+    // Ascending id is the table's insert order — pair rows and
+    // records chronologically, never arbitrarily.
+    var ordered = (rows || []).filter(function (row) {
+        return row && row.id && hidden.indexOf(row.id) === -1;
+    }).slice().sort(function (a, b) { return a.id - b.id; });
+
+    // Phase 1: match by server id.
+    ordered.forEach(function (row) {
+        var target = byServerId[row.id];
+        if (target && !boundRecords[target.id]) {
             applyRecordBabyServerRow(target, row);
-            adopted[target.id] = true;
-            byServerId[row.id] = target;
-        } else {
-            var counts = recordBabyCountsFromServerRow(row);
-            var fresh = {
-                id: 'srv-' + row.id,
-                serverId: row.id,
-                // No post time survives in the table (created_by is the
-                // owner stamp now); the row id is chronological, so it
-                // orders fetched records among themselves.
-                ts: row.id,
-                date: null,
-                fetched: true,
-                breeder1: { name: '', uuid: null, traits: recordBabyParseTraitArray(row.XX) },
-                breeder2: { name: '', uuid: null, traits: recordBabyParseTraitArray(row.XY) },
-                counts: {
-                    Normal: counts.Normal, Impressive: counts.Impressive,
-                    Exceptional: counts.Exceptional, Legendary: counts.Legendary,
-                    Mythical: counts.Mythical === null ? 0 : counts.Mythical
-                },
-                sent: true
-            };
-            list.push(fresh);
-            byServerId[row.id] = fresh;
-            adopted[fresh.id] = true;
-            added++;
+            boundRecords[target.id] = true;
+            boundRowIds[row.id] = true;
         }
     });
+
+    // Phase 2: adoption, strict content first, then the
+    // lost-Mythical relaxation.
+    [false, true].forEach(function (loose) {
+        ordered.forEach(function (row) {
+            if (boundRowIds[row.id]) return;
+            var rowKey = keyForRow(row, loose);
+            var candidates = list.filter(function (cand) {
+                if (!cand || cand.deleted || cand.serverId || boundRecords[cand.id]) return false;
+                if (keyForRecord(cand, loose) !== rowKey) return false;
+                // The loose pass is only for the lost-Mythical
+                // signature: the table's 0 against a real local
+                // count. Any other Mythical disagreement is a
+                // different record, not a damaged copy of this one.
+                if (loose && !((row.Mythical || 0) === 0 && recordBabyCountsOf(cand).Mythical > 0)) return false;
+                return true;
+            });
+            if (!candidates.length) return;
+            candidates.sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+            var target = candidates[0];
+            applyRecordBabyServerRow(target, row, loose);
+            boundRecords[target.id] = true;
+            boundRowIds[row.id] = true;
+            byServerId[row.id] = target;
+        });
+    });
+
+    // Phase 3: suppress surplus copies; add genuinely new rows.
+    ordered.forEach(function (row) {
+        if (boundRowIds[row.id]) return;
+        var surplus = [false, true].some(function (loose) {
+            var rowKey = keyForRow(row, loose);
+            return list.some(function (r) {
+                return isUploadedDeviceBorn(r) && keyForRecord(r, loose) === rowKey;
+            });
+        });
+        if (surplus) return;
+        var counts = recordBabyCountsFromServerRow(row);
+        var fresh = {
+            id: 'srv-' + row.id,
+            serverId: row.id,
+            // The API returns no post time for a row; the row id is
+            // chronological, so it orders fetched records among
+            // themselves.
+            ts: row.id,
+            date: null,
+            fetched: true,
+            breeder1: { name: '', uuid: null, traits: recordBabyParseTraitArray(row.XX) },
+            breeder2: { name: '', uuid: null, traits: recordBabyParseTraitArray(row.XY) },
+            counts: {
+                Normal: counts.Normal, Impressive: counts.Impressive,
+                Exceptional: counts.Exceptional, Legendary: counts.Legendary,
+                Mythical: counts.Mythical === null ? 0 : counts.Mythical
+            },
+            sent: true
+        };
+        list.push(fresh);
+        byServerId[row.id] = fresh;
+        boundRecords[fresh.id] = true;
+        boundRowIds[row.id] = true;
+        added++;
+    });
+
+    // Phase 4: prune fetched copies that duplicate a device-born
+    // uploaded record (heals lists an earlier merge already inflated).
+    var uploadedKeys = {};
+    var uploadedLooseKeys = {};
+    list.forEach(function (r) {
+        if (isUploadedDeviceBorn(r)) {
+            uploadedKeys[keyForRecord(r, false)] = true;
+            uploadedLooseKeys[keyForRecord(r, true)] = true;
+        }
+    });
+    list = list.filter(function (r) {
+        if (!r || r.deleted || !r.fetched) return true;
+        if (uploadedKeys[keyForRecord(r, false)] || uploadedLooseKeys[keyForRecord(r, true)]) {
+            pruned++;
+            return false;
+        }
+        return true;
+    });
+
     recordBabyLastFetchAdded = added;
+    recordBabyLastFetchPruned = pruned;
     storeRecordedBabies(list);
 }
 
@@ -647,9 +767,42 @@ var RecordBabyFetchRetryDelaysMs = [700, 1500, 3000];
 
 var recordBabyFetchPromise = null;
 
+// The last fetch's outcome, in the app's own terms: 'ok' (the server
+// answered with the records), 'unauthorized' (there is no session,
+// or the server definitively rejected it with a 401 — the only two
+// paths allowed to put a sign-in line on the sheet), or 'failed'
+// (a transient failure exhausted its retries; says nothing about
+// the session). The status line under the list title is reconciled
+// from this outcome after EVERY fetch — sheet-open or button —
+// because the line used to be written only by button clicks: a
+// sign-in note from an earlier tap survived a later successful
+// sheet-open fetch untouched, so the sheet could announce "Sign in"
+// directly above a list it had just synced.
+var recordBabyLastFetchOutcome = null;
+
+function reconcileRecordBabyFetchStatus() {
+    var el = document.getElementById('recordBabyFetchStatus');
+    if (!el) return;
+    if (recordBabyLastFetchOutcome === 'ok') {
+        if (el.textContent === 'Sign in to fetch your records.') el.textContent = '';
+    } else if (recordBabyLastFetchOutcome === 'unauthorized') {
+        el.textContent = 'Sign in to fetch your records.';
+    }
+}
+
 function fetchRecordedBabies() {
     var api = recordBabyApi();
-    if (!api) return Promise.resolve(false);
+    if (!api) {
+        recordBabyLastFetchOutcome = 'failed';
+        return Promise.resolve(false);
+    }
+    if (!recordBabySignedIn()) {
+        // No session: no request is issued at all, and the outcome
+        // is known without asking the server.
+        recordBabyLastFetchOutcome = 'unauthorized';
+        reconcileRecordBabyFetchStatus();
+        return Promise.resolve(false);
+    }
     // A fetch is already running: hand back ITS promise instead of a
     // silent false, so a caller arriving mid-flight (the download
     // button while the sheet-open fetch is still out) still gets the
@@ -662,9 +815,18 @@ function fetchRecordedBabies() {
         return api('recordedBabies').then(function (res) {
             if (res && res.ok && !res.html && res.json && Array.isArray(res.json.records)) {
                 recordBabyFetchInFlight = false;
+                recordBabyLastFetchOutcome = 'ok';
                 mergeRecordedBabiesFromServer(res.json.records);
                 if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
                 return true;
+            }
+            if (res && res.status === 401) {
+                // Definitive: the server rejected the session. Not
+                // retried, and the only mid-fetch path that may call
+                // the fetch "signed out".
+                recordBabyFetchInFlight = false;
+                recordBabyLastFetchOutcome = 'unauthorized';
+                return false;
             }
             var transient = !res || res.html || !!res.networkError || res.status === 0 || res.status >= 500;
             if (transient && retriesUsed < RecordBabyFetchRetryDelaysMs.length) {
@@ -672,17 +834,21 @@ function fetchRecordedBabies() {
                 return new Promise(function (resolve) { setTimeout(resolve, delay); }).then(tryOnce);
             }
             recordBabyFetchInFlight = false;
+            recordBabyLastFetchOutcome = 'failed';
             return false;
         }, function () {
             recordBabyFetchInFlight = false;
+            recordBabyLastFetchOutcome = 'failed';
             return false;
         });
     }
     recordBabyFetchPromise = tryOnce().then(function (ok) {
         recordBabyFetchPromise = null;
+        reconcileRecordBabyFetchStatus();
         return ok;
     }, function () {
         recordBabyFetchPromise = null;
+        reconcileRecordBabyFetchStatus();
         return false;
     });
     return recordBabyFetchPromise;
@@ -734,7 +900,17 @@ function recordBabyFetchButton() {
     // a click that arrived while the sheet-open fetch was in flight
     // returned silently, and a successful fetch said nothing at all,
     // so the button could look completely dead.)
+    // The sign-in note has exactly two sources: the app's own
+    // signed-in predicate says there is no session (no request is
+    // issued), or the server definitively answered 401. A missing
+    // api (the sync script did not load) is a load failure, not a
+    // sign-in state, and reports as one.
     if (!recordBabyApi()) {
+        if (btn) btn.classList.remove('recordBabyFetchBusy');
+        setRecordBabyFetchStatus("Couldn't fetch your records — your saved records are unchanged.");
+        return;
+    }
+    if (!recordBabySignedIn()) {
         if (btn) btn.classList.remove('recordBabyFetchBusy');
         setRecordBabyFetchStatus('Sign in to fetch your records.');
         return;
@@ -743,7 +919,9 @@ function recordBabyFetchButton() {
     fetchRecordedBabies().then(function (ok) {
         var b = document.getElementById('recordBabyFetchBtn');
         if (b) b.classList.remove('recordBabyFetchBusy');
-        if (!ok) {
+        if (!ok && recordBabyLastFetchOutcome === 'unauthorized') {
+            setRecordBabyFetchStatus('Sign in to fetch your records.');
+        } else if (!ok) {
             setRecordBabyFetchStatus("Couldn't fetch your records — your saved records are unchanged.");
         } else if (recordBabyLastFetchAdded > 0) {
             setRecordBabyFetchStatus('Fetched your records — ' + recordBabyLastFetchAdded + ' new.');
