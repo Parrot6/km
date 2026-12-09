@@ -311,6 +311,8 @@ function saveRecordedBaby() {
     list.push(record);
     storeRecordedBabies(list);
     resetRecordBabyCounts();
+    // A new save is the most recent record — jump back to page 1.
+    RecordBabyPage = 1;
     renderRecordedBabiesList();
     // Auto-post to the record_babies table (no toggle). On failure the
     // record stays in the outbox and the retry triggers pick it up.
@@ -421,18 +423,131 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     });
 }
 
+// ---- running inheritance stats ----------------------------------------
+// Calculated exactly the way the "Recorded" simulation model was fit
+// (km-record-babies-fit.md): an "entry" is one trait on one parent — a
+// trait on both parents counts as 2 entries — and a rarity's rate is
+// the babies that inherited at that rarity divided by the parent
+// entries at that rarity, pooled over every record. The overall
+// average is total baby traits over total parent entries. A record
+// whose parent trait arrays are missing is excluded from the math
+// entirely (its baby counts would have no knowable denominator).
+
+var RecordBabyTierByNumber = { 0: 'Normal', 1: 'Impressive', 2: 'Exceptional', 3: 'Legendary', 4: 'Mythical' };
+
+function recordBabyRarityOfTraitId(id) {
+    if (typeof TraitList !== 'undefined' && TraitList[id] && typeof TraitList[id].Tier === 'number') {
+        return RecordBabyTierByNumber[TraitList[id].Tier] || null;
+    }
+    // Trait ID = trait name + tier name; read the rarity off the tail.
+    var names = ['Exceptional', 'Impressive', 'Legendary', 'Mythical', 'Normal'];
+    for (var i = 0; i < names.length; i++) {
+        if (id.length > names[i].length && id.slice(-names[i].length) === names[i]) return names[i];
+    }
+    return null;
+}
+
+function recordBabyInheritanceStats() {
+    var entries = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
+    var babies = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
+    var usable = 0;
+    visibleRecordedBabies().forEach(function (r) {
+        if (!r || !r.breeder1 || !r.breeder2) return;
+        if (!Array.isArray(r.breeder1.traits) || !Array.isArray(r.breeder2.traits)) return;
+        usable++;
+        [r.breeder1.traits, r.breeder2.traits].forEach(function (arr) {
+            arr.forEach(function (id) {
+                var rarity = recordBabyRarityOfTraitId(String(id));
+                if (rarity) entries[rarity]++;
+            });
+        });
+        var counts = recordBabyCountsOf(r);
+        RecordedBabyRarities.forEach(function (rarity) { babies[rarity] += counts[rarity]; });
+    });
+    var totalEntries = 0, totalBabies = 0;
+    RecordedBabyRarities.forEach(function (rarity) {
+        totalEntries += entries[rarity];
+        totalBabies += babies[rarity];
+    });
+    return { usable: usable, entries: entries, babies: babies, totalEntries: totalEntries, totalBabies: totalBabies };
+}
+
+function recordBabyPct(num, den) {
+    if (!den) return '—';
+    return (100 * num / den).toFixed(1) + '%';
+}
+
+function renderRecordBabyStats() {
+    var holder = document.getElementById('recordBabyStats');
+    if (!holder) return;
+    var s = recordBabyInheritanceStats();
+    holder.innerHTML = '';
+    var avg = document.createElement('div');
+    avg.className = 'recordBabyStatsAvg';
+    avg.textContent = 'Average inheritance chance: ' + recordBabyPct(s.totalBabies, s.totalEntries);
+    holder.appendChild(avg);
+    var line = document.createElement('div');
+    line.textContent = ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'].map(function (rarity) {
+        return rarity + ' ' + recordBabyPct(s.babies[rarity], s.entries[rarity]);
+    }).join(' · ');
+    holder.appendChild(line);
+}
+
 // ---- records list -----------------------------------------------------
+// Titled "Recorded Babies (N)", paged 10 at a time, most recent first,
+// inside a bounded scroll container. The stats block above it (and the
+// Export button above that) always cover ALL records, not the page.
+
+var RecordBabyPageSize = 10;
+var RecordBabyPage = 1;
+
+function recordBabySetPage(page) {
+    RecordBabyPage = page;
+    renderRecordedBabiesList();
+}
+
+function renderRecordBabyPager(totalRecords) {
+    var pager = document.getElementById('recordBabyPager');
+    if (!pager) return;
+    pager.innerHTML = '';
+    if (!totalRecords) return;
+    var totalPages = Math.max(1, Math.ceil(totalRecords / RecordBabyPageSize));
+    var prev = document.createElement('button');
+    prev.type = 'button';
+    prev.textContent = 'Prev';
+    prev.disabled = RecordBabyPage <= 1;
+    prev.onclick = function () { recordBabySetPage(RecordBabyPage - 1); };
+    pager.appendChild(prev);
+    var label = document.createElement('span');
+    label.className = 'recordBabyPageLabel';
+    label.textContent = 'Page ' + RecordBabyPage + ' of ' + totalPages;
+    pager.appendChild(label);
+    var next = document.createElement('button');
+    next.type = 'button';
+    next.textContent = 'Next';
+    next.disabled = RecordBabyPage >= totalPages;
+    next.onclick = function () { recordBabySetPage(RecordBabyPage + 1); };
+    pager.appendChild(next);
+}
 
 function renderRecordedBabiesList() {
+    renderRecordBabyStats();
+    var title = document.getElementById('recordBabyListTitle');
     var holder = document.getElementById('recordBabyRecordsList');
-    if (!holder) return;
-    holder.innerHTML = '';
     var records = visibleRecordedBabies().slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    if (title) title.textContent = 'Recorded Babies (' + records.length + ')';
+    if (!holder) { renderRecordBabyPager(records.length); return; }
+    holder.innerHTML = '';
     if (!records.length) {
         holder.innerHTML = '<div class="recordBabyHint">No babies recorded yet.</div>';
+        renderRecordBabyPager(0);
         return;
     }
-    records.forEach(function (r) {
+    var totalPages = Math.max(1, Math.ceil(records.length / RecordBabyPageSize));
+    if (RecordBabyPage > totalPages) RecordBabyPage = totalPages;
+    if (RecordBabyPage < 1) RecordBabyPage = 1;
+    var pageRecords = records.slice((RecordBabyPage - 1) * RecordBabyPageSize, RecordBabyPage * RecordBabyPageSize);
+    pageRecords.forEach(function (r) {
         var row = document.createElement('div');
         row.className = 'recordBabyRecordRow';
         var head = document.createElement('div');
@@ -458,6 +573,7 @@ function renderRecordedBabiesList() {
         row.appendChild(del);
         holder.appendChild(row);
     });
+    renderRecordBabyPager(records.length);
 }
 
 // ---- CSV export ---------------------------------------------------------

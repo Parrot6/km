@@ -723,3 +723,26 @@
     font-style: italic;
     padding: 6px;
 }
+/* Running per-entry inheritance stats, directly above the list. */
+.recordBabyStats {
+    margin: 12px auto 0;
+    max-width: 720px;
+    text-align: center;
+}
+.recordBabyStatsAvg {
+    font-weight: 700;
+}
+/* The records list lives in a bounded scroll box (and is paged 10
+   at a time) so the sheet never grows into a forever-long page. */
+.recordBabyRecordsScroll {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+.recordBabyPager {
+    margin: 8px auto;
+    text-align: center;
+}
+.recordBabyPager button {
+    margin: 0 8px;
+    padding: 2px 12px;
+}
