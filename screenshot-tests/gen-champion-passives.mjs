@@ -1,8 +1,8 @@
 // Champion passives → scripties/data.js Champions[*].Passive1-3.
 // NOT part of the app runtime: run by hand when the extraction changes.
 //
-// Input: a passives export built from the extraction (default
-// screenshot-tests/champion-passives-export.json). One record per
+// Input: data/gamedata/champion-passives.json (built from the extraction
+// by data/gamedata/export-champion-passives.py; see data/gamedata/README.md). One record per
 // champions.json entry: { championId, championName, passives: [ {slot,
 // passiveId, name, description, unlockRank, ranks:[{rank, amount}]} |
 // null ] }. The passives are the mod streams on each champion's
@@ -23,7 +23,7 @@ import vm from 'vm';
 import { fileURLToPath } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const exportPath = process.argv[2] || path.join(ROOT, 'screenshot-tests/champion-passives-export.json');
+const exportPath = process.argv[2] || path.join(ROOT, 'data/gamedata/champion-passives.json');
 const dataPath = path.join(ROOT, 'scripties/data.js');
 
 const records = JSON.parse(fs.readFileSync(exportPath, 'utf8'));
