@@ -27,6 +27,10 @@
 //   SHEET   the sheet itself: parent names on every tile (fetched rows
 //           matched from the roster by trait list), the pair filter
 //           scoping the stats, the breakdown expander above the list.
+//   VANISH  a parent that disappears from the roster after the sheet
+//           rendered (sync removing it) is restored from an intact
+//           record of the same parent; with no source anywhere, the
+//           status line names the missing parent.
 //   RECOVER re-snapshot recovery: damaged sides of the pair's records
 //           get the parents' current roster lists (usable lists and
 //           records whose parent is not on the roster are untouched),
@@ -450,6 +454,54 @@ console.log('SHEET: names on tiles, pair filter, expander');
     await ctx.close();
 }
 
+// --- VANISH ----------------------------------------------------------
+console.log('VANISH: a parent removed from the roster mid-session');
+{
+    backend = freshBackend();
+    const mk = (name, uuid, inh, inn) => ({ Name: name, UUID: uuid, Tier: 'Legendary', Level: 10, Role: 'Captain', Gender: 'Male', TalentRank: 1,
+        OnlineTags: { Online: false, Trade: false, Free: false, Showoff: true, Imported: false, Alliance: false },
+        InheretedTraits: Object.fromEntries(inh.map(t => [t, {}])), InnateTraits: Object.fromEntries(inn.map(t => [t, {}])) });
+    const ab = mk('Abdiel Parrot6', 'ua', ['StaunchLegendary', 'FanaticalExceptional'], ['InspiringImpressive', 'FanaticalNormal', 'InbredNormal']);
+    const ai = mk('Ailia Auriel', 'ub', ['InspiringLegendary', 'StaunchExceptional'], ['FanaticalImpressive', 'InspiringNormal', 'StaunchImpressive']);
+    const pa = { name: 'Abdiel Parrot6', uuid: 'ua' }, pb = { name: 'Ailia Auriel', uuid: 'ub' };
+    const intact = rec({ sent: true, serverId: 1000, ts: 1765300009999, breeder1: Object.assign({ traits: A.slice() }, pa), breeder2: Object.assign({ traits: B.slice() }, pb) });
+    const wiped = [0, 1, 2].map(i => rec({ sent: true, serverId: 1001 + i, breeder1: Object.assign({ traits: [] }, pa), breeder2: Object.assign({ traits: B.slice() }, pb) }));
+    backend.rows.push({ id: 1000, XX: JSON.stringify(A), XY: JSON.stringify(B), Legendary: 0, Exceptional: 0, Impressive: 1, Normal: 1, Mythical: 0, client_ref: intact.id });
+    wiped.forEach((w, i) => backend.rows.push({ id: 1001 + i, XX: '[]', XY: JSON.stringify(B), Legendary: 0, Exceptional: 0, Impressive: 1, Normal: 1, Mythical: 0, client_ref: w.id }));
+    backend.nextId = 1004;
+    const { ctx, page } = await newCasePage({ Nobles: { 'Abdiel Parrot6': ab, 'Ailia Auriel': ai }, RecordedBabies: [intact].concat(wiped) });
+    await page.evaluate(() => { location.hash = '#recordBabies'; });
+    await page.waitForSelector('#recordBabyRecovery button', { timeout: 15000 });
+    // Sync removes Abdiel Parrot6 from memory AND storage after the render.
+    await page.evaluate(() => {
+        Object.keys(Nobles).forEach(k => { if (Nobles[k].UUID === 'ua') delete Nobles[k]; });
+        const st = JSON.parse(localStorage.getItem('Nobles')); delete st['Abdiel Parrot6']; localStorage.setItem('Nobles', JSON.stringify(st));
+    });
+    await page.click('#recordBabyRecovery button');
+    await page.waitForFunction(() => !recordBabyFlushInFlight, null, { timeout: 10000 });
+    const status = await page.textContent('#recordBabyRecoveryStatus');
+    const list = await getList(page);
+    const st = await stats(page);
+    check('VANISH: restored from the intact record of the same parent', /Restored 3 records/.test(status), status);
+    check('VANISH: marked with the record source', list.filter(r => r.recovered && r.recovered.source === 'record' && r.recovered.sources.breeder1 === 'record').length === 3);
+    check('VANISH: Records counted 1 → 4', st.usable === 4, 'usable=' + st.usable);
+    check('VANISH: table rows repaired', backend.rows.filter(r => r.id > 1000).every(r => JSON.parse(r.XX).length === 5));
+    await ctx.close();
+}
+{
+    backend = freshBackend();
+    const pa = { name: 'Abdiel Parrot6', uuid: 'ua' }, pb = { name: 'Ailia Auriel', uuid: 'ub' };
+    const wiped = rec({ sent: true, serverId: 1000, breeder1: Object.assign({ traits: [] }, pa), breeder2: Object.assign({ traits: B.slice() }, pb) });
+    const { ctx, page } = await newCasePage({ Nobles: {}, RecordedBabies: [wiped] });
+    await page.evaluate(() => { location.hash = '#recordBabies'; });
+    await page.waitForSelector('#recordBabyRecoveryStatus', { timeout: 15000 });
+    const hint = await page.textContent('#recordBabyRecovery');
+    const msg = await page.evaluate(() => recordBabyRecoveryMessage(recoverRecordedBabyParentLists()));
+    check('VANISH: with no source, the sheet names the missing parent', /Abdiel Parrot6 isn.t on this device.s roster/.test(hint), hint);
+    check('VANISH: and Restore says why instead of "Nothing to restore"', /Couldn.t restore: Abdiel Parrot6/.test(msg) && !/Nothing to restore/.test(msg), msg);
+    await ctx.close();
+}
+
 // --- RECOVER ---------------------------------------------------------
 console.log('RECOVER: re-snapshot lost parent lists from the roster');
 {
@@ -485,7 +537,7 @@ console.log('RECOVER: re-snapshot lost parent lists from the roster');
     const plan = await page.evaluate(() => { const p = recordBabyRecoveryPlan(); return { n: p.items.length, unidentified: p.unidentified }; });
     check('RECOVER: before, only the intact record counts', before.usable === 1, 'usable=' + before.usable);
     check('RECOVER: plan finds the 3 restorable records, 1 unidentified', plan.n === 3 && plan.unidentified === 1, JSON.stringify(plan));
-    const n = await page.evaluate(() => recoverRecordedBabyParentLists());
+    const n = await page.evaluate(() => recoverRecordedBabyParentLists().restored);
     await page.waitForFunction(() => !recordBabyFlushInFlight && JSON.parse(localStorage.getItem('RecordedBabies')).every(r => !r.repairPending && r.sent === true || r.id.indexOf('x') === -1), null, { timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(300);
     const list = await getList(page);

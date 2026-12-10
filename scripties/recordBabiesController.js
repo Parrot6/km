@@ -1581,39 +1581,102 @@ function recordBabyRosterNobleFor(breeder) {
     return noble || null;
 }
 
+// The name a stored parent goes by, normalised for matching: trimmed,
+// case-folded, and without the "(from this device, …)" suffix old sync
+// conflict copies carried.
+function recordBabyNameKey(name) {
+    return String(name || '').replace(/\s*\(from this device[^)]*\)\s*$/i, '').trim().toLowerCase();
+}
+
+// The stored roster (localStorage['Nobles']), read directly: the
+// in-memory roster can lose a noble mid-session (cloud sync removes a
+// noble whose cloud row is deleted), and on 2026-12-10 that left the
+// sheet listing parents it could no longer find a moment later.
+function recordBabyStoredRosterList(breeder) {
+    var stored;
+    try { stored = JSON.parse(localStorage['Nobles'] || '{}'); } catch (e) { return null; }
+    if (!stored || typeof stored !== 'object') return null;
+    var want = recordBabyNameKey(breeder.name);
+    var hit = null;
+    Object.keys(stored).forEach(function (key) {
+        var n = stored[key];
+        if (!n || hit) return;
+        if ((breeder.uuid && n.UUID === breeder.uuid) || (want && recordBabyNameKey(n.Name || key) === want)) hit = n;
+    });
+    if (!hit) return null;
+    return Object.keys(hit.InheretedTraits || {}).concat(Object.keys(hit.InnateTraits || {}));
+}
+
+// Where a damaged parent's list can come from, best first:
+//   1. the parent on the roster now (its current traits);
+//   2. the stored roster, if the in-memory one has lost it;
+//   3. the most recent record of the SAME parent (by id or name) whose
+//      list for it is intact — the parent's traits at an actual
+//      breeding, which needs no roster at all.
+// Returns {traits, source} or null.
+function recordBabyRecoverySource(breeder, records) {
+    if (!breeder) return null;
+    var noble = recordBabyRosterNobleFor(breeder);
+    if (noble) {
+        var snap = recordBabyParentSnapshot(noble);
+        if (snap && recordBabyCountableEntries(snap.traits) > 0) return { traits: snap.traits.slice(), source: 'roster' };
+    }
+    var stored = recordBabyStoredRosterList(breeder);
+    if (stored && recordBabyCountableEntries(stored) > 0) return { traits: stored, source: 'roster' };
+    var want = recordBabyNameKey(breeder.name);
+    var best = null;
+    (records || []).forEach(function (r) {
+        ['breeder1', 'breeder2'].forEach(function (side) {
+            var b = r && r[side];
+            if (!b || recordBabySideDamaged(b) || (r.recovered && (r.recovered.sides || []).indexOf(side) !== -1)) return;
+            var same = (breeder.uuid && b.uuid === breeder.uuid) || (want && recordBabyNameKey(b.name) === want);
+            if (!same) return;
+            if (!best || (r.ts || 0) > best.ts) best = { ts: r.ts || 0, traits: b.traits.slice() };
+        });
+    });
+    return best ? { traits: best.traits, source: 'record' } : null;
+}
+
 // What a recovery would do, without doing it: the records it can
-// restore (with the lists each damaged side would get), and how many
-// damaged records it cannot (a parent no longer on the roster, or no
-// stored identity at all).
+// restore (with the list and source for each damaged side), and, for
+// those it can't, which parents could not be found anywhere.
 function recordBabyRecoveryPlan() {
-    var plan = { items: [], unidentified: 0, parentNames: {} };
-    visibleRecordedBabies().forEach(function (r) {
+    var plan = { items: [], unidentified: 0, parentNames: {}, missingNames: {}, fromRecords: 0 };
+    var records = visibleRecordedBabies();
+    records.forEach(function (r) {
         var damaged = ['breeder1', 'breeder2'].filter(function (side) { return recordBabySideDamaged(r[side]); });
         if (!damaged.length) return;
-        var lists = {};
-        var ok = damaged.every(function (side) {
-            var noble = recordBabyRosterNobleFor(r[side]);
-            if (!noble) return false;
-            var snap = recordBabyParentSnapshot(noble);
-            if (!snap || recordBabyCountableEntries(snap.traits) === 0) return false;
-            lists[side] = snap.traits.slice();
-            plan.parentNames[snap.name] = true;
-            return true;
+        var lists = {}, sources = {};
+        var ok = true;
+        damaged.forEach(function (side) {
+            var src = recordBabyRecoverySource(r[side], records);
+            var label = (r[side] && r[side].name) || 'an unnamed parent';
+            if (!src) { ok = false; plan.missingNames[label] = true; return; }
+            lists[side] = src.traits;
+            sources[side] = src.source;
+            plan.parentNames[label] = true;
         });
-        if (ok) plan.items.push({ id: r.id, lists: lists });
-        else plan.unidentified++;
+        if (ok) {
+            plan.items.push({ id: r.id, lists: lists, sources: sources });
+            if (Object.keys(sources).some(function (k) { return sources[k] === 'record'; })) plan.fromRecords++;
+        } else {
+            plan.unidentified++;
+        }
     });
     return plan;
 }
 
 function recoverRecordedBabyParentLists() {
     var plan = recordBabyRecoveryPlan();
-    if (!plan.items.length) return 0;
+    var result = { restored: 0, plan: plan };
+    if (!plan.items.length) {
+        if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
+        return result;
+    }
     var byId = {};
     plan.items.forEach(function (item) { byId[item.id] = item; });
     var list = loadRecordedBabies();
     var now = Date.now();
-    var recovered = 0;
     list.forEach(function (r) {
         var item = r && !r.deleted && byId[r.id];
         if (!item) return;
@@ -1627,28 +1690,44 @@ function recoverRecordedBabyParentLists() {
         });
         if (!sides.length) return;
         var prior = (r.recovered && Array.isArray(r.recovered.sides)) ? r.recovered.sides : [];
+        var sources = Object.assign({}, (r.recovered && r.recovered.sources) || {});
+        sides.forEach(function (side) { sources[side] = item.sources[side]; });
         r.recovered = {
             at: now,
-            source: 'roster',
+            source: sides.some(function (side) { return item.sources[side] === 'record'; }) ? 'record' : 'roster',
+            sources: sources,
             sides: prior.concat(sides.filter(function (s) { return prior.indexOf(s) === -1; }))
         };
         if (r.sent === true && r.serverId) r.repairPending = true;
-        recovered++;
+        result.restored++;
     });
     storeRecordedBabies(list);
     if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
     flushRecordBabyOutbox();
-    return recovered;
+    return result;
+}
+
+function recordBabyRecoveryMessage(result) {
+    var plan = result.plan;
+    var missing = Object.keys(plan.missingNames);
+    var parts = [];
+    if (result.restored) {
+        parts.push('Restored ' + result.restored + (result.restored === 1 ? ' record.' : ' records.'));
+    }
+    if (missing.length) {
+        parts.push((result.restored ? 'Couldn’t restore ' + plan.unidentified + ' more: ' : 'Couldn’t restore: ')
+            + missing.join(' and ') + (missing.length === 1 ? ' isn’t' : ' aren’t')
+            + ' on this device’s roster, and no record still has '
+            + (missing.length === 1 ? 'its' : 'their') + ' trait list.');
+    }
+    if (!parts.length) parts.push('Nothing to restore — every record has both parents’ trait lists.');
+    return parts.join(' ');
 }
 
 function recordBabyRecoveryButton() {
-    var n = recoverRecordedBabyParentLists();
+    var result = recoverRecordedBabyParentLists();
     var el = document.getElementById('recordBabyRecoveryStatus');
-    if (el) {
-        el.textContent = n
-            ? 'Restored ' + n + (n === 1 ? ' record' : ' records') + ' from the parents’ current traits.'
-            : 'Nothing to restore.';
-    }
+    if (el) el.textContent = recordBabyRecoveryMessage(result);
 }
 
 function renderRecordBabyRecovery() {
@@ -1666,7 +1745,8 @@ function renderRecordBabyRecovery() {
         p.textContent = plan.items.length + (plan.items.length === 1 ? ' record is' : ' records are')
             + ' missing a parent’s trait list (lost to an old upload bug), so '
             + (plan.items.length === 1 ? 'it is' : 'they are') + ' left out of the stats. If '
-            + names + ' have the same traits now as when you bred them, you can restore the lists from their current traits.';
+            + names + ' have the same traits now as when you bred them, Restore fills the lists in from '
+            + (plan.fromRecords ? 'their current traits, or from your intact records of them.' : 'their current traits.');
         holder.appendChild(p);
         var btn = document.createElement('button');
         btn.type = 'button';
@@ -1679,14 +1759,16 @@ function renderRecordBabyRecovery() {
         var u = document.createElement('div');
         u.className = 'recordBabyHint';
         u.textContent = plan.unidentified + (plan.unidentified === 1 ? ' record' : ' records')
-            + ' with a missing parent list can’t be restored (the parent isn’t on your roster).';
+            + ' with a missing parent list can\u2019t be restored: ' + Object.keys(plan.missingNames).join(' and ')
+            + (Object.keys(plan.missingNames).length === 1 ? ' isn\u2019t' : ' aren\u2019t')
+            + ' on this device\u2019s roster, and no record still has its trait list.';
         holder.appendChild(u);
     }
     if (recoveredCount) {
         var r = document.createElement('div');
         r.className = 'recordBabyHint';
         r.textContent = recoveredCount + (recoveredCount === 1 ? ' record uses' : ' records use')
-            + ' parent traits restored from the roster.';
+            + ' restored parent traits.';
         holder.appendChild(r);
     }
     var s = document.createElement('div');
@@ -2174,7 +2256,7 @@ function renderRecordedBabiesList() {
         if (r.recovered) {
             var rec = document.createElement('div');
             rec.className = 'recordBabyHint';
-            rec.textContent = 'Parent traits restored from the roster'
+            rec.textContent = 'Parent traits restored from ' + (r.recovered.source === 'record' ? 'another record of the same parent' : 'the roster')
                 + (r.repairPending ? ' — updating the server copy.' : '.');
             row.appendChild(rec);
         }
