@@ -24,6 +24,17 @@
 //           being on a later page; an old non-paging server's full
 //           page re-queues nothing; a genuinely missing row still is.
 //   WEDGE   a flush that throws releases its in-flight latch.
+//   SHEET   the sheet itself: parent names on every tile (fetched rows
+//           matched from the roster by trait list), the pair filter
+//           scoping the stats, the breakdown expander above the list.
+//   RECOVER re-snapshot recovery: damaged sides of the pair's records
+//           get the parents' current roster lists (usable lists and
+//           records whose parent is not on the roster are untouched),
+//           recovered records are marked, uploaded rows are repaired
+//           through recordBabiesRepair (only where the stored list is
+//           unusable), unsent ones post their recovered lists, and a
+//           later fetch keeps them — Records counted goes from the
+//           intact records alone to every recoverable one.
 //
 // Run:
 //   npm i --prefix /tmp/rbdeps jquery@3.5.1 underscore@1.13.6 backbone@1.5.0   # once
@@ -103,6 +114,22 @@ function handleKm(u, method, postData) {
         if (backend.dropBulkResponses > 0) { backend.dropBulkResponses--; return { abort: true }; }
         return { status: 200, body: { ok: true, results, inserted: results.length } };
     }
+    if (p.endsWith('/recordBabiesRepair')) {
+        if (backend.noRepairEndpoint) return { status: 404, html: true };
+        const body = JSON.parse(postData || '{}');
+        backend.log.push({ kind: 'repair', n: (body.repairs || []).length });
+        const usable = v => { try { const a = JSON.parse(v); return Array.isArray(a) && a.length > 0; } catch (e) { return false; } };
+        const results = (body.repairs || []).map((rp, index) => {
+            const row = backend.rows.find(r => r.id === rp.id);
+            if (!row) return { index, ok: false, error: 'not_found' };
+            const repaired = [];
+            for (const side of ['XX', 'XY']) {
+                if (Array.isArray(rp[side]) && rp[side].length && !usable(row[side])) { row[side] = JSON.stringify(rp[side]); repaired.push(side); }
+            }
+            return { index, ok: true, id: rp.id, repaired };
+        });
+        return { status: 200, body: { ok: true, results, repaired: results.filter(r => r.repaired && r.repaired.length).length } };
+    }
     if (p.endsWith('/recordBaby')) {
         const rec = JSON.parse(postData || '{}');
         backend.log.push({ kind: 'single' });
@@ -150,6 +177,7 @@ async function newCasePage(seeds) {
         if (url.includes('parrot6.com/KM/')) {
             const out = handleKm(new URL(url), route.request().method(), route.request().postData());
             if (out.abort) return route.abort('connectionreset');
+            if (out.html) return route.fulfill({ status: out.status, contentType: 'text/html', body: '<html>404</html>' });
             return route.fulfill({ status: out.status, contentType: 'application/json', body: JSON.stringify(out.body) });
         }
         if (url.includes('parrot6.com/RecipeHero')) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"valid":true,"email":"test@example.com","name":"Test"}' });
@@ -166,6 +194,7 @@ async function newCasePage(seeds) {
         localStorage.setItem('playerNameInput', 'Tester');
         for (const [k, v] of Object.entries(s)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
     }, seeds);
+    page.on('pageerror', e => { if (process.env.RB_DEBUG) console.log('  PAGEERROR:', String(e.stack).slice(0, 600)); });
     await page.goto('http://localhost:' + PORT + '/index.html#tools', { waitUntil: 'load' });
     await page.waitForFunction(() => window.kmSync && typeof window.kmSync.api === 'function'
         && typeof flushRecordBabyOutbox === 'function' && window.kmAuth && window.kmAuth.isSignedIn(), null, { timeout: 20000 });
@@ -175,8 +204,9 @@ const getList = page => page.evaluate(() => JSON.parse(localStorage.getItem('Rec
 const stats = page => page.evaluate(() => recordBabyInheritanceStats());
 
 // Fixture lists: Parent A (Abdiel-like, long) and Parent B.
-const A = ['StaunchLegendary', 'WiseExceptional', 'BraveImpressive', 'QuickNormal', 'InbredNormal'];
-const B = ['ToughLegendary', 'CalmExceptional', 'KeenImpressive', 'SlyNormal', 'HardyNormal'];
+// Real trait ids (the roster rehydrates nobles through TraitList).
+const A = ['StaunchLegendary', 'FanaticalExceptional', 'InspiringImpressive', 'FanaticalNormal', 'InbredNormal'];
+const B = ['InspiringLegendary', 'StaunchExceptional', 'FanaticalImpressive', 'InspiringNormal', 'StaunchImpressive'];
 let seq = 0;
 const rec = (extra) => Object.assign({
     id: 'rb-t' + (seq++).toString(36) + '-x', ts: 1765300000000 + seq, date: null,
@@ -361,6 +391,146 @@ console.log('WEDGE: a throwing flush releases its latch');
     });
     check('WEDGE: latch released after the throw', second.latched === false);
     check('WEDGE: the next flush completes the upload (no duplicate row)', second.sent === true && backend.rows.length === 1, 'rows=' + backend.rows.length);
+    await ctx.close();
+}
+
+// --- SHEET -----------------------------------------------------------
+console.log('SHEET: names on tiles, pair filter, expander');
+{
+    backend = freshBackend();
+    const mk = (name, uuid, inh, inn) => ({ Name: name, UUID: uuid, Tier: 'Legendary', Level: 10, Role: 'Captain', Gender: 'Male', TalentRank: 1,
+        OnlineTags: { Online: false, Trade: false, Free: false, Showoff: true, Imported: false, Alliance: false },
+        InheretedTraits: Object.fromEntries(inh.map(t => [t, {}])), InnateTraits: Object.fromEntries(inn.map(t => [t, {}])) });
+    const ab = mk('Abdiel', 'ua', ['StaunchLegendary', 'FanaticalExceptional'], ['InspiringImpressive', 'FanaticalNormal', 'InbredNormal']);
+    const ai = mk('Ailia Auriel', 'ub', ['InspiringLegendary', 'StaunchExceptional'], ['FanaticalImpressive', 'InspiringNormal', 'StaunchImpressive']);
+    const ot = mk('Other', 'uo', ['FanaticalLegendary'], ['StaunchNormal']);
+    const pa = { name: 'Abdiel', uuid: 'ua' }, pb = { name: 'Ailia Auriel', uuid: 'ub' }, po = { name: 'Other', uuid: 'uo' };
+    const r1 = rec({ sent: true, serverId: 1, date: '2026-12-08T10:00:00Z', breeder1: Object.assign({ traits: A.slice() }, pa), breeder2: Object.assign({ traits: B.slice() }, pb),
+        counts: { Normal: 1, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 } });
+    // swapped order: same pair
+    const r2 = rec({ sent: true, serverId: 2, date: '2026-12-08T11:00:00Z', breeder1: Object.assign({ traits: B.slice() }, pb), breeder2: Object.assign({ traits: A.slice() }, pa),
+        counts: { Normal: 1, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 } });
+    const r3 = rec({ sent: true, serverId: 3, date: '2026-12-08T12:00:00Z', breeder1: Object.assign({ traits: ['FanaticalLegendary', 'StaunchNormal'] }, po), breeder2: Object.assign({ traits: B.slice() }, pb),
+        counts: { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 2, Mythical: 0 } });
+    const fetched = { id: 'srv-4', serverId: 4, ts: 4, date: null, fetched: true, sent: true,
+        breeder1: { name: '', uuid: null, traits: A.slice() }, breeder2: { name: '', uuid: null, traits: B.slice() },
+        counts: { Normal: 0, Impressive: 1, Exceptional: 0, Legendary: 0, Mythical: 0 } };
+    for (const r of [r1, r2, r3]) backend.rows.push({ id: r.serverId, XX: JSON.stringify(r.breeder1.traits), XY: JSON.stringify(r.breeder2.traits), Legendary: r.counts.Legendary, Exceptional: 0, Impressive: 0, Normal: r.counts.Normal, Mythical: 0, client_ref: r.id });
+    backend.rows.push({ id: 4, XX: JSON.stringify(A), XY: JSON.stringify(B), Legendary: 0, Exceptional: 0, Impressive: 1, Normal: 0, Mythical: 0, client_ref: 'rb-elsewhere' });
+    backend.nextId = 5;
+    const { ctx, page } = await newCasePage({ Nobles: { Abdiel: ab, 'Ailia Auriel': ai, Other: ot }, RecordedBabies: [r1, r2, r3, fetched] });
+    await page.evaluate(() => { location.hash = '#recordBabies'; });
+    await page.waitForFunction(() => document.querySelectorAll('#recordBabyRecordsList .recordBabyRecordHead').length === 4, null, { timeout: 15000 });
+    const heads = await page.$$eval('#recordBabyRecordsList .recordBabyRecordHead', els => els.map(e => e.textContent));
+    check('SHEET: every tile names its parents', heads.every(h => /Abdiel|Ailia Auriel|Other/.test(h)) && !heads.some(h => /Server record/.test(h)), JSON.stringify(heads));
+    check('SHEET: a fetched row is named from the roster', heads.includes('Abdiel + Ailia Auriel'), JSON.stringify(heads));
+    const opts = await page.$$eval('#recordBabyPairFilter option', els => els.map(e => [e.value, e.textContent]));
+    check('SHEET: dropdown lists All + each pair once (swapped order is the same pair)', opts.length === 3
+        && opts[0][0] === '' && opts.some(o => o[0] === 'Abdiel + Ailia Auriel' && /\(3\)/.test(o[1])) && opts.some(o => o[0] === 'Ailia Auriel + Other'), JSON.stringify(opts));
+    const allUsable = await page.evaluate(() => recordBabyInheritanceStats(recordBabyPairFilter()).usable);
+    await page.selectOption('#recordBabyPairFilter', 'Abdiel + Ailia Auriel');
+    const scoped = await page.evaluate(() => recordBabyInheritanceStats(recordBabyPairFilter()));
+    const basis = await page.textContent('.recordBabyStatsBasis');
+    check('SHEET: filter scopes the stats to the pair', allUsable === 4 && scoped.usable === 3 && scoped.babies.Legendary === 0, 'all=' + allUsable + ' scoped=' + scoped.usable);
+    check('SHEET: basis line shows the scoped count', /From 3 of 3 records/.test(basis), basis);
+    const order = await page.evaluate(() => {
+        const exp = document.getElementById('recordBabyBreakdownToggle');
+        const title = document.getElementById('recordBabyListTitle');
+        return !!(exp && title && (exp.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING));
+    });
+    check('SHEET: breakdown expander sits above the list title', order);
+    await page.click('#recordBabyBreakdownToggle');
+    const open = await page.evaluate(() => ({ shown: document.getElementById('recordBabyStatsBreakdown').style.display !== 'none',
+        aria: document.getElementById('recordBabyBreakdownToggle').getAttribute('aria-expanded'),
+        rows: document.querySelectorAll('.recordBabyBreakdownTable tr').length,
+        text: document.getElementById('recordBabyStatsBreakdownBody').textContent.length }));
+    check('SHEET: expander opens with a 5-rarity + total table', open.shown && open.aria === 'true' && open.rows === 7, JSON.stringify(open));
+    check('SHEET: breakdown text is short', open.text < 700, 'chars=' + open.text);
+    if (process.env.RB_SHOT) await page.screenshot({ path: process.env.RB_SHOT, fullPage: true });
+    await ctx.close();
+}
+
+// --- RECOVER ---------------------------------------------------------
+console.log('RECOVER: re-snapshot lost parent lists from the roster');
+{
+    backend = freshBackend();
+    const nobleA = { Name: 'Abdiel', UUID: 'ua', Tier: 'Legendary', Level: 10, Role: 'Captain', Gender: 'Male', TalentRank: 1,
+        OnlineTags: { Online: false, Trade: false, Free: false, Showoff: true, Imported: false, Alliance: false },
+        InheretedTraits: { StaunchLegendary: {}, FanaticalExceptional: {} }, InnateTraits: { InspiringImpressive: {}, FanaticalNormal: {}, InbredNormal: {} } };
+    const nobleB = { Name: 'Ailia Auriel', UUID: 'ub', Tier: 'Legendary', Level: 10, Role: 'Captain', Gender: 'Female', TalentRank: 1,
+        OnlineTags: { Online: false, Trade: false, Free: false, Showoff: true, Imported: false, Alliance: false },
+        InheretedTraits: { InspiringLegendary: {}, StaunchExceptional: {} }, InnateTraits: { FanaticalImpressive: {}, InspiringNormal: {}, StaunchImpressive: {} } };
+    const pa = { name: 'Abdiel', uuid: 'ua' }, pb = { name: 'Ailia Auriel', uuid: 'ub' };
+    const intact = rec({ sent: true, serverId: 1000, breeder1: Object.assign({ traits: A.slice() }, pa), breeder2: Object.assign({ traits: B.slice() }, pb) });
+    const wipedOne = rec({ sent: true, serverId: 1001, breeder1: Object.assign({ traits: [] }, pa), breeder2: Object.assign({ traits: B.slice() }, pb) });
+    const wipedBoth = rec({ sent: true, serverId: 1002, breeder1: Object.assign({ traits: '["StaunchLeg' }, pa), breeder2: Object.assign({ traits: [] }, pb) });
+    const unsentWiped = rec({ breeder1: Object.assign({ traits: [] }, pa), breeder2: Object.assign({ traits: B.slice() }, pb) });
+    const stranger = rec({ sent: true, serverId: 1003, breeder1: { name: 'Gone', uuid: 'ugone', traits: [] }, breeder2: Object.assign({ traits: B.slice() }, pb) });
+    const row = (id, ref, xx, xy) => ({ id, XX: xx, XY: xy, Legendary: 0, Exceptional: 0, Impressive: 1, Normal: 1, Mythical: 0, client_ref: ref });
+    backend.rows.push(row(1000, intact.id, JSON.stringify(A), JSON.stringify(B)));
+    backend.rows.push(row(1001, wipedOne.id, '[]', JSON.stringify(B)));
+    backend.rows.push(row(1002, wipedBoth.id, '["StaunchLeg', '[]'));
+    backend.rows.push(row(1003, stranger.id, '[]', JSON.stringify(B)));
+    backend.nextId = 1004;
+    const { ctx, page } = await newCasePage({ Nobles: { Abdiel: nobleA, 'Ailia Auriel': nobleB }, RecordedBabies: [intact, wipedOne, wipedBoth, unsentWiped, stranger] });
+    // Empty the in-memory roster (the stored one stays): the state on a
+    // phone whose session has not initialized a roster sheet yet. The
+    // recovery must load the roster itself rather than report the
+    // parents as missing.
+    check('RECOVER: in-memory roster emptied (precondition)', await page.evaluate(() => {
+        Object.keys(Nobles).forEach(k => { delete Nobles[k]; });
+        return Object.keys(Nobles).length === 0 && !!localStorage.getItem('Nobles');
+    }));
+    const before = await stats(page);
+    const plan = await page.evaluate(() => { const p = recordBabyRecoveryPlan(); return { n: p.items.length, unidentified: p.unidentified }; });
+    check('RECOVER: before, only the intact record counts', before.usable === 1, 'usable=' + before.usable);
+    check('RECOVER: plan finds the 3 restorable records, 1 unidentified', plan.n === 3 && plan.unidentified === 1, JSON.stringify(plan));
+    const n = await page.evaluate(() => recoverRecordedBabyParentLists());
+    await page.waitForFunction(() => !recordBabyFlushInFlight && JSON.parse(localStorage.getItem('RecordedBabies')).every(r => !r.repairPending && r.sent === true || r.id.indexOf('x') === -1), null, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    const list = await getList(page);
+    const by = id => list.find(r => r.id === id);
+    const after = await stats(page);
+    check('RECOVER: 3 records restored', n === 3, 'n=' + n);
+    check('RECOVER: Records counted 1 → 4', after.usable === 4, 'usable=' + after.usable);
+    check('RECOVER: intact record untouched and unmarked', !by(intact.id).recovered && JSON.stringify(by(intact.id).breeder1.traits) === JSON.stringify(A));
+    check('RECOVER: only the damaged side written', JSON.stringify(by(wipedOne.id).recovered.sides) === '["breeder1"]'
+        && JSON.stringify(by(wipedOne.id).breeder2.traits) === JSON.stringify(B));
+    check('RECOVER: both sides written when both were lost', JSON.stringify(by(wipedBoth.id).recovered.sides) === '["breeder1","breeder2"]');
+    check('RECOVER: roster list includes the status trait (stats skip it)', by(wipedOne.id).breeder1.traits.includes('InbredNormal'));
+    check('RECOVER: parent off the roster stays untouched', !by(stranger.id).recovered && Array.isArray(by(stranger.id).breeder1.traits) && by(stranger.id).breeder1.traits.length === 0);
+    check('RECOVER: uploaded rows repaired on the server', JSON.parse(backend.rows.find(r => r.id === 1001).XX).length === 5
+        && JSON.parse(backend.rows.find(r => r.id === 1002).XX).length === 5 && JSON.parse(backend.rows.find(r => r.id === 1002).XY).length === 5);
+    check('RECOVER: usable server lists not overwritten', backend.rows.find(r => r.id === 1001).XY === JSON.stringify(B));
+    check('RECOVER: the stranger row was not repaired', backend.rows.find(r => r.id === 1003).XX === '[]');
+    check('RECOVER: unsent record posted with its recovered list', backend.rows.some(r => r.client_ref === unsentWiped.id && JSON.parse(r.XX).length === 5));
+    check('RECOVER: no repair left pending', list.every(r => !r.repairPending));
+    await page.evaluate(() => fetchRecordedBabies());
+    const refetched = await stats(page);
+    check('RECOVER: a later fetch keeps them counted', refetched.usable === 4, 'usable=' + refetched.usable);
+    await ctx.close();
+}
+{
+    // A server without the repair endpoint: lists are restored locally,
+    // the repair stays pending and nothing is lost.
+    backend = freshBackend({ noRepairEndpoint: true });
+    const pa = { name: 'Abdiel', uuid: 'ua' }, pb = { name: 'Ailia Auriel', uuid: 'ub' };
+    const nobleA = { Name: 'Abdiel', UUID: 'ua', Tier: 'Legendary', Level: 10, Role: 'Captain', Gender: 'Male', TalentRank: 1,
+        OnlineTags: { Online: false, Trade: false, Free: false, Showoff: true, Imported: false, Alliance: false },
+        InheretedTraits: { StaunchLegendary: {} }, InnateTraits: { FanaticalNormal: {} } };
+    const nobleB = { Name: 'Ailia Auriel', UUID: 'ub', Tier: 'Legendary', Level: 10, Role: 'Captain', Gender: 'Female', TalentRank: 1,
+        OnlineTags: { Online: false, Trade: false, Free: false, Showoff: true, Imported: false, Alliance: false },
+        InheretedTraits: { InspiringLegendary: {} }, InnateTraits: { InspiringNormal: {} } };
+    const wiped = rec({ sent: true, serverId: 1000, breeder1: Object.assign({ traits: [] }, pa), breeder2: Object.assign({ traits: ['InspiringLegendary'] }, pb) });
+    backend.rows.push({ id: 1000, XX: '[]', XY: '["InspiringLegendary"]', Legendary: 0, Exceptional: 0, Impressive: 0, Normal: 1, Mythical: 0, client_ref: wiped.id });
+    backend.nextId = 1001;
+    const { ctx, page } = await newCasePage({ Nobles: { Abdiel: nobleA, 'Ailia Auriel': nobleB }, RecordedBabies: [wiped] });
+    await page.evaluate(() => recoverRecordedBabyParentLists());
+    await page.waitForFunction(() => !recordBabyFlushInFlight, null, { timeout: 10000 });
+    const list = await getList(page);
+    check('RECOVER(no endpoint): restored locally, repair kept pending', list[0].recovered && list[0].repairPending === true);
+    check('RECOVER(no endpoint): no duplicate row posted', backend.rows.length === 1);
+    check('RECOVER(no endpoint): counted', (await stats(page)).usable === 1);
     await ctx.close();
 }
 

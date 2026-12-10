@@ -830,3 +830,64 @@
     text-align: center;
     opacity: .9;
 }
+/* Record Babies: pair filter for the stats. */
+.recordBabyPairFilterRow {
+    margin: 12px auto 0;
+    max-width: 720px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+.recordBabyPairFilterRow select {
+    max-width: 100%;
+    padding: 4px 8px;
+    border-radius: 6px;
+}
+.recordBabyStatsBasis {
+    font-size: .9em;
+    opacity: .75;
+}
+/* "How these numbers are worked out": a full-width bordered button
+   with a chevron that turns when open, so it reads as an expander. */
+.recordBabyExpander {
+    margin: 12px auto 0;
+    max-width: 720px;
+}
+.recordBabyExpanderBtn {
+    width: 100%;
+    text-align: left;
+    padding: 8px 12px;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.recordBabyExpanderBtn::before {
+    content: '\25B8';
+    display: inline-block;
+    margin-right: 8px;
+    transition: transform .15s;
+}
+.recordBabyExpanderBtn[aria-expanded="true"]::before {
+    transform: rotate(90deg);
+}
+.recordBabyBreakdownTable {
+    margin: 8px auto 0;
+    border-collapse: collapse;
+    color: inherit;
+}
+.recordBabyBreakdownTable th,
+.recordBabyBreakdownTable td {
+    padding: 3px 10px;
+    border-bottom: 1px solid rgba(128, 128, 128, .35);
+    color: inherit;
+    background: transparent;
+}
+.recordBabyBreakdownTotal td {
+    font-weight: 700;
+    border-bottom: none;
+}
