@@ -2527,22 +2527,6 @@ var Champions = {
         "Slots": ["slot.army.hum.dps.trp"],
         "Level": 1
     },
-    "Farrah Silverstar": {
-        "Name": "Farrah Silverstar",
-        "Rarity": "Epic",
-        "Class": "Officer",
-        "Troop": "all",
-        "Passive1": "Frost Defense",
-        "Passive2": "Boost Damage To Undead",
-        "Passive3": "Boost Cavalry Health",
-        "Active1": "",
-        "ActiveTrigger": "",
-        "Special": "",
-        "Rating": "",
-        "Reason": "",
-        "Url": "https://i.imgur.com/lPCQUIA.png",
-        "Level": 1
-    },
     "Aurela Razorwind": {
         "Name": "Aurela Razorwind",
         "Rarity": "Epic",
@@ -2962,22 +2946,6 @@ var Champions = {
         "Role": "tank",
         "Race": "und",
         "Slots": ["slot.army.hum.tank"],
-        "Level": 1
-    },
-    "Thorvald Uronbol": {
-        "Name": "Thorvald Uronbol",
-        "Rarity": "Epic",
-        "Class": "Officer",
-        "Troop": "Xbow",
-        "Passive1": "Passive Leader",
-        "Passive2": "Speed",
-        "Passive3": "Xbow Dmg",
-        "Active1": "",
-        "ActiveTrigger": "",
-        "Special": "",
-        "Rating": "",
-        "Reason": "",
-        "Url": "assets/Images/thorvald_uronbol.png",
         "Level": 1
     },
     "Agnes": {

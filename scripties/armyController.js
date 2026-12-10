@@ -12,6 +12,13 @@ var Armies = {
 
     }
 }
+// Champions removed from data.js as duplicates of the game's spelling.
+// Saved armies (templates and per-noble compositions) that still name
+// them are moved to the real entry on load.
+var CHAMPION_RENAMES = { 'Farrah Silverstar': 'Farah Silverstar', 'Thorvald Uronbol': 'Thorvald Ironbolt' };
+function canonicalChampionName(name) {
+    return (name && CHAMPION_RENAMES[name]) || name;
+}
 function loadArmies() {
     Armies = {};
     for (item in Nobles) {
@@ -20,6 +27,10 @@ function loadArmies() {
             thisArmyComposition = new ArmyComposition();
             Nobles[item].ArmyComposition = thisArmyComposition;
         }
+        ['Level25', 'Level40', 'Level60', 'Level80'].forEach(function (slot) {
+            var c = thisArmyComposition[slot] && thisArmyComposition[slot].Champion;
+            if (c && c.Name) c.Name = canonicalChampionName(c.Name);
+        });
         thisArmyComposition["Level"] = Nobles[item].Level;
         Armies[item] = thisArmyComposition;
     }
@@ -833,9 +844,8 @@ function hideChampPreview(champName, e) {
 // game Role (plus Race and unit Slots) — classification reads Role:
 // dps -> DPS, tank -> TANK, engineer -> ENGINEER, miner -> MINER,
 // titan -> TITAN. Any other role (garrison) matches no category and
-// shows under ALL only. The two app-only legacy entries with no
-// extraction record (Farrah Silverstar, Thorvald Uronbol) carry no
-// Role and fall back to the v1.174 Class rule below.
+// shows under ALL only. An entry with no Role falls back to the
+// v1.174 Class rule below.
 // (History: v1.174 classified from Class alone — Officer 51 / Miner 9
 // / Engineer 8 of the old 68 — because no role data existed yet; DPS,
 // TANK and TITAN matched nothing. The extraction supplied the roles.)
