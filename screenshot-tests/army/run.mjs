@@ -657,8 +657,28 @@ const store = await page.evaluate(() => {
     // Forward-looking only: the D5 legacy migration is gone.
     out.migrationGone = typeof migrateArmyCompositions === 'undefined';
     out.legacyHolderGone = !document.getElementById('armyHolder');
+    // Nobles keep no army data: an old per-noble army moves into a
+    // template army that names the noble as commander, once.
+    window.ArmyTemplates = {}; window.ActiveArmyTemplate = null;
+    localStorage.removeItem('LegacyNobleArmies');
+    const legacy = JSON.parse(JSON.stringify(new ArmyComposition()));
+    legacy.Level0Slot1.Unit = { Type: 'Royal Cavalry', Quantity: 900 };
+    legacy.Level25.Champion = { Name: champName, Level: 3 };
+    stashLegacyNobleArmy({ Name: 'Old Noble', UUID: 'uuid-old', ArmyComposition: legacy });
+    stashLegacyNobleArmy({ Name: 'Default Noble', UUID: 'uuid-def', ArmyComposition: new ArmyComposition() });
+    out.migratedCount = migrateLegacyNobleArmies();
+    const mt = ArmyTemplates['From nobles'];
+    const ma = mt && mt.armies[0];
+    out.migratedArmy = !!ma && mt.armies.length === 1 && ma.name === 'Old Noble'
+        && ma.troops[0].unitClass === 'glyph-shield' && ma.troops[0].tier === 6 && ma.troops[0].count === 900
+        && !ma.troops[1].unitClass && ma.champions.Level25 === champName && ma.champions.Level40 === null;
+    out.migrationOnce = !localStorage.getItem('LegacyNobleArmies') && migrateLegacyNobleArmies() === 0;
+    out.applyGone = typeof applyTemplateArmyToNoble === 'undefined';
     return out;
 });
+check('old per-noble army moved into a template (default one skipped)', store.migratedCount === 1 && store.migratedArmy, String(store.migratedCount));
+check('legacy army migration runs once', store.migrationOnce);
+check('Apply to army card is gone', store.applyGone);
 check('10 templates allowed', store.tenTemplates);
 check('11th template refused', store.eleventhRefused);
 check('duplicate template name refused', store.duplicateRefused);

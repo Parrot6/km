@@ -3,9 +3,8 @@
 // A template is a named set of up to ARMY_TEMPLATE_MAX_ARMIES armies. Each
 // army holds a commander (a key into Nobles, or null), 7 troops stored as
 // (unitClass, tier) pairs with counts and weapon/armor elements, plus
-// champion and banner slots. Templates are the source of truth for this
-// feature; the legacy per-noble ArmyComposition editor is untouched and a
-// template army reaches it only through the explicit Apply action.
+// champion and banner slots. Templates are the only armies model: an
+// army points at its commander noble, and nobles keep no army data.
 //
 // Persistence: localStorage['ArmyTemplates'] + localStorage
 // ['ActiveArmyTemplate'], synced via the cloud 'army' blob group (kmSync).
@@ -73,7 +72,7 @@ function armyClassTiers(classId) {
 }
 // Game ground-truth tier names per class (from the game's Info popups;
 // all eight lines plus the six Titans supplied). Used for troop labels
-// and for the Apply projection's catalog lookup.
+// and to read old per-noble armies into templates.
 var ARMY_TROOP_TIER_NAMES = {
     'glyph-shield': ['Militia Cavalry', 'Trained Cavalry', 'Senior Cavalry', 'Veteran Cavalry', 'Campaign Cavalry', 'Royal Cavalry', 'Elite Cavalry'],
     'glyph-triplearrows': ['Militia Archers', 'Trained Archers', 'Senior Archers', 'Veteran Archers', 'Campaign Archers', 'Royal Archers', 'Elite Archers'],
@@ -172,26 +171,6 @@ function armyTroopLabel(troop) {
     var lbl = armyClassLabel(troop.unitClass);
     return troop.tier ? lbl + ' · Tier ' + ARMY_ROMAN[troop.tier - 1] : lbl;
 }
-// Best legacy Units-catalog name for a troop, for the Apply projection.
-// Game tier names win where the catalog actually carries them; otherwise
-// null (caller writes a clearly-labelled placeholder).
-function armyTroopCatalogName(troop) {
-    var names = ARMY_TROOP_TIER_NAMES[troop.unitClass];
-    if (names && troop.tier >= 1 && troop.tier <= 7 && names[troop.tier - 1]) {
-        var gameName = names[troop.tier - 1];
-        if (typeof Units !== 'undefined' && Units[gameName]) return gameName;
-        return null;
-    }
-    if (troop.unitClass && troop.unitClass.indexOf('legacy:') === 0) {
-        var base = troop.unitClass.slice('legacy:'.length);
-        var prefixes = { 1: 'Militia ', 2: '', 3: 'Veteran ', 4: 'Royal ' };
-        var candidate = (prefixes[troop.tier] || '') + base;
-        if (typeof Units !== 'undefined' && Units[candidate]) return candidate;
-        if (typeof Units !== 'undefined' && Units[base]) return base;
-    }
-    return null;
-}
-
 function emptyTemplateTroop() {
     return { unitClass: null, tier: null, count: 0, countApprox: false, weaponElement: 'Physical', armorElement: 'Physical' };
 }
@@ -331,39 +310,138 @@ function setTemplateChampion(templateName, armyIdx, slot, champName) {
 }
 
 // ---------------------------------------------------------------------
-// Apply: project a template army into its commander's legacy
-// ArmyComposition (explicit, user-initiated; elements have no home in
-// the legacy model and are not projected).
+// Nobles keep no army data (Parrot6, 2026-12-10): a template army
+// references its commander noble, never the other way round. Nobles
+// saved by older builds may still carry a per-noble ArmyComposition.
+// loadState hands each one to stashLegacyNobleArmy and saves the roster
+// without it; the stash is local only (not synced). The next time the
+// army screen opens, migrateLegacyNobleArmies turns every stashed army
+// whose noble commands no template army yet into a template army, so
+// nothing set up only on a noble is lost.
 // ---------------------------------------------------------------------
-function applyTemplateArmyToNoble(templateName, armyIdx) {
-    var template = ArmyTemplates[templateName];
-    if (!template || !template.armies[armyIdx]) return false;
-    var army = template.armies[armyIdx];
-    if (!army.commander || typeof Nobles === 'undefined' || Nobles[army.commander] == undefined) return false;
-    var key = army.commander;
-    var comp = (typeof Armies !== 'undefined' && Armies[key]) ? Armies[key] : new ArmyComposition();
-    for (var i = 0; i < 7; i++) {
-        var slot = ARMY_TROOP_SLOTS[i];
-        var troop = army.troops[i] || emptyTemplateTroop();
-        var catalogName = armyTroopCatalogName(troop);
-        comp[slot].Unit.Type = catalogName || (troop.unitClass ? armyTroopLabel(troop) : '-');
-        comp[slot].Unit.Quantity = troop.count || 0;
+var LEGACY_NOBLE_ARMIES_KEY = 'LegacyNobleArmies';
+function stashLegacyNobleArmy(nobleJson) {
+    var comp = nobleJson && nobleJson.ArmyComposition;
+    if (!comp || typeof comp !== 'object' || !legacyArmyHasData(comp)) return;
+    var stash = {};
+    try { stash = JSON.parse(localStorage[LEGACY_NOBLE_ARMIES_KEY] || '{}') || {}; } catch (e) { stash = {}; }
+    var id = nobleJson.UUID || nobleJson.Name;
+    stash[id] = { uuid: nobleJson.UUID || null, name: nobleJson.Name, army: comp };
+    try { localStorage[LEGACY_NOBLE_ARMIES_KEY] = JSON.stringify(stash); } catch (e) { /* ignore */ }
+}
+function legacyArmyDefaults() {
+    return (typeof ArmyComposition === 'function') ? JSON.parse(JSON.stringify(new ArmyComposition())) : {};
+}
+function legacySlotValue(comp, defaults, slot, part) {
+    var v = comp[slot] && comp[slot][part];
+    if (!v || typeof v !== 'object') return null;
+    var d = defaults[slot] && defaults[slot][part];
+    if (part === 'Unit') {
+        if (!v.Type || v.Type === '-' || v.Type === 'Empty') return null;
+        if (d && v.Type === d.Type && Number(v.Quantity) === Number(d.Quantity)) return null;
+    } else if (part === 'Champion') {
+        if (!v.Name || v.Name === '-') return null;
+        if (d && v.Name === d.Name) return null;
+    } else if (part === 'Banner') {
+        if (!v.Type || v.Type === '-') return null;
+        if (d && v.Type === d.Type && v.Tier === d.Tier) return null;
     }
-    for (var c = 0; c < ARMY_CHAMP_SLOTS.length; c++) {
-        var cslot = ARMY_CHAMP_SLOTS[c];
-        var champName = army.champions ? army.champions[cslot] : null;
-        if (champName) {
-            var prevLevel = comp[cslot].Champion && comp[cslot].Champion.Level ? comp[cslot].Champion.Level : 1;
-            comp[cslot].Champion = { Name: champName, Level: prevLevel };
+    return v;
+}
+function legacyArmyHasData(comp) {
+    var d = legacyArmyDefaults();
+    return ARMY_TROOP_SLOTS.some(function (s) { return legacySlotValue(comp, d, s, 'Unit'); })
+        || ARMY_CHAMP_SLOTS.some(function (s) { return legacySlotValue(comp, d, s, 'Champion'); })
+        || ['Level45', 'Level100'].some(function (s) { return legacySlotValue(comp, d, s, 'Banner'); });
+}
+function legacyUnitToTroop(unit) {
+    var troop = emptyTemplateTroop();
+    if (!unit) return troop;
+    for (var cls in ARMY_TROOP_TIER_NAMES) {
+        var i = ARMY_TROOP_TIER_NAMES[cls].indexOf(unit.Type);
+        if (i >= 0) { troop.unitClass = cls; troop.tier = i + 1; break; }
+    }
+    if (!troop.unitClass) {
+        // Old catalog names without a rank ("Swordsmen", "Catapults") were
+        // the second tier; take the class's nearest real tier from there.
+        for (var c = 0; c < ARMY_UNIT_CLASSES.length; c++) {
+            if (ARMY_UNIT_CLASSES[c].label !== unit.Type) continue;
+            troop.unitClass = ARMY_UNIT_CLASSES[c].id;
+            troop.tier = armyClassTiers(troop.unitClass).filter(function (t) { return t >= 2; })[0] || null;
         }
     }
-    if (army.banners) {
-        if (army.banners.Level45) comp.Level45.Banner = { Type: army.banners.Level45.Type, Tier: army.banners.Level45.Tier };
-        if (army.banners.Level100) comp.Level100.Banner = { Type: army.banners.Level100.Type, Tier: army.banners.Level100.Tier };
+    if (!troop.unitClass) troop.unitClass = 'legacy:' + unit.Type;
+    troop.count = Number(unit.Quantity) || 0;
+    return troop;
+}
+function legacyCompToTemplateArmy(comp, nobleKey, nobleName) {
+    var d = legacyArmyDefaults();
+    var army = emptyTemplateArmy(nobleName || nobleKey || 'Army');
+    army.commander = nobleKey || null;
+    ARMY_TROOP_SLOTS.forEach(function (s, i) { army.troops[i] = legacyUnitToTroop(legacySlotValue(comp, d, s, 'Unit')); });
+    var used = {};
+    ARMY_CHAMP_SLOTS.forEach(function (s) {
+        var c = legacySlotValue(comp, d, s, 'Champion');
+        var name = c ? canonicalChampionName(c.Name) : null;
+        if (name && !used[name]) { army.champions[s] = name; used[name] = true; }
+    });
+    ['Level45', 'Level100'].forEach(function (s) {
+        var b = legacySlotValue(comp, d, s, 'Banner');
+        if (b) army.banners[s] = { Type: b.Type, Tier: b.Tier };
+    });
+    return army;
+}
+// Returns the number of armies moved into templates.
+function migrateLegacyNobleArmies() {
+    var raw = localStorage[LEGACY_NOBLE_ARMIES_KEY];
+    if (!raw) return 0;
+    var stash;
+    try { stash = JSON.parse(raw) || {}; } catch (e) { stash = {}; }
+    var commanded = {};
+    for (var tn in ArmyTemplates) {
+        (ArmyTemplates[tn].armies || []).forEach(function (a) { if (a.commander) commanded[a.commander] = true; });
     }
-    if (typeof Armies !== 'undefined') Armies[key] = comp;
-    if (typeof updateNoblesArmy === 'function') updateNoblesArmy(key);
-    return true;
+    var nobleKeyFor = function (entry) {
+        if (typeof Nobles === 'undefined') return entry.name;
+        if (entry.uuid) {
+            for (var k in Nobles) { if (Nobles[k] && Nobles[k].UUID === entry.uuid) return k; }
+        }
+        return Nobles[entry.name] ? entry.name : null;
+    };
+    var moved = 0, base = 'From nobles', targets = [];
+    function templateFor(army) {
+        var champs = ARMY_CHAMP_SLOTS.map(function (s) { return army.champions[s]; }).filter(Boolean);
+        for (var i = 0; i < targets.length; i++) {
+            var t = targets[i];
+            if (t.armies.length >= ARMY_TEMPLATE_MAX_ARMIES) continue;
+            if (champs.some(function (c) { return findChampionInTemplate(t, c, -1, null); })) continue;
+            return t;
+        }
+        var name = base, n = 2;
+        while (ArmyTemplates[name]) name = base + ' ' + (n++);
+        var t = { name: name, createdAt: Date.now(), updatedAt: Date.now(), source: 'nobles', armies: [] };
+        ArmyTemplates[name] = t;
+        targets.push(t);
+        return t;
+    }
+    Object.keys(stash).forEach(function (id) {
+        var entry = stash[id];
+        if (!entry || !entry.army || !legacyArmyHasData(entry.army)) return;
+        var key = nobleKeyFor(entry);
+        if (key && commanded[key]) return;
+        var army = legacyCompToTemplateArmy(entry.army, key, entry.name);
+        var t = templateFor(army);
+        t.armies.push(army);
+        t.updatedAt = Date.now();
+        if (key) commanded[key] = true;
+        moved++;
+    });
+    if (moved) {
+        if (!ActiveArmyTemplate) ActiveArmyTemplate = targets[0].name;
+        saveArmyTemplates();
+    }
+    localStorage.removeItem(LEGACY_NOBLE_ARMIES_KEY);
+    return moved;
 }
 
 // ---------------------------------------------------------------------
@@ -374,6 +452,7 @@ function applyTemplateArmyToNoble(templateName, armyIdx) {
 // ---------------------------------------------------------------------
 function initializeArmyTemplates() {
     loadArmyTemplates();
+    migrateLegacyNobleArmies();
     renderArmyTemplateBar();
     renderArmyTemplateCards();
 }
@@ -610,17 +689,6 @@ function buildTemplateArmyCard(template, army, armyIdx) {
         renderArmyTemplateCards();
     };
     cmdRow.appendChild(cmdSelect);
-    if (army.commander) {
-        var applyBtn = document.createElement('button');
-        applyBtn.className = 'col-auto ms-1 armyCardButton';
-        applyBtn.innerText = "Apply to " + army.commander + "'s army card";
-        applyBtn.onclick = function () {
-            if (applyTemplateArmyToNoble(tname, armyIdx)) {
-                if (typeof initializeArmyScreen === 'function') initializeArmyScreen();
-            }
-        };
-        cmdRow.appendChild(applyBtn);
-    }
     card.appendChild(cmdRow);
 
     function emptyCell() { return inCol4(getEmptyCard().Holder); }

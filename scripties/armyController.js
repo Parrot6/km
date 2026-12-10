@@ -1,44 +1,15 @@
 function initializeArmyScreen() {
     loadState();
-    loadArmies();
-    // Forward-looking only (Matthew, 2026-12-01): armies templates are
-    // the single armies model — the legacy per-noble army cards are no
-    // longer rendered on this sheet. loadArmies still maintains the
-    // Armies/ArmyComposition data the Apply action projects into.
+    // Army templates are the only armies model. Each template army names
+    // its commander noble; nobles keep no army data of their own.
     if (typeof initializeArmyTemplates === 'function') initializeArmyTemplates();
 }
-var Armies = {
-    NobleName: {
-
-    }
-}
 // Champions removed from data.js as duplicates of the game's spelling.
-// Saved armies (templates and per-noble compositions) that still name
-// them are moved to the real entry on load.
+// Saved template armies that still name them are moved to the real
+// entry on load.
 var CHAMPION_RENAMES = { 'Farrah Silverstar': 'Farah Silverstar', 'Thorvald Uronbol': 'Thorvald Ironbolt' };
 function canonicalChampionName(name) {
     return (name && CHAMPION_RENAMES[name]) || name;
-}
-function loadArmies() {
-    Armies = {};
-    for (item in Nobles) {
-        var thisArmyComposition = Nobles[item].ArmyComposition;
-        if (thisArmyComposition == null || thisArmyComposition == undefined) {
-            thisArmyComposition = new ArmyComposition();
-            Nobles[item].ArmyComposition = thisArmyComposition;
-        }
-        ['Level25', 'Level40', 'Level60', 'Level80'].forEach(function (slot) {
-            var c = thisArmyComposition[slot] && thisArmyComposition[slot].Champion;
-            if (c && c.Name) c.Name = canonicalChampionName(c.Name);
-        });
-        thisArmyComposition["Level"] = Nobles[item].Level;
-        Armies[item] = thisArmyComposition;
-    }
-}
-
-function updateNoblesArmy(key) {
-    Nobles[key].ArmyComposition = Armies[key];
-    localStorage['Nobles'] = JSON.stringify(Nobles);
 }
 var Champion = {
     "Name": "Arga",
@@ -55,6 +26,9 @@ var Champion = {
     "Reason": "",
     "Url": "https://static.wikia.nocookie.net/kingdommaker/images/4/43/Champ_arga.png/revision/latest/scale-to-width-down/58?cb=20230105194755"
 }
+// The retired per-noble army shape. Only migrateLegacyNobleArmies reads
+// it now: a new ArmyComposition() is the placeholder every noble got, so
+// its values count as "not set" when old armies move into templates.
 class ArmyComposition {
     constructor(ArmyJson = null) {
         if (ArmyJson == null) return;

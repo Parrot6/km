@@ -668,7 +668,9 @@ console.log('Part 2 G1: shifted noble record repaired on load');
     check('G1: role put back from Level', live.Role === 'Captain' && stored.Role === 'Captain');
     check('G1: Level is a number again (army level 37)', live.Level === 37 && stored.Level === 37, 'Level=' + live.Level);
     check('G1: Gender no longer an object', live.Gender === null || live.Gender === undefined, JSON.stringify(live.Gender));
-    check('G1: ArmyComposition restored from Gender', !!live.army && live.army.Banner === 'x');
+    // Nobles keep no army data since 2026-12-10: the composition found in
+    // Gender is taken off the noble (old armies move to army templates).
+    check('G1: army composition taken off the noble', live.army === undefined && !('ArmyComposition' in stored));
     check('G1: real tags restored (Trade true), spelled keys gone', live.tags.Trade === true && !('0' in live.tags) && !('0' in stored.OnlineTags));
     check('G1: uuid recovered from the spelled keys', live.UUID === 'uuid-lor' && stored.UUID === 'uuid-lor', live.UUID);
     check('G1: healthy noble untouched', storedHealthy.Level === 40 && storedHealthy.Gender === 'Male' && storedHealthy.Role === 'Knight' && storedHealthy.UUID === 'uuid-healthy');
@@ -679,7 +681,7 @@ console.log('Part 2 G1: shifted noble record repaired on load');
     });
     check('G1: old 12-arg constructor call lands in the right fields',
         legacyCall.Role === 'Merchant' && legacyCall.Level === 22 && legacyCall.UUID === 'uuid-legacy'
-        && legacyCall.Gender === 'Female' && legacyCall.army.Banner === 'y' && legacyCall.trade === true, JSON.stringify(legacyCall));
+        && legacyCall.Gender === 'Female' && legacyCall.army === undefined && legacyCall.trade === true, JSON.stringify(legacyCall));
     const falseUuid = await page.evaluate(() => new Noble('X', 'Normal', {}, {}, 'Captain', 1, true, false).UUID);
     check('G1: a false uuid is never kept', typeof falseUuid === 'string' && falseUuid.length > 5, String(falseUuid));
     await ctx.close();

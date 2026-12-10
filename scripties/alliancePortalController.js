@@ -438,7 +438,7 @@ function buildAlliancePoolNoble(raw, ownerName, ownerIsSelf, allianceId, allianc
     reloadTraits(data);
     var noble = new Noble(data.Name, data.Tier, data.InheretedTraits, data.InnateTraits,
         data.Role != null ? data.Role : Roles.Captain, data.Level != null ? data.Level : 1,
-        true, data.UUID || null, data.OnlineTags || {}, data.ArmyComposition, data.Gender);
+        true, data.UUID || null, data.OnlineTags || {}, null, data.Gender);
     noble.AllianceOwner = ownerName;
     noble.AllianceOwnerIsSelf = !!ownerIsSelf;
     noble.AllianceId = allianceId;

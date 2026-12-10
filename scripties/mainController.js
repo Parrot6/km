@@ -771,7 +771,7 @@ Tutorials = {
         "hr3": "",
         "#2": "Tap a troop's picture to choose its unit type (one row per type, highest tier first), or use the dropdown under it. Tap a champion picture to pick a champion.",
         "hr4": "",
-        "#3": "Set a Commander to use that noble's level, then Apply to copy the army onto their army card."
+        "#3": "Set a Commander to use that noble's level."
     },
     map: {
         "[ Show Legend ]": "View List of Ores. Hover ore options to see highlighted locations on the map. Click ore options to keep those selections toggled on.",
@@ -932,8 +932,14 @@ function repairNobleJson(thisNoble) {
     }
 }
 var NobleRecordsRepaired = 0;
+// Stored records that still carried a legacy per-noble army on this load.
+var NobleArmiesStripped = 0;
 function rehydrateNobleJson(thisNoble) {
     if (repairNobleJson(thisNoble)) NobleRecordsRepaired++;
+    if (thisNoble.ArmyComposition != null && typeof stashLegacyNobleArmy === 'function') {
+        stashLegacyNobleArmy(thisNoble);
+        NobleArmiesStripped++;
+    }
     return new Noble(thisNoble.Name, thisNoble.Tier, thisNoble.InheretedTraits, thisNoble.InnateTraits, thisNoble.Role ?? Roles.Captain, thisNoble.Level ?? 1, false, thisNoble.UUID, thisNoble.OnlineTags, thisNoble.ArmyComposition ?? null, thisNoble.Gender ?? null);
 }
 // True once loadState has read the stored roster into Nobles. Cloud sync
@@ -950,6 +956,7 @@ function loadState() {
     if (stored) stored = JSON.parse(stored);
     else stored = { a: 'test', b: [1, 2, 3] };
     var repairedBefore = NobleRecordsRepaired;
+    var strippedBefore = NobleArmiesStripped;
 
     for (key in stored) {
         var thisNoble = stored[key];
@@ -1000,6 +1007,11 @@ function loadState() {
     }
     // Records repaired on this load (shifted fields put back) are
     // written back once, so the fix sticks and syncs like an edit.
+    // Legacy per-noble armies were stashed for the army templates (see
+    // stashLegacyNobleArmy); write the roster back without them once.
+    if (NobleArmiesStripped > strippedBefore && NobleRecordsRepaired === repairedBefore && typeof saveState === 'function') {
+        saveState();
+    }
     if (NobleRecordsRepaired > repairedBefore && typeof saveState === 'function') {
         if (window.console && console.warn) console.warn('[loadState] repaired ' + (NobleRecordsRepaired - repairedBefore) + ' noble record(s) with shifted fields');
         saveState();
