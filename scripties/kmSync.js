@@ -298,6 +298,83 @@
     // Tombstones (ongoing sync only, design section 5): uuids that were
     // synced before (in the marker) but are no longer present locally.
     // Absence at first sign-in is never passed through here.
+    // ---- noble record shape repair --------------------------------
+    // v1.211 dropped the Noble constructor's statSummary parameter. A
+    // caller still using the old 12-argument layout (a stale cached
+    // script next to the new constructor) shifted every argument after
+    // the traits one slot left, and the noble was saved like that:
+    //   Role        <- the old stat summary (HTML or undefined)
+    //   Level       <- the role name ("Level Captain - Captain")
+    //   UUID        <- false (sync then minted a fresh id)
+    //   OnlineTags  <- the defaults, plus the uuid spelled out one
+    //                  character per key ('0','1',...)
+    //   ArmyComposition <- the real OnlineTags
+    //   Gender      <- the real ArmyComposition ([object Object] on
+    //                  the breeding button)
+    // The real Level and Gender went into a parameter that is never
+    // stored, so they cannot be recovered: Level falls back to the
+    // army composition's recorded level or 1, Gender to unset.
+    // Everything else is put back. Mutates and returns true when the
+    // record changed. Safe on healthy records (returns false).
+    var NOBLE_ROLES = ['Captain', 'Knight', 'Merchant', 'Subjugator', 'Explorer', 'Collier'];
+    function looksLikeOnlineTags(o) {
+        if (!o || typeof o !== 'object' || Array.isArray(o)) return false;
+        return 'Showoff' in o || 'Online' in o || 'Trade' in o || 'Imported' in o || 'Free' in o;
+    }
+    function repairNobleRecord(r) {
+        if (!r || typeof r !== 'object') return false;
+        var changed = false;
+        var tags = (r.OnlineTags && typeof r.OnlineTags === 'object' && !Array.isArray(r.OnlineTags)) ? r.OnlineTags : null;
+        // 1. The uuid spelled into OnlineTags, one character per key.
+        var spelled = '';
+        if (tags && typeof tags['0'] === 'string' && tags['0'].length === 1) {
+            for (var i = 0; typeof tags[String(i)] === 'string' && tags[String(i)].length === 1; i++) {
+                spelled += tags[String(i)];
+                delete tags[String(i)];
+            }
+            changed = true;
+        }
+        if (typeof r.UUID !== 'string' || !r.UUID) {
+            if (spelled) { r.UUID = spelled; changed = true; }
+            else if (r.UUID !== undefined) { delete r.UUID; changed = true; } // false/null: the constructor mints one
+        }
+        // 2. The real OnlineTags sitting in ArmyComposition, and the real
+        //    ArmyComposition sitting in Gender.
+        if (looksLikeOnlineTags(r.ArmyComposition)) {
+            r.OnlineTags = Object.assign({}, tags || {}, r.ArmyComposition);
+            r.ArmyComposition = (r.Gender && typeof r.Gender === 'object') ? r.Gender : null;
+            r.Gender = null;
+            changed = true;
+        } else if (r.Gender && typeof r.Gender === 'object') {
+            if (r.ArmyComposition == null) r.ArmyComposition = r.Gender;
+            r.Gender = null;
+            changed = true;
+        }
+        // 3. The role name sitting in Level.
+        if (typeof r.Level === 'string' && NOBLE_ROLES.indexOf(r.Level) !== -1) {
+            r.Role = r.Level;
+            var armyLevel = r.ArmyComposition && typeof r.ArmyComposition === 'object' ? Number(r.ArmyComposition.Level) : NaN;
+            r.Level = (isFinite(armyLevel) && armyLevel >= 1) ? armyLevel : 1;
+            changed = true;
+        } else if (typeof r.Level === 'string' && r.Level.trim() !== '' && isFinite(Number(r.Level))) {
+            r.Level = Number(r.Level);
+            changed = true;
+        } else if (r.Level != null && typeof r.Level !== 'number') {
+            r.Level = 1;
+            changed = true;
+        }
+        // 4. Gender is 'Male', 'Female' or unset; Role is a role name.
+        if (r.Gender != null && r.Gender !== 'Male' && r.Gender !== 'Female') {
+            r.Gender = null;
+            changed = true;
+        }
+        if (r.Role != null && NOBLE_ROLES.indexOf(r.Role) === -1) {
+            r.Role = 'Captain';
+            changed = true;
+        }
+        return changed;
+    }
+
     // A conflicted tombstone may be re-sent at the row's current
     // version only when the cloud row's content is exactly what this
     // device last confirmed (marker hash): the version moved without
@@ -365,6 +442,7 @@
         chunkNobles: chunkNobles,
         deriveTombstones: deriveTombstones,
         tombstoneRetryAllowed: tombstoneRetryAllowed,
+        repairNobleRecord: repairNobleRecord,
         deltaTombstoneAction: deltaTombstoneAction,
         buildBlobDocString: buildBlobDocString,
         parseBlobDoc: parseBlobDoc,

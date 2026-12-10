@@ -631,6 +631,54 @@ console.log('Part 2 F1: renamed elsewhere -> one roster entry per uuid');
     await ctx.close();
 }
 
+// --- G1: a noble saved with shifted fields (a stale pre-v1.211 caller
+// passed a stat summary before the role, so every later argument
+// landed one slot over) is put back on load. The record below is
+// exactly what that shift stored: Level = role name, Gender = the army
+// composition, ArmyComposition = the real tags, OnlineTags = defaults
+// plus the uuid spelled one character per key, UUID lost.
+console.log('Part 2 G1: shifted noble record repaired on load');
+{
+    backend = freshBackend();
+    const healthy = noble('Healthy', 'uuid-healthy', { Level: 40, Gender: 'Male', Role: 'Knight' });
+    const realTags = { Online: false, Trade: true, Free: false, Showoff: false, Imported: false, Alliance: false };
+    const army = { Level: 37, Banner: 'x' };
+    const spelled = {};
+    'uuid-lor'.split('').forEach((c, i) => { spelled[String(i)] = c; });
+    const shifted = {
+        Name: 'Loraine Parrot6', Tier: 'Mythical', Role: 'Captain', Level: 'Captain', TalentRank: 1,
+        InheretedTraits: { StaunchLegendary: {} }, InnateTraits: { ToughExceptional: {} },
+        UUID: false, Gender: army, ArmyComposition: realTags,
+        OnlineTags: Object.assign({ Online: false, Trade: false, Free: false, Showoff: true, Imported: false, Alliance: false }, spelled)
+    };
+    const { ctx, page } = await newCasePage({ Nobles: { 'Loraine Parrot6': shifted, Healthy: healthy }, km_sync: null, km_sync_progress: null });
+    await page.waitForFunction(() => typeof Nobles !== 'undefined' && !!Nobles['Loraine Parrot6'], null, { timeout: 20000 });
+    const live = await page.evaluate(() => {
+        const n = Nobles['Loraine Parrot6'];
+        return { Level: n.Level, Role: n.Role, Gender: n.Gender, UUID: n.UUID, army: n.ArmyComposition, tags: n.OnlineTags };
+    });
+    const stored = (await getNobles(page))['Loraine Parrot6'];
+    const storedHealthy = (await getNobles(page)).Healthy;
+    check('G1: role put back from Level', live.Role === 'Captain' && stored.Role === 'Captain');
+    check('G1: Level is a number again (army level 37)', live.Level === 37 && stored.Level === 37, 'Level=' + live.Level);
+    check('G1: Gender no longer an object', live.Gender === null || live.Gender === undefined, JSON.stringify(live.Gender));
+    check('G1: ArmyComposition restored from Gender', !!live.army && live.army.Banner === 'x');
+    check('G1: real tags restored (Trade true), spelled keys gone', live.tags.Trade === true && !('0' in live.tags) && !('0' in stored.OnlineTags));
+    check('G1: uuid recovered from the spelled keys', live.UUID === 'uuid-lor' && stored.UUID === 'uuid-lor', live.UUID);
+    check('G1: healthy noble untouched', storedHealthy.Level === 40 && storedHealthy.Gender === 'Male' && storedHealthy.Role === 'Knight' && storedHealthy.UUID === 'uuid-healthy');
+    // The constructor itself reads a pre-v1.211 12-argument call correctly.
+    const legacyCall = await page.evaluate(() => {
+        const n = new Noble('Legacy', 'Legendary', {}, {}, '<div>stats</div>', 'Merchant', 22, true, 'uuid-legacy', { Trade: true }, { Banner: 'y' }, 'Female');
+        return { Role: n.Role, Level: n.Level, UUID: n.UUID, Gender: n.Gender, army: n.ArmyComposition, trade: n.OnlineTags.Trade };
+    });
+    check('G1: old 12-arg constructor call lands in the right fields',
+        legacyCall.Role === 'Merchant' && legacyCall.Level === 22 && legacyCall.UUID === 'uuid-legacy'
+        && legacyCall.Gender === 'Female' && legacyCall.army.Banner === 'y' && legacyCall.trade === true, JSON.stringify(legacyCall));
+    const falseUuid = await page.evaluate(() => new Noble('X', 'Normal', {}, {}, 'Captain', 1, true, false).UUID);
+    check('G1: a false uuid is never kept', typeof falseUuid === 'string' && falseUuid.length > 5, String(falseUuid));
+    await ctx.close();
+}
+
 await browser.close();
 server.close();
 console.log('\nSync suite: ' + passes + ' passed, ' + failures + ' failed');

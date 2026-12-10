@@ -414,6 +414,7 @@ function buildAlliancePoolNoble(raw, ownerName, ownerIsSelf, allianceId, allianc
         try { raw = JSON.parse(raw); } catch (e) { return null; }
     }
     var data = JSON.parse(JSON.stringify(raw));
+    if (typeof repairNobleJson === 'function') repairNobleJson(data);
     reloadTraits(data);
     var noble = new Noble(data.Name, data.Tier, data.InheretedTraits, data.InnateTraits,
         data.Role != null ? data.Role : Roles.Captain, data.Level != null ? data.Level : 1,

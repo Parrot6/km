@@ -63,6 +63,7 @@ function loadNobleToCompare(compareID) {
                 window.alert("Noble no longer exists on the marketplace!");
                 return;
             }
+            if (typeof repairNobleJson === 'function') repairNobleJson(thisNoble);
             reloadTraits(thisNoble);
 
             var nameToDisplay = getAvailableOnlineNobleName(thisNoble.Name, data.player_name);
@@ -275,6 +276,7 @@ function populateOnlineNobles(data) {
         row.appendChild(colRight);
         if (data[index].noble_json == null) continue;
         var thisNoble = JSON.parse(data[index].noble_json);
+        if (typeof repairNobleJson === 'function') repairNobleJson(thisNoble);
         reloadTraits(thisNoble);
 
         var spacer = document.createElement('div');
