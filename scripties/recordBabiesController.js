@@ -1871,30 +1871,91 @@ function recordBabyTraitSignature(list) {
     return list.filter(function (id) { return typeof id === 'string'; }).slice().sort().join('|');
 }
 
+// Every named trait list this device knows, for naming a parent that
+// a record stores no name for (rows fetched from the table carry only
+// the trait lists): the in-memory roster, the stored roster (the two
+// can differ when sync has removed a noble from memory), and the lists
+// of records that DO carry names (any record made on this device).
 function recordBabyRosterSignatures() {
     if (recordBabyRosterSigCache) return recordBabyRosterSigCache;
-    var map = {};
+    var entries = [];
+    function add(name, list) {
+        if (!name || !Array.isArray(list)) return;
+        var ids = list.filter(function (id) { return typeof id === 'string'; });
+        if (!ids.length) return;
+        entries.push({ name: String(name), sig: ids.slice().sort().join('|'), set: ids });
+    }
     recordBabyEnsureRoster();
     if (typeof Nobles !== 'undefined' && Nobles) {
         Object.keys(Nobles).forEach(function (key) {
             var n = Nobles[key];
             if (!n || !n.Name || typeof n.GetTraitIdArray !== 'function') return;
-            var sig;
-            try { sig = recordBabyTraitSignature(n.GetTraitIdArray()); } catch (e) { sig = null; }
-            if (!sig) return;
-            // Two roster nobles with identical lists: ambiguous, name neither.
-            map[sig] = (map[sig] === undefined) ? n.Name : null;
+            try { add(n.Name, n.GetTraitIdArray()); } catch (e) { /* skip */ }
         });
     }
-    recordBabyRosterSigCache = map;
-    return map;
+    try {
+        var stored = JSON.parse(localStorage['Nobles'] || '{}');
+        Object.keys(stored || {}).forEach(function (key) {
+            var n = stored[key];
+            if (!n) return;
+            add(n.Name || key, Object.keys(n.InheretedTraits || {}).concat(Object.keys(n.InnateTraits || {})));
+        });
+    } catch (e) { /* no stored roster */ }
+    loadRecordedBabies().forEach(function (r) {
+        if (!r || r.deleted) return;
+        ['breeder1', 'breeder2'].forEach(function (side) {
+            if (r[side] && r[side].name) add(r[side].name, r[side].traits);
+        });
+    });
+    recordBabyRosterSigCache = entries;
+    return entries;
+}
+
+// The name for a stored trait list: an exact match first; otherwise
+// the closest list (by shared traits, at least 80% overlap) — a roster
+// copy can differ by a trait or two from the list saved at breeding
+// time. Two different names tied for best name neither.
+function recordBabyNameForTraits(list) {
+    if (!Array.isArray(list) || !list.length) return null;
+    var ids = list.filter(function (id) { return typeof id === 'string'; });
+    if (!ids.length) return null;
+    var sig = ids.slice().sort().join('|');
+    var entries = recordBabyRosterSignatures();
+    entries.memo = entries.memo || {};
+    if (Object.prototype.hasOwnProperty.call(entries.memo, sig)) return entries.memo[sig];
+    var found = recordBabyNameForTraitsUncached(ids, sig, entries);
+    entries.memo[sig] = found;
+    return found;
+}
+
+function recordBabyNameForTraitsUncached(ids, sig, entries) {
+    var exact = {};
+    entries.forEach(function (e) { if (e.sig === sig) exact[e.name] = true; });
+    var exactNames = Object.keys(exact);
+    if (exactNames.length === 1) return exactNames[0];
+    if (exactNames.length > 1) return null;
+    var mine = {};
+    ids.forEach(function (id) { mine[id] = true; });
+    var best = 0, bestNames = {};
+    entries.forEach(function (e) {
+        var shared = 0, union = ids.length;
+        var seen = {};
+        e.set.forEach(function (id) {
+            if (seen[id]) return;
+            seen[id] = true;
+            if (mine[id]) shared++; else union++;
+        });
+        var score = union ? shared / union : 0;
+        if (score > best + 1e-9) { best = score; bestNames = {}; bestNames[e.name] = true; }
+        else if (Math.abs(score - best) <= 1e-9) bestNames[e.name] = true;
+    });
+    var names = Object.keys(bestNames);
+    return (best >= 0.8 && names.length === 1) ? names[0] : null;
 }
 
 function recordBabyParentName(breeder) {
     if (breeder && breeder.name) return breeder.name;
-    var sig = breeder ? recordBabyTraitSignature(breeder.traits) : null;
-    var name = sig ? recordBabyRosterSignatures()[sig] : null;
-    return name || '?';
+    return (breeder && recordBabyNameForTraits(breeder.traits)) || '?';
 }
 
 function recordBabyPairNames(record) {
@@ -2180,6 +2241,22 @@ var RecordBabyChartDashes = {
     Mythical: [], Legendary: [6, 3], Exceptional: [], Impressive: [2, 3], Normal: [8, 3, 2, 3]
 };
 var recordBabyChart = null;
+// The first babies swing the running rates wildly (one baby can move a
+// rate by tens of points), which squashed the rest of the chart. By
+// default the chart starts after a settling-in stretch: a third of the
+// counted babies, at most 25 (only once there are 10 or more; a short
+// chart is shown whole). "Show all" brings them back.
+var recordBabyChartShowAll = false;
+
+function recordBabyChartSkip(points) {
+    if (recordBabyChartShowAll || points < 10) return 0;
+    return Math.min(25, Math.floor(points / 3));
+}
+
+function toggleRecordBabyChartAll() {
+    recordBabyChartShowAll = !recordBabyChartShowAll;
+    renderRecordBabyStats();
+}
 
 function renderRecordBabyChart(holder, pairKey) {
     var wrap = document.createElement('div');
@@ -2213,8 +2290,28 @@ function renderRecordBabyChart(holder, pairKey) {
     canvas.setAttribute('aria-label', 'Running inheritance chance per rarity after each of ' + data.points + ' babies');
     box.appendChild(canvas);
     wrap.appendChild(box);
+    var skip = recordBabyChartSkip(data.points);
     var labels = [];
-    for (var i = 1; i <= data.points; i++) labels.push(i);
+    for (var i = skip + 1; i <= data.points; i++) labels.push(i);
+    function cut(arr) { return arr.slice(skip); }
+    data.avg = cut(data.avg); data.avgLo = cut(data.avgLo); data.avgHi = cut(data.avgHi);
+    Object.keys(data.rarity).forEach(function (r) { data.rarity[r] = cut(data.rarity[r]); });
+    var note = document.createElement('div');
+    note.className = 'recordBabyBreakdownRules';
+    var showAllNeeded = recordBabyChartShowAll ? data.points >= 10 : skip > 0;
+    note.textContent = skip
+        ? 'From baby ' + (skip + 1) + ' (earlier ones swing too much). '
+        : (showAllNeeded ? 'Showing every baby. ' : '');
+    if (showAllNeeded) {
+        var link = document.createElement('button');
+        link.type = 'button';
+        link.className = 'recordBabyLinkBtn';
+        link.id = 'recordBabyChartAllBtn';
+        link.textContent = recordBabyChartShowAll ? 'Hide the first ' + Math.min(25, Math.floor(data.points / 3)) : 'Show all';
+        link.onclick = toggleRecordBabyChartAll;
+        note.appendChild(link);
+    }
+    if (note.textContent) wrap.insertBefore(note, box);
     var ink = getComputedStyle(holder).color || '#e8e8e8';
     var datasets = [
         // The average's 95% range: an upper edge filled down to the lower.
