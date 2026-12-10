@@ -363,26 +363,48 @@ function initializeArmyTemplates() {
     renderArmyTemplateCards();
 }
 
+// Top bar, one tidy row: template switcher with its own small rename /
+// delete icons (they act on the selected template), then the two
+// actions you actually use per session — add an army, import a
+// screenshot. "New template" lives at the bottom of the switcher so it
+// does not need a button of its own.
+var ARMY_NEW_TEMPLATE_OPTION = '__new__';
+function promptNewArmyTemplate() {
+    var name = prompt('Name the new armies template:');
+    if (name == null) return;
+    if (createArmyTemplate(name, 'manual')) { renderArmyTemplateBar(); renderArmyTemplateCards(); }
+}
 function renderArmyTemplateBar() {
     var bar = document.getElementById('armyTemplateBar');
     if (!bar) return;
     bar.innerHTML = '';
-    var label = document.createElement('span');
-    label.className = 'col-auto my-auto pe-1';
-    label.style.color = 'white';
-    label.innerText = 'Template:';
-    bar.appendChild(label);
+    var hasActive = !!ActiveArmyTemplate;
 
+    function barButton(parent, html, title, fn, disabled, extraClass) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'armyBarBtn' + (extraClass ? ' ' + extraClass : '');
+        b.innerHTML = html;
+        b.title = title;
+        b.setAttribute('aria-label', title);
+        b.disabled = !!disabled;
+        b.onclick = fn;
+        parent.appendChild(b);
+        return b;
+    }
+
+    var tgroup = document.createElement('div');
+    tgroup.className = 'armyBarGroup armyBarTemplate';
     var select = document.createElement('select');
     select.id = 'armyTemplateSelect';
-    select.className = 'col-auto';
+    select.title = 'Armies template';
+    select.setAttribute('aria-label', 'Armies template');
     var names = Object.keys(ArmyTemplates);
     if (!names.length) {
-        var opt = document.createElement('option');
-        opt.value = '';
-        opt.innerText = '(none yet)';
-        select.appendChild(opt);
-        select.disabled = true;
+        var none = document.createElement('option');
+        none.value = '';
+        none.innerText = '(no templates yet)';
+        select.appendChild(none);
     }
     names.forEach(function (name) {
         var opt = document.createElement('option');
@@ -390,45 +412,41 @@ function renderArmyTemplateBar() {
         opt.innerText = name;
         select.appendChild(opt);
     });
-    if (ActiveArmyTemplate) select.value = ActiveArmyTemplate;
+    var newOpt = document.createElement('option');
+    newOpt.value = ARMY_NEW_TEMPLATE_OPTION;
+    newOpt.innerText = '+ New template…';
+    select.appendChild(newOpt);
+    select.value = ActiveArmyTemplate || '';
     select.onchange = function (e) {
-        ActiveArmyTemplate = e.target.value || null;
+        var v = e.target.value;
+        if (v === ARMY_NEW_TEMPLATE_OPTION) {
+            select.value = ActiveArmyTemplate || '';
+            promptNewArmyTemplate();
+            return;
+        }
+        ActiveArmyTemplate = v || null;
         saveArmyTemplates();
         renderArmyTemplateCards();
     };
-    bar.appendChild(select);
-
-    function barButton(text, fn, disabled) {
-        var b = document.createElement('button');
-        b.className = 'col-auto ms-1';
-        b.innerText = text;
-        b.disabled = !!disabled;
-        b.onclick = fn;
-        bar.appendChild(b);
-        return b;
-    }
-    barButton('New', function () {
-        var name = prompt('Name the new armies template:');
-        if (name == null) return;
-        if (createArmyTemplate(name, 'manual')) { renderArmyTemplateBar(); renderArmyTemplateCards(); }
-    });
-    barButton('Rename', function () {
+    tgroup.appendChild(select);
+    barButton(tgroup, '<i class="bi bi-pencil"></i>', 'Rename template', function () {
         if (!ActiveArmyTemplate) return;
         var name = prompt('Rename template:', ActiveArmyTemplate);
         if (name == null) return;
         if (renameArmyTemplate(ActiveArmyTemplate, name)) { renderArmyTemplateBar(); renderArmyTemplateCards(); }
-    }, !ActiveArmyTemplate);
-    barButton('Delete', function () {
+    }, !hasActive, 'armyBarIcon');
+    barButton(tgroup, '<i class="bi bi-trash"></i>', 'Delete template', function () {
         if (!ActiveArmyTemplate) return;
         if (!confirm('Delete the template "' + ActiveArmyTemplate + '"? This cannot be undone.')) return;
         deleteArmyTemplate(ActiveArmyTemplate);
         renderArmyTemplateBar();
         renderArmyTemplateCards();
-    }, !ActiveArmyTemplate);
-    barButton('Import Screenshot', function () {
-        if (typeof showArmyImport === 'function') showArmyImport();
-    });
-    barButton('Add Army', function () {
+    }, !hasActive, 'armyBarIcon armyBarDanger');
+    bar.appendChild(tgroup);
+
+    var agroup = document.createElement('div');
+    agroup.className = 'armyBarGroup armyBarActions';
+    barButton(agroup, '<i class="bi bi-plus-lg"></i> Army', 'Add an army to this template', function () {
         var t = activeArmyTemplate();
         if (!t) { alert('Create a template first.'); return; }
         if (t.armies.length >= ARMY_TEMPLATE_MAX_ARMIES) { alert('A template holds at most ' + ARMY_TEMPLATE_MAX_ARMIES + ' armies.'); return; }
@@ -436,7 +454,11 @@ function renderArmyTemplateBar() {
         t.updatedAt = Date.now();
         saveArmyTemplates();
         renderArmyTemplateCards();
-    }, !ActiveArmyTemplate);
+    }, !hasActive);
+    barButton(agroup, '<i class="bi bi-camera"></i> Import', 'Import armies from a game screenshot', function () {
+        if (typeof showArmyImport === 'function') showArmyImport();
+    });
+    bar.appendChild(agroup);
 }
 
 function elementSelectOptions(selected, allowNull) {
@@ -465,7 +487,7 @@ function renderArmyTemplateCards() {
         var empty = document.createElement('div');
         empty.className = 'col-12 text-center my-2';
         empty.style.color = 'white';
-        empty.innerText = 'No armies template yet. Create one with New, or Import Screenshot from the game\'s armies list.';
+        empty.innerText = 'No armies template yet. Pick "+ New template…" in the template list, or Import a screenshot of the game\'s armies list.';
         holder.appendChild(empty);
         return;
     }
@@ -634,7 +656,9 @@ function buildTemplateTroopSlot(template, army, troop, ti) {
     picHolder.className = 'col-auto px-0';
     picHolder.style.position = 'relative';
     var img = buildArmyTroopIcon(troop);
-    img.className = 'unitTypePreview armyTroopIcon';
+    img.className = 'unitTypePreview armyTroopIcon armyTroopPickable';
+    img.setAttribute('role', 'button');
+    img.tabIndex = 0;
     picHolder.appendChild(img);
     var badge = document.createElement('span');
     badge.className = 'armyTierBadge';
@@ -700,17 +724,26 @@ function buildTemplateTroopSlot(template, army, troop, ti) {
         });
     });
     sel.value = troop.unitClass ? troop.unitClass + '|' + (troop.tier || '') : '';
-    sel.onchange = function (e) {
-        var parts = (e.target.value || '').split('|');
-        troop.unitClass = parts[0] || null;
-        troop.tier = parts[1] ? parseInt(parts[1], 10) : null;
+    // One write path for both the combo and the portrait picker.
+    function setTroopType(classId, tier) {
+        troop.unitClass = classId || null;
+        troop.tier = (classId && tier) ? tier : null;
         template.updatedAt = Date.now();
         saveArmyTemplates();
+        sel.value = troop.unitClass ? troop.unitClass + '|' + (troop.tier || '') : '';
         sel.className = 'col-12 mx-auto armyCardBattalion mx-auto justify-content-center' + tierClass();
         quant.className = 'col armyCardBattalionInput px-0 text-center' + tierClass();
         refreshIcon();
+    }
+    sel.onchange = function (e) {
+        var parts = (e.target.value || '').split('|');
+        setTroopType(parts[0], parts[1] ? parseInt(parts[1], 10) : null);
     };
     outer.appendChild(sel);
+    img.onclick = function () { openTemplateUnitPicker(troop, setTroopType); };
+    img.onkeydown = function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); img.onclick(); }
+    };
 
     outer.appendChild(buildTemplateEquipRow(template, army, troop));
     return outer;
@@ -828,7 +861,7 @@ function buildTemplateChampCell(template, armyIdx, army, slot, troopIdx) {
     outer.appendChild(sel);
 
     var troopSlot = buildTemplateTroopSlot(template, army, templateTroopAt(army, troopIdx), troopIdx);
-    troopSlot.classList += ' mx-auto';
+    troopSlot.classList.add('mx-auto');
     outer.appendChild(troopSlot);
     return outer;
 }
@@ -888,6 +921,7 @@ function openTemplateChampPicker(templateName, armyIdx, slot) {
     var container = document.getElementById('champPickerContainer');
     if (!container) return;
     container.innerHTML = '';
+    container.classList.remove('armyUnitPickerMode');
     var closeBtn = document.createElement('button');
     closeBtn.innerHTML = 'X';
     closeBtn.style.position = 'absolute';
@@ -930,4 +964,87 @@ function openTemplateChampPicker(templateName, armyIdx, slot) {
         });
     }
     container.style.display = 'block';
+}
+
+// Unit-type picker for template troop slots, opened by tapping a slot's
+// portrait (the troop counterpart of the champion picker above, in the
+// same fullscreen container). One row per unit type, its tiers highest
+// first; the slot's current pick is outlined.
+function armyUnitPickerRows(troop) {
+    return armyClassOptions(troop && troop.unitClass).map(function (c) {
+        var tiers = armyClassTiers(c.id).slice();
+        if (troop && troop.unitClass === c.id && troop.tier && tiers.indexOf(troop.tier) < 0) tiers.push(troop.tier);
+        tiers.sort(function (a, b) { return b - a; });
+        return { classId: c.id, label: c.label, tiers: tiers };
+    });
+}
+function openTemplateUnitPicker(troop, onPick) {
+    var container = document.getElementById('champPickerContainer');
+    if (!container) return;
+    container.innerHTML = '';
+    container.classList.add('armyUnitPickerMode');
+    var closeBtn = document.createElement('button');
+    closeBtn.innerHTML = 'X';
+    closeBtn.style.position = 'absolute';
+    closeBtn.style.right = '20px';
+    closeBtn.style.top = '20px';
+    closeBtn.onclick = function () { hideChampPicker(); };
+    container.appendChild(closeBtn);
+
+    var title = document.createElement('h6');
+    title.className = 'mb-2 text-center';
+    title.style.color = 'white';
+    title.innerText = 'Choose Unit Type';
+    container.appendChild(title);
+
+    var list = document.createElement('div');
+    list.className = 'armyUnitPickerList';
+
+    function tile(classId, tier) {
+        var t = classId ? { unitClass: classId, tier: tier } : null;
+        var b = document.createElement('button');
+        b.type = 'button';
+        var isCurrent = classId
+            ? (troop && troop.unitClass === classId && troop.tier === tier)
+            : !(troop && troop.unitClass);
+        b.className = 'armyUnitPickerTile t' + (tier ? Math.min(tier, 4) : 0) + (isCurrent ? ' armyUnitPickerCurrent' : '');
+        b.title = classId ? armyTroopLabel(t) : 'Empty';
+        b.setAttribute('aria-label', b.title);
+        var im = document.createElement('img');
+        im.src = classId ? armyTroopIconUrl(t) : 'assets/Images/empty_battalion.png';
+        im.alt = '';
+        b.appendChild(im);
+        if (tier) {
+            var badge = document.createElement('span');
+            badge.className = 'armyTierBadge';
+            badge.innerText = ARMY_ROMAN[tier - 1];
+            b.appendChild(badge);
+        }
+        b.onclick = function () {
+            hideChampPicker();
+            onPick(classId || null, tier || null);
+        };
+        return b;
+    }
+    function row(label, tiles) {
+        var r = document.createElement('div');
+        r.className = 'armyUnitPickerRow';
+        var l = document.createElement('div');
+        l.className = 'armyUnitPickerLabel';
+        l.innerText = label;
+        r.appendChild(l);
+        var holder = document.createElement('div');
+        holder.className = 'armyUnitPickerTiles';
+        tiles.forEach(function (x) { holder.appendChild(x); });
+        r.appendChild(holder);
+        list.appendChild(r);
+    }
+
+    row('Empty', [tile(null, null)]);
+    armyUnitPickerRows(troop).forEach(function (r) {
+        row(r.label, r.tiers.map(function (t) { return tile(r.classId, t); }));
+    });
+    container.appendChild(list);
+    container.style.display = 'block';
+    container.scrollTop = 0;
 }

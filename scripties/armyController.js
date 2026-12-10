@@ -1446,4 +1446,5 @@ function buildChampPickerFilter() {
 function hideChampPicker(e) {
     var champPickerContainer = document.getElementById('champPickerContainer');
     champPickerContainer.style.display = "none";
+    champPickerContainer.classList.remove('armyUnitPickerMode');
 }
