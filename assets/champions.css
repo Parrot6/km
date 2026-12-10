@@ -45,20 +45,41 @@
     font-size: 14px;
 }
 
-/* ---------- owned champions ---------- */
-.ciOwnedList {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+/* ---------- owned champions (compact tiles since v1.350) ---------- */
+.ciOwnedGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 6px;
     margin: 0 8px;
 }
-.ciOwnedCard {
-    display: flex;
-    gap: 10px;
+.ciOwnedTile {
+    position: relative;
     background: #12283f;
-    border: 1px solid #33587e;
+    border: 1px solid #c9a227;
     border-radius: 8px;
-    padding: 8px;
+    padding: 6px 4px;
+    text-align: center;
+    min-width: 0;
+}
+.ciOwnedTile:active { background: #1b3a5a; }
+.ciTileName {
+    font-weight: bold;
+    font-size: 13px;
+    line-height: 1.2;
+    margin-top: 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ciTileStats { font-size: 12px; color: #bcd6f2; white-space: nowrap; }
+.ciTilePlanned {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ffd968;
 }
 .ciPortrait {
     /* Portraits are the cleaned grid tiles (141x136) since v1.300 — keep
@@ -72,20 +93,11 @@
     flex: none;
 }
 .ciClickable { cursor: pointer; }
-.ciOwnedMain { flex: 1; min-width: 0; }
 .ciName { font-weight: bold; font-size: 16px; }
 .ciChips { font-size: 12px; color: #bcd6f2; }
 .ciStatLine { font-size: 13px; margin-top: 2px; }
 
-.ciSteppers {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 6px;
-}
-.ciStepperLabel { font-size: 13px; color: #bcd6f2; margin-left: 6px; }
-.ciStepperLabel:first-child { margin-left: 0; }
+.ciStepperLabel { font-size: 13px; color: #bcd6f2; }
 .ciStepBtn {
     background: linear-gradient(#3d6ea5, #2a4f78);
     border: 1px solid #6fa8dc;
@@ -214,3 +226,24 @@
 }
 .ciPreviewTable th { background: #0a1a34; text-align: right; }
 .ciPreviewTable td:first-child, .ciPreviewTable th:first-child { text-align: center; }
+
+/* ---------- owned-champion editor inside the preview (v1.350) ---------- */
+.ciEditor {
+    margin-top: 12px;
+    padding: 10px;
+    background: #0a1a34;
+    border: 1px solid #c9a227;
+    border-radius: 8px;
+}
+.ciEditorTitle { font-weight: bold; font-size: 15px; color: #ffd968; margin-bottom: 6px; }
+.ciStepperGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.ciStepperGroup { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ciStepperRow { display: flex; align-items: center; gap: 4px; }
+.ciEditor .ciStepBtn { width: 36px; height: 36px; font-size: 18px; }
+.ciEditor .ciAddBtn { margin-top: 0; }
+.ciEditorRemove { margin: 10px 0 0 0; }
