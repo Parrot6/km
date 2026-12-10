@@ -98,10 +98,7 @@ function portraitFor(displayName) {
     const sq = bySquashed[squash(dn)];
     if (sq && real(sq.Url)) return sq.Url;
     const first = dn.split(' ')[0];
-    // Placeholder-Url entries don't count toward first-name ambiguity:
-    // 'Thorvald Ironbolt' (extraction) must still find the portrait the
-    // app carries on 'Thorvald Uronbol', as it did before v1.206 added
-    // the placeholder-Url Ironbolt entry to data.js.
+    // Placeholder-Url entries don't count toward first-name ambiguity.
     const hits = (byFirst[first] || []).filter(k => real(Champions[k].Url));
     if (hits.length === 1) return Champions[hits[0]].Url;
     return null;
