@@ -215,6 +215,21 @@ function loadArmyTemplates() {
     try {
         ArmyTemplates = localStorage['ArmyTemplates'] != undefined ? JSON.parse(localStorage['ArmyTemplates']) : {};
     } catch (e) { ArmyTemplates = {}; }
+    // Move champions saved under a removed duplicate name to the real entry.
+    if (typeof canonicalChampionName === 'function') {
+        var renamed = false;
+        for (var tn in ArmyTemplates) {
+            (ArmyTemplates[tn].armies || []).forEach(function (a) {
+                ARMY_CHAMP_SLOTS.forEach(function (s) {
+                    if (a.champions && a.champions[s] && canonicalChampionName(a.champions[s]) !== a.champions[s]) {
+                        a.champions[s] = canonicalChampionName(a.champions[s]);
+                        renamed = true;
+                    }
+                });
+            });
+        }
+        if (renamed) { try { localStorage['ArmyTemplates'] = JSON.stringify(ArmyTemplates); } catch (e) { /* ignore */ } }
+    }
     ActiveArmyTemplate = localStorage['ActiveArmyTemplate'] != undefined ? localStorage['ActiveArmyTemplate'] : null;
     if (ActiveArmyTemplate != null && ArmyTemplates[ActiveArmyTemplate] == undefined) ActiveArmyTemplate = null;
     if (ActiveArmyTemplate == null) {
