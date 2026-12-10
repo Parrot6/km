@@ -832,9 +832,12 @@ function buildTemplateChampCell(template, armyIdx, army, slot, troopIdx) {
     img.onclick = function () {
         openTemplateChampPicker(template.name, armyIdx, slot);
     };
+    // Hover preview for a real mouse only. On a phone a tap fires an
+    // emulated mouseenter but never the mouseleave (the tap opens the
+    // picker over the card), so the preview stuck on top of the picker.
     if (typeof showChampPreview === 'function') {
-        img.onmouseenter = function (e) { showChampPreview(e); };
-        img.onmouseleave = function (e) { hideChampPreview(e); };
+        img.onpointerenter = function (e) { if (e.pointerType === 'mouse') showChampPreview(e); };
+        img.onpointerleave = function (e) { if (e.pointerType === 'mouse') hideChampPreview(e); };
     }
     champHolder.appendChild(img);
     outer.appendChild(champHolder);
@@ -925,6 +928,7 @@ function buildTemplateBannerCell(template, army, level) {
 // Champion picker for template slots: same container and look as the
 // legacy picker, but the write goes through the template uniqueness rule.
 function openTemplateChampPicker(templateName, armyIdx, slot) {
+    if (typeof hideChampPreview === 'function') hideChampPreview();
     var container = document.getElementById('champPickerContainer');
     if (!container) return;
     container.innerHTML = '';
@@ -986,6 +990,7 @@ function armyUnitPickerRows(troop) {
     });
 }
 function openTemplateUnitPicker(troop, onPick) {
+    if (typeof hideChampPreview === 'function') hideChampPreview();
     var container = document.getElementById('champPickerContainer');
     if (!container) return;
     container.innerHTML = '';
