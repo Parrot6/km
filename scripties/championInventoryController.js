@@ -6,7 +6,8 @@
 // screenshot-tests/gen-champion-costs.mjs). Tapping a champion (owned or
 // catalog) opens a preview with everything we have on it: portrait, name,
 // rarity, class, role, race, unit slots, ability and the rank
-// power/points table.
+// power/points table. Since v1.350 owned champions show as compact tiles
+// and their rank/level editors, costs and Remove live in that preview.
 //
 // Storage: localStorage['ChampionInventory'] =
 //   { "<championId>": { rank, targetRank, level, targetLevel, live } }
@@ -24,6 +25,7 @@ var championInventory = {};
 var championInventoryLoaded = false;
 var championCostsLoading = false;
 var champInvSearchText = '';
+var champInvPreviewId = null; // champion shown in the open preview, if any
 
 var CHAMP_MAX_RANK = 25;
 var CHAMP_MAX_LEVEL = 40;
@@ -192,6 +194,7 @@ function champInvToggle(id) {
     }
     saveChampionInventory();
     renderChampionInventory();
+    champInvRefreshPreview(id);
 }
 
 function champInvStep(id, field, delta) {
@@ -210,6 +213,7 @@ function champInvStep(id, field, delta) {
     }
     saveChampionInventory();
     renderChampionInventory();
+    champInvRefreshPreview(id);
 }
 
 function champInvSearch(input) {
@@ -258,42 +262,20 @@ function renderChampionInventory() {
     if (!ownedIds.length) {
         html += '<div class="ciEmpty">No champions yet — add them from the catalog below.</div>';
     }
-    html += '<div class="ciOwnedList">';
+    // Owned champions are compact tiles (v1.350), like the catalog: tap a
+    // tile to open the preview, which carries the rank/level editors,
+    // costs and Remove.
+    html += '<div class="ciOwnedGrid">';
     ownedIds.forEach(function (id) {
         var d = ChampionCosts[id], e = championInventory[id];
-        var spent = champSpent(id), toGo = champToTarget(id);
-        html += '<div class="ciOwnedCard">'
-            + '<img class="ciPortrait ciClickable" src="' + champPortrait(d) + '" onclick="champInvOpenPreview(\'' + id + '\')" onerror="this.onerror=null;this.src=\'assets/Images/empty_champ.png\'">'
-            + '<div class="ciOwnedMain">'
-            + '<div class="ciName ciClickable" onclick="champInvOpenPreview(\'' + id + '\')">' + d.name + '</div>'
-            + '<div class="ciChips">' + champChips(d) + '</div>'
-            + '<div class="ciStatLine">Power ' + champRankStat(d, e.rank, d.power) + ' → ' + champRankStat(d, e.targetRank, d.power)
-            + ' · Points ' + champRankStat(d, e.rank, d.points) + ' → ' + champRankStat(d, e.targetRank, d.points) + '</div>'
-            + '<div class="ciStatLine">Spent: ' + ciFmt(spent.shards) + ' shards · ' + ciFmt(spent.xp) + ' XP</div>'
-            + (e.targetRank > e.rank || e.targetLevel > e.level
-                ? '<div class="ciStatLine">To targets: ' + ciFmt(toGo.shards) + ' shards · ' + ciFmt(toGo.xp) + ' XP</div>'
-                : '')
-            + '<div class="ciSteppers">'
-            + '<span class="ciStepperLabel">Rank</span>'
-            + '<button class="ciStepBtn" onclick="champInvStep(\'' + id + '\',\'rank\',-1)">−</button>'
-            + '<span class="ciStepVal">' + e.rank + '</span>'
-            + '<button class="ciStepBtn" onclick="champInvStep(\'' + id + '\',\'rank\',1)">+</button>'
-            + '<span class="ciStepperLabel">Target Rank</span>'
-            + '<button class="ciStepBtn" onclick="champInvStep(\'' + id + '\',\'targetRank\',-1)">−</button>'
-            + '<span class="ciStepVal">' + e.targetRank + '</span>'
-            + '<button class="ciStepBtn" onclick="champInvStep(\'' + id + '\',\'targetRank\',1)">+</button>'
-            + '</div>'
-            + '<div class="ciSteppers">'
-            + '<span class="ciStepperLabel">Level</span>'
-            + '<button class="ciStepBtn" onclick="champInvStep(\'' + id + '\',\'level\',-1)">−</button>'
-            + '<span class="ciStepVal">' + e.level + '</span>'
-            + '<button class="ciStepBtn" onclick="champInvStep(\'' + id + '\',\'level\',1)">+</button>'
-            + '<span class="ciStepperLabel">Target Level</span>'
-            + '<button class="ciStepBtn" onclick="champInvStep(\'' + id + '\',\'targetLevel\',-1)">−</button>'
-            + '<span class="ciStepVal">' + e.targetLevel + '</span>'
-            + '<button class="ciStepBtn" onclick="champInvStep(\'' + id + '\',\'targetLevel\',1)">+</button>'
-            + '<button class="ciRemoveBtn" onclick="champInvToggle(\'' + id + '\')">Remove</button>'
-            + '</div></div></div>';
+        var planned = e.targetRank > e.rank || e.targetLevel > e.level;
+        html += '<div class="ciOwnedTile ciClickable" onclick="champInvOpenPreview(\'' + id + '\')">'
+            + '<img class="ciPortrait" src="' + champPortrait(d) + '" onerror="this.onerror=null;this.src=\'assets/Images/empty_champ.png\'">'
+            + '<div class="ciTileName">' + d.name + '</div>'
+            + '<div class="ciTileStats">R' + e.rank + (e.targetRank > e.rank ? '→' + e.targetRank : '')
+            + ' · L' + e.level + (e.targetLevel > e.level ? '→' + e.targetLevel : '') + '</div>'
+            + (planned ? '<span class="ciTilePlanned" title="Has targets above current"></span>' : '')
+            + '</div>';
     });
     html += '</div>';
 
@@ -356,8 +338,7 @@ function champInvOpenPreview(id) {
         + '<div class="ciPreviewName">' + d.name + '</div>'
         + '<div class="ciChips">' + chips + '</div>'
         + (d.slots && d.slots.length ? '<div class="ciPreviewLine">Unit slots: ' + d.slots.join(', ') + '</div>' : '')
-        + (e ? '<div class="ciPreviewLine">Your champion: Rank ' + e.rank + ' → Target Rank ' + e.targetRank
-            + ' · Level ' + e.level + ' → Target Level ' + e.targetLevel + '</div>' : '')
+        + champInvEditorHtml(id)
         + (d.ability ? '<div class="ciPreviewAbility"><b>' + d.ability + '</b></div>' : '')
         + (d.desc ? '<div class="ciPreviewDesc">' + d.desc + '</div>' : '')
         + '<table class="ciPreviewTable"><thead><tr><th>Rank</th><th>Power</th><th>Points</th></tr></thead><tbody>';
@@ -365,12 +346,58 @@ function champInvOpenPreview(id) {
         html += '<tr><td>' + r + '</td><td>' + ciFmt(d.power[r - 1]) + '</td><td>' + ciFmt(d.points[r - 1]) + '</td></tr>';
     }
     html += '</tbody></table></div>';
+    var keepScroll = overlay.style.display === 'block' && champInvPreviewId === id ? overlay.scrollTop : 0;
     overlay.innerHTML = html;
     overlay.style.display = 'block';
+    overlay.scrollTop = keepScroll;
+    champInvPreviewId = id;
     overlay.onclick = function (ev) { if (ev.target === overlay) champInvClosePreview(); };
 }
 
 function champInvClosePreview() {
     var overlay = document.getElementById('champInvPreview');
     if (overlay) overlay.style.display = 'none';
+    champInvPreviewId = null;
+}
+
+// Re-render the preview after an edit made inside it, keeping its scroll.
+function champInvRefreshPreview(id) {
+    var overlay = document.getElementById('champInvPreview');
+    if (overlay && overlay.style.display === 'block' && champInvPreviewId === id) champInvOpenPreview(id);
+}
+
+function champInvStepperHtml(id, field, label, val) {
+    return '<div class="ciStepperGroup"><span class="ciStepperLabel">' + label + '</span>'
+        + '<div class="ciStepperRow">'
+        + '<button class="ciStepBtn" onclick="champInvStep(\'' + id + '\',\'' + field + '\',-1)">−</button>'
+        + '<span class="ciStepVal">' + val + '</span>'
+        + '<button class="ciStepBtn" onclick="champInvStep(\'' + id + '\',\'' + field + '\',1)">+</button>'
+        + '</div></div>';
+}
+
+// The "your champion" block in the preview: rank/level editors, power and
+// points now → target, shards/XP spent and still to go, and Remove. A
+// champion you don't own gets an Add button instead.
+function champInvEditorHtml(id) {
+    var d = ChampionCosts[id], e = championInventory[id];
+    if (!e) {
+        return '<div class="ciEditor"><button class="ciAddBtn" onclick="champInvToggle(\'' + id + '\')">Add to my champions</button></div>';
+    }
+    var spent = champSpent(id), toGo = champToTarget(id);
+    return '<div class="ciEditor">'
+        + '<div class="ciEditorTitle">Your champion</div>'
+        + '<div class="ciStepperGrid">'
+        + champInvStepperHtml(id, 'rank', 'Rank', e.rank)
+        + champInvStepperHtml(id, 'targetRank', 'Target Rank', e.targetRank)
+        + champInvStepperHtml(id, 'level', 'Level', e.level)
+        + champInvStepperHtml(id, 'targetLevel', 'Target Level', e.targetLevel)
+        + '</div>'
+        + '<div class="ciStatLine">Power ' + champRankStat(d, e.rank, d.power) + ' → ' + champRankStat(d, e.targetRank, d.power)
+        + ' · Points ' + champRankStat(d, e.rank, d.points) + ' → ' + champRankStat(d, e.targetRank, d.points) + '</div>'
+        + '<div class="ciStatLine">Spent: ' + ciFmt(spent.shards) + ' shards · ' + ciFmt(spent.xp) + ' XP</div>'
+        + (e.targetRank > e.rank || e.targetLevel > e.level
+            ? '<div class="ciStatLine">To targets: ' + ciFmt(toGo.shards) + ' shards · ' + ciFmt(toGo.xp) + ' XP</div>'
+            : '')
+        + '<button class="ciRemoveBtn ciEditorRemove" onclick="champInvToggle(\'' + id + '\')">Remove from my champions</button>'
+        + '</div>';
 }
