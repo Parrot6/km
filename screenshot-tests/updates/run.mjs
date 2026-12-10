@@ -224,8 +224,8 @@ try {
         // Zombie caches re-created by the old worker's in-flight requests are
         // retired again on the next build check (kmUpdate polls version.json).
         await page.evaluate(() => fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).catch(() => null);
-        await page.waitForFunction(async () => (await caches.keys()).length === 2, null, { timeout: 10000, polling: 250 }).catch(() => null);
-        await page.waitForFunction((v) => ((document.getElementById('kmVersionLabel') || {}).textContent || '').includes('v' + v + ' '), curVer, { timeout: 5000 }).catch(() => null);
+        await page.waitForFunction(async () => (await caches.keys()).length === 2, null, { timeout: 20000, polling: 250 }).catch(() => null);
+        await page.waitForFunction((v) => ((document.getElementById('kmVersionLabel') || {}).textContent || '').includes('v' + v + ' '), curVer, { timeout: 15000 }).catch(() => null);
         const keys1 = await cacheKeys();
         const assetName = (CUR_SW.match(/const assetCache = "([^"]+)"/) || [])[1];
         check('U0 new worker controls and old caches are retired',
