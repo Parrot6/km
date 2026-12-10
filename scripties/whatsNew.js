@@ -92,7 +92,12 @@ function kmVersionCmp(a, b) {
 var WhatsNewPendingVersion = null;
 
 // Called once from mainControllerEngage(), after the app has loaded.
+// Called at boot and again when a new service worker takes control (the
+// running version can move up a moment after boot); shows at most once
+// per page.
+var WhatsNewShownThisPage = false;
 function maybeShowWhatsNew() {
+    if (WhatsNewShownThisPage) return;
     var seen = null;
     try { seen = localStorage.getItem(WhatsNewSeenKey); } catch (e) { return; }
     kmRunningVersion().then((version) => {
@@ -111,6 +116,8 @@ function maybeShowWhatsNew() {
                 (best === null || kmVersionCmp(k, best) > 0)) best = k;
         });
         if (best === null) return;
+        if (WhatsNewShownThisPage) return;
+        WhatsNewShownThisPage = true;
         WhatsNewPendingVersion = version;
         showWhatsNewPopup(best, WhatsNewNotes[best]);
         // Marker deliberately NOT written here — only Okay! writes it.

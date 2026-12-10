@@ -1,0 +1,33 @@
+name: Checks
+
+# Runs on every pull request to main. Read-only: deploys nothing.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update-path:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Changed files moved their ?v= tags
+        run: node screenshot-tests/updates/check-tags.mjs origin/${{ github.base_ref || 'main' }}
+
+      - name: Install harness deps
+        run: |
+          npm i --no-save --prefix /tmp/kmdeps jquery@3.5.1 underscore@1.13.6 backbone@1.5.0 playwright@1
+          npx --prefix /tmp/kmdeps playwright install --with-deps chromium
+
+      - name: Update-path harness (real sw.js + app)
+        env:
+          RB_DEPS: /tmp/kmdeps/node_modules
+          NODE_PATH: /tmp/kmdeps/node_modules
+          KMU_OLD_REF: origin/${{ github.base_ref || 'main' }}
+        run: node screenshot-tests/updates/run.mjs

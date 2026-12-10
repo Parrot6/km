@@ -1,13 +1,24 @@
 // Per-version cache: holds ONLY the app document. Its name is the
 // release's version stamp (the Settings label reads it), and it is the
 // only cache a new version throws away.
-const dynamicCache = "km-optimizer-v1.342";
+const dynamicCache = "km-optimizer-v1.343";
 // Stable asset cache: survives every version bump. Static assets are
 // immutable behind their ?v= tags — a changed file ships under a NEW
 // tagged URL, so an entry here can never go stale. Keying the cache on
 // the exact tagged URL is what lets a returning phone download only the
 // files that actually changed instead of the whole build.
-const assetCache = "km-assets";
+//
+// v1.343 renamed it from 'km-assets' and does NOT migrate the old one:
+// a deploy uploads index.html before the files it references, so a load
+// during a deploy could store a file's OLD bytes under its NEW tag, and
+// mainController.js shipped three different builds under ?v=306. Those
+// entries were permanent (cache-first, and "Click To Clear Cache" never
+// cleared anything). Starting the stable cache over drops them once.
+const assetCache = "km-assets-v2";
+
+// The build stamp the page polls to learn a new deploy exists. It must
+// always come from the network and never be stored.
+const VERSION_PATH = /\/version\.json$/;
 
 // URL path fragments that must never be cached (backend API + save/load-style endpoints)
 const NO_CACHE_PATH = /(\/KM\/|save|load|delist|browse|record|upload)/i;
@@ -43,13 +54,27 @@ function isDocumentRequest(request) {
 // GET for a static file, never an API/data endpoint and never the
 // document. Its URL carries the file's ?v= tag, so the cached bytes are
 // by construction the bytes that URL always means.
-function isAssetRequest(request) {
+function isStaticRequest(request) {
   if (request.method !== 'GET') return false;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return false;
   if (isEndpointPath(url.pathname)) return false;
+  if (VERSION_PATH.test(url.pathname)) return false;
   if (isDocumentRequest(request)) return false;
   return STATIC_EXT.test(url.pathname);
+}
+
+// Only a TAGGED url (?v=...) is immutable: its bytes can never change
+// without the tag changing. Untagged files (datatables.js, contactMe.js,
+// noblesOnline.css, many images...) used to be cache-first too, so an
+// edit to one of them never reached a device that had it cached.
+function isAssetRequest(request) {
+  if (!isStaticRequest(request)) return false;
+  return new URL(request.url).searchParams.has('v');
+}
+
+function isUntaggedStaticRequest(request) {
+  return isStaticRequest(request) && !new URL(request.url).searchParams.has('v');
 }
 
 self.addEventListener('install', function(event) {
@@ -63,30 +88,23 @@ self.addEventListener('install', function(event) {
   );
 });
 
+// Delete every cache that is not this version's. Run on activate AND
+// again on later navigations and build checks: requests still in flight
+// through the previous worker during the hand-over re-open (and so
+// re-create) its caches after activate deleted them.
+async function retireOldCaches() {
+  const keyList = await caches.keys();
+  await Promise.all(keyList
+    .filter((key) => key !== dynamicCache && key !== assetCache)
+    .map((key) => caches.delete(key)));
+}
+
 self.addEventListener('activate', function(event) {
   event.waitUntil((async () => {
-    // Migrate, then retire, every older cache. Previous versions kept
-    // their fallback copies of static assets in the per-version cache
-    // that each new version deleted wholesale — which threw away every
-    // unchanged asset on every build. Tagged-URL entries are immutable,
-    // so copies from ANY older cache are still valid in the stable one.
-    const assets = await caches.open(assetCache);
-    const keyList = await caches.keys();
-    for (const key of keyList) {
-      if (key === dynamicCache || key === assetCache) continue;
-      try {
-        const old = await caches.open(key);
-        const requests = await old.keys();
-        for (const request of requests) {
-          if (!isAssetRequest(request)) continue;
-          if (await assets.match(request)) continue;
-          const response = await old.match(request);
-          if (response) await assets.put(request, response);
-        }
-      } catch (e) { /* a cache that cannot be read is simply dropped */ }
-      await caches.delete(key);
-    }
-    // Claim clients immediately after activation
+    // Retire every older cache (older per-version document caches and
+    // the pre-v1.343 'km-assets'). See the assetCache note above for why
+    // the old asset entries are not migrated.
+    await retireOldCaches();
     await self.clients.claim();
   })());
 });
@@ -172,11 +190,46 @@ async function fetchNetworkFirst(request) {
   return fetchRes;
 }
 
+// Untagged static files: served from the stable cache when present,
+// and refreshed from the network in the background every time, so an
+// edited untagged file reaches the device on the next load instead of
+// never. A splashed refresh is discarded; the cached copy stays.
+async function fetchStaleWhileRevalidate(event) {
+  const request = event.request;
+  const assets = await caches.open(assetCache);
+  const cached = await assets.match(request);
+  const refresh = (async () => {
+    const res = await fetchWithSplashRetry(request);
+    if (looksLikeSplash(request, res)) return null;
+    if (isCacheable(request, res)) await assets.put(request, res.clone());
+    return res;
+  })();
+  if (cached) {
+    event.waitUntil(refresh.catch(() => null));
+    return cached;
+  }
+  const res = await refresh;
+  if (!res) return new Response('', { status: 504, statusText: 'Bot-check splash blocked' });
+  return res;
+}
+
 self.addEventListener('fetch', (e) => {
+  if (e.request.method === 'GET' && VERSION_PATH.test(new URL(e.request.url).pathname)) {
+    // Network only, never cached: the page compares it to its own build.
+    e.respondWith(fetch(new Request(e.request, { cache: 'no-store' })));
+    e.waitUntil(retireOldCaches().catch(() => {}));
+    return;
+  }
   if (e.request.method === 'GET' && isAssetRequest(e.request)) {
     e.respondWith(fetchAsset(e.request));
     return;
   }
+  if (isUntaggedStaticRequest(e.request)) {
+    e.respondWith(fetchStaleWhileRevalidate(e).catch(() =>
+      caches.match(e.request).then((r) => r || Response.error())));
+    return;
+  }
+  if (e.request.mode === 'navigate') e.waitUntil(retireOldCaches().catch(() => {}));
   const attempt = e.request.method === 'GET'
     ? fetchNetworkFirst(e.request)
     : fetch(e.request);

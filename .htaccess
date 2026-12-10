@@ -4,8 +4,11 @@
 
 # The service worker script and the manifest must never be served from a
 # shared/server cache — a stale worker script can never update itself.
+# The document and the build stamp likewise: index.html carries every
+# file's ?v= tag and version.json is what an open app polls to learn a
+# new deploy exists, so a cached copy of either hides the update.
 <IfModule mod_headers.c>
-  <FilesMatch "^(sw\.js|manifest\.json)$">
+  <FilesMatch "^(sw\.js|manifest\.json|index\.html|version\.json)$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
   </FilesMatch>
 </IfModule>
