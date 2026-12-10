@@ -891,3 +891,19 @@
     font-weight: 700;
     border-bottom: none;
 }
+/* Record Babies: running-chance chart inside the breakdown expander. */
+.recordBabyChartWrap {
+    margin: 14px auto 0;
+    max-width: 720px;
+}
+.recordBabyChartTitle {
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+.recordBabyChartBox {
+    position: relative;
+    height: 300px;
+}
+.recordBabyChartBox canvas {
+    background: transparent !important;
+}
