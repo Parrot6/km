@@ -90,11 +90,19 @@ function freshBackend(opts) {
         pageSize: 500,
         paging: true,         // false: a pre-paging server (newest pageSize, no flags)
         dropBulkResponses: 0, // land the batch, then lose the answer
+        identity: 'old',      // 'old': server predates parent ids; 'columns': stored; 'nocolumns': new code, migration not run
         log: []
     }, opts || {});
 }
 let backend = freshBackend();
 
+const ID_COLS = ['xx_uuid', 'xy_uuid', 'xx_name', 'xy_name'];
+function publicRow(row) {
+    const out = Object.assign({}, row);
+    for (const k of ID_COLS) delete out[k];
+    if (backend.identity !== 'old') for (const k of ID_COLS) out[k] = backend.identity === 'columns' && row[k] ? row[k] : null;
+    return out;
+}
 function insertRow(rec) {
     const ref = typeof rec.client_ref === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(rec.client_ref) ? rec.client_ref : null;
     if (ref && backend.uniqueRefs) {
@@ -109,6 +117,7 @@ function insertRow(rec) {
         Quality: null, player_name: rec.player_name || null,
         client_ref: backend.uniqueRefs ? ref : null
     };
+    if (backend.identity === 'columns') for (const k of ID_COLS) row[k] = typeof rec[k] === 'string' && rec[k] ? rec[k] : null;
     backend.rows.push(row);
     return { id: row.id, duplicate: false };
 }
@@ -135,6 +144,9 @@ function handleKm(u, method, postData) {
             for (const side of ['XX', 'XY']) {
                 if (Array.isArray(rp[side]) && rp[side].length && !usable(row[side])) { row[side] = JSON.stringify(rp[side]); repaired.push(side); }
             }
+            if (backend.identity === 'columns') for (const k of ID_COLS) {
+                if (typeof rp[k] === 'string' && rp[k] && !row[k]) { row[k] = rp[k]; repaired.push(k); }
+            }
             return { index, ok: true, id: rp.id, repaired };
         });
         return { status: 200, body: { ok: true, results, repaired: results.filter(r => r.repaired && r.repaired.length).length } };
@@ -148,7 +160,7 @@ function handleKm(u, method, postData) {
         backend.log.push({ kind: 'fetch', before: u.searchParams.get('before_id') });
         const before = parseInt(u.searchParams.get('before_id') || '0', 10);
         const all = backend.rows.slice().sort((a, b) => b.id - a.id).filter(r => !before || r.id < before);
-        const page = all.slice(0, backend.pageSize);
+        const page = all.slice(0, backend.pageSize).map(publicRow);
         if (!backend.paging) return { status: 200, body: { records: page, count: page.length } };
         const complete = all.length <= backend.pageSize;
         return { status: 200, body: { records: page, count: page.length, complete,
@@ -490,6 +502,85 @@ console.log('NAMES: naming fetched rows when the roster lacks an exact match');
     // A very different list stays unknown rather than guessing.
     h = await heads({ Nobles: { 'Abdiel Parrot6': ab, 'Ailia Auriel': ai }, RecordedBabies: [fetchedRow(4, ['StaunchLegendary', 'FanaticalNormal', 'StaunchNormal'])] }, 1);
     check('NAMES: a poor match is left as ? instead of guessed', /^\? \+ Ailia Auriel$|^Ailia Auriel \+ \?$/.test(h[0]), JSON.stringify(h));
+}
+
+// --- IDS -------------------------------------------------------------
+console.log('IDS: parents stored by noble uuid + name');
+{
+    const mk = (name, uuid, inh, inn) => ({ Name: name, UUID: uuid, Tier: 'Legendary', Level: 10, Role: 'Captain', Gender: 'Male', TalentRank: 1,
+        OnlineTags: { Online: false, Trade: false, Free: false, Showoff: true, Imported: false, Alliance: false },
+        InheretedTraits: Object.fromEntries(inh.map(t => [t, {}])), InnateTraits: Object.fromEntries(inn.map(t => [t, {}])) });
+    const ab = mk('Abdiel Parrot6', 'ua', ['StaunchLegendary', 'FanaticalExceptional'], ['InspiringImpressive', 'FanaticalNormal', 'InbredNormal']);
+    const ai = mk('Ailia Auriel', 'ub', ['InspiringLegendary', 'StaunchExceptional'], ['FanaticalImpressive', 'InspiringNormal', 'StaunchImpressive']);
+    const pa = { name: 'Abdiel Parrot6', uuid: 'ua' }, pb = { name: 'Ailia Auriel', uuid: 'ub' };
+    const settle = page => page.waitForFunction(() => !recordBabyFlushInFlight, null, { timeout: 10000 });
+    const repairs = () => backend.log.filter(l => l.kind === 'repair').length;
+    const row = (id, extra) => Object.assign({ id, XX: JSON.stringify(A), XY: JSON.stringify(B), Legendary: 0, Exceptional: 0, Impressive: 1, Normal: 1, Mythical: 0, client_ref: 'rb-ids-' + id }, extra || {});
+
+    // New records upload who the parents are.
+    backend = freshBackend({ identity: 'columns' });
+    let c = await newCasePage({ RecordedBabies: [rec({ breeder1: Object.assign({ traits: A.slice() }, pa), breeder2: Object.assign({ traits: B.slice() }, pb) })] });
+    await c.page.evaluate(() => flushRecordBabyOutbox()); await settle(c.page);
+    let r0 = backend.rows[0] || {};
+    check('IDS: upload stores both parents\' uuid and name', r0.xx_uuid === 'ua' && r0.xy_uuid === 'ub' && r0.xx_name === 'Abdiel Parrot6' && r0.xy_name === 'Ailia Auriel', JSON.stringify(r0));
+    await c.ctx.close();
+
+    // Another device: Abdiel isn't on its roster, Ailia was renamed.
+    backend = freshBackend({ identity: 'columns' });
+    backend.rows.push(row(1000, { xx_uuid: 'ua', xy_uuid: 'ub', xx_name: 'Abdiel Parrot6', xy_name: 'Ailia Auriel' }));
+    backend.nextId = 1001;
+    c = await newCasePage({ Nobles: { 'Ailia Renamed': Object.assign({}, ai, { Name: 'Ailia Renamed' }) }, RecordedBabies: [] });
+    await c.page.evaluate(() => fetchRecordedBabies());
+    let names = await c.page.evaluate(() => loadRecordedBabies().map(r => recordBabyPairNames(r).join(' + ')));
+    check('IDS: fetched row named by uuid (current name) and stored name', names[0] === 'Abdiel Parrot6 + Ailia Renamed', JSON.stringify(names));
+    await c.ctx.close();
+
+    // Backfill: device-born records bound to rows stored before the columns.
+    backend = freshBackend({ identity: 'columns' });
+    const mine = [0, 1].map(i => rec({ sent: true, serverId: 1000 + i, breeder1: Object.assign({ traits: A.slice() }, pa), breeder2: Object.assign({ traits: B.slice() }, pb) }));
+    mine.forEach((m, i) => backend.rows.push(row(1000 + i, { client_ref: m.id })));
+    backend.nextId = 1002;
+    c = await newCasePage({ Nobles: { 'Abdiel Parrot6': ab, 'Ailia Auriel': ai }, RecordedBabies: mine });
+    await c.page.evaluate(() => fetchRecordedBabies()); await c.page.evaluate(() => flushRecordBabyOutbox()); await settle(c.page);
+    check('IDS: old rows backfilled from this device\'s records', backend.rows.every(r => r.xx_uuid === 'ua' && r.xy_name === 'Ailia Auriel'), JSON.stringify(backend.rows.map(r => [r.xx_uuid, r.xy_name])));
+    const n1 = repairs();
+    await c.page.evaluate(() => fetchRecordedBabies()); await c.page.evaluate(() => flushRecordBabyOutbox()); await settle(c.page);
+    check('IDS: backfill happens once', n1 === 1 && repairs() === 1, 'repairs=' + repairs());
+    await c.ctx.close();
+
+    // Fetched rows with no identity: exact match is stored, near match only shown.
+    backend = freshBackend({ identity: 'columns' });
+    backend.rows.push(row(1000));
+    backend.rows.push(row(1001, { XX: JSON.stringify(A.concat(['StaunchNormal'])) }));
+    backend.nextId = 1002;
+    c = await newCasePage({ Nobles: { 'Abdiel Parrot6': ab, 'Ailia Auriel': ai }, RecordedBabies: [] });
+    await c.page.evaluate(() => fetchRecordedBabies()); await c.page.evaluate(() => flushRecordBabyOutbox()); await settle(c.page);
+    const exactRow = backend.rows.find(r => r.id === 1000), nearRow = backend.rows.find(r => r.id === 1001);
+    check('IDS: exact trait match backfills the row', exactRow.xx_uuid === 'ua' && exactRow.xy_uuid === 'ub', JSON.stringify(exactRow));
+    check('IDS: near match is not stored for the near parent', !nearRow.xx_uuid && nearRow.xy_uuid === 'ub', JSON.stringify(nearRow));
+    names = await c.page.evaluate(() => loadRecordedBabies().sort((a, b) => a.serverId - b.serverId).map(r => recordBabyPairNames(r).join(' + ')));
+    check('IDS: near match still labels the tile', names[1] === 'Abdiel Parrot6 + Ailia Auriel', JSON.stringify(names));
+    await c.ctx.close();
+
+    // New server, migration not run: one repair attempt, then quiet.
+    backend = freshBackend({ identity: 'nocolumns' });
+    const m2 = [0, 1].map(i => rec({ sent: true, serverId: 1000 + i, breeder1: Object.assign({ traits: A.slice() }, pa), breeder2: Object.assign({ traits: B.slice() }, pb) }));
+    m2.forEach((m, i) => backend.rows.push(row(1000 + i, { client_ref: m.id })));
+    backend.nextId = 1002;
+    c = await newCasePage({ Nobles: { 'Abdiel Parrot6': ab, 'Ailia Auriel': ai }, RecordedBabies: m2 });
+    for (let k = 0; k < 2; k++) { await c.page.evaluate(() => fetchRecordedBabies()); await c.page.evaluate(() => flushRecordBabyOutbox()); await settle(c.page); }
+    check('IDS: without the columns, identity repair stops after one try', repairs() === 1, 'repairs=' + repairs());
+    await c.ctx.close();
+
+    // Old server (no identity keys at all): nothing extra is sent.
+    backend = freshBackend();
+    const m3 = rec({ sent: true, serverId: 1000, breeder1: Object.assign({ traits: A.slice() }, pa), breeder2: Object.assign({ traits: B.slice() }, pb) });
+    backend.rows.push(row(1000, { client_ref: m3.id }));
+    backend.nextId = 1001;
+    c = await newCasePage({ RecordedBabies: [m3] });
+    await c.page.evaluate(() => fetchRecordedBabies()); await c.page.evaluate(() => flushRecordBabyOutbox()); await settle(c.page);
+    check('IDS: an old server gets no identity repairs', repairs() === 0, 'repairs=' + repairs());
+    await c.ctx.close();
 }
 
 // --- VANISH ----------------------------------------------------------

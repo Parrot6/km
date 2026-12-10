@@ -515,6 +515,9 @@ function recordBabyPostPayload(record) {
         // landed instead of inserting a copy.
         client_ref: recordBabyClientRefOf(record)
     };
+    // Who the parents were: noble uuid + name at recording time, so any
+    // device can name them without matching trait lists.
+    Object.assign(payload, recordBabyIdentityPayload(record));
     // The player name lives in the Settings input (saveState mirrors it
     // into localStorage from there) — read the input first, like the
     // old form and the online screens do, stored value as fallback.
@@ -825,8 +828,41 @@ function recordBabyFinishFlush(state) {
 var RecordBabyRepairPath = 'recordBabiesRepair';
 var recordBabyRepairUnavailable = false;
 
+var recordBabyIdentityUnsupported = false;
+
+// The parents' identity fields as the server names them.
+function recordBabyIdentityPayload(record) {
+    var out = {};
+    [['breeder1', 'xx'], ['breeder2', 'xy']].forEach(function (p) {
+        var b = record && record[p[0]];
+        if (!b) return;
+        if (typeof b.uuid === 'string' && b.uuid) out[p[1] + '_uuid'] = b.uuid;
+        if (typeof b.name === 'string' && b.name.trim()) out[p[1] + '_name'] = b.name.trim().slice(0, 100);
+    });
+    return out;
+}
+
+// Take the parents' identity from a fetched row where the record has
+// none; true when the record knows an identity the row lacks (the row
+// predates the columns) and the server can store it, so it is sent up
+// once as a repair (which only fills empty columns).
+function recordBabyAdoptRowIdentity(record, row) {
+    var serverHasColumns = row && Object.prototype.hasOwnProperty.call(row, 'xx_uuid');
+    var missing = false;
+    [['breeder1', 'xx'], ['breeder2', 'xy']].forEach(function (p) {
+        var b = record[p[0]];
+        if (!b) return;
+        var u = row[p[1] + '_uuid'], n = row[p[1] + '_name'];
+        if (typeof u === 'string' && u && !b.uuid) b.uuid = u;
+        if (typeof n === 'string' && n && !b.name) b.name = n;
+        if ((b.uuid && !u) || (b.name && !n)) missing = true;
+    });
+    return !!(serverHasColumns && missing);
+}
+
 function recordBabyRepairPayload(record) {
     var out = { id: record.serverId };
+    if (record.identityPending) Object.assign(out, recordBabyIdentityPayload(record));
     var sides = (record.recovered && Array.isArray(record.recovered.sides)) ? record.recovered.sides : [];
     if (sides.indexOf('breeder1') !== -1 && record.breeder1 && Array.isArray(record.breeder1.traits)) {
         out.XX = record.breeder1.traits.filter(function (id) { return typeof id === 'string'; });
@@ -839,7 +875,7 @@ function recordBabyRepairPayload(record) {
 
 function recordBabyClearRepair(recordId) {
     var list = loadRecordedBabies();
-    list.forEach(function (r) { if (r && r.id === recordId) delete r.repairPending; });
+    list.forEach(function (r) { if (r && r.id === recordId) { delete r.repairPending; delete r.identityPending; } });
     storeRecordedBabies(list);
 }
 
@@ -864,6 +900,14 @@ function recordBabyDrainRepairs(api, records, state) {
                         res.json.results.forEach(function (entry) {
                             var record = entry && chunk[entry.index];
                             if (!record) return;
+                            // Identity sent but no identity column filled:
+                            // the table lacks the columns yet (their
+                            // migration is run by hand). Stop sending it
+                            // for this session.
+                            if (entry.ok === true && record.identityPending && Array.isArray(entry.repaired)
+                                && !entry.repaired.some(function (c) { return /^x[xy]_/.test(c); })) {
+                                recordBabyIdentityUnsupported = true;
+                            }
                             if (entry.ok === true || entry.error === 'not_found') recordBabyClearRepair(record.id);
                             else state.repairsLeft = true;
                         });
@@ -908,7 +952,8 @@ function flushRecordBabyOutbox() {
         return r.sent !== true && (!r.account || r.account === outboxAccount);
     });
     var repairs = recordBabyRepairUnavailable ? [] : visibleRecordedBabies().filter(function (r) {
-        return r.repairPending && r.sent === true && r.serverId && recordBabyOwnedBy(r, outboxAccount);
+        return (r.repairPending || (r.identityPending && !recordBabyIdentityUnsupported))
+            && r.sent === true && r.serverId && recordBabyOwnedBy(r, outboxAccount);
     });
     if (!pending.length && !repairs.length) { recordBabyClearOutboxContinuation(); return Promise.resolve(); }
     var api = recordBabyApi();
@@ -1140,6 +1185,7 @@ function applyRecordBabyServerRow(record, row, keepLocalMythical) {
     delete record.traits; // the legacy trait-list shape is superseded
     record.sent = true;
     record.serverId = row.id;
+    if (recordBabyAdoptRowIdentity(record, row)) record.identityPending = true;
 }
 
 // How many brand-new records the last successful fetch added, and
@@ -1342,6 +1388,18 @@ function mergeRecordedBabiesFromServer(rows, complete) {
             sent: true
         };
         if (ref) fresh.clientRef = ref;
+        // Parents named by the row; a row from before the identity
+        // columns is backfilled once from an EXACT trait-list match
+        // (a near match only labels the tile, it is never stored).
+        recordBabyAdoptRowIdentity(fresh, row);
+        var guessed = false;
+        ['breeder1', 'breeder2'].forEach(function (side) {
+            var b = fresh[side];
+            if (b.uuid || b.name) return;
+            var who = recordBabyIdentityForTraits(b.traits);
+            if (who && who.exact) { b.name = who.name; b.uuid = who.uuid || null; guessed = true; }
+        });
+        if (guessed && Object.prototype.hasOwnProperty.call(row, 'xx_uuid')) fresh.identityPending = true;
         list.push(fresh);
         byServerId[row.id] = fresh;
         if (ref) byClientRef[ref] = fresh;
@@ -1879,18 +1937,18 @@ function recordBabyTraitSignature(list) {
 function recordBabyRosterSignatures() {
     if (recordBabyRosterSigCache) return recordBabyRosterSigCache;
     var entries = [];
-    function add(name, list) {
+    function add(name, list, uuid) {
         if (!name || !Array.isArray(list)) return;
         var ids = list.filter(function (id) { return typeof id === 'string'; });
         if (!ids.length) return;
-        entries.push({ name: String(name), sig: ids.slice().sort().join('|'), set: ids });
+        entries.push({ name: String(name), uuid: uuid || null, sig: ids.slice().sort().join('|'), set: ids });
     }
     recordBabyEnsureRoster();
     if (typeof Nobles !== 'undefined' && Nobles) {
         Object.keys(Nobles).forEach(function (key) {
             var n = Nobles[key];
             if (!n || !n.Name || typeof n.GetTraitIdArray !== 'function') return;
-            try { add(n.Name, n.GetTraitIdArray()); } catch (e) { /* skip */ }
+            try { add(n.Name, n.GetTraitIdArray(), n.UUID); } catch (e) { /* skip */ }
         });
     }
     try {
@@ -1898,13 +1956,13 @@ function recordBabyRosterSignatures() {
         Object.keys(stored || {}).forEach(function (key) {
             var n = stored[key];
             if (!n) return;
-            add(n.Name || key, Object.keys(n.InheretedTraits || {}).concat(Object.keys(n.InnateTraits || {})));
+            add(n.Name || key, Object.keys(n.InheretedTraits || {}).concat(Object.keys(n.InnateTraits || {})), n.UUID);
         });
     } catch (e) { /* no stored roster */ }
     loadRecordedBabies().forEach(function (r) {
         if (!r || r.deleted) return;
         ['breeder1', 'breeder2'].forEach(function (side) {
-            if (r[side] && r[side].name) add(r[side].name, r[side].traits);
+            if (r[side] && r[side].name) add(r[side].name, r[side].traits, r[side].uuid);
         });
     });
     recordBabyRosterSigCache = entries;
@@ -1916,6 +1974,12 @@ function recordBabyRosterSignatures() {
 // copy can differ by a trait or two from the list saved at breeding
 // time. Two different names tied for best name neither.
 function recordBabyNameForTraits(list) {
+    var who = recordBabyIdentityForTraits(list);
+    return who ? who.name : null;
+}
+
+// {name, uuid, exact} for a stored trait list, or null.
+function recordBabyIdentityForTraits(list) {
     if (!Array.isArray(list) || !list.length) return null;
     var ids = list.filter(function (id) { return typeof id === 'string'; });
     if (!ids.length) return null;
@@ -1931,8 +1995,13 @@ function recordBabyNameForTraits(list) {
 function recordBabyNameForTraitsUncached(ids, sig, entries) {
     var exact = {};
     entries.forEach(function (e) { if (e.sig === sig) exact[e.name] = true; });
+    function who(name, isExact) {
+        var uuid = null;
+        entries.forEach(function (e) { if (!uuid && e.name === name && e.uuid) uuid = e.uuid; });
+        return { name: name, uuid: uuid, exact: isExact };
+    }
     var exactNames = Object.keys(exact);
-    if (exactNames.length === 1) return exactNames[0];
+    if (exactNames.length === 1) return who(exactNames[0], true);
     if (exactNames.length > 1) return null;
     var mine = {};
     ids.forEach(function (id) { mine[id] = true; });
@@ -1950,10 +2019,20 @@ function recordBabyNameForTraitsUncached(ids, sig, entries) {
         else if (Math.abs(score - best) <= 1e-9) bestNames[e.name] = true;
     });
     var names = Object.keys(bestNames);
-    return (best >= 0.8 && names.length === 1) ? names[0] : null;
+    return (best >= 0.8 && names.length === 1) ? who(names[0], false) : null;
 }
 
+// A parent's name: the roster noble with the stored uuid (its current
+// name, so a rename shows), else the name stored with the record, else
+// a trait-list match. Uuids are the cloud nobles key and survive sync;
+// a noble deleted and made again, or re-minted on an account clash,
+// gets a new one, which is why the name is stored too.
 function recordBabyParentName(breeder) {
+    if (breeder && breeder.uuid) {
+        recordBabyEnsureRoster();
+        var noble = findLocalNobleByUuid(breeder.uuid);
+        if (noble && noble.Name) return noble.Name;
+    }
     if (breeder && breeder.name) return breeder.name;
     return (breeder && recordBabyNameForTraits(breeder.traits)) || '?';
 }
