@@ -183,7 +183,8 @@ function emptyTemplateArmy(name) {
         power: null,
         troops: troops,
         champions: { Level25: null, Level40: null, Level60: null, Level80: null },
-        banners: { Level45: null, Level100: null }
+        banners: { Level45: null, Level100: null },
+        tags: []
     };
 }
 
@@ -747,8 +748,12 @@ function buildTemplateArmyCard(template, army, armyIdx) {
     center.className = 'row armyCardButtonHolder';
     var desc = document.createElement('div');
     desc.className = 'mt-1 armyDescription';
-    desc.innerText = army.power ? '⚔ ' + army.power : 'No Description';
-    desc.title = desc.innerText;
+    if (army.power) {
+        var pw = document.createElement('div');
+        pw.innerText = '⚔ ' + army.power;
+        desc.appendChild(pw);
+    }
+    desc.appendChild(buildArmyTargetsEditor(template, army));
     center.appendChild(desc);
     row3.appendChild(inCol4(center));
     row3.appendChild(level >= 80 ? inCol4(buildTemplateChampCell(template, armyIdx, army, 'Level80', 6)) : emptyCell());
@@ -985,6 +990,104 @@ function buildTemplateChampCell(template, armyIdx, army, slot, troopIdx) {
 // Banner cell, laid out like the retired per-noble card: the Level 45 banner select,
 // plus the Level 100 banner once the commander reaches level 100
 // (locked banner art below that).
+// ---------------------------------------------------------------------
+// Targets: short tags saying what an army is for ("38 Ice Fort",
+// "33 Fire Army", or any custom text). Stored on the army as tags[], so
+// they sync with the template and show in the alliance views.
+// ---------------------------------------------------------------------
+var ARMY_TARGET_MAX = 6;
+var ARMY_TARGET_MAX_LEN = 40;
+var ARMY_TARGET_KINDS = ['Fort', 'Army'];
+var ARMY_TARGET_MAX_LEVEL = 45;
+function armyTargetPresets() {
+    var out = [];
+    ARMY_ELEMENTS.forEach(function (el) { ARMY_TARGET_KINDS.forEach(function (k) { out.push(el + ' ' + k); }); });
+    for (var lv = ARMY_TARGET_MAX_LEVEL; lv >= 1; lv--) {
+        ARMY_ELEMENTS.forEach(function (el) { ARMY_TARGET_KINDS.forEach(function (k) { out.push(lv + ' ' + el + ' ' + k); }); });
+    }
+    return out;
+}
+function ensureArmyTargetDatalist() {
+    if (document.getElementById('armyTargetPresets')) return 'armyTargetPresets';
+    var dl = document.createElement('datalist');
+    dl.id = 'armyTargetPresets';
+    armyTargetPresets().forEach(function (v) {
+        var o = document.createElement('option');
+        o.value = v;
+        dl.appendChild(o);
+    });
+    document.body.appendChild(dl);
+    return dl.id;
+}
+function armyTargetElementClass(tag) {
+    var m = /\b(Physical|Fire|Ice|Lightning)\b/i.exec(tag || '');
+    return m ? ' armyTarget' + m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() : '';
+}
+function armyTargetTags(army) {
+    return Array.isArray(army && army.tags) ? army.tags.filter(function (t) { return typeof t === 'string' && t.trim(); }) : [];
+}
+function buildArmyTargetChip(tag, onRemove) {
+    var chip = document.createElement('span');
+    chip.className = 'armyTarget' + armyTargetElementClass(tag);
+    var txt = document.createElement('span');
+    txt.innerText = tag;
+    chip.appendChild(txt);
+    if (onRemove) {
+        var x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'armyTargetRemove';
+        x.innerText = '×';
+        x.title = 'Remove "' + tag + '"';
+        x.setAttribute('aria-label', x.title);
+        x.onclick = onRemove;
+        chip.appendChild(x);
+    }
+    return chip;
+}
+function buildArmyTargetsEditor(template, army) {
+    var box = document.createElement('div');
+    box.className = 'armyTargets';
+    function save() {
+        template.updatedAt = Date.now();
+        saveArmyTemplates();
+        draw();
+    }
+    function draw() {
+        box.innerHTML = '';
+        var tags = armyTargetTags(army);
+        tags.forEach(function (t, i) {
+            box.appendChild(buildArmyTargetChip(t, function () {
+                army.tags = tags.filter(function (_, j) { return j !== i; });
+                save();
+            }));
+        });
+        if (tags.length >= ARMY_TARGET_MAX) return;
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'armyTargetInput';
+        input.placeholder = tags.length ? '+ Target' : '+ Target (e.g. 38 Ice Fort)';
+        input.maxLength = ARMY_TARGET_MAX_LEN;
+        input.setAttribute('list', ensureArmyTargetDatalist());
+        input.setAttribute('aria-label', 'Add a target or tag for this army');
+        input.title = 'What this army is for: pick a preset or type your own tag';
+        function add() {
+            var v = input.value.replace(/\s+/g, ' ').trim().slice(0, ARMY_TARGET_MAX_LEN);
+            if (!v) return;
+            var cur = armyTargetTags(army);
+            if (cur.some(function (t) { return t.toLowerCase() === v.toLowerCase(); })) { input.value = ''; return; }
+            army.tags = cur.concat([v]);
+            save();
+            var next = box.querySelector('.armyTargetInput');
+            if (next) next.focus();
+        }
+        input.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+        input.onchange = add;
+        box.appendChild(input);
+    }
+    draw();
+    return box;
+}
+
 function buildTemplateBannerCell(template, army, level) {
     var outer = document.createElement('div');
     outer.className = 'row armyCardBattalionHolder h-100';
@@ -1206,6 +1309,7 @@ function sharedArmyToMine(src, name) {
     }
     if (a.champions && typeof a.champions === 'object') ARMY_CHAMP_SLOTS.forEach(function (s) { army.champions[s] = a.champions[s] || null; });
     if (a.banners && typeof a.banners === 'object') army.banners = { Level45: a.banners.Level45 || null, Level100: a.banners.Level100 || null };
+    army.tags = armyTargetTags(a).slice(0, ARMY_TARGET_MAX).map(function (t) { return t.slice(0, ARMY_TARGET_MAX_LEN); });
     return army;
 }
 // Adds one shared army to one of my templates. A champion the template
@@ -1450,6 +1554,13 @@ function buildSharedArmyRow(army) {
         head.appendChild(m);
     }
     row.appendChild(head);
+    var tags = armyTargetTags(army);
+    if (tags.length) {
+        var tagRow = document.createElement('div');
+        tagRow.className = 'armyTargets sharedArmyTargets';
+        tags.forEach(function (t) { tagRow.appendChild(buildArmyTargetChip(t, null)); });
+        row.appendChild(tagRow);
+    }
 
     var troops = document.createElement('div');
     troops.className = 'sharedArmyTroops';

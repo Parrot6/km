@@ -383,9 +383,7 @@ select.armyCardBattalion.t4 {
 }
 .armyDescription {
     color: rgb(175, 175, 175);
-    overflow-y: auto;
     overflow-x: hidden;
-    max-height: 140px;
 }
 .unitTypePreview {
     width: 40px;
@@ -942,4 +940,65 @@ select.armyCardBattalion.t4 {
 .allianceArmiesErr {
     color: #ff8a80;
     opacity: 1;
+}
+/* Army targets / tags (below the second banner, and in alliance views). */
+.armyTargets {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    margin: 2px 0;
+}
+.sharedArmyTargets {
+    justify-content: flex-start;
+    margin: 0 0 4px;
+}
+.armyTarget {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    max-width: 100%;
+    padding: 1px 4px 1px 8px;
+    border-radius: 10px;
+    border: 1px solid #8fa3ba;
+    background: rgba(255, 255, 255, 0.08);
+    color: #e8eef5;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+.sharedArmyTargets .armyTarget {
+    padding-right: 8px;
+}
+.armyTargetFire { border-color: #ff7a3d; color: #ffb38a; }
+.armyTargetIce { border-color: #5fc8ff; color: #a8e2ff; }
+.armyTargetLightning { border-color: #d7b7ff; color: #e6d3ff; }
+.armyTargetPhysical { border-color: #c9c9c9; color: #e6e6e6; }
+.armyTargetRemove {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 14px;
+    line-height: 1;
+    padding: 0 2px;
+    opacity: 0.8;
+}
+.armyTargetRemove:hover {
+    opacity: 1;
+}
+.armyTargetInput {
+    width: 100%;
+    max-width: 220px;
+    height: 26px;
+    padding: 0 6px;
+    border-radius: 6px;
+    border: 1px dashed #5d7896;
+    background: rgba(0, 0, 0, 0.35);
+    color: #e8eef5;
+    font-size: 12px;
+    text-align: center;
+}
+.armyTargetInput::placeholder {
+    color: #8fa3ba;
 }
