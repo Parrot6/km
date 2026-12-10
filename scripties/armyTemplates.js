@@ -216,6 +216,19 @@ function loadArmyTemplates() {
         if (names.length) ActiveArmyTemplate = names[0];
     }
 }
+// Re-read the templates from storage (cloud sync just wrote them) and
+// redraw the sheet when it is showing. Without the redraw the cards keep
+// editing the template objects from before the reload, and the next
+// save writes the reloaded copy, dropping that edit (a commander pick
+// that "doesn't switch").
+function refreshArmyTemplatesFromStorage() {
+    loadArmyTemplates();
+    var sheet = document.getElementById('armySheet');
+    if (sheet && sheet.offsetParent !== null) {
+        renderArmyTemplateBar();
+        renderArmyTemplateCards();
+    }
+}
 function saveArmyTemplates() {
     localStorage['ArmyTemplates'] = JSON.stringify(ArmyTemplates);
     if (ActiveArmyTemplate != null) localStorage['ActiveArmyTemplate'] = ActiveArmyTemplate;
@@ -597,6 +610,7 @@ function renderArmyTemplateCards() {
 // combo per troop slot, plus three small equipment slots under each
 // combo (weapon element, armor element, and a third left empty for the
 // Phase 2 detail import).
+var ARMY_NOBLE_MAX_LEVEL = 120;
 function templateArmyLevel(army) {
     if (army.commander && typeof Nobles !== 'undefined' && Nobles[army.commander]) {
         var lvl = parseInt(Nobles[army.commander].Level, 10);
@@ -638,6 +652,19 @@ function buildTemplateArmyCard(template, army, armyIdx) {
         lvl.className = 'col-auto my-auto pe-1';
         lvl.innerText = '- Lvl ' + level;
         titleRow.appendChild(lvl);
+        // Level the commander here with the Nobles screen's Level Up popup.
+        var cmdNoble = typeof Nobles !== 'undefined' ? Nobles[army.commander] : null;
+        if (cmdNoble && typeof cmdNoble.levelUpNoble === 'function' && level < ARMY_NOBLE_MAX_LEVEL) {
+            var upBtn = document.createElement('button');
+            upBtn.type = 'button';
+            upBtn.className = 'col-auto my-auto me-2 armyLevelUpBtn';
+            upBtn.innerHTML = '<i class="bi bi-arrow-up-circle"></i> Level Up';
+            upBtn.title = 'Level up ' + army.commander;
+            upBtn.onclick = function () {
+                cmdNoble.levelUpNoble(function () { renderArmyTemplateCards(); });
+            };
+            titleRow.appendChild(upBtn);
+        }
     }
     if (army.power) {
         var power = document.createElement('span');

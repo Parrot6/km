@@ -979,8 +979,10 @@
             }
             if (stateKey === 'army' && typeof loadArmyTemplates === 'function') {
                 // localStorage already holds the applied values (above);
-                // refresh the live globals the army sheet reads.
-                loadArmyTemplates();
+                // refresh the live globals the army sheet reads, and
+                // redraw the sheet so its cards edit the new objects.
+                if (typeof refreshArmyTemplatesFromStorage === 'function') refreshArmyTemplatesFromStorage();
+                else loadArmyTemplates();
             }
             if (stateKey === 'nursery') {
                 if (entries.RecordedBabyCouples !== undefined && typeof RecordedBabyCouples !== 'undefined') {

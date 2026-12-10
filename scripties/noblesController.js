@@ -2284,7 +2284,10 @@ class Noble {
         }
         return array;
     }
-    levelUpNoble() {
+    // onClose: called after the popup closes and the roster is saved.
+    // Without it the Nobles screen is refreshed (the Army page passes its
+    // own re-render so it can level a commander in place).
+    levelUpNoble(onClose) {
         // Create modal overlay
         let modal = document.createElement('div');
         modal.className = 'modal fade show';
@@ -2296,14 +2299,15 @@ class Noble {
         modal.style.height = '100vh';
         modal.style.background = 'rgba(0,0,0,0.5)';
         modal.style.zIndex = '9999';
-        modal.onclick = (e) => { if (e.target === modal) document.body.removeChild(modal); };
+        const closeModal = () => {
+            if (modal.parentNode) modal.parentNode.removeChild(modal);
+            saveState();
+            if (typeof onClose === 'function') onClose();
+            else refreshNobles();
+        };
         // Save state when modal closes by clicking overlay
         modal.onclick = (e) => {
-            if (e.target === modal) {
-                document.body.removeChild(modal);
-                saveState();
-                refreshNobles();
-            }
+            if (e.target === modal) closeModal();
         };
 
         // Modal content
@@ -2329,11 +2333,7 @@ class Noble {
         closeBtn.style.right = '16px';
         closeBtn.style.fontSize = '2em';
         closeBtn.style.color = '#fff';
-        closeBtn.onclick = () => {
-            document.body.removeChild(modal);
-            saveState();
-            refreshNobles();
-        };
+        closeBtn.onclick = closeModal;
         modalContent.appendChild(closeBtn);
 
         // Noble HTML at the bottom
