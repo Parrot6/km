@@ -18,6 +18,7 @@ var AlliancePortalState = {
     homeTabChosen: false,   // true once the user taps a tab this session
     view: null,             // current allianceView payload
     viewNobles: null,       // summaries payload for the open alliance
+    viewArmies: null,       // allianceArmies summaries for the open alliance
     expandedOwners: {}      // member_handle -> true once full nobles drawn
 };
 // Pooled nobles for the currently selected alliance, keyed for rank lookups.
@@ -406,6 +407,21 @@ function allianceFetchMemberNobles(allianceId, memberHandle) {
         if (!res.ok || !res.json) return [];
         var rows = res.json.nobles || (Array.isArray(res.json) ? res.json : []);
         return rows.map(function (r) { return (r && (r.noble !== undefined ? r.noble : r)); });
+    });
+}
+
+// Army templates, shared like nobles (allianceArmies): summaries for
+// every member, then one member's full templates on expand.
+function allianceFetchArmySummaries(allianceId) {
+    return allianceApi('allianceArmies', { query: { alliance_id: allianceId } }).then(function (res) {
+        if (!res.ok || !res.json) return null;
+        return res.json;
+    });
+}
+function allianceFetchMemberArmies(allianceId, memberHandle) {
+    return allianceApi('allianceArmies', { query: { alliance_id: allianceId, member: memberHandle } }).then(function (res) {
+        if (!res.ok || !res.json || !Array.isArray(res.json.templates)) return null;
+        return res.json.templates;
     });
 }
 
@@ -986,7 +1002,7 @@ function openAllianceView(allianceId) {
     if (!root) return;
     root.innerHTML = '';
     root.appendChild(allianceEl('div', 'text-center', 'Loading alliance…'));
-    Promise.all([allianceFetchView(allianceId), allianceFetchNobleSummaries(allianceId)]).then(function (results) {
+    Promise.all([allianceFetchView(allianceId), allianceFetchNobleSummaries(allianceId), allianceFetchArmySummaries(allianceId)]).then(function (results) {
         var view = results[0];
         if (!view) {
             root.innerHTML = '';
@@ -999,6 +1015,7 @@ function openAllianceView(allianceId) {
         }
         AlliancePortalState.view = view;
         AlliancePortalState.viewNobles = results[1];
+        AlliancePortalState.viewArmies = results[2];
         AlliancePortalState.expandedOwners = {};
         renderAllianceView(root, view);
     });
@@ -1078,6 +1095,7 @@ function renderAllianceView(root, view) {
     root.appendChild(membersBox);
 
     root.appendChild(renderAlliancePooledNobles(root, view));
+    root.appendChild(renderAllianceArmies(root, view));
 
     var leaveBox = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove text-center');
     if (role === 'leader') {
@@ -1286,6 +1304,63 @@ function renderAlliancePooledNobles(root, view) {
                         noble.DrawNoble(holder, true);
                     });
                     if (!docs.length) holder.appendChild(allianceEl('div', '', 'No nobles synced yet'));
+                });
+            }
+        };
+        box.appendChild(group);
+    });
+    return box;
+}
+
+// Armies section: one collapsed tile per member, same pattern as the
+// nobles tiles above; expanding loads that member's templates read-only.
+function renderAllianceArmies(root, view) {
+    var summary = AlliancePortalState.viewArmies;
+    // No answer (older server without allianceArmies, or a failed read):
+    // leave the section out rather than show an error block.
+    if (!summary || !Array.isArray(summary.members)) return document.createComment('alliance armies unavailable');
+    var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
+    box.appendChild(allianceEl('h4', '', 'Armies'));
+    summary.members.forEach(function (m) {
+        var group = allianceEl('div', 'allianceOwnerGroup allianceMemberTile');
+        var templates = m.templates || [];
+        var armyCount = templates.reduce(function (n, t) { return n + (t.army_count || 0); }, 0);
+        var headerText = (m.owner_display_name || 'Player') + (m.owner_is_self ? ' (You)' : '') + ' — ' + armyCount + (armyCount === 1 ? ' army' : ' armies');
+        if (templates.length > 1) headerText += ' in ' + templates.length + ' templates';
+        if (m.synced_at) headerText += ' · synced ' + allianceRelTime(m.synced_at);
+        var header = allianceEl('div', 'allianceMemberTileHeader');
+        header.appendChild(allianceEl('span', '', headerText));
+        var chevron = allianceEl('span', 'allianceMemberTileChevron', '▸');
+        header.appendChild(chevron);
+        group.appendChild(header);
+        var holder = allianceEl('div');
+        holder.style.display = 'none';
+        group.appendChild(holder);
+        var empty = !templates.length;
+        if (empty) {
+            holder.appendChild(allianceEl('div', '', m.owner_is_self
+                ? 'Your armies appear here once cloud sync is on — Tools → Account'
+                : 'No armies synced yet'));
+        }
+        var loaded = empty;
+        header.onclick = function () {
+            var collapsed = holder.style.display === 'none';
+            holder.style.display = collapsed ? '' : 'none';
+            chevron.textContent = collapsed ? '▾' : '▸';
+            if (collapsed && !loaded) {
+                loaded = true;
+                holder.appendChild(allianceEl('div', '', 'Loading…'));
+                allianceFetchMemberArmies(view.alliance_id, m.member_handle).then(function (list) {
+                    holder.innerHTML = '';
+                    if (list === null) {
+                        loaded = false;
+                        holder.appendChild(allianceEl('div', '', 'Could not load these armies. Close and reopen to retry.'));
+                        return;
+                    }
+                    list.forEach(function (t) {
+                        if (typeof buildSharedArmyTemplate === 'function') holder.appendChild(buildSharedArmyTemplate(t, m.owner_display_name, m.owner_is_self));
+                    });
+                    if (!list.length) holder.appendChild(allianceEl('div', '', 'No armies synced yet'));
                 });
             }
         };
