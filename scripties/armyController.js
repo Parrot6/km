@@ -803,10 +803,19 @@ function showChampPreview(e) {
         popupPreviewHolder.innerHTML = "<img src='assets/Images/empty_champ.png'/>";
         return;
     }
+    // Readable labels; internal fields (portrait URL, slot ids, level)
+    // stay out. Champions added from the game extraction carry the game's
+    // own description as About in place of the old spreadsheet passives.
     var thisChamp = Champions[champName];
-    for (key in thisChamp) {
-        if (thisChamp[key] != "" && key != "Url" && key != "Name") popupPreviewHolder.innerText += key + ": " + thisChamp[key] + "\n";
+    var labels = { Passive1: 'Passive 1', Passive2: 'Passive 2', Passive3: 'Passive 3', Active1: 'Ability', ActiveTrigger: 'Trigger' };
+    var skip = { Url: 1, Name: 1, Slots: 1, Level: 1 };
+    var lines = [];
+    for (var key in thisChamp) {
+        var v = thisChamp[key];
+        if (skip[key] || v == null || v === '' || (Array.isArray(v) && !v.length)) continue;
+        lines.push((labels[key] || key) + ': ' + v);
     }
+    popupPreviewHolder.innerText = lines.join('\n');
 }
 function hideChampPreview(champName, e) {
     var popupPreview = document.getElementById('previewChampion');

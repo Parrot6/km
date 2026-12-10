@@ -222,6 +222,8 @@ select.armyCardBattalion.t4 {
 #previewChampionHolder {
     text-align: left;
     padding-left: 8px;
+    max-width: 340px;
+    white-space: pre-wrap;
 }
 .armyChampImage {
     max-height: 100px;
