@@ -298,6 +298,34 @@
     // Tombstones (ongoing sync only, design section 5): uuids that were
     // synced before (in the marker) but are no longer present locally.
     // Absence at first sign-in is never passed through here.
+    // A conflicted tombstone may be re-sent at the row's current
+    // version only when the cloud row's content is exactly what this
+    // device last confirmed (marker hash): the version moved without
+    // anyone changing the noble. No confirmed hash, no current hash,
+    // or a different hash means the cloud copy is newer than the
+    // delete, and the delete must not override it.
+    function tombstoneRetryAllowed(confirmedHash, currentHash) {
+        return !!confirmedHash && !!currentHash && confirmedHash === currentHash;
+    }
+
+    // What a tombstoned DELTA row does to this device's copy:
+    // 'none'   — the noble is not held here;
+    // 'remove' — held, and unchanged since this device confirmed it
+    //            (tag or legacy raw hash equals the marker's hash): the
+    //            local copy IS the deleted noble;
+    // 'keep'   — held but changed since confirmation, OR never
+    //            confirmed here at all. Local data is never destroyed by
+    //            cloud state it was not reconciled against (the first-
+    //            sync rule); the noble re-uploads at the tombstone's
+    //            version, which brings it back on every device. The old
+    //            delta path removed never-confirmed nobles outright.
+    function deltaTombstoneAction(localHash, localLegacy, syncedHash) {
+        if (localHash === undefined) return 'none';
+        if (syncedHash === undefined || syncedHash === null || syncedHash === '') return 'keep';
+        if (localHash === syncedHash || (localLegacy !== undefined && localLegacy === syncedHash)) return 'remove';
+        return 'keep';
+    }
+
     function deriveTombstones(syncedUuids, localUuids) {
         var local = {};
         (localUuids || []).forEach(function (u) { local[u] = true; });
@@ -336,6 +364,8 @@
         resolveUploadResult: resolveUploadResult,
         chunkNobles: chunkNobles,
         deriveTombstones: deriveTombstones,
+        tombstoneRetryAllowed: tombstoneRetryAllowed,
+        deltaTombstoneAction: deltaTombstoneAction,
         buildBlobDocString: buildBlobDocString,
         parseBlobDoc: parseBlobDoc,
         sha256Hex: null // attached below (needs crypto.subtle at call time)
@@ -368,6 +398,11 @@
     var MARKER_KEY = 'km_sync';
     var PROGRESS_KEY = 'km_sync_progress';
     var DELETES_KEY = 'km_deleted_uuids';
+    // uuid -> ms when this device deleted it. Lets a conflicted
+    // tombstone tell "the version moved under unrelated bookkeeping"
+    // apart from "someone edited or restored this noble AFTER I
+    // deleted it" (see settleTombstones).
+    var DELETE_TIMES_KEY = 'km_deleted_at';
 
     var marker = null;        // km_sync record (ongoing-sync mode) or null
     var progress = null;      // km_sync_progress record during first sign-in
@@ -376,6 +411,25 @@
     var statusText = '';
     var summaryText = '';
     var claimNote = '';
+    // A note a sync raised about something it did to the roster (a
+    // deleted noble kept, a conflict copy, nobles added from the cloud).
+    // It used to be written into summaryText, and the very next flush
+    // — which a restore itself triggers — replaced it with the compact
+    // summary, so the player never saw it. Notes now live beside the
+    // summary for NOTE_TTL_MS (persisted in the marker across reloads).
+    var NOTE_TTL_MS = 24 * 60 * 60 * 1000;
+    var syncNote = '';
+    var syncNoteAt = 0;
+    function setSyncNote(text) {
+        syncNote = text;
+        syncNoteAt = Date.now();
+        if (marker) { marker.lastNote = text; marker.lastNoteAt = syncNoteAt; }
+    }
+    function currentSyncNote() {
+        if (!syncNote && marker && marker.lastNote) { syncNote = marker.lastNote; syncNoteAt = marker.lastNoteAt || 0; }
+        if (!syncNote || Date.now() - syncNoteAt > NOTE_TTL_MS) return '';
+        return syncNote;
+    }
     // Recently Deleted Nobles expander (settings account area).
     var deletedState = { email: null, loaded: false, loading: false, error: false, open: false, missingOpen: false, nobles: [], activeUuids: null, downloading: false, restoring: {}, restoringAll: false, actionError: '' };
     var lastDeletedHtml = null;
@@ -416,10 +470,14 @@
     // window (2026-12-08). Deletion intent is now the only source.
     function loadDeletes() { return storageGet(DELETES_KEY) || []; }
     function saveDeletes(list) { storageSet(DELETES_KEY, list); }
+    function loadDeleteTimes() { return storageGet(DELETE_TIMES_KEY) || {}; }
     function noteLocalDeletion(uuid) {
         if (!uuid) return;
         var list = loadDeletes();
         if (list.indexOf(uuid) === -1) { list.push(uuid); saveDeletes(list); }
+        var times = loadDeleteTimes();
+        times[uuid] = Date.now();
+        storageSet(DELETE_TIMES_KEY, times);
         invalidateDeletedPanel();
         notifyDirty();
     }
@@ -427,6 +485,8 @@
         var list = loadDeletes();
         var i = list.indexOf(uuid);
         if (i !== -1) { list.splice(i, 1); saveDeletes(list); }
+        var times = loadDeleteTimes();
+        if (times[uuid] !== undefined) { delete times[uuid]; storageSet(DELETE_TIMES_KEY, times); }
     }
     function loadProgress() { progress = storageGet(PROGRESS_KEY); }
     function saveProgress() { if (progress) storageSet(PROGRESS_KEY, progress); }
@@ -644,6 +704,15 @@
             finalName = plain + ' (' + i + ')';
         }
         noble.Name = finalName;
+        // One uuid, one roster entry. A noble renamed on another device
+        // arrives under its new name; the old-name entry holding the
+        // same uuid is that same noble's stale copy. Left in place it
+        // was a twin sharing one identity: deleting the stale twin
+        // journaled the live noble's uuid, and the next time that noble
+        // was absent here the journal tombstoned it on every device.
+        Object.keys(Nobles).forEach(function (k) {
+            if (k !== finalName && Nobles[k] && Nobles[k].UUID === noble.UUID) delete Nobles[k];
+        });
         Nobles[finalName] = noble;
         return noble;
     }
@@ -1421,7 +1490,6 @@
         flushing = true;
         var fpAtStart = localFingerprint();
         var fpAfterPull = null;
-        var summaryAtStart = summaryText;
         var changedThisFlush = lastSyncedFingerprint !== null && fpAtStart !== lastSyncedFingerprint;
         var tombstonesSettled = false;
         var applied = { nobles: 0, blobs: 0 };
@@ -1463,6 +1531,23 @@
                 return false;
             }
             var settledCount = 0;
+            // The delete lost to a newer cloud copy: install that copy,
+            // forget the delete intent (a journal entry left behind
+            // would fire again the next time the noble is absent), and
+            // tell the user. Returns false when there was no content
+            // to restore (the entry stays and is retried next flush).
+            function restoreFromCloud(t, cur, version) {
+                if (!cur || !cur.noble_json || !installCloudNoble(cur.noble_json, t.uuid)) return false;
+                settledCount++;
+                marker.nobleVersions[t.uuid] = cur.version || version || 1;
+                if (cur.hash) marker.nobleHashes[t.uuid] = cur.hash;
+                forgetLocalDeletion(t.uuid);
+                var restoredName = t.uuid;
+                try { restoredName = JSON.parse(cur.noble_json).Name || restoredName; } catch (e) { /* keep uuid */ }
+                setSyncNote('A noble you deleted was restored because it changed elsewhere: ' + restoredName + '. If you still want it gone, delete it again.');
+                changedThisFlush = true;
+                return true;
+            }
             return postTombstones(list).then(function (results) {
                 if (!results) return 0; // transport failure: entries stay, retried next flush
                 pushLanded = true;
@@ -1471,7 +1556,20 @@
                     var r = results[t.uuid];
                     if (applyResult(t, r)) return;
                     if (Pure.resolveUploadResult(r) === 'conflict' && !nobleHeldLocally(t.uuid)) {
-                        retries.push({ uuid: t.uuid, baseVersion: (r && (r.version || (r.current && r.current.version))) || 0, first: r });
+                        var cur = (r && r.current) || {};
+                        // Retry at the current version ONLY when the
+                        // cloud row still holds exactly the content this
+                        // device confirmed before deleting it: then the
+                        // version moved under bookkeeping, not an edit.
+                        // A row whose content changed (edited, or
+                        // replaced on another device) is newer than the
+                        // delete; forcing the delete through it wiped
+                        // nobles off every device. That copy is kept.
+                        if (Pure.tombstoneRetryAllowed(marker.nobleHashes[t.uuid], cur.hash)) {
+                            retries.push({ uuid: t.uuid, baseVersion: (r && (r.version || cur.version)) || 0, first: r });
+                        } else {
+                            restoreFromCloud(t, cur, r && r.version);
+                        }
                     }
                     // Anything else keeps its marker entry and is retried
                     // next flush — a delete is never silently dropped.
@@ -1485,15 +1583,7 @@
                         if (applyResult(t, r2)) return;
                         var cur2 = (r2 && r2.current) || (t.first && t.first.current) || {};
                         if (cur2.deleted || cur2.deleted_at) { clearEntry(t.uuid); return; }
-                        if (cur2.noble_json && installCloudNoble(cur2.noble_json, t.uuid)) {
-                            settledCount++;
-                            marker.nobleVersions[t.uuid] = cur2.version || (r2 && r2.version) || 1;
-                            if (cur2.hash) marker.nobleHashes[t.uuid] = cur2.hash;
-                            var restoredName = t.uuid;
-                            try { restoredName = JSON.parse(cur2.noble_json).Name || restoredName; } catch (e) { /* keep uuid */ }
-                            summaryText = 'A noble you deleted was restored because it changed elsewhere: ' + restoredName + '. If you still want it gone, delete it again.';
-                            changedThisFlush = true;
-                        }
+                        restoreFromCloud(t, cur2, r2 && r2.version);
                         // No restorable content: keep the marker entry;
                         // the tombstone is retried next flush.
                     });
@@ -1608,12 +1698,17 @@
                         var locallyDirty = localHash !== undefined && syncedHash !== undefined
                             && localHash !== syncedHash && localLegacy !== syncedHash;
                         if (row.deleted || row.deleted_at) {
-                            if (locallyDirty) {
-                                // Deleted in the cloud but edited here: keep
-                                // the local noble; it re-uploads below.
-                                delete marker.nobleVersions[row.uuid];
+                            var tombAction = Pure.deltaTombstoneAction(localHash, localLegacy, syncedHash);
+                            if (tombAction === 'keep') {
+                                // Deleted in the cloud but edited here (or
+                                // never confirmed here): keep the local
+                                // noble. It re-uploads below AT THE
+                                // TOMBSTONE'S VERSION — base 0 against a
+                                // tombstone only ever conflicted, so the
+                                // kept noble never reached the cloud again.
+                                marker.nobleVersions[row.uuid] = row.version || 0;
                                 delete marker.nobleHashes[row.uuid];
-                            } else if (localHash !== undefined) {
+                            } else if (tombAction === 'remove') {
                                 var name = null;
                                 Object.keys(Nobles).forEach(function (k) { if (Nobles[k].UUID === row.uuid) name = k; });
                                 if (name) delete Nobles[name];
@@ -1745,6 +1840,15 @@
                                     marker.nobleHashes[item.uuid] = item.hash;
                                 } else if (action === 'remint') {
                                     remints.push(item);
+                                } else if (action === 'conflict' && r.current && (r.current.deleted || r.current.deleted_at)) {
+                                    // The cloud row is a tombstone this device
+                                    // never deleted on purpose: the local noble
+                                    // is kept and re-sent at the tombstone's
+                                    // version next flush (an upsert at the
+                                    // current version clears the tombstone).
+                                    marker.nobleVersions[item.uuid] = r.version || r.current.version || 0;
+                                    delete marker.nobleHashes[item.uuid];
+                                    changedThisFlush = true;
                                 } else if (action === 'conflict' && r.current && r.current.noble_json) {
                                     // Cloud keeps the uuid; local becomes a
                                     // plain-named copy (no device suffix).
@@ -1766,7 +1870,7 @@
                                     installCloudNoble(r.current.noble_json, item.uuid);
                                     marker.nobleVersions[item.uuid] = r.version || r.current.version || 1;
                                     marker.nobleHashes[item.uuid] = r.current.hash || item.hash;
-                                    summaryText = 'A noble edited in two places was kept as a copy: ' + finalName;
+                                    setSyncNote('A noble edited in two places was kept as a copy: ' + finalName);
                                 }
                                 // rejected: stays dirty, retried next flush.
                             });
@@ -1777,7 +1881,7 @@
                                 });
                                 persistLocal();
                             }
-                            if (remints.length) summaryText = 'Some imported nobles were re-minted fresh ids for your account.';
+                            if (remints.length) setSyncNote('Some imported nobles were re-minted fresh ids for your account.');
                         });
                     });
                 });
@@ -1851,12 +1955,11 @@
             marker.lastSyncAt = Date.now();
             if (changedThisFlush) marker.lastChangeAt = marker.lastSyncAt;
             // The stored summary refreshes on every sync (it used to freeze
-            // at the first sync's text forever). A note raised during this
-            // flush (a conflict copy, a re-mint) is kept instead.
-            if (summaryText === summaryAtStart) {
-                summaryText = compactSummary();
-                marker.lastSummary = summaryText;
-            }
+            // at the first sync's text forever). Notes raised during a
+            // flush live beside it (setSyncNote), so refreshing it can
+            // no longer erase them.
+            summaryText = compactSummary();
+            marker.lastSummary = summaryText;
             saveMarker();
             mode = 'idle';
             statusText = 'Synced · ' + new Date(marker.lastSyncAt).toLocaleTimeString();
@@ -1868,6 +1971,7 @@
                 invalidateDeletedPanel();
                 maybeFetchDeletedNobles();
             }
+            maybeHealMissingNobles();
         }).catch(function (err) {
             if ((err && err.message === 'cloud-off') || mode === 'cloud-off') {
                 mode = 'cloud-off';
@@ -2077,6 +2181,71 @@
     }
 
     // Uuids of the nobles in the local roster right now.
+    // Automatic reconcile: active cloud nobles this device lacks are
+    // downloaded without the player having to find the Settings
+    // expander. A delta sync only carries rows stamped past this
+    // device's marker, so a noble whose row was un-deleted, claimed
+    // or re-stamped behind the marker — or that this device lost
+    // locally after its stamp went by — never arrived, and the roster
+    // said the noble wasn't there (Abdiel Parrot6, 2026-12-10). Runs
+    // after a successful flush, at most once per HEAL_INTERVAL_MS.
+    // Never touches a uuid in the local deletion journal (deleted
+    // here on purpose) or a tombstoned row; it only ever ADDS nobles.
+    var HEAL_INTERVAL_MS = 10 * 60 * 1000;
+    var lastHealAt = 0;
+    var healing = false;
+    function maybeHealMissingNobles() {
+        if (healing || !authToken() || !marker) return Promise.resolve(0);
+        if (lastHealAt && Date.now() - lastHealAt < HEAL_INTERVAL_MS) return Promise.resolve(0);
+        healing = true;
+        lastHealAt = Date.now();
+        return kmApi('deletedNobles?active_uuids=1').then(function (res) {
+            if (!res.ok || res.html || !res.json || !Array.isArray(res.json.active_uuids)) {
+                lastHealAt = 0; // try again after the next flush
+                return 0;
+            }
+            var local = localNobleUuidSet();
+            var journal = {};
+            loadDeletes().forEach(function (u) { journal[u] = true; });
+            var tombstoned = {};
+            (res.json.nobles || []).forEach(function (r) { if (r && r.uuid) tombstoned[r.uuid] = true; });
+            var missing = {};
+            var missingCount = 0;
+            res.json.active_uuids.forEach(function (u) {
+                if (!local[u] && !journal[u] && !tombstoned[u]) { missing[u] = true; missingCount++; }
+            });
+            if (!missingCount) return 0;
+            var have = Object.keys(local).concat(Object.keys(journal));
+            return kmApi('downloadNobles', { method: 'POST', body: { have: have } }).then(function (dl) {
+                if (!dl.ok || dl.html || !dl.json || !Array.isArray(dl.json.nobles)) {
+                    lastHealAt = 0;
+                    return 0;
+                }
+                var installed = [];
+                dl.json.nobles.forEach(function (row) {
+                    if (!row || !row.uuid || !missing[row.uuid] || !row.noble_json) return;
+                    var n = installCloudNoble(row.noble_json, row.uuid);
+                    if (!n) return;
+                    installed.push(n.Name);
+                    marker.nobleVersions[row.uuid] = row.version || 1;
+                    if (row.hash) marker.nobleHashes[row.uuid] = row.hash;
+                });
+                if (!installed.length) return 0;
+                saveMarker();
+                persistLocal();
+                // persistLocal suppresses notifyDirty; these installs are
+                // sync's own write-back, so the fingerprint moves with them.
+                lastSyncedFingerprint = localFingerprint();
+                setSyncNote('Added ' + installed.length + (installed.length === 1 ? ' noble' : ' nobles')
+                    + ' from your cloud backup that this device was missing: ' + installed.join(', ') + '.');
+                saveMarker();
+                invalidateDeletedPanel();
+                renderPanel();
+                return installed.length;
+            });
+        }).then(function (n) { healing = false; return n; }, function () { healing = false; lastHealAt = 0; return 0; });
+    }
+
     function localNobleUuidSet() {
         var set = {};
         if (typeof Nobles !== 'undefined' && Nobles) {
@@ -2377,6 +2546,8 @@
         html += '<div class="kmAccountText">Signed in as <b>' + esc(email || '…') + '</b></div>';
         html += '<div class="kmAccountStatus">' + esc(statusText) + '</div>';
         if (summaryText) html += '<div class="kmAccountSummary">' + esc(summaryText) + '</div>';
+        var note = currentSyncNote();
+        if (note) html += '<div class="kmAccountSummary">' + esc(note) + '</div>';
         if (claimNote) html += '<div class="kmAccountSummary">' + esc(claimNote) + '</div>';
         if (mode === 'awaiting-confirm') {
             html += '<div class="row g-0 justify-content-center">' +
@@ -2449,6 +2620,7 @@
         declineFirstSync: declineFirstSync,
         setupSync: setupSync,
         flush: flush,
+        healMissingNobles: function () { lastHealAt = 0; return maybeHealMissingNobles(); },
         _getState: function () { return { mode: mode, marker: marker, statusText: statusText }; }
     };
 })();
