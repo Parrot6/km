@@ -105,7 +105,7 @@ jobs:
             set net:max-retries 2;
             open -u $FTP_USERNAME,$FTP_PASSWORD $FTP_SERVER;
             mkdir -p -f $REMOTE_DIR;
-            mirror -R --delete --no-perms --exclude .github/ --exclude .git/ --exclude screenshot-tests/ --exclude tools/ --exclude research/ --exclude-glob sw.js --exclude-glob index.html --exclude-glob version.json ./ $REMOTE_DIR;
+            mirror -R --delete --no-perms --exclude .github/ --exclude .git/ --exclude screenshot-tests/ --exclude tools/ --exclude research/ --exclude ^data/ --exclude-glob sw.js --exclude-glob index.html --exclude-glob version.json ./ $REMOTE_DIR;
             put sw.js -o $REMOTE_DIR/sw.js;
             put index.html -o $REMOTE_DIR/index.html;
             put version.json -o $REMOTE_DIR/version.json;
