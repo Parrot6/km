@@ -1,7 +1,7 @@
 // Per-version cache: holds ONLY the app document. Its name is the
 // release's version stamp (the Settings label reads it), and it is the
 // only cache a new version throws away.
-const dynamicCache = "km-optimizer-v1.351";
+const dynamicCache = "km-optimizer-v1.352";
 // Stable asset cache: survives every version bump. Static assets are
 // immutable behind their ?v= tags — a changed file ships under a NEW
 // tagged URL, so an entry here can never go stale. Keying the cache on
@@ -97,6 +97,13 @@ async function retireOldCaches() {
   await Promise.all(keyList
     .filter((key) => key !== dynamicCache && key !== assetCache)
     .map((key) => caches.delete(key)));
+  // Re-create this worker's own caches if they are missing (v1.352). During
+  // an update the previous worker is still serving the reload, and its own
+  // retireOldCaches() deletes the new worker's freshly opened cache. The
+  // asset cache name is shared and refills itself, but the dynamic cache
+  // carries the version, so without this the version label (read from the
+  // cache names) kept showing the old build until the next navigation.
+  await Promise.all([caches.open(dynamicCache), caches.open(assetCache)]);
 }
 
 self.addEventListener('activate', function(event) {
