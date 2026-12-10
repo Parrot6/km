@@ -1848,7 +1848,11 @@ class Noble {
         this.Selected = false;
         this.Role = role;
         this.Level = level ?? 0;
-        this.ArmyComposition = armyComposition;
+        // Nobles keep no army data (Parrot6, 2026-12-10): army templates
+        // reference their commander noble, never the other way round. The
+        // armyComposition argument stays only so positional callers line
+        // up; stored legacy compositions are moved into army templates by
+        // stashLegacyNobleArmy / migrateLegacyNobleArmies.
         this.Gender = gender;
         // Stats are DERIVED (Matthew, 2026-12-03): the summary is
         // computed here, at initialization, from the noble's own
@@ -1886,7 +1890,7 @@ class Noble {
         this.UUID = uuid || (Date.now().toString(36) + Math.random().toString(36).slice(2));
     }
     copy() {
-        return new Noble(this.Name, this.Tier, this.InheretedTraits, this.InnateTraits, this.Role, this.Level, true, this.UUID, this.OnlineTags, this.ArmyComposition, this.Gender)
+        return new Noble(this.Name, this.Tier, this.InheretedTraits, this.InnateTraits, this.Role, this.Level, true, this.UUID, this.OnlineTags, null, this.Gender)
     }
     connectToHTML() {
         for (key in this.InheretedTraits) {
@@ -3292,7 +3296,7 @@ function saveNoble() {
         innateCopy[copy.ID] = copy;
     }
 
-    Nobles[name] = new Noble(name, document.getElementById('nobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('roleTypeSelector').value, 1, false, Nobles[name]?.UUID ?? null, Nobles[name]?.OnlineTags ?? {}, Nobles[name]?.ArmyComposition ?? null, Nobles[name]?.Gender ?? null)
+    Nobles[name] = new Noble(name, document.getElementById('nobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('roleTypeSelector').value, 1, false, Nobles[name]?.UUID ?? null, Nobles[name]?.OnlineTags ?? {}, null, Nobles[name]?.Gender ?? null)
     editingNobleName = null;
     setAvailableNobleName();
     saveState();
