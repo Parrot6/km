@@ -12,6 +12,8 @@ var TabRouter = Backbone.Router.extend({
         "nursery": "nursery",
         "multiSim": "multiSim",
         "recordBabies": "recordBabies",
+        "researchTree": "researchTree",
+        "buildingCosts": "buildingCosts",
         "army": "army",
         "champions": "champions",
         "base": "base",
@@ -122,11 +124,27 @@ var TabRouter = Backbone.Router.extend({
         document.getElementById('recordBabiesSheet').style.display = "block";
         document.getElementById('recordBabiesSheet').classList.add("active");
     },
+    researchTree: function(){
+        resetButtons();
+        document.getElementById('researchTree').classList.add("active");
+        document.getElementById('researchTreeSheet').style.display = "block";
+        document.getElementById('researchTreeSheet').classList.add("active");
+        if (typeof initializeResearchTree === 'function') initializeResearchTree();
+    },
+    buildingCosts: function(){
+        resetButtons();
+        document.getElementById('buildingCosts').classList.add("active");
+        document.getElementById('buildingCostsSheet').style.display = "block";
+        document.getElementById('buildingCostsSheet').classList.add("active");
+        if (typeof initializeBuildingCosts === 'function') initializeBuildingCosts();
+    },
     tools: function (tool) {
         // Record Babies was promoted to a standalone sheet (v1.328);
         // old #tools/recordBabies links land on its own route instead.
-        if(tool === 'recordBabies') {
-            document.location.href = BaseUrl('#recordBabies');
+        // The Research Tree Planner and Building Cost Calculator followed
+        // (v1.352): same redirect for their old #tools/<id> links.
+        if(tool === 'recordBabies' || tool === 'researchTree' || tool === 'buildingCosts') {
+            document.location.href = BaseUrl('#' + tool);
             return;
         }
         resetButtons();

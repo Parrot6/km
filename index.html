@@ -37,6 +37,7 @@
     <link rel="stylesheet" href="assets/alliancePortal.css?v=12">
     <link rel="stylesheet" href="assets/wiki.css?v=8">
     <link rel="stylesheet" href="assets/research.css?v=2">
+    <link rel="stylesheet" href="assets/buildingCosts.css?v=1">
     <link rel="stylesheet" href="assets/map.css?v=15">
     <link rel="stylesheet" href="assets/resources.css?v=2">
     <link rel="stylesheet" href="assets/champions.css?v=6">
@@ -141,10 +142,16 @@
                 Trading Calculator
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#trading" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#tools/buildingCosts">Building Cost Calculator</a></li>
-        <li><a class="fullscreenMenuItem" href="#tools/researchTree">
+        <li><a class="fullscreenMenuItem" href="#buildingCosts">
+                <img id="buildingCostsIcon" src="assets/Icons/Stoneicon.webp">
+                Building Cost Calculator
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#buildingCosts" />
+            </a></li>
+        <li><a class="fullscreenMenuItem" href="#researchTree">
                 <img id="researchPlannerIcon" src="assets/Icons/researchPlanner.png?v=2">
-                Research Tree Planner</a></li>
+                Research Tree Planner
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#researchTree" />
+            </a></li>
         <li><a class="fullscreenMenuItem" href="#tools/myResources">My Resources</a></li>
         <h6 class="hrAbove d-none">Alliance</h6>
         <li class="d-none"><a class="fullscreenMenuItem" href="#alliance">
@@ -231,6 +238,14 @@
             </div>
             <div id="trading" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#trading"><img
                         id="tradeIcon" src="assets/Images/trade.png"></a>
+            </div>
+            <div id="buildingCosts" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#buildingCosts"
+                    title="Building Cost Calculator" aria-label="Building Cost Calculator"><img
+                        id="buildingCostsIcon" src="assets/Icons/Stoneicon.webp"></a>
+            </div>
+            <div id="researchTree" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#researchTree"
+                    title="Research Tree Planner" aria-label="Research Tree Planner"><img
+                        id="researchPlannerIcon" src="assets/Icons/researchPlanner.png?v=2"></a>
             </div>
             <div id="alliance" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#alliance"><img
                         id="tradeIcon" src="assets/Images/army.png"></a>
@@ -1574,26 +1589,6 @@
                 </h6>
             </div>
         </div>
-        <div class="toolSheet row g-0" id="buildingCosts">
-            <button class="toolSheetClose" onclick="window.location='#tools'">X</button>
-            <h1 class="text-center mb-1 pb-1 toolTitleRow">Building Cost Calculator</h1>
-
-            <div class="col-12 text-center">
-                <div class="row">
-                    <div class="col-12" id="buildingCostsContainer">
-                            
-                    </div>
-                    <div class="col-12 mt-0 mb-3" id="totalbuildingCostsContainer">
-
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="toolSheet row g-0" id="researchTree">
-            <button class="toolSheetClose" onclick="window.location='#tools'">X</button>
-            <h1 class="text-center mb-1 pb-1 toolTitleRow">Research Tree Planner</h1>
-            <div class="col-12" id="researchTreeContainer"></div>
-        </div>
         <div class="toolSheet row g-0" id="myResources">
             <button class="toolSheetClose" onclick="window.location='#tools'">X</button>
             <h1 class="text-center mb-1 pb-1 toolTitleRow">My Resources</h1>
@@ -1607,9 +1602,6 @@
                 <div id="resourceReviewContainer"></div>
                 <div id="resourceStockContainer" class="mt-2"></div>
             </div>
-        </div>
-        <div id="researchPopup" onclick="if(event.target===this)closeResearchPopup()">
-            <div class="rtPopupPanel" id="researchPopupPanel"></div>
         </div>
         <div class="toolSheet row g-0" id="textDecoration">
             <div id="rainbowColoringToolBlock" class="col-12">
@@ -1703,6 +1695,22 @@
         </div>
     </div>
     </div>
+    </div>
+    <!-- Research Tree Planner: its own sheet since v1.352 (was the
+         #tools/researchTree tool panel; old links redirect). -->
+    <div class="sheet container-fluid g-0" id="researchTreeSheet">
+        <h1 class="text-center mb-1 pb-1 toolTitleRow">Research Tree Planner</h1>
+        <div id="researchTreeContainer"></div>
+        <div id="researchPopup" onclick="if(event.target===this)closeResearchPopup()">
+            <div class="rtPopupPanel" id="researchPopupPanel"></div>
+        </div>
+    </div>
+    <!-- Building Cost Calculator: its own sheet since v1.352 (was the
+         #tools/buildingCosts tool panel; old links redirect).
+         Rendered by scripties/buildingCostsController.js. -->
+    <div class="sheet container-fluid g-0" id="buildingCostsSheet">
+        <h1 class="text-center mb-1 pb-1 toolTitleRow">Building Cost Calculator</h1>
+        <div id="buildingCostsContainer"></div>
     </div>
     <div class="sheet container-fluid" id="recordBabiesSheet">
         <h1 class="text-center mb-1 pb-1 toolTitleRow">Record Babies</h1>
@@ -2153,7 +2161,8 @@
 
 <script src="scripties/data.js?v=62"></script>
 <script src="scripties/talentStatsData.js?v=1"></script>
-<script src="scripties/buildingData.js?v=1"></script>
+<script src="scripties/buildingData.js?v=2"></script>
+<script src="scripties/buildingCostsController.js?v=1"></script>
 <script src="scripties/kmUpdate.js?v=2"></script>
 <script src="scripties/mainController.js?v=317"></script>
 <script src="scripties/whatsNew.js?v=11"></script>
@@ -2171,12 +2180,12 @@
     <script src="scripties/resourceImport.js?v=1"></script>
 <script src="scripties/discordWebHook.js"></script>
 <script src="scripties/upload.js?v=3"></script>
-<script src="scripties/toolsController.js?v=6"></script>
-<script src="scripties/researchController.js?v=5"></script>
+<script src="scripties/toolsController.js?v=7"></script>
+<script src="scripties/researchController.js?v=6"></script>
 <script src="scripties/championInventoryController.js?v=8"></script>
 <script src="scripties/kmAuth.js?v=45"></script>
 <script src="scripties/kmSync.js?v=99"></script>
-<script src="scripties/navigationLogic.js?v=8"></script>
+<script src="scripties/navigationLogic.js?v=9"></script>
 <script src="scripties/countyNotes.js?v=13"></script>
 <script src="scripties/mapBiomes.js?v=1"></script>
 <script src="scripties/mapController.js?v=64"></script>

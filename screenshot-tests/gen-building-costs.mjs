@@ -5,7 +5,19 @@
 //
 //   node screenshot-tests/gen-building-costs.mjs [extractedDir]
 //
-// Source: <extractedDir>/buildings.json (playerBuildable lines only).
+// extractedDir defaults to the repo's data/gamedata/ (the committed
+// extraction package; it is never deployed, so its data reaches the app
+// only through generated files like this one).
+// Source: <extractedDir>/buildings.json (playerBuildable lines only), plus
+// <extractedDir>/research-tree.json to name research prerequisites.
+//
+// Besides costs, each level carries:
+//   time  = base build time in seconds (queuerate rmod default, or exact)
+//   power = the building's power AT that level (absolute, not a delta)
+//   req   = prerequisites other than the Keep, as display strings
+//           ("3x Watchtower 9", "Research: Advanced Training I",
+//           "Alliance Temple role"); the Keep requirement stays in keepLevel.
+// buildingInfo gives each app key its in-game name and menu category.
 // Cost resolution mirrors ~/workspace/km-gamedata/tools/costs.py exactly:
 // a plain number is EXACT; a "formula:ceil(rmod(source,'buildcost',N))" (or
 // 'buildcostadv') value resolves to its rmod DEFAULT argument N — the game's
@@ -42,7 +54,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const extractedDir = process.argv[2] || process.env.HOME + '/workspace/km-gamedata/extracted';
+const extractedDir = process.argv[2] || path.join(repoRoot, 'data', 'gamedata');
 const outPath = path.join(repoRoot, 'scripties', 'buildingData.js');
 
 const load = (f) => JSON.parse(fs.readFileSync(path.join(extractedDir, f), 'utf8'));
@@ -88,11 +100,37 @@ const COUNT_FN = {
     Platform: (kl) => kl >= 11 ? 6 : kl >= 6 ? 4 : 2,
     WatchTower: (kl) => kl >= 38 ? 21 : kl >= 35 ? 20 : kl >= 32 ? 19 : kl >= 29 ? 18 : kl >= 26 ? 17 : kl >= 14 ? 16 : kl >= 12 ? 14 : kl >= 10 ? 12 : kl >= 9 ? 10 : kl >= 7 ? 8 : kl >= 4 ? 6 : 4,
 };
-const FIELD_ORDER = ['keepLevel', 'stone', 'common', 'metalType', 'uncommon', 'brick', 'block', 'slab', 'dragonEgg', 'enchantedMaterials', 'dungeonKey', 'count'];
+const FIELD_ORDER = ['keepLevel', 'stone', 'common', 'metalType', 'uncommon', 'brick', 'block', 'slab', 'dragonEgg', 'enchantedMaterials', 'dungeonKey', 'count', 'time', 'power', 'req'];
 const COST_KEYS = ['stone', 'common', 'uncommon', 'metalType', 'brick', 'block', 'slab', 'dragonEgg', 'enchantedMaterials', 'dungeonKey'];
 
 // --- build entries -----------------------------------------------------------
 const buildings = load('buildings.json');
+const researchNodes = {};
+for (const n of load('research-tree.json').nodes) researchNodes[n.id] = n;
+const lineName = {};
+for (const b of buildings) if (b.playerBuildable && b.locName) lineName[b.name] = b.locName;
+function reqStrings(b, problems) {
+    const counts = new Map();
+    for (const r of b.req || []) {
+        if (/^bld\.kp\.\d+$/.test(r)) continue; // carried as keepLevel
+        counts.set(r, (counts.get(r) || 0) + 1);
+    }
+    const out = [];
+    for (const [r, n] of counts) {
+        let m;
+        if ((m = /^(bld\..+)\.(\d+)$/.exec(r)) && lineName[m[1]]) {
+            out.push((n > 1 ? n + 'x ' : '') + lineName[m[1]] + ' ' + m[2]);
+        } else if ((m = /^(re\..+)\.(\d+)$/.exec(r)) && researchNodes[m[1]]) {
+            const node = researchNodes[m[1]];
+            out.push('Research: ' + node.name + ((node.maxLevel || 1) > 1 ? ' Lv ' + m[2] : ''));
+        } else if (r === 'ally.role.temple') {
+            out.push('Alliance Temple role');
+        } else {
+            problems.push(`${b.id}: unknown prerequisite ${r}`);
+        }
+    }
+    return out;
+}
 const lines = {};
 for (const b of buildings) if (b.playerBuildable) (lines[b.name] ||= []).push(b);
 for (const n in lines) lines[n].sort((a, b) => a.level - b.level);
@@ -110,6 +148,12 @@ for (const [appKey, line] of LINE_MAP) {
     newData[appKey] = rows.map((b) => {
         const kpReq = (b.req || []).map(r => /^bld\.kp\.(\d+)$/.exec(r)).find(Boolean);
         const e = { keepLevel: kpReq ? parseInt(kpReq[1], 10) : b.level };
+        const t = resolveCost(b.time);
+        if (t.n === null) problems.push(`${b.id}: unresolvable time ${JSON.stringify(b.time)}`);
+        else e.time = Math.ceil(t.n);
+        e.power = b.power || 0;
+        const rq = reqStrings(b, problems);
+        if (rq.length) e.req = rq;
         for (const [res, v] of Object.entries(b.cost || {})) {
             const { n, kind } = resolveCost(v);
             if (n === null) { problems.push(`${b.id}: unresolvable cost ${res} = ${JSON.stringify(v)}`); continue; }
@@ -178,9 +222,9 @@ if (oldData) for (const k of Object.keys(oldData)) if (!newData[k]) console.log(
 console.log(`TOTAL: changed=${totChanged} unchanged=${totUnchanged} newLevels=${totNewLevels}`);
 
 // --- write ---------------------------------------------------------------------
-const fmtVal = (v) => typeof v === 'string' ? `'${v}'` : String(v);
+const fmtVal = (v) => Array.isArray(v) ? '[' + v.map(fmtVal).join(', ') + ']' : typeof v === 'string' ? `'${v.replace(/'/g, "\\'")}'` : String(v);
 const linesOut = [
-    '// Building upgrade costs for the Building Cost Calculator (toolsController.js).',
+    '// Building upgrade costs for the Building Cost Calculator (buildingCostsController.js).',
     '// GENERATED by screenshot-tests/gen-building-costs.mjs from the Kingdom Maker',
     '// build extraction (buildings.json, player-buildable lines) — do not hand-edit;',
     '// re-run the generator when the extraction is refreshed.',
@@ -190,6 +234,14 @@ const linesOut = [
     '// bld.kp req), or the building\'s own level where no Keep prerequisite is listed.',
     '// count (Housing/Platform/WatchTower) is not a cost: buildings of that type',
     '// allowed at that Keep level, from data.js BUILDING_TYPES maxCount tables.',
+    '// time = base build seconds (before speed-ups); power = building power AT',
+    '// that level; req = prerequisites besides the Keep (display strings).',
+    'const buildingInfo = {',
+    ...LINE_MAP.map(([appKey, line]) => {
+        const b = lines[line][0];
+        return `  ${appKey}: { name: ${fmtVal(b.locName || appKey)}, category: ${fmtVal(b.menuCategory || 'core')} },`;
+    }),
+    '};',
     'const buildingData = {',
 ];
 const keys = Object.keys(newData);

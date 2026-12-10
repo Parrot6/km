@@ -1,0 +1,209 @@
+/* Building Cost Calculator sheet (#buildingCostsSheet). Shares the
+   Research Tree Planner's totals bar and buttons (research.css). */
+
+#buildingCostsSheet,
+#researchTreeSheet {
+    color: #fff;
+}
+#buildingCostsContainer {
+    padding: 0 6px 28px 6px;
+}
+.bcToolbar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin: 0 8px 4px 8px;
+}
+.bcToggle {
+    cursor: pointer;
+    user-select: none;
+}
+.bcNote {
+    text-align: center;
+    font-size: 12px;
+    color: #bcd6f2;
+    margin: 2px 8px 6px 8px;
+}
+.bcGroupTitle {
+    margin: 12px 8px 6px 8px;
+    padding-bottom: 3px;
+    border-bottom: 1px solid rgba(0, 255, 255, 0.45);
+}
+.bcCards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    align-items: start;
+    gap: 10px;
+    padding: 0 4px;
+}
+.bcCard {
+    background: #12283f;
+    border: 1px solid #33587e;
+    border-radius: 10px;
+    padding: 8px 10px;
+}
+.bcCard.bcPlanned {
+    border-color: #6fd3e8;
+    box-shadow: 0 0 0 1px rgba(111, 211, 232, 0.35);
+}
+.bcCardHead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+.bcCardName {
+    font-size: 17px;
+    font-weight: bold;
+}
+.bcMax,
+.bcMuted,
+.bcAllowed {
+    color: #9fb8d4;
+    font-size: 13px;
+}
+.bcSteppers {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.bcCountRow {
+    margin-top: 4px;
+    align-items: center;
+}
+.bcStepper {
+    display: inline-grid;
+    grid-template-columns: auto auto auto;
+    align-items: center;
+}
+.bcStepLabel {
+    grid-column: 1 / -1;
+    font-size: 11px;
+    color: #bcd6f2;
+    text-align: center;
+}
+.bcStepBtn,
+.bcMaxBtn {
+    background: linear-gradient(#3d6ea5, #2a4f78);
+    border: 1px solid #6fa8dc;
+    color: #fff;
+    border-radius: 6px;
+    min-width: 30px !important;
+    width: 30px !important;
+    height: 32px;
+    padding: 0 !important;
+    font-weight: bold;
+    font-size: 17px;
+    line-height: 1;
+}
+.bcMaxBtn {
+    width: auto !important;
+    padding: 0 8px !important;
+    font-size: 13px;
+}
+.bcLevelInput {
+    -moz-appearance: textfield;
+    width: 44px !important;
+    height: 32px;
+    text-align: center;
+    margin: 0 3px;
+    border-radius: 6px;
+    border: 1px solid #6fa8dc;
+}
+.bcArrow {
+    font-size: 20px;
+    padding-bottom: 3px;
+}
+.bcSummary {
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 1.8;
+}
+.bcSummary:empty {
+    display: none;
+}
+.bcCost {
+    white-space: nowrap;
+    margin-right: 6px;
+}
+.bcCost .resourceIcon,
+.bcLevelTable .resourceIcon {
+    height: 18px;
+    vertical-align: -4px;
+}
+.bcResName {
+    color: #bcd6f2;
+}
+.bcMeta {
+    color: #bcd6f2;
+    font-size: 13px;
+    line-height: 1.4;
+}
+.bcNeeds {
+    font-size: 13px;
+    line-height: 1.4;
+    margin-top: 2px;
+}
+.bcNeedShort {
+    color: #ff9a7a;
+    font-weight: bold;
+}
+.bcDetailsBtn {
+    background: none !important;
+    border: none !important;
+    color: #8fd8ff;
+    padding: 2px 0 !important;
+    margin-top: 4px;
+    font-size: 13px;
+    width: auto !important;
+    min-width: 0 !important;
+}
+.bcDetails {
+    overflow-x: auto;
+}
+.bcLevelTable {
+    color: #fff;
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    margin-top: 4px;
+}
+.bcLevelTable th {
+    color: #bcd6f2;
+    font-weight: 600;
+    border-bottom: 1px solid #33587e;
+    padding: 2px 4px;
+    text-align: left;
+}
+.bcLevelTable td {
+    color: #fff;
+    opacity: 1;
+    border-bottom: 1px solid rgba(51, 88, 126, 0.5);
+    padding: 3px 4px;
+    vertical-align: top;
+}
+.bcLevelTable .bcCost {
+    display: inline-block;
+}
+.bcLevelTable tr.bcDone {
+    opacity: 0.45;
+}
+.bcNowrap {
+    white-space: nowrap;
+}
+.bcNeedsCell {
+    min-width: 110px;
+}
+.bcLevelInput::-webkit-outer-spin-button,
+.bcLevelInput::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+.bcStepBtn,
+.bcMaxBtn {
+    margin: 0 !important;
+    border-width: 1px !important;
+}
