@@ -460,6 +460,38 @@ console.log('SHEET: names on tiles, pair filter, expander');
     await ctx.close();
 }
 
+// --- NAMES -----------------------------------------------------------
+console.log('NAMES: naming fetched rows when the roster lacks an exact match');
+{
+    const mk = (name, uuid, inh, inn) => ({ Name: name, UUID: uuid, Tier: 'Legendary', Level: 10, Role: 'Captain', Gender: 'Male', TalentRank: 1,
+        OnlineTags: { Online: false, Trade: false, Free: false, Showoff: true, Imported: false, Alliance: false },
+        InheretedTraits: Object.fromEntries(inh.map(t => [t, {}])), InnateTraits: Object.fromEntries(inn.map(t => [t, {}])) });
+    const ab = mk('Abdiel Parrot6', 'ua', ['StaunchLegendary', 'FanaticalExceptional'], ['InspiringImpressive', 'FanaticalNormal', 'InbredNormal']);
+    const ai = mk('Ailia Auriel', 'ub', ['InspiringLegendary', 'StaunchExceptional'], ['FanaticalImpressive', 'InspiringNormal', 'StaunchImpressive']);
+    const fetchedRow = (id, a) => ({ id: 'srv-' + id, serverId: id, ts: id, date: null, fetched: true, sent: true,
+        breeder1: { name: '', uuid: null, traits: a }, breeder2: { name: '', uuid: null, traits: B.slice() },
+        counts: { Normal: 1, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 } });
+    const heads = async (seeds, n) => {
+        backend = freshBackend();
+        const { ctx, page } = await newCasePage(seeds);
+        await page.evaluate(() => { location.hash = '#recordBabies'; });
+        await page.waitForFunction((n) => document.querySelectorAll('#recordBabyRecordsList .recordBabyRecordHead').length === n, n, { timeout: 15000 });
+        const out = await page.$$eval('#recordBabyRecordsList .recordBabyRecordHead', els => els.map(e => e.textContent));
+        await ctx.close();
+        return out;
+    };
+    // Abdiel missing from this device's roster, but an older record names him.
+    const named = rec({ sent: true, serverId: 1, breeder1: { name: 'Abdiel Parrot6', uuid: 'ua', traits: A.slice() }, breeder2: { name: 'Ailia Auriel', uuid: 'ub', traits: B.slice() } });
+    let h = await heads({ Nobles: { 'Ailia Auriel': ai }, RecordedBabies: [named, fetchedRow(2, A.slice())] }, 2);
+    check('NAMES: parent missing from the roster is named from a named record', h.filter(x => x.endsWith('Abdiel Parrot6 + Ailia Auriel')).length === 2, JSON.stringify(h));
+    // Roster list differs slightly (one extra trait on the stored row).
+    h = await heads({ Nobles: { 'Abdiel Parrot6': ab, 'Ailia Auriel': ai }, RecordedBabies: [fetchedRow(3, A.concat(['StaunchNormal']))] }, 1);
+    check('NAMES: a near match (one trait different) still names the parent', h[0] === 'Abdiel Parrot6 + Ailia Auriel', JSON.stringify(h));
+    // A very different list stays unknown rather than guessing.
+    h = await heads({ Nobles: { 'Abdiel Parrot6': ab, 'Ailia Auriel': ai }, RecordedBabies: [fetchedRow(4, ['StaunchLegendary', 'FanaticalNormal', 'StaunchNormal'])] }, 1);
+    check('NAMES: a poor match is left as ? instead of guessed', /^\? \+ Ailia Auriel$|^Ailia Auriel \+ \?$/.test(h[0]), JSON.stringify(h));
+}
+
 // --- VANISH ----------------------------------------------------------
 console.log('VANISH: a parent removed from the roster mid-session');
 {
@@ -538,15 +570,46 @@ console.log('CONF: ± ranges and the chance-over-time chart');
     const chart = await page.evaluate(() => {
         const d = recordBabyChart.data;
         const avg = d.datasets.find(x => x.label === 'Average').data;
-        return { labels: d.labels.length, last: avg[avg.length - 1], h: document.getElementById('recordBabyChartCanvas').clientHeight };
+        return { labels: d.labels.length, first: d.labels[0], last: avg[avg.length - 1], h: document.getElementById('recordBabyChartCanvas').clientHeight };
     });
-    check('CONF: one chart point per counted baby (all pairs)', chart.labels === 7, 'points=' + chart.labels);
+    check('CONF: a short chart (7 babies) is shown whole', chart.labels === 7 && chart.first === 1, JSON.stringify(chart));
+    check('CONF: no skip note on a short chart', !(await page.$('#recordBabyChartAllBtn')));
+    check('CONF: settling-in skip is a third, at most 25, from 10 babies', await page.evaluate(() =>
+        recordBabyChartSkip(9) === 0 && recordBabyChartSkip(10) === 3 && recordBabyChartSkip(30) === 10 && recordBabyChartSkip(130) === 25));
     check('CONF: last chart point is the headline average', Math.abs(chart.last - 100 * s.totalBabies / s.totalEntries) < 1e-9, chart.last);
     check('CONF: chart has a real size', chart.h > 100, 'h=' + chart.h);
     if (process.env.RB_SHOT) await page.screenshot({ path: process.env.RB_SHOT.replace(/\.png$/, '-chart.png'), fullPage: true });
     await page.selectOption('#recordBabyPairFilter', 'Abdiel + Ailia Auriel');
     await page.waitForFunction(() => recordBabyChart && recordBabyChart.data.labels.length === 6, null, { timeout: 10000 }).catch(() => {});
     check('CONF: chart follows the pair filter', await page.evaluate(() => recordBabyChart && recordBabyChart.data.labels.length === 6));
+    await ctx.close();
+}
+
+{
+    backend = freshBackend();
+    const pa = { name: 'Abdiel', uuid: 'ua' }, pb = { name: 'Ailia Auriel', uuid: 'ub' };
+    const recs = [];
+    for (let i = 0; i < 30; i++) recs.push(rec({ sent: true, serverId: 300 + i, date: new Date(Date.UTC(2026, 11, 9, 12, i)).toISOString(),
+        breeder1: Object.assign({ traits: A.slice() }, pa), breeder2: Object.assign({ traits: B.slice() }, pb),
+        counts: { Normal: i % 2, Impressive: i % 3 === 0 ? 1 : 0, Exceptional: i % 5 === 0 ? 1 : 0, Legendary: i % 7 === 0 ? 1 : 0, Mythical: 0 } }));
+    const { ctx, page } = await newCasePage({ RecordedBabies: recs });
+    await page.evaluate(() => { localStorage.setItem('RecordBabyPairFilter', ''); location.hash = '#recordBabies'; });
+    await page.waitForSelector('#recordBabyBreakdownToggle', { timeout: 15000 });
+    await page.click('#recordBabyBreakdownToggle');
+    await page.waitForFunction(() => recordBabyChart && recordBabyChart.data.labels.length === 20, null, { timeout: 10000 }).catch(() => {});
+    const s = await page.evaluate(() => recordBabyInheritanceStats(''));
+    const c = await page.evaluate(() => { const d = recordBabyChart.data; const avg = d.datasets.find(x => x.label === 'Average').data;
+        return { n: d.labels.length, first: d.labels[0], last: avg[avg.length - 1], note: document.querySelector('.recordBabyChartWrap').textContent }; });
+    check('CHART: 30 babies start at baby 11 by default', c.n === 20 && c.first === 11, JSON.stringify(c));
+    check('CHART: skipped start is explained', /From baby 11/.test(c.note), c.note);
+    check('CHART: last point still equals the headline', Math.abs(c.last - 100 * s.totalBabies / s.totalEntries) < 1e-9);
+    if (process.env.RB_SHOT) await page.screenshot({ path: process.env.RB_SHOT.replace(/\.png$/, '-chart30.png'), fullPage: true });
+    await page.click('#recordBabyChartAllBtn');
+    await page.waitForFunction(() => recordBabyChart && recordBabyChart.data.labels.length === 30, null, { timeout: 10000 }).catch(() => {});
+    check('CHART: "Show all" brings back every baby', await page.evaluate(() => recordBabyChart.data.labels.length === 30 && recordBabyChart.data.labels[0] === 1));
+    await page.click('#recordBabyChartAllBtn');
+    await page.waitForFunction(() => recordBabyChart && recordBabyChart.data.labels.length === 20, null, { timeout: 10000 }).catch(() => {});
+    check('CHART: and hides them again', await page.evaluate(() => recordBabyChart.data.labels.length === 20));
     await ctx.close();
 }
 
