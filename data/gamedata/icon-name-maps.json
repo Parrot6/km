@@ -1,0 +1,5556 @@
+{
+ "banner": {
+  "Fist Banner": {
+   "sprite": "banner_hufac_fist_neutral_t01",
+   "id": "aeq.ban.hum.t01.1",
+   "name": "aeq.ban.hum.t01"
+  },
+  "Noble Lion": {
+   "sprite": "banner_hufac_lion_neutral_t02",
+   "id": "aeq.ban.hum.t02.inf.1",
+   "name": "aeq.ban.hum.t02.inf"
+  },
+  "Iron Hammer": {
+   "sprite": "banner_hufac_hammer_neutral_t02",
+   "id": "aeq.ban.hum.t02.mac.1",
+   "name": "aeq.ban.hum.t02.mac"
+  },
+  "Regal Gryphon": {
+   "sprite": "banner_hufac_griffin_neutral_t02",
+   "id": "aeq.ban.hum.t02.mnt.1",
+   "name": "aeq.ban.hum.t02.mnt"
+  },
+  "Noble Fist Banner": {
+   "sprite": "banner_hufac_fist_temperate_t03",
+   "id": "aeq.ban.hum.t03.gras.1",
+   "name": "aeq.ban.hum.t03.gras"
+  },
+  "Regent's War Banner": {
+   "sprite": "banner_army_marauder_t3",
+   "id": "aeq.ban.hum.t03.kvk.gen1s2.1",
+   "name": "aeq.ban.hum.t03.kvk.gen1s2"
+  },
+  "Warlord's Conquest Banner": {
+   "sprite": "banner_army_kvk_gen2s4_t3",
+   "id": "aeq.ban.hum.t03.kvk.gen2s4.1",
+   "name": "aeq.ban.hum.t03.kvk.gen2s4"
+  },
+  "Hammer Fist Banner": {
+   "sprite": "banner_hufac_fist_volcanic_t03",
+   "id": "aeq.ban.hum.t03.lava.1",
+   "name": "aeq.ban.hum.t03.lava"
+  },
+  "Regal Fist Banner": {
+   "sprite": "banner_hufac_fist_coastal_t03",
+   "id": "aeq.ban.hum.t03.sand.1",
+   "name": "aeq.ban.hum.t03.sand"
+  },
+  "Iron Fist Banner": {
+   "sprite": "banner_hufac_fist_snow_t03",
+   "id": "aeq.ban.hum.t03.snow.1",
+   "name": "aeq.ban.hum.t03.snow"
+  },
+  "Emberflame Banner": {
+   "sprite": "epic_ember_flame_banner",
+   "id": "aeq.ban.hum.t04.fire.1",
+   "name": "aeq.ban.hum.t04.fire"
+  },
+  "Mud Lion Banner": {
+   "sprite": "banner_hufac_lion_temperate_t04",
+   "id": "aeq.ban.hum.t04.inf.gras.1",
+   "name": "aeq.ban.hum.t04.inf.gras"
+  },
+  "Obsidian Lion Banner": {
+   "sprite": "banner_hufac_lion_volcanic_t04",
+   "id": "aeq.ban.hum.t04.inf.lava.1",
+   "name": "aeq.ban.hum.t04.inf.lava"
+  },
+  "Sand Lion Banner": {
+   "sprite": "banner_hufac_lion_coastal_t04",
+   "id": "aeq.ban.hum.t04.inf.sand.1",
+   "name": "aeq.ban.hum.t04.inf.sand"
+  },
+  "Ice Lion Banner": {
+   "sprite": "banner_hufac_lion_snow_t04",
+   "id": "aeq.ban.hum.t04.inf.snow.1",
+   "name": "aeq.ban.hum.t04.inf.snow"
+  },
+  "Monarch's War Banner": {
+   "sprite": "banner_army_warmonger_t4",
+   "id": "aeq.ban.hum.t04.kvk.gen1s2.1",
+   "name": "aeq.ban.hum.t04.kvk.gen1s2"
+  },
+  "Overlord's Conquest Banner": {
+   "sprite": "banner_army_kvk_gen2s4_t4",
+   "id": "aeq.ban.hum.t04.kvk.gen2s4.1",
+   "name": "aeq.ban.hum.t04.kvk.gen2s4"
+  },
+  "Mud Hammer Banner": {
+   "sprite": "banner_hufac_hammer_temperate_t04",
+   "id": "aeq.ban.hum.t04.mac.gras.1",
+   "name": "aeq.ban.hum.t04.mac.gras"
+  },
+  "Obsidian Hammer Banner": {
+   "sprite": "banner_hufac_hammer_volcanic_t04",
+   "id": "aeq.ban.hum.t04.mac.lava.1",
+   "name": "aeq.ban.hum.t04.mac.lava"
+  },
+  "Sand Hammer Banner": {
+   "sprite": "banner_hufac_hammer_coastal_t04",
+   "id": "aeq.ban.hum.t04.mac.sand.1",
+   "name": "aeq.ban.hum.t04.mac.sand"
+  },
+  "Ice Hammer Banner": {
+   "sprite": "banner_hufac_hammer_snow_t04",
+   "id": "aeq.ban.hum.t04.mac.snow.1",
+   "name": "aeq.ban.hum.t04.mac.snow"
+  },
+  "Mud Gryphon Banner": {
+   "sprite": "banner_hufac_gryphon_temperate_t04",
+   "id": "aeq.ban.hum.t04.mnt.gras.1",
+   "name": "aeq.ban.hum.t04.mnt.gras"
+  },
+  "Obsidian Gryphon Banner": {
+   "sprite": "banner_hufac_gryphon_volcanic_t04",
+   "id": "aeq.ban.hum.t04.mnt.lava.1",
+   "name": "aeq.ban.hum.t04.mnt.lava"
+  },
+  "Sand Gryphon Banner": {
+   "sprite": "banner_hufac_gryphon_coastal_t04",
+   "id": "aeq.ban.hum.t04.mnt.sand.1",
+   "name": "aeq.ban.hum.t04.mnt.sand"
+  },
+  "Ice Gryphon Banner": {
+   "sprite": "banner_hufac_gryphon_snow_t04",
+   "id": "aeq.ban.hum.t04.mnt.snow.1",
+   "name": "aeq.ban.hum.t04.mnt.snow"
+  },
+  "Steel Fist Banner": {
+   "sprite": "epic_steel_fist_banner",
+   "id": "aeq.ban.hum.t04.struct.1",
+   "name": "aeq.ban.hum.t04.struct"
+  },
+  "Collier's Gem Banner": {
+   "sprite": "banner_mining_ruby_t2",
+   "id": "aeq.ban.min.t02.gem.1",
+   "name": "aeq.ban.min.t02.gem"
+  },
+  "Collier's Metal Banner": {
+   "sprite": "banner_mining_bronze_t2",
+   "id": "aeq.ban.min.t02.met.1",
+   "name": "aeq.ban.min.t02.met"
+  },
+  "Collier's Mineral Banner": {
+   "sprite": "banner_mining_salt_t2",
+   "id": "aeq.ban.min.t02.min.1",
+   "name": "aeq.ban.min.t02.min"
+  },
+  "Collier's Treasure Banner": {
+   "sprite": "banner_mining_orc_t2",
+   "id": "aeq.ban.min.t02.spe.1",
+   "name": "aeq.ban.min.t02.spe"
+  },
+  "Prospector's Gem Banner": {
+   "sprite": "banner_mining_emerald_t3",
+   "id": "aeq.ban.min.t03.gem.1",
+   "name": "aeq.ban.min.t03.gem"
+  },
+  "Prospector's Metal Banner": {
+   "sprite": "banner_mining_iron_t3",
+   "id": "aeq.ban.min.t03.met.1",
+   "name": "aeq.ban.min.t03.met"
+  },
+  "Prospector's Mineral Banner": {
+   "sprite": "banner_mining_sulfur_t3",
+   "id": "aeq.ban.min.t03.min.1",
+   "name": "aeq.ban.min.t03.min"
+  },
+  "Prospector's Treasure Banner": {
+   "sprite": "banner_mining_undead_t3",
+   "id": "aeq.ban.min.t03.spe.1",
+   "name": "aeq.ban.min.t03.spe"
+  },
+  "Surveyor's Gem Banner": {
+   "sprite": "banner_mining_sapphire_t4",
+   "id": "aeq.ban.min.t04.gem.1",
+   "name": "aeq.ban.min.t04.gem"
+  },
+  "Surveyor's Metal Banner": {
+   "sprite": "banner_mining_steel_t4",
+   "id": "aeq.ban.min.t04.met.1",
+   "name": "aeq.ban.min.t04.met"
+  },
+  "Surveyor's Mineral Banner": {
+   "sprite": "banner_mining_mercury_t4",
+   "id": "aeq.ban.min.t04.min.1",
+   "name": "aeq.ban.min.t04.min"
+  },
+  "Surveyor's Treasure Banner": {
+   "sprite": "banner_mining_dragon_t4",
+   "id": "aeq.ban.min.t04.spe.1",
+   "name": "aeq.ban.min.t04.spe"
+  },
+  "Skull Banner": {
+   "sprite": "banner_orfac_skull_neutral_t01",
+   "id": "aeq.ban.orc.t01.1",
+   "name": "aeq.ban.orc.t01"
+  },
+  "Thundering Boar": {
+   "sprite": "banner_orfac_boar-skull_neutral_t02",
+   "id": "aeq.ban.orc.t02.cre.1",
+   "name": "aeq.ban.orc.t02.cre"
+  },
+  "Growling Wolf": {
+   "sprite": "banner_orfac_wolf-skull_neutral_t02",
+   "id": "aeq.ban.orc.t02.inf.1",
+   "name": "aeq.ban.orc.t02.inf"
+  },
+  "Shrieking Hawk": {
+   "sprite": "banner_orfac_vulture-skull_neutral_t02",
+   "id": "aeq.ban.orc.t02.mnt.1",
+   "name": "aeq.ban.orc.t02.mnt"
+  },
+  "Mud Skull Banner": {
+   "sprite": "banner_orfac_skull_temperate_t03",
+   "id": "aeq.ban.orc.t03.gras.1",
+   "name": "aeq.ban.orc.t03.gras"
+  },
+  "Obsidian Skull Banner": {
+   "sprite": "banner_orfac_skull_volcanic_t03",
+   "id": "aeq.ban.orc.t03.lava.1",
+   "name": "aeq.ban.orc.t03.lava"
+  },
+  "Sand Skull Banner": {
+   "sprite": "banner_orfac_skull_coastal_t03",
+   "id": "aeq.ban.orc.t03.sand.1",
+   "name": "aeq.ban.orc.t03.sand"
+  },
+  "Ice Skull Banner": {
+   "sprite": "banner_orfac_skull_snow_t03",
+   "id": "aeq.ban.orc.t03.snow.1",
+   "name": "aeq.ban.orc.t03.snow"
+  },
+  "Manslayer's Banner": {
+   "sprite": "banner_orfac_skull_mage",
+   "id": "aeq.ban.orc.t03.xbwm.gras.1",
+   "name": "aeq.ban.orc.t03.xbwm.gras"
+  },
+  "Mud Boar Banner": {
+   "sprite": "banner_orfac_boar-skull_temperate_t04",
+   "id": "aeq.ban.orc.t04.cre.gras.1",
+   "name": "aeq.ban.orc.t04.cre.gras"
+  },
+  "Obsidian Boar Banner": {
+   "sprite": "banner_orfac_boar-skull_volcanic_t04",
+   "id": "aeq.ban.orc.t04.cre.lava.1",
+   "name": "aeq.ban.orc.t04.cre.lava"
+  },
+  "Sand Boar Banner": {
+   "sprite": "banner_orfac_boar-skull_coastal_t04",
+   "id": "aeq.ban.orc.t04.cre.sand.1",
+   "name": "aeq.ban.orc.t04.cre.sand"
+  },
+  "Ice Boar Banner": {
+   "sprite": "banner_orfac_boar-skull_snow_t04",
+   "id": "aeq.ban.orc.t04.cre.snow.1",
+   "name": "aeq.ban.orc.t04.cre.snow"
+  },
+  "Mud Wolf Banner": {
+   "sprite": "banner_orfac_wolf-skull_temperate_t04",
+   "id": "aeq.ban.orc.t04.inf.gras.1",
+   "name": "aeq.ban.orc.t04.inf.gras"
+  },
+  "Obsidian Wolf Banner": {
+   "sprite": "banner_orfac_wolf-skull_volcanic_t04",
+   "id": "aeq.ban.orc.t04.inf.lava.1",
+   "name": "aeq.ban.orc.t04.inf.lava"
+  },
+  "Sand Wolf Banner": {
+   "sprite": "banner_orfac_wolf-skull_coastal_t04",
+   "id": "aeq.ban.orc.t04.inf.sand.1",
+   "name": "aeq.ban.orc.t04.inf.sand"
+  },
+  "Ice Wolf Banner": {
+   "sprite": "banner_orfac_wolf-skull_snow_t04",
+   "id": "aeq.ban.orc.t04.inf.snow.1",
+   "name": "aeq.ban.orc.t04.inf.snow"
+  },
+  "Mud Hawk Banner": {
+   "sprite": "banner_orfac_vulture-skull_temperate_t04",
+   "id": "aeq.ban.orc.t04.mnt.gras.1",
+   "name": "aeq.ban.orc.t04.mnt.gras"
+  },
+  "Obsidian Hawk Banner": {
+   "sprite": "banner_orfac_vulture-skull_volcanic_t04",
+   "id": "aeq.ban.orc.t04.mnt.lava.1",
+   "name": "aeq.ban.orc.t04.mnt.lava"
+  },
+  "Sand Hawk Banner": {
+   "sprite": "banner_orfac_vulture-skull_coastal_t04",
+   "id": "aeq.ban.orc.t04.mnt.sand.1",
+   "name": "aeq.ban.orc.t04.mnt.sand"
+  },
+  "Ice Hawk Banner": {
+   "sprite": "banner_orfac_vulture-skull_snow_t04",
+   "id": "aeq.ban.orc.t04.mnt.snow.1",
+   "name": "aeq.ban.orc.t04.mnt.snow"
+  },
+  "Horn Banner": {
+   "sprite": "banner_nofac_horn_neutral_t01",
+   "id": "aeq.ban.t01.cre.1",
+   "name": "aeq.ban.t01.cre"
+  },
+  "Mud Banner": {
+   "sprite": "banner_nofac_temperate_t02",
+   "id": "aeq.ban.t01.gras.1",
+   "name": "aeq.ban.t01.gras"
+  },
+  "Fang Banner": {
+   "sprite": "banner_nofac_fang_neutral_t01",
+   "id": "aeq.ban.t01.inf.1",
+   "name": "aeq.ban.t01.inf"
+  },
+  "Hammerhead Banner": {
+   "sprite": "banner_nofac_head-of-hammer_neutral_t01",
+   "id": "aeq.ban.t01.mac.1",
+   "name": "aeq.ban.t01.mac"
+  },
+  "Beak Banner": {
+   "sprite": "banner_nofac_beak_neutral_t01",
+   "id": "aeq.ban.t01.mnt.1",
+   "name": "aeq.ban.t01.mnt"
+  },
+  "Obsidian Banner": {
+   "sprite": "banner_nofac_volcanic_t02",
+   "id": "aeq.ban.t02.lava.1",
+   "name": "aeq.ban.t02.lava"
+  },
+  "Sand Banner": {
+   "sprite": "banner_nofac_coastal_t02",
+   "id": "aeq.ban.t02.sand.1",
+   "name": "aeq.ban.t02.sand"
+  },
+  "Ice Banner": {
+   "sprite": "banner_nofac_snow_t02",
+   "id": "aeq.ban.t02.snow.1",
+   "name": "aeq.ban.t02.snow"
+  },
+  "Night Thrall Banner": {
+   "sprite": "banner_nofac_titan_t02",
+   "id": "aeq.ban.titan.elf1.sf2.1",
+   "name": "aeq.ban.titan.elf1.sf2"
+  },
+  "Rare Blood Dune Banner": {
+   "sprite": "banner_nofac_titan_t03",
+   "id": "aeq.ban.titan.orc1.sf3.a.1",
+   "name": "aeq.ban.titan.orc1.sf3.a"
+  },
+  "Epic Blood Dune Banner": {
+   "sprite": "banner_nofac_titan_t04",
+   "id": "aeq.ban.titan.orc1.sf3.b.1",
+   "name": "aeq.ban.titan.orc1.sf3.b"
+  },
+  "Doomfang Banner": {
+   "sprite": "banner_nofac_titan_t01",
+   "id": "aeq.ban.titan.und1.1",
+   "name": "aeq.ban.titan.und1"
+  },
+  "Mud Chalice Banner": {
+   "sprite": "banner_undead_chalice_lightning_t03",
+   "id": "aeq.ban.und.t03.rps.lb.gras.1",
+   "name": "aeq.ban.und.t03.rps.lb.gras"
+  },
+  "Winterstorm Banner": {
+   "sprite": "banner_bp31_winter",
+   "id": "aeq.ban.und.t04.bp31.1",
+   "name": "aeq.ban.und.t04.bp31"
+  },
+  "Mud Ghost Banner": {
+   "sprite": "banner_undead_ghost_lightning_t04",
+   "id": "aeq.ban.und.t04.rps.lb.gras.1",
+   "name": "aeq.ban.und.t04.rps.lb.gras"
+  },
+  "Winterguard Banner": {
+   "sprite": "banner_bp31_xmas",
+   "id": "aeq.ban.und.t04.xmas25.1",
+   "name": "aeq.ban.und.t04.xmas25"
+  }
+ },
+ "battle-equipment": {
+  "Fieldpoint Arrow": {
+   "sprite": "itemicon_ammo_t01_arrow01",
+   "id": "beq.amo.arr.t01.1",
+   "name": "beq.amo.arr.t01"
+  },
+  "Broadhead Arrow": {
+   "sprite": "itemicon_ammo_t02_arrow02",
+   "id": "beq.amo.arr.t02.1",
+   "name": "beq.amo.arr.t02"
+  },
+  "Fire Broadhead Arrow": {
+   "sprite": "itemicon_ammo_t04_arrow06",
+   "id": "beq.amo.arr.t02.fire.1",
+   "name": "beq.amo.arr.t02.fire"
+  },
+  "Frost Broadhead Arrow": {
+   "sprite": "itemicon_ammo_t04_arrow05",
+   "id": "beq.amo.arr.t02.frst.1",
+   "name": "beq.amo.arr.t02.frst"
+  },
+  "Lightning Broadhead Arrow": {
+   "sprite": "itemicon_ammo_t02_arrow_light",
+   "id": "beq.amo.arr.t02.light.1",
+   "name": "beq.amo.arr.t02.light"
+  },
+  "Wintry Arrow": {
+   "sprite": "itemicon_arrowammo_runicfrost_t02",
+   "id": "beq.amo.arr.t02.runic.frst.1",
+   "name": "beq.amo.arr.t02.runic.frst"
+  },
+  "Spiraltip Arrow": {
+   "sprite": "itemicon_ammo_t03_arrow03",
+   "id": "beq.amo.arr.t03.1",
+   "name": "beq.amo.arr.t03"
+  },
+  "Voltedge Arrow": {
+   "sprite": "itemicon_ammo_t03_arrow_s3m2_bp39",
+   "id": "beq.amo.arr.t03.arch.s3m2.bp39.light.1",
+   "name": "beq.amo.arr.t03.arch.s3m2.bp39.light"
+  },
+  "Silk Fletched Arrow": {
+   "sprite": "itemicon_weapon_spidersilk_fletched_arrow_rare",
+   "id": "beq.amo.arr.t03.event.bpaug2025.dps.1",
+   "name": "beq.amo.arr.t03.event.bpaug2025.dps"
+  },
+  "Fire Spiraltip Arrow": {
+   "sprite": "itemicon_ammo_t02_arrow03",
+   "id": "beq.amo.arr.t03.fire.1",
+   "name": "beq.amo.arr.t03.fire"
+  },
+  "Frost Spiraltip Arrow": {
+   "sprite": "itemicon_ammo_t04_frostarrow01",
+   "id": "beq.amo.arr.t03.frst.1",
+   "name": "beq.amo.arr.t03.frst"
+  },
+  "Sparksteel Arrow": {
+   "sprite": "itemicon_ammo_t04_arrow10",
+   "id": "beq.amo.arr.t03.light.1",
+   "name": "beq.amo.arr.t03.light"
+  },
+  "Arctic Arrow": {
+   "sprite": "itemicon_arrowammo_runicfrost_t03",
+   "id": "beq.amo.arr.t03.runic.frst.1",
+   "name": "beq.amo.arr.t03.runic.frst"
+  },
+  "Ashborn Bolt": {
+   "sprite": "itemicon_ammo_t03_bolt_s4m2_bp42",
+   "id": "beq.amo.arr.t03.xbwm.s4m2.bp42.fire.1",
+   "name": "beq.amo.arr.t03.xbwm.s4m2.bp42.fire"
+  },
+  "Barbed Arrow": {
+   "sprite": "itemicon_ammo_t04_arrow04",
+   "id": "beq.amo.arr.t04.1",
+   "name": "beq.amo.arr.t04"
+  },
+  "Stormcrest Arrow": {
+   "sprite": "itemicon_ammo_t04_arrow_s3m2_bp39",
+   "id": "beq.amo.arr.t04.arch.s3m2.bp39.light.1",
+   "name": "beq.amo.arr.t04.arch.s3m2.bp39.light"
+  },
+  "Molten Blast Arrow": {
+   "sprite": "itemicon_ammo_special_alkaz_arr01",
+   "id": "beq.amo.arr.t04.event.alkz.fire.1",
+   "name": "beq.amo.arr.t04.event.alkz.fire"
+  },
+  "Spidersilk Fletched Arrow": {
+   "sprite": "itemicon_weapon_spidersilk_fletched_arrow_epic",
+   "id": "beq.amo.arr.t04.event.bpaug2025.dps.1",
+   "name": "beq.amo.arr.t04.event.bpaug2025.dps"
+  },
+  "Rime-forged Arrow": {
+   "sprite": "itemicon_ammo_t04_arrow08",
+   "id": "beq.amo.arr.t04.event.bpjan2024.frst.1",
+   "name": "beq.amo.arr.t04.event.bpjan2024.frst"
+  },
+  "Fire Barbed Arrow": {
+   "sprite": "itemicon_ammo_t04_firearrow01",
+   "id": "beq.amo.arr.t04.fire.1",
+   "name": "beq.amo.arr.t04.fire"
+  },
+  "Frost Barbed Arrow": {
+   "sprite": "itemicon_ammo_t04_arrow07",
+   "id": "beq.amo.arr.t04.frst.1",
+   "name": "beq.amo.arr.t04.frst"
+  },
+  "Starmetal Arrow": {
+   "sprite": "itemicon_ammo_t04_arrow11",
+   "id": "beq.amo.arr.t04.light.1",
+   "name": "beq.amo.arr.t04.light"
+  },
+  "Shardsteel Arrow": {
+   "sprite": "itemicon_ammo_stpat_arrow01",
+   "id": "beq.amo.arr.t04.lit.event.stp.1",
+   "name": "beq.amo.arr.t04.lit.event.stp"
+  },
+  "Slayer Arrow: Frostraiders": {
+   "sprite": "itemicon_ammo_t04_arrow09",
+   "id": "beq.amo.arr.t04.nminv.1",
+   "name": "beq.amo.arr.t04.nminv"
+  },
+  "Glacial Barbed Arrow": {
+   "sprite": "itemicon_arrowammo_runicfrost_t04",
+   "id": "beq.amo.arr.t04.runic.frst.1",
+   "name": "beq.amo.arr.t04.runic.frst"
+  },
+  "Emberwrath Bolt": {
+   "sprite": "itemicon_ammo_t04_bolt_s4m2_bp42",
+   "id": "beq.amo.arr.t04.xbwm.s4m2.bp42.fire.1",
+   "name": "beq.amo.arr.t04.xbwm.s4m2.bp42.fire"
+  },
+  "Fearstrike Bolt": {
+   "sprite": "itemicon_ammo_t03_bolt_bp33",
+   "id": "beq.amo.arr.xbwm.t03.event.bp33.1",
+   "name": "beq.amo.arr.xbwm.t03.event.bp33"
+  },
+  "Dreadforged Bolt": {
+   "sprite": "itemicon_ammo_t04_bolt_bp33",
+   "id": "beq.amo.arr.xbwm.t04.event.bp33.1",
+   "name": "beq.amo.arr.xbwm.t04.event.bp33"
+  },
+  "Small Boulder": {
+   "sprite": "itemicon_mammo_t01_boulder01",
+   "id": "beq.amo.bdr.t01.lit.1",
+   "name": "beq.amo.bdr.t01.lit"
+  },
+  "Medium Boulder": {
+   "sprite": "itemicon_mammo_t02_boulder02",
+   "id": "beq.amo.bdr.t02.med.1",
+   "name": "beq.amo.bdr.t02.med"
+  },
+  "Fire Medium Boulder": {
+   "sprite": "itemicon_mammo_t02_boulder03",
+   "id": "beq.amo.bdr.t02.med.fire.1",
+   "name": "beq.amo.bdr.t02.med.fire"
+  },
+  "Frost Medium Boulder": {
+   "sprite": "itemicon_mammo_t02_boulder04",
+   "id": "beq.amo.bdr.t02.med.frst.1",
+   "name": "beq.amo.bdr.t02.med.frst"
+  },
+  "Lightning Medium Boulder": {
+   "sprite": "itemicon_ammo_t02_boulder_light",
+   "id": "beq.amo.bdr.t02.med.light.1",
+   "name": "beq.amo.bdr.t02.med.light"
+  },
+  "bp36 boulder (OLD)": {
+   "sprite": "itemicon_mammo_t03_bp30",
+   "id": "beq.amo.bdr.t03.catp.event.bp36.frst.1",
+   "name": "beq.amo.bdr.t03.catp.event.bp36.frst"
+  },
+  "Frostgrasp Boulder": {
+   "sprite": "itemicon_mammo_t03_s2m2_bp36",
+   "id": "beq.amo.bdr.t03.catp.s2m2.bp36.frst.1",
+   "name": "beq.amo.bdr.t03.catp.s2m2.bp36.frst"
+  },
+  "Large Boulder": {
+   "sprite": "itemicon_mammo_t03_boulder03",
+   "id": "beq.amo.bdr.t03.hvy.1",
+   "name": "beq.amo.bdr.t03.hvy"
+  },
+  "Fire Large Boulder": {
+   "sprite": "itemicon_mammo_t04_boulder06",
+   "id": "beq.amo.bdr.t03.hvy.fire.1",
+   "name": "beq.amo.bdr.t03.hvy.fire"
+  },
+  "Frost Large Boulder": {
+   "sprite": "itemicon_mammo_t04_boulder05",
+   "id": "beq.amo.bdr.t03.hvy.frst.1",
+   "name": "beq.amo.bdr.t03.hvy.frst"
+  },
+  "Sparksteel Boulder": {
+   "sprite": "itemicon_weapon_t03_boulder_light",
+   "id": "beq.amo.bdr.t03.hvy.light.1",
+   "name": "beq.amo.bdr.t03.hvy.light"
+  },
+  "Woeful Boulder": {
+   "sprite": "itemicon_mammo_t03_bp28",
+   "id": "beq.amo.bdr.t03.sge.event.bp28.1",
+   "name": "beq.amo.bdr.t03.sge.event.bp28"
+  },
+  "Arctic Siege Skull": {
+   "sprite": "itemicon_mammo_t03_bp30",
+   "id": "beq.amo.bdr.t03.sge.event.bp30.frst.1",
+   "name": "beq.amo.bdr.t03.sge.event.bp30.frst"
+  },
+  "Flamewright Boulder": {
+   "sprite": "itemicon_mammo_t03_bp34",
+   "id": "beq.amo.bdr.t03.treb.event.bp34.1",
+   "name": "beq.amo.bdr.t03.treb.event.bp34"
+  },
+  "Siegeforged Boulder": {
+   "sprite": "itemicon_ammo_t03_boulder_s4m3_bp43",
+   "id": "beq.amo.bdr.t03.treb.s4m3.bp43.1",
+   "name": "beq.amo.bdr.t03.treb.s4m3.bp43"
+  },
+  "bp36 t4 boulder (OLD)": {
+   "sprite": "itemicon_mammo_t04_bp30",
+   "id": "beq.amo.bdr.t04.catp.event.bp36.frst.1",
+   "name": "beq.amo.bdr.t04.catp.event.bp36.frst"
+  },
+  "Soulrime Boulder": {
+   "sprite": "itemicon_mammo_t04_s2m2_bp36",
+   "id": "beq.amo.bdr.t04.catp.s2m2.bp36.frst.1",
+   "name": "beq.amo.bdr.t04.catp.s2m2.bp36.frst"
+  },
+  "Siege Boulder": {
+   "sprite": "itemicon_mammo_t04_boulder04",
+   "id": "beq.amo.bdr.t04.sge.1",
+   "name": "beq.amo.bdr.t04.sge"
+  },
+  "Soulwrought Boulder": {
+   "sprite": "itemicon_mammo_t04_bp28",
+   "id": "beq.amo.bdr.t04.sge.event.bp28.1",
+   "name": "beq.amo.bdr.t04.sge.event.bp28"
+  },
+  "Glacial Siege Skull": {
+   "sprite": "itemicon_mammo_t04_bp30",
+   "id": "beq.amo.bdr.t04.sge.event.bp30.frst.1",
+   "name": "beq.amo.bdr.t04.sge.event.bp30.frst"
+  },
+  "Shardsteel Boulder": {
+   "sprite": "itemicon_mammo_special_boulder01",
+   "id": "beq.amo.bdr.t04.sge.event.msmr.1",
+   "name": "beq.amo.bdr.t04.sge.event.msmr"
+  },
+  "Fire Siege Boulder": {
+   "sprite": "itemicon_mammo_t04_fireboulder01",
+   "id": "beq.amo.bdr.t04.sge.fire.1",
+   "name": "beq.amo.bdr.t04.sge.fire"
+  },
+  "Frost Siege Boulder": {
+   "sprite": "itemicon_mammo_t04_frostboulder01",
+   "id": "beq.amo.bdr.t04.sge.frst.1",
+   "name": "beq.amo.bdr.t04.sge.frst"
+  },
+  "Starmetal Boulder": {
+   "sprite": "itemicon_weapon_t04_boulder_light",
+   "id": "beq.amo.bdr.t04.sge.light.1",
+   "name": "beq.amo.bdr.t04.sge.light"
+  },
+  "Pyroclast Boulder": {
+   "sprite": "itemicon_mammo_t04_bp34",
+   "id": "beq.amo.bdr.t04.treb.event.bp34.1",
+   "name": "beq.amo.bdr.t04.treb.event.bp34"
+  },
+  "Wallbreaker Boulder": {
+   "sprite": "itemicon_ammo_t04_boulder_s4m3_bp43",
+   "id": "beq.amo.bdr.t04.treb.s4m3.bp43.1",
+   "name": "beq.amo.bdr.t04.treb.s4m3.bp43"
+  },
+  "Small Bolt": {
+   "sprite": "itemicon_mammo_t01_bolt01",
+   "id": "beq.amo.blt.t01.lit.1",
+   "name": "beq.amo.blt.t01.lit"
+  },
+  "Medium Bolt": {
+   "sprite": "itemicon_mammo_t02_bolt02",
+   "id": "beq.amo.blt.t02.med.1",
+   "name": "beq.amo.blt.t02.med"
+  },
+  "Large Bolt": {
+   "sprite": "itemicon_mammo_t03_bolt03",
+   "id": "beq.amo.blt.t03.hvy.1",
+   "name": "beq.amo.blt.t03.hvy"
+  },
+  "Siege Bolt": {
+   "sprite": "itemicon_mammo_t04_bolt04",
+   "id": "beq.amo.blt.t04.sge.1",
+   "name": "beq.amo.blt.t04.sge"
+  },
+  "Fire Bolt": {
+   "sprite": "itemicon_mammo_t04_bolt06",
+   "id": "beq.amo.blt.t04.sge.fire.1",
+   "name": "beq.amo.blt.t04.sge.fire"
+  },
+  "Frost Bolt": {
+   "sprite": "itemicon_mammo_t04_bolt05",
+   "id": "beq.amo.blt.t04.sge.frst.1",
+   "name": "beq.amo.blt.t04.sge.frst"
+  },
+  "Bronze Platemail": {
+   "sprite": "itemicon_armor_t01_plate01",
+   "id": "beq.arm.hvy.t01.1",
+   "name": "beq.arm.hvy.t01"
+  },
+  "Iron Platemail": {
+   "sprite": "itemicon_armor_t02_plate02",
+   "id": "beq.arm.hvy.t02.1",
+   "name": "beq.arm.hvy.t02"
+  },
+  "Fireiron Platemail": {
+   "sprite": "itemicon_armor_t02_plate04",
+   "id": "beq.arm.hvy.t02.fire.1",
+   "name": "beq.arm.hvy.t02.fire"
+  },
+  "Frostiron Platemail": {
+   "sprite": "itemicon_armor_t02_plate03",
+   "id": "beq.arm.hvy.t02.frst.1",
+   "name": "beq.arm.hvy.t02.frst"
+  },
+  "Steel Platemail": {
+   "sprite": "itemicon_armor_t03_plate05",
+   "id": "beq.arm.hvy.t03.1",
+   "name": "beq.arm.hvy.t03"
+  },
+  "Sand Alloy Platemail": {
+   "sprite": "itemicon_armor_t03_bp29_heavyarmor",
+   "id": "beq.arm.hvy.t03.event.bp29.1",
+   "name": "beq.arm.hvy.t03.event.bp29"
+  },
+  "Fearstrike Platemail": {
+   "sprite": "itemicon_armor_t03_bp32_heavyarmor",
+   "id": "beq.arm.hvy.t03.event.bp32.light.1",
+   "name": "beq.arm.hvy.t03.event.bp32.light"
+  },
+  "Firesteel Platemail": {
+   "sprite": "itemicon_armor_t04_plate08",
+   "id": "beq.arm.hvy.t03.fire.1",
+   "name": "beq.arm.hvy.t03.fire"
+  },
+  "Froststeel Platemail": {
+   "sprite": "itemicon_armor_t04_plate07",
+   "id": "beq.arm.hvy.t03.frst.1",
+   "name": "beq.arm.hvy.t03.frst"
+  },
+  "Sparksteel Platemail": {
+   "sprite": "itemicon_armor_t03_heavyarmor_light",
+   "id": "beq.arm.hvy.t03.light.1",
+   "name": "beq.arm.hvy.t03.light"
+  },
+  "Ashborn Platemail": {
+   "sprite": "itemicon_armor_t03_plate_s4m1_bp41",
+   "id": "beq.arm.hvy.t03.s4m1.bp41.light.1",
+   "name": "beq.arm.hvy.t03.s4m1.bp41.light"
+  },
+  "Puresteel Platemail": {
+   "sprite": "itemicon_armor_t04_plate06",
+   "id": "beq.arm.hvy.t04.1",
+   "name": "beq.arm.hvy.t04"
+  },
+  "Glacial Platemail": {
+   "sprite": "itemicon_armor_t04_plate11",
+   "id": "beq.arm.hvy.t04.bpdec.frst.1",
+   "name": "beq.arm.hvy.t04.bpdec.frst"
+  },
+  "Desert Alloy Platemail": {
+   "sprite": "itemicon_armor_t04_bp29_heavyarmor",
+   "id": "beq.arm.hvy.t04.event.bp29.1",
+   "name": "beq.arm.hvy.t04.event.bp29"
+  },
+  "Dreadforged Platemail": {
+   "sprite": "itemicon_armor_t04_bp32_heavyarmor",
+   "id": "beq.arm.hvy.t04.event.bp32.light.1",
+   "name": "beq.arm.hvy.t04.event.bp32.light"
+  },
+  "Obsidian Platemail": {
+   "sprite": "itemicon_armor_t04_plate09",
+   "id": "beq.arm.hvy.t04.fire.1",
+   "name": "beq.arm.hvy.t04.fire"
+  },
+  "Cobalt Platemail": {
+   "sprite": "itemicon_armor_t04_plate10",
+   "id": "beq.arm.hvy.t04.frst.1",
+   "name": "beq.arm.hvy.t04.frst"
+  },
+  "Starmetal Platemail": {
+   "sprite": "itemicon_armor_t04_heavyarmor_light",
+   "id": "beq.arm.hvy.t04.light.1",
+   "name": "beq.arm.hvy.t04.light"
+  },
+  "Emberwrath Platemail": {
+   "sprite": "itemicon_armor_t04_plate_s4m1_bp41",
+   "id": "beq.arm.hvy.t04.s4m1.bp41.light.1",
+   "name": "beq.arm.hvy.t04.s4m1.bp41.light"
+  },
+  "Bronze Studded Leather": {
+   "sprite": "itemicon_armor_t01_leather01",
+   "id": "beq.arm.lit.t01.1",
+   "name": "beq.arm.lit.t01"
+  },
+  "Iron Studded Leather": {
+   "sprite": "itemicon_armor_t02_leather02",
+   "id": "beq.arm.lit.t02.1",
+   "name": "beq.arm.lit.t02"
+  },
+  "Fireiron Studded Leather": {
+   "sprite": "itemicon_armor_t02_leather04",
+   "id": "beq.arm.lit.t02.fire.1",
+   "name": "beq.arm.lit.t02.fire"
+  },
+  "Frostiron Studded Leather": {
+   "sprite": "itemicon_armor_t02_leather03",
+   "id": "beq.arm.lit.t02.frst.1",
+   "name": "beq.arm.lit.t02.frst"
+  },
+  "Steel Studded Leather": {
+   "sprite": "itemicon_armor_t03_leather05",
+   "id": "beq.arm.lit.t03.1",
+   "name": "beq.arm.lit.t03"
+  },
+  "Voltedge Raiment": {
+   "sprite": "itemicon_armor_t03_lightarmor_s3m2_bp39",
+   "id": "beq.arm.lit.t03.arch.s3m2.bp39.frst.1",
+   "name": "beq.arm.lit.t03.arch.s3m2.bp39.frst"
+  },
+  "Bonechill Studded Leather (OLD)": {
+   "sprite": "itemicon_armor_t03_bp35_lightarmor",
+   "id": "beq.arm.lit.t03.axem.event.bp35.fire.1",
+   "name": "beq.arm.lit.t03.axem.event.bp35.fire"
+  },
+  "Bonechill Studded Leather": {
+   "sprite": "itemicon_armor_t03_bp35_lightarmor",
+   "id": "beq.arm.lit.t03.axem.s2m1.bp35.fire.1",
+   "name": "beq.arm.lit.t03.axem.s2m1.bp35.fire"
+  },
+  "Silk Stitched Leather": {
+   "sprite": "itemicon_armor_spidersilk_stitched_leather_rare",
+   "id": "beq.arm.lit.t03.event.bpaug2025.dps.1",
+   "name": "beq.arm.lit.t03.event.bpaug2025.dps"
+  },
+  "Firesteel Studded Leather": {
+   "sprite": "itemicon_armor_t04_leather08",
+   "id": "beq.arm.lit.t03.fire.1",
+   "name": "beq.arm.lit.t03.fire"
+  },
+  "Froststeel Studded Leather": {
+   "sprite": "itemicon_armor_t03_leather06",
+   "id": "beq.arm.lit.t03.frst.1",
+   "name": "beq.arm.lit.t03.frst"
+  },
+  "Sparksteel Studded Leather": {
+   "sprite": "itemicon_armor_t03_lightarmor_light",
+   "id": "beq.arm.lit.t03.light.1",
+   "name": "beq.arm.lit.t03.light"
+  },
+  "Ashborn Studded Leather": {
+   "sprite": "itemicon_armor_t03_light_s4m2_bp42",
+   "id": "beq.arm.lit.t03.xbwm.s4m2.bp42.light.1",
+   "name": "beq.arm.lit.t03.xbwm.s4m2.bp42.light"
+  },
+  "Puresteel Studded Leather": {
+   "sprite": "itemicon_armor_t04_leather06",
+   "id": "beq.arm.lit.t04.1",
+   "name": "beq.arm.lit.t04"
+  },
+  "Stormcrest Raiment": {
+   "sprite": "itemicon_armor_t04_lightarmor_s3m2_bp39",
+   "id": "beq.arm.lit.t04.arch.s3m2.bp39.frst.1",
+   "name": "beq.arm.lit.t04.arch.s3m2.bp39.frst"
+  },
+  "Gravefrost Studded Leather (OLD)": {
+   "sprite": "itemicon_armor_t04_bp35_lightarmor",
+   "id": "beq.arm.lit.t04.axem.event.bp35.fire.1",
+   "name": "beq.arm.lit.t04.axem.event.bp35.fire"
+  },
+  "Gravefrost Studded Leather": {
+   "sprite": "itemicon_armor_t04_bp35_lightarmor",
+   "id": "beq.arm.lit.t04.axem.s2m1.bp35.fire.1",
+   "name": "beq.arm.lit.t04.axem.s2m1.bp35.fire"
+  },
+  "Spidersilk Stitched Leather": {
+   "sprite": "itemicon_armor_spidersilk_stitched_leather_epic",
+   "id": "beq.arm.lit.t04.event.bpaug2025.dps.1",
+   "name": "beq.arm.lit.t04.event.bpaug2025.dps"
+  },
+  "Cinder-forged Studded Leather": {
+   "sprite": "itemicon_armor_t04_leather11",
+   "id": "beq.arm.lit.t04.event.bpjan2024.fire.1",
+   "name": "beq.arm.lit.t04.event.bpjan2024.fire"
+  },
+  "Dragonbone Studded Leather": {
+   "sprite": "itemicon_armor_t04_chainmail11",
+   "id": "beq.arm.lit.t04.event.bpnov.1",
+   "name": "beq.arm.lit.t04.event.bpnov"
+  },
+  "Glacial Studded Leather": {
+   "sprite": "itemicon_armor_t04_leather10",
+   "id": "beq.arm.lit.t04.event.frst.1",
+   "name": "beq.arm.lit.t04.event.frst"
+  },
+  "Obsidian Studded Leather": {
+   "sprite": "itemicon_armor_t04_leather09",
+   "id": "beq.arm.lit.t04.fire.1",
+   "name": "beq.arm.lit.t04.fire"
+  },
+  "Cobalt Studded Leather": {
+   "sprite": "itemicon_armor_t04_leather07",
+   "id": "beq.arm.lit.t04.frst.1",
+   "name": "beq.arm.lit.t04.frst"
+  },
+  "Goldsteel Studded Leather Armor": {
+   "sprite": "itemicon_armor_stpat_leather01",
+   "id": "beq.arm.lit.t04.inf.event.stp.1",
+   "name": "beq.arm.lit.t04.inf.event.stp"
+  },
+  "Starmetal Studded Leather": {
+   "sprite": "itemicon_armor_t04_lightarmor_light",
+   "id": "beq.arm.lit.t04.light.1",
+   "name": "beq.arm.lit.t04.light"
+  },
+  "Rime Studded Leather": {
+   "sprite": "itemicon_armor_t04_leather12",
+   "id": "beq.arm.lit.t04.nminv.frst.1",
+   "name": "beq.arm.lit.t04.nminv.frst"
+  },
+  "Emberwrath Studded Leather": {
+   "sprite": "itemicon_armor_t04_light_s4m2_bp42",
+   "id": "beq.arm.lit.t04.xbwm.s4m2.bp42.light.1",
+   "name": "beq.arm.lit.t04.xbwm.s4m2.bp42.light"
+  },
+  "Fearstrike Cuirass": {
+   "sprite": "itemicon_armor_t03_bp33_lightarmor",
+   "id": "beq.arm.lit.xbwm.t03.event.bp33.light.1",
+   "name": "beq.arm.lit.xbwm.t03.event.bp33.light"
+  },
+  "Dreadforged Cuirass": {
+   "sprite": "itemicon_armor_t04_bp33_lightarmor",
+   "id": "beq.arm.lit.xbwm.t04.event.bp33.light.1",
+   "name": "beq.arm.lit.xbwm.t04.event.bp33.light"
+  },
+  "Bronze Chainmail": {
+   "sprite": "itemicon_armor_t01_chainmail01",
+   "id": "beq.arm.med.t01.1",
+   "name": "beq.arm.med.t01"
+  },
+  "Iron Chainmail": {
+   "sprite": "itemicon_armor_t02_chainmail02",
+   "id": "beq.arm.med.t02.1",
+   "name": "beq.arm.med.t02"
+  },
+  "Fireiron Chainmail": {
+   "sprite": "itemicon_armor_t02_chainmail04",
+   "id": "beq.arm.med.t02.fire.1",
+   "name": "beq.arm.med.t02.fire"
+  },
+  "Frostiron Chainmail": {
+   "sprite": "itemicon_armor_t02_chainmail03",
+   "id": "beq.arm.med.t02.frst.1",
+   "name": "beq.arm.med.t02.frst"
+  },
+  "Voltiron Chainmail": {
+   "sprite": "itemicon_armor_t02_medarmor_light",
+   "id": "beq.arm.med.t02.light.1",
+   "name": "beq.arm.med.t02.light"
+  },
+  "Steel Chainmail": {
+   "sprite": "itemicon_armor_t03_chainmail05",
+   "id": "beq.arm.med.t03.1",
+   "name": "beq.arm.med.t03"
+  },
+  "Firesteel Chainmail": {
+   "sprite": "itemicon_armor_t04_chainmail08",
+   "id": "beq.arm.med.t03.fire.1",
+   "name": "beq.arm.med.t03.fire"
+  },
+  "Froststeel Chainmail": {
+   "sprite": "itemicon_armor_t04_chainmail07",
+   "id": "beq.arm.med.t03.frst.1",
+   "name": "beq.arm.med.t03.frst"
+  },
+  "Sparksteel Chainmail": {
+   "sprite": "itemicon_armor_t03_medarmor_light",
+   "id": "beq.arm.med.t03.light.1",
+   "name": "beq.arm.med.t03.light"
+  },
+  "Voltedge Chainmail": {
+   "sprite": "itemicon_armor_t03_chainmail_s3m1_bp38",
+   "id": "beq.arm.med.t03.swdm.s3m1.bp38.frst.1",
+   "name": "beq.arm.med.t03.swdm.s3m1.bp38.frst"
+  },
+  "Puresteel Chainmail": {
+   "sprite": "itemicon_armor_t04_chainmail06",
+   "id": "beq.arm.med.t04.1",
+   "name": "beq.arm.med.t04"
+  },
+  "Cinder-forged Chainmail": {
+   "sprite": "itemicon_armor_t04_chainmail12",
+   "id": "beq.arm.med.t04.event.bpjan2024.fire.1",
+   "name": "beq.arm.med.t04.event.bpjan2024.fire"
+  },
+  "Molten Chainmail": {
+   "sprite": "itemicon_armor_event01_chainmail01",
+   "id": "beq.arm.med.t04.event.fire.1",
+   "name": "beq.arm.med.t04.event.fire"
+  },
+  "Goldsteel Chainmail": {
+   "sprite": "itemicon_armor_stpat_chainmail01",
+   "id": "beq.arm.med.t04.event.stp.1",
+   "name": "beq.arm.med.t04.event.stp"
+  },
+  "Obsidian Chainmail": {
+   "sprite": "itemicon_armor_t04_chainmail09",
+   "id": "beq.arm.med.t04.fire.1",
+   "name": "beq.arm.med.t04.fire"
+  },
+  "Cobalt Chainmail": {
+   "sprite": "itemicon_armor_t04_chainmail10",
+   "id": "beq.arm.med.t04.frst.1",
+   "name": "beq.arm.med.t04.frst"
+  },
+  "Starmetal Chainmail": {
+   "sprite": "itemicon_armor_t04_medarmor_light",
+   "id": "beq.arm.med.t04.light.1",
+   "name": "beq.arm.med.t04.light"
+  },
+  "Blessed Dragonscale Armor": {
+   "sprite": "itemicon_armor_undead_01",
+   "id": "beq.arm.med.t04.oldran.event.1",
+   "name": "beq.arm.med.t04.oldran.event"
+  },
+  "Stormcrest Chainmail": {
+   "sprite": "itemicon_armor_t04_chainmail_s3m1_bp38",
+   "id": "beq.arm.med.t04.swdm.s3m1.bp38.frst.1",
+   "name": "beq.arm.med.t04.swdm.s3m1.bp38.frst"
+  },
+  "Bonecrush Plate": {
+   "sprite": "itemicon_armor_t03_armor_s3m3_bp40",
+   "id": "beq.arm.tank.t03.s3m3.bp40.1",
+   "name": "beq.arm.tank.t03.s3m3.bp40"
+  },
+  "Boneshatter Plate": {
+   "sprite": "itemicon_armor_t04_armor_s3m3_bp40",
+   "id": "beq.arm.tank.t04.s3m3.bp40.1",
+   "name": "beq.arm.tank.t04.s3m3.bp40"
+  },
+  "Heavy Beam Frame": {
+   "sprite": "itemicon_mframe_t03_frame03",
+   "id": "beq.frm.hvy.t03.1",
+   "name": "beq.frm.hvy.t03"
+  },
+  "Ironseam Rockbreaker Frame": {
+   "sprite": "itemicon_mframe_t03_s2m3_bp37",
+   "id": "beq.frm.hvy.t03.bram.s2m3.bp37.1",
+   "name": "beq.frm.hvy.t03.bram.s2m3.bp37"
+  },
+  "Bonecraft Catapult Frame": {
+   "sprite": "itemicon_mframe_t03_bp30",
+   "id": "beq.frm.hvy.t03.catp.event.bp30.fire.1",
+   "name": "beq.frm.hvy.t03.catp.event.bp30.fire"
+  },
+  "bp36 frame (OLD)": {
+   "sprite": "itemicon_mframe_t03_bp30",
+   "id": "beq.frm.hvy.t03.catp.event.bp36.fire.1",
+   "name": "beq.frm.hvy.t03.catp.event.bp36.fire"
+  },
+  "Frostgrasp Catapult Frame": {
+   "sprite": "itemicon_mframe_t03_s2m2_bp36",
+   "id": "beq.frm.hvy.t03.catp.s2m2.bp36.fire.1",
+   "name": "beq.frm.hvy.t03.catp.s2m2.bp36.fire"
+  },
+  "Firesteel Beam Frame": {
+   "sprite": "itemicon_mframe_t04_fireframe02",
+   "id": "beq.frm.hvy.t03.fire.1",
+   "name": "beq.frm.hvy.t03.fire"
+  },
+  "Froststeel Beam Frame": {
+   "sprite": "itemicon_mframe_t04_frostframe02",
+   "id": "beq.frm.hvy.t03.frst.1",
+   "name": "beq.frm.hvy.t03.frst"
+  },
+  "Woeful Trebuchet Frame": {
+   "sprite": "itemicon_mframe_t03_bp28",
+   "id": "beq.frm.hvy.t03.treb.event.bp28.1",
+   "name": "beq.frm.hvy.t03.treb.event.bp28"
+  },
+  "Flamewright Frame": {
+   "sprite": "itemicon_mframe_t03_bp34",
+   "id": "beq.frm.hvy.t03.treb.event.bp34.1",
+   "name": "beq.frm.hvy.t03.treb.event.bp34"
+  },
+  "Siegeforged Frame": {
+   "sprite": "itemicon_armor_t03_frame_s4m3_bp43",
+   "id": "beq.frm.hvy.t03.treb.s4m3.bp43.1",
+   "name": "beq.frm.hvy.t03.treb.s4m3.bp43"
+  },
+  "Reinforced Ballista Frame": {
+   "sprite": "itemicon_mframe_t04_frame07",
+   "id": "beq.frm.hvy.t04.ball.1",
+   "name": "beq.frm.hvy.t04.ball"
+  },
+  "Reinforced Rockbreaker Frame": {
+   "sprite": "itemicon_mframe_t04_frame04",
+   "id": "beq.frm.hvy.t04.bram.1",
+   "name": "beq.frm.hvy.t04.bram"
+  },
+  "Goldseam Rockbreaker Frame": {
+   "sprite": "itemicon_mframe_t04_s2m3_bp37",
+   "id": "beq.frm.hvy.t04.bram.s2m3.bp37.1",
+   "name": "beq.frm.hvy.t04.bram.s2m3.bp37"
+  },
+  "Reinforced Catapult Frame": {
+   "sprite": "itemicon_mframe_t04_frame05",
+   "id": "beq.frm.hvy.t04.catp.1",
+   "name": "beq.frm.hvy.t04.catp"
+  },
+  "Bonework Catapult Frame": {
+   "sprite": "itemicon_mframe_t04_bp30",
+   "id": "beq.frm.hvy.t04.catp.event.bp30.fire.1",
+   "name": "beq.frm.hvy.t04.catp.event.bp30.fire"
+  },
+  "bp36 t4 frame (OLD)": {
+   "sprite": "itemicon_mframe_t04_bp30",
+   "id": "beq.frm.hvy.t04.catp.event.bp36.fire.1",
+   "name": "beq.frm.hvy.t04.catp.event.bp36.fire"
+  },
+  "Runework Catapult Frame": {
+   "sprite": "itemicon_mframe_special_frame01",
+   "id": "beq.frm.hvy.t04.catp.event.msmr.1",
+   "name": "beq.frm.hvy.t04.catp.event.msmr"
+  },
+  "Obsidian Catapult Frame": {
+   "sprite": "itemicon_mframe_t04_fireframe01",
+   "id": "beq.frm.hvy.t04.catp.fire.1",
+   "name": "beq.frm.hvy.t04.catp.fire"
+  },
+  "Cobalt Catapult Frame": {
+   "sprite": "itemicon_mframe_t04_frostframe01",
+   "id": "beq.frm.hvy.t04.catp.frst.1",
+   "name": "beq.frm.hvy.t04.catp.frst"
+  },
+  "Soulrime Catapult Frame": {
+   "sprite": "itemicon_mframe_t04_s2m2_bp36",
+   "id": "beq.frm.hvy.t04.catp.s2m2.bp36.fire.1",
+   "name": "beq.frm.hvy.t04.catp.s2m2.bp36.fire"
+  },
+  "Reinforced Trebuchet Frame": {
+   "sprite": "itemicon_mframe_t04_frame06",
+   "id": "beq.frm.hvy.t04.treb.1",
+   "name": "beq.frm.hvy.t04.treb"
+  },
+  "Soulwrought Trebuchet Frame": {
+   "sprite": "itemicon_mframe_t04_bp28",
+   "id": "beq.frm.hvy.t04.treb.event.bp28.1",
+   "name": "beq.frm.hvy.t04.treb.event.bp28"
+  },
+  "Pyroclast Frame": {
+   "sprite": "itemicon_mframe_t04_bp34",
+   "id": "beq.frm.hvy.t04.treb.event.bp34.1",
+   "name": "beq.frm.hvy.t04.treb.event.bp34"
+  },
+  "Wallbreaker Frame": {
+   "sprite": "itemicon_armor_t04_frame_s4m3_bp43",
+   "id": "beq.frm.hvy.t04.treb.s4m3.bp43.1",
+   "name": "beq.frm.hvy.t04.treb.s4m3.bp43"
+  },
+  "Light Beam Frame": {
+   "sprite": "itemicon_mframe_t01_frame01",
+   "id": "beq.frm.lit.t01.1",
+   "name": "beq.frm.lit.t01"
+  },
+  "Medium Beam Frame": {
+   "sprite": "itemicon_mframe_t02_frame02",
+   "id": "beq.frm.med.t02.1",
+   "name": "beq.frm.med.t02"
+  },
+  "Fireiron Beam Frame": {
+   "sprite": "itemicon_mframe_t02_frame03",
+   "id": "beq.frm.med.t02.fire.1",
+   "name": "beq.frm.med.t02.fire"
+  },
+  "Frostiron Beam Frame": {
+   "sprite": "itemicon_mframe_t02_frame04",
+   "id": "beq.frm.med.t02.frst.1",
+   "name": "beq.frm.med.t02.frst"
+  },
+  "Iron Armor Plating": {
+   "sprite": "itemicon_marmor_t02_plating01",
+   "id": "beq.plt.hvy.t02.1",
+   "name": "beq.plt.hvy.t02"
+  },
+  "Steel Armor Plating": {
+   "sprite": "itemicon_marmor_t03_plating02",
+   "id": "beq.plt.hvy.t03.1",
+   "name": "beq.plt.hvy.t03"
+  },
+  "Ironseam Armor Plating": {
+   "sprite": "itemicon_marmor_t03_plating_s2m3_bp37",
+   "id": "beq.plt.hvy.t03.s2m3.bp37.1",
+   "name": "beq.plt.hvy.t03.s2m3.bp37"
+  },
+  "Puresteel Armor Plating": {
+   "sprite": "itemicon_marmor_t04_plating03",
+   "id": "beq.plt.hvy.t04.1",
+   "name": "beq.plt.hvy.t04"
+  },
+  "Goldseam Armor Plating": {
+   "sprite": "itemicon_marmor_t04_plating_s2m3_bp37",
+   "id": "beq.plt.hvy.t04.s2m3.bp37.1",
+   "name": "beq.plt.hvy.t04.s2m3.bp37"
+  },
+  "Ashborn Mounted Shield": {
+   "sprite": "itemicon_shield_t03_s4m1_bp41",
+   "id": "beq.shd.hvy.t03.mnt.s4m1.bp41.1",
+   "name": "beq.shd.hvy.t03.mnt.s4m1.bp41"
+  },
+  "Puresteel Mounted Shield": {
+   "sprite": "itemicon_shield_t04_shield06",
+   "id": "beq.shd.hvy.t04.mnt.1",
+   "name": "beq.shd.hvy.t04.mnt"
+  },
+  "Emberwrath Mounted Shield": {
+   "sprite": "itemicon_shield_t04_s4m1_bp41",
+   "id": "beq.shd.hvy.t04.mnt.s4m1.bp41.1",
+   "name": "beq.shd.hvy.t04.mnt.s4m1.bp41"
+  },
+  "Bronze Shield": {
+   "sprite": "itemicon_shield_t01_shield01",
+   "id": "beq.shd.lit.t01.1",
+   "name": "beq.shd.lit.t01"
+  },
+  "Iron Shield": {
+   "sprite": "itemicon_shield_t02_shield02",
+   "id": "beq.shd.lit.t02.1",
+   "name": "beq.shd.lit.t02"
+  },
+  "Steel Shield": {
+   "sprite": "itemicon_shield_t03_shield03",
+   "id": "beq.shd.lit.t03.1",
+   "name": "beq.shd.lit.t03"
+  },
+  "Bonechill Shield (OLD)": {
+   "sprite": "itemicon_shield_t03_bp35",
+   "id": "beq.shd.lit.t03.axem.event.bp35.1",
+   "name": "beq.shd.lit.t03.axem.event.bp35"
+  },
+  "Bonechill Shield": {
+   "sprite": "itemicon_shield_t03_bp35",
+   "id": "beq.shd.lit.t03.axem.s2m1.bp35.1",
+   "name": "beq.shd.lit.t03.axem.s2m1.bp35"
+  },
+  "Sand Alloy Shield": {
+   "sprite": "itemicon_shield_t03_bp29",
+   "id": "beq.shd.lit.t03.event.bp29.1",
+   "name": "beq.shd.lit.t03.event.bp29"
+  },
+  "Fearstrike Shield": {
+   "sprite": "itemicon_shield_t03_bp32",
+   "id": "beq.shd.lit.t03.event.bp32.1",
+   "name": "beq.shd.lit.t03.event.bp32"
+  },
+  "Bonecrush Shield": {
+   "sprite": "itemicon_shield_t03_s3m3_bp40",
+   "id": "beq.shd.lit.t03.s3m3.bp40.1",
+   "name": "beq.shd.lit.t03.s3m3.bp40"
+  },
+  "Ashborn Shield (OLD)": {
+   "sprite": "itemicon_shield_t03_s4m1_bp41",
+   "id": "beq.shd.lit.t03.s4m1.bp41.1",
+   "name": "beq.shd.lit.t03.s4m1.bp41"
+  },
+  "Puresteel Shield": {
+   "sprite": "itemicon_shield_t04_shield04",
+   "id": "beq.shd.lit.t04.1",
+   "name": "beq.shd.lit.t04"
+  },
+  "Gravefrost Shield (OLD)": {
+   "sprite": "itemicon_shield_t04_bp35",
+   "id": "beq.shd.lit.t04.axem.event.bp35.1",
+   "name": "beq.shd.lit.t04.axem.event.bp35"
+  },
+  "Gravefrost Shield": {
+   "sprite": "itemicon_shield_t04_bp35",
+   "id": "beq.shd.lit.t04.axem.s2m1.bp35.1",
+   "name": "beq.shd.lit.t04.axem.s2m1.bp35"
+  },
+  "Desert Alloy Shield": {
+   "sprite": "itemicon_shield_t04_bp29",
+   "id": "beq.shd.lit.t04.event.bp29.1",
+   "name": "beq.shd.lit.t04.event.bp29"
+  },
+  "Dreadforged Shield": {
+   "sprite": "itemicon_shield_t04_bp32",
+   "id": "beq.shd.lit.t04.event.bp32.1",
+   "name": "beq.shd.lit.t04.event.bp32"
+  },
+  "Goldsteel Shield": {
+   "sprite": "itemicon_shield_stpat_shield01",
+   "id": "beq.shd.lit.t04.event.stp.1",
+   "name": "beq.shd.lit.t04.event.stp"
+  },
+  "Boneshatter Shield": {
+   "sprite": "itemicon_shield_t04_s3m3_bp40",
+   "id": "beq.shd.lit.t04.s3m3.bp40.1",
+   "name": "beq.shd.lit.t04.s3m3.bp40"
+  },
+  "Emberwrath Shield (OLD)": {
+   "sprite": "itemicon_shield_t04_s4m1_bp41",
+   "id": "beq.shd.lit.t04.s4m1.bp41.1",
+   "name": "beq.shd.lit.t04.s4m1.bp41"
+  },
+  "Voltedge Shield": {
+   "sprite": "itemicon_shield_t03_s3m1_bp38",
+   "id": "beq.shd.med.t03.swdm.s3m1.bp38.1",
+   "name": "beq.shd.med.t03.swdm.s3m1.bp38"
+  },
+  "Dragonbone Shield": {
+   "sprite": "itemicon_shield_t04_shield07",
+   "id": "beq.shd.med.t04.event.bpnov.1",
+   "name": "beq.shd.med.t04.event.bpnov"
+  },
+  "Puresteel Infantry Shield": {
+   "sprite": "itemicon_shield_t04_shield05",
+   "id": "beq.shd.med.t04.inf.1",
+   "name": "beq.shd.med.t04.inf"
+  },
+  "Stormcrest Shield": {
+   "sprite": "itemicon_shield_t04_s3m1_bp38",
+   "id": "beq.shd.med.t04.swdm.s3m1.bp38.1",
+   "name": "beq.shd.med.t04.swdm.s3m1.bp38"
+  },
+  "Heavy Torsion Spring": {
+   "sprite": "itemicon_mweapon_t04_spring03",
+   "id": "beq.spr.hvy.t04.1",
+   "name": "beq.spr.hvy.t04"
+  },
+  "Light Torsion Spring": {
+   "sprite": "itemicon_mweapon_t01_spring01",
+   "id": "beq.spr.lit.t01.1",
+   "name": "beq.spr.lit.t01"
+  },
+  "Medium Torsion Spring": {
+   "sprite": "itemicon_mweapon_t03_spring02",
+   "id": "beq.spr.med.t03.1",
+   "name": "beq.spr.med.t03"
+  },
+  "Archer Basic Bow": {
+   "sprite": "itemicon_weapon_t01_bow01",
+   "id": "beq.t01.arc.wpn.bow1.1",
+   "name": "beq.t01.arc.wpn.bow1"
+  },
+  "Medium Fire Armor": {
+   "sprite": "itemicon_armor_t01_plate01",
+   "id": "beq.t01.arm.med.fire1.1",
+   "name": "beq.t01.arm.med.fire1"
+  },
+  "Medium Armor": {
+   "sprite": "itemicon_armor_t01_leather01",
+   "id": "beq.t01.arm.med1.1",
+   "name": "beq.t01.arm.med1"
+  },
+  "Swordsmen Medium Armor": {
+   "sprite": "itemicon_armor_t01_chainmail01",
+   "id": "beq.t01.swd.arm.med1.1",
+   "name": "beq.t01.swd.arm.med1"
+  },
+  "Swordsmen Long Sword": {
+   "sprite": "itemicon_weapon_t01_sword01",
+   "id": "beq.t01.swd.wpn.swd1.1",
+   "name": "beq.t01.swd.wpn.swd1"
+  },
+  "Basic Bow": {
+   "sprite": "itemicon_weapon_t01_bow01",
+   "id": "beq.t01.wpn.bow1.1",
+   "name": "beq.t01.wpn.bow1"
+  },
+  "Bronze Sword": {
+   "sprite": "itemicon_weapon_t01_sword01",
+   "id": "beq.t01.wpn.swd1.1",
+   "name": "beq.t01.wpn.swd1"
+  },
+  "Dunerider\u2019s Aegis": {
+   "sprite": "itemicon_armor_t03_amulet_01",
+   "id": "beq.titan.elf1.rng.arr.arm.t03.1",
+   "name": "beq.titan.elf1.rng.arr.arm.t03"
+  },
+  "Thundering Rune Barding": {
+   "sprite": "itemicon_armor_t04_amulet_01",
+   "id": "beq.titan.elf1.rng.arr.arm.t04.1",
+   "name": "beq.titan.elf1.rng.arr.arm.t04"
+  },
+  "Charged Longbow": {
+   "sprite": "itemicon_weapon_t03_bow01",
+   "id": "beq.titan.elf1.rng.arr.wpn.t03.1",
+   "name": "beq.titan.elf1.rng.arr.wpn.t03"
+  },
+  "Thundercrack Longbow": {
+   "sprite": "itemicon_weapon_t04_bow07",
+   "id": "beq.titan.elf1.rng.arr.wpn.t04.1",
+   "name": "beq.titan.elf1.rng.arr.wpn.t04"
+  },
+  "Golem Plating": {
+   "sprite": "itemicon_titan_armor_melee_01",
+   "id": "beq.titan.elf1.tank.med.arm.t03.1",
+   "name": "beq.titan.elf1.tank.med.arm.t03"
+  },
+  "Runebound Armor": {
+   "sprite": "itemicon_titan_armor_melee_02",
+   "id": "beq.titan.elf1.tank.med.arm.t04.1",
+   "name": "beq.titan.elf1.tank.med.arm.t04"
+  },
+  "Crackling Gauntlets": {
+   "sprite": "itemicon_titan_weapon_golem_02",
+   "id": "beq.titan.elf1.tank.med.wpn.t03.1",
+   "name": "beq.titan.elf1.tank.med.wpn.t03"
+  },
+  "Thundersmith Gauntlets": {
+   "sprite": "itemicon_titan_weapon_golem_01",
+   "id": "beq.titan.elf1.tank.med.wpn.t04.1",
+   "name": "beq.titan.elf1.tank.med.wpn.t04"
+  },
+  "Ogrebound Armor": {
+   "sprite": "itemicon_grukchuk_armor_ranged_t3",
+   "id": "beq.titan.orc1.rng.bolt.arm.t03.1",
+   "name": "beq.titan.orc1.rng.bolt.arm.t03"
+  },
+  "Brimskull Armor": {
+   "sprite": "itemicon_grukchuk_armor_ranged_t4",
+   "id": "beq.titan.orc1.rng.bolt.arm.t04.1",
+   "name": "beq.titan.orc1.rng.bolt.arm.t04"
+  },
+  "Ember Crossbow": {
+   "sprite": "itemicon_grukchuk_weapon_ranged_t3",
+   "id": "beq.titan.orc1.rng.bolt.wpn.t03.1",
+   "name": "beq.titan.orc1.rng.bolt.wpn.t03"
+  },
+  "Blazebolt Crossbow": {
+   "sprite": "itemicon_grukchuk_weapon_ranged_t4",
+   "id": "beq.titan.orc1.rng.bolt.wpn.t04.1",
+   "name": "beq.titan.orc1.rng.bolt.wpn.t04"
+  },
+  "Scorching Chestplate": {
+   "sprite": "itemicon_titan_armor_melee_03",
+   "id": "beq.titan.orc1.tank.hvy.arm.t03.1",
+   "name": "beq.titan.orc1.tank.hvy.arm.t03"
+  },
+  "Hellfire Chestplate": {
+   "sprite": "itemicon_titan_armor_melee_04",
+   "id": "beq.titan.orc1.tank.hvy.arm.t04.1",
+   "name": "beq.titan.orc1.tank.hvy.arm.t04"
+  },
+  "Searing Warhammer": {
+   "sprite": "itemicon_titan_weapon_melee_03",
+   "id": "beq.titan.orc1.tank.hvy.wpn.t03.1",
+   "name": "beq.titan.orc1.tank.hvy.wpn.t03"
+  },
+  "Moltenforged Warhammer": {
+   "sprite": "itemicon_titan_weapon_melee_04",
+   "id": "beq.titan.orc1.tank.hvy.wpn.t04.1",
+   "name": "beq.titan.orc1.tank.hvy.wpn.t04"
+  },
+  "Frost Giant Armor": {
+   "sprite": "itemicon_special_titan_armour01",
+   "id": "beq.titan.und1.rng.bldr.arm.t03.1",
+   "name": "beq.titan.und1.rng.bldr.arm.t03"
+  },
+  "Mammoth Hide Armor": {
+   "sprite": "itemicon_special_titan_armour01",
+   "id": "beq.titan.und1.rng.bldr.arm.t04.1",
+   "name": "beq.titan.und1.rng.bldr.arm.t04"
+  },
+  "Icy Obliterator": {
+   "sprite": "itemicon_special_titan_mortar01",
+   "id": "beq.titan.und1.rng.bldr.wpn.t03.1",
+   "name": "beq.titan.und1.rng.bldr.wpn.t03"
+  },
+  "Frozen Obliterator": {
+   "sprite": "itemicon_special_titan_mortar01",
+   "id": "beq.titan.und1.rng.bldr.wpn.t04.1",
+   "name": "beq.titan.und1.rng.bldr.wpn.t04"
+  },
+  "Nightstalker Armor": {
+   "sprite": "itemicon_armor_t04_plate12",
+   "id": "beq.titan.und1.tank.lit.arm.t03.1",
+   "name": "beq.titan.und1.tank.lit.arm.t03"
+  },
+  "Sleetstorm Hide Armor": {
+   "sprite": "itemicon_armor_t04_plate12",
+   "id": "beq.titan.und1.tank.lit.arm.t04.1",
+   "name": "beq.titan.und1.tank.lit.arm.t04"
+  },
+  "Icy Scimitar": {
+   "sprite": "itemicon_weapon_t04_sword14",
+   "id": "beq.titan.und1.tank.lit.wpn.t03.1",
+   "name": "beq.titan.und1.tank.lit.wpn.t03"
+  },
+  "Frozen Scimitar": {
+   "sprite": "itemicon_weapon_t04_sword14",
+   "id": "beq.titan.und1.tank.lit.wpn.t04.1",
+   "name": "beq.titan.und1.tank.lit.wpn.t04"
+  },
+  "bp36 counterweight (OLD)": {
+   "sprite": "itemicon_mweapon_t03_bp30",
+   "id": "beq.wgt.hvy.t03.catp.event.bp36.1",
+   "name": "beq.wgt.hvy.t03.catp.event.bp36"
+  },
+  "Frostgrasp Counterweight": {
+   "sprite": "itemicon_mweapon_t03_s2m2_bp36",
+   "id": "beq.wgt.hvy.t03.catp.s2m2.bp36.1",
+   "name": "beq.wgt.hvy.t03.catp.s2m2.bp36"
+  },
+  "Woeful Counterweight": {
+   "sprite": "itemicon_mweapon_t03_bp28",
+   "id": "beq.wgt.hvy.t03.event.bp28.1",
+   "name": "beq.wgt.hvy.t03.event.bp28"
+  },
+  "Bonecraft Counterweight": {
+   "sprite": "itemicon_mweapon_t03_bp30",
+   "id": "beq.wgt.hvy.t03.event.bp30.1",
+   "name": "beq.wgt.hvy.t03.event.bp30"
+  },
+  "Flamewright Counterweight": {
+   "sprite": "itemicon_mweapon_t03_bp34",
+   "id": "beq.wgt.hvy.t03.treb.event.bp34.1",
+   "name": "beq.wgt.hvy.t03.treb.event.bp34"
+  },
+  "Siegeforged Counterweight": {
+   "sprite": "itemicon_weapon_t03_weight_s4m3_bp43",
+   "id": "beq.wgt.hvy.t03.treb.s4m3.bp43.1",
+   "name": "beq.wgt.hvy.t03.treb.s4m3.bp43"
+  },
+  "Heavy Counterweight": {
+   "sprite": "itemicon_mweapon_t04_weight03",
+   "id": "beq.wgt.hvy.t04.1",
+   "name": "beq.wgt.hvy.t04"
+  },
+  "bp36 t4 counterweight (OLD)": {
+   "sprite": "itemicon_mweapon_t04_bp30",
+   "id": "beq.wgt.hvy.t04.catp.event.bp36.1",
+   "name": "beq.wgt.hvy.t04.catp.event.bp36"
+  },
+  "Soulrime Counterweight": {
+   "sprite": "itemicon_mweapon_t04_s2m2_bp36",
+   "id": "beq.wgt.hvy.t04.catp.s2m2.bp36.1",
+   "name": "beq.wgt.hvy.t04.catp.s2m2.bp36"
+  },
+  "Soulwrought Counterweight": {
+   "sprite": "itemicon_mweapon_t04_bp28",
+   "id": "beq.wgt.hvy.t04.event.bp28.1",
+   "name": "beq.wgt.hvy.t04.event.bp28"
+  },
+  "Bonework Counterweight": {
+   "sprite": "itemicon_mweapon_t04_bp30",
+   "id": "beq.wgt.hvy.t04.event.bp30.1",
+   "name": "beq.wgt.hvy.t04.event.bp30"
+  },
+  "Runework Counterweight": {
+   "sprite": "itemicon_mweapon_special_weight01",
+   "id": "beq.wgt.hvy.t04.event.msmr.1",
+   "name": "beq.wgt.hvy.t04.event.msmr"
+  },
+  "Pyroclast Counterweight": {
+   "sprite": "itemicon_mweapon_t04_bp34",
+   "id": "beq.wgt.hvy.t04.treb.event.bp34.1",
+   "name": "beq.wgt.hvy.t04.treb.event.bp34"
+  },
+  "Wallbreaker Counterweight": {
+   "sprite": "itemicon_weapon_t04_weight_s4m3_bp43",
+   "id": "beq.wgt.hvy.t04.treb.s4m3.bp43.1",
+   "name": "beq.wgt.hvy.t04.treb.s4m3.bp43"
+  },
+  "Light Counterweight": {
+   "sprite": "itemicon_mweapon_t01_weight01",
+   "id": "beq.wgt.lit.t01.1",
+   "name": "beq.wgt.lit.t01"
+  },
+  "Medium Counterweight": {
+   "sprite": "itemicon_mweapon_t03_weight02",
+   "id": "beq.wgt.med.t03.1",
+   "name": "beq.wgt.med.t03"
+  },
+  "Bronze Axe": {
+   "sprite": "itemicon_weapon_t01_axe01",
+   "id": "beq.wpn.axe.t01.1",
+   "name": "beq.wpn.axe.t01"
+  },
+  "Iron Axe": {
+   "sprite": "itemicon_weapon_t02_axe02",
+   "id": "beq.wpn.axe.t02.1",
+   "name": "beq.wpn.axe.t02"
+  },
+  "Fireiron Axe": {
+   "sprite": "itemicon_weapon_t04_fireaxe01",
+   "id": "beq.wpn.axe.t02.fire.1",
+   "name": "beq.wpn.axe.t02.fire"
+  },
+  "Frostiron Axe": {
+   "sprite": "itemicon_weapon_t04_frostaxe01",
+   "id": "beq.wpn.axe.t02.frst.1",
+   "name": "beq.wpn.axe.t02.frst"
+  },
+  "Voltiron Axe": {
+   "sprite": "itemicon_weapon_t02_axe_light",
+   "id": "beq.wpn.axe.t02.light.1",
+   "name": "beq.wpn.axe.t02.light"
+  },
+  "Steel Axe": {
+   "sprite": "itemicon_weapon_t03_axe03",
+   "id": "beq.wpn.axe.t03.1",
+   "name": "beq.wpn.axe.t03"
+  },
+  "Bonechill Axe (OLD)": {
+   "sprite": "itemicon_weapon_t03_axe_bp35",
+   "id": "beq.wpn.axe.t03.event.bp35.frst.1",
+   "name": "beq.wpn.axe.t03.event.bp35.frst"
+  },
+  "Firesteel Axe": {
+   "sprite": "itemicon_weapon_t03_axe04",
+   "id": "beq.wpn.axe.t03.fire.1",
+   "name": "beq.wpn.axe.t03.fire"
+  },
+  "Froststeel Axe": {
+   "sprite": "itemicon_weapon_t03_axe05",
+   "id": "beq.wpn.axe.t03.frst.1",
+   "name": "beq.wpn.axe.t03.frst"
+  },
+  "Sparksteel Axe": {
+   "sprite": "itemicon_weapon_t03_axe_light",
+   "id": "beq.wpn.axe.t03.light.1",
+   "name": "beq.wpn.axe.t03.light"
+  },
+  "Bonechill Axe": {
+   "sprite": "itemicon_weapon_t03_axe_bp35",
+   "id": "beq.wpn.axe.t03.s2m1.bp35.frst.1",
+   "name": "beq.wpn.axe.t03.s2m1.bp35.frst"
+  },
+  "Puresteel Axe": {
+   "sprite": "itemicon_weapon_t04_axe04",
+   "id": "beq.wpn.axe.t04.1",
+   "name": "beq.wpn.axe.t04"
+  },
+  "Gravefrost Axe (OLD)": {
+   "sprite": "itemicon_weapon_t04_axe_bp35",
+   "id": "beq.wpn.axe.t04.event.bp35.frst.1",
+   "name": "beq.wpn.axe.t04.event.bp35.frst"
+  },
+  "Molten Axe": {
+   "sprite": "itemicon_weapon_t04_axe07 1",
+   "id": "beq.wpn.axe.t04.event.bpnov.fire.1",
+   "name": "beq.wpn.axe.t04.event.bpnov.fire"
+  },
+  "Glacial Axe": {
+   "sprite": "itemicon_weapon_t04_axe05",
+   "id": "beq.wpn.axe.t04.event.frst.1",
+   "name": "beq.wpn.axe.t04.event.frst"
+  },
+  "Obsidian Axe": {
+   "sprite": "itemicon_weapon_t04_axe06",
+   "id": "beq.wpn.axe.t04.fire.1",
+   "name": "beq.wpn.axe.t04.fire"
+  },
+  "Cobalt Axe": {
+   "sprite": "itemicon_weapon_t04_axe05",
+   "id": "beq.wpn.axe.t04.frst.1",
+   "name": "beq.wpn.axe.t04.frst"
+  },
+  "Starmetal Axe": {
+   "sprite": "itemicon_weapon_t04_axe_light",
+   "id": "beq.wpn.axe.t04.light.1",
+   "name": "beq.wpn.axe.t04.light"
+  },
+  "Gravefrost Axe": {
+   "sprite": "itemicon_weapon_t04_axe_bp35",
+   "id": "beq.wpn.axe.t04.s2m1.bp35.frst.1",
+   "name": "beq.wpn.axe.t04.s2m1.bp35.frst"
+  },
+  "Longbow": {
+   "sprite": "itemicon_weapon_t01_bow01",
+   "id": "beq.wpn.bow.t01.1",
+   "name": "beq.wpn.bow.t01"
+  },
+  "Recurve Longbow": {
+   "sprite": "itemicon_weapon_t02_bow02",
+   "id": "beq.wpn.bow.t02.1",
+   "name": "beq.wpn.bow.t02"
+  },
+  "Orcshunter Longbow": {
+   "sprite": "itemicon_weapon_t02_bow_bpcinder",
+   "id": "beq.wpn.bow.t02.event.bpcinder.1",
+   "name": "beq.wpn.bow.t02.event.bpcinder"
+  },
+  "Composite Longbow": {
+   "sprite": "itemicon_weapon_t03_bow03",
+   "id": "beq.wpn.bow.t03.1",
+   "name": "beq.wpn.bow.t03"
+  },
+  "Silk Strung Bow": {
+   "sprite": "itemicon_weapon_spidersilk_strung_bow_rare",
+   "id": "beq.wpn.bow.t03.event.bpaug2025.dps.1",
+   "name": "beq.wpn.bow.t03.event.bpaug2025.dps"
+  },
+  "Orcslayer Longbow": {
+   "sprite": "itemicon_weapon_t03_bow08_bpcinder",
+   "id": "beq.wpn.bow.t03.event.bpcinder.1",
+   "name": "beq.wpn.bow.t03.event.bpcinder"
+  },
+  "Voltedge Longbow": {
+   "sprite": "itemicon_weapon_t03_bow_s3m2_bp39",
+   "id": "beq.wpn.bow.t03.s3m2.bp39.1",
+   "name": "beq.wpn.bow.t03.s3m2.bp39"
+  },
+  "Steel Composite Longbow": {
+   "sprite": "itemicon_weapon_t04_bow04",
+   "id": "beq.wpn.bow.t04.1",
+   "name": "beq.wpn.bow.t04"
+  },
+  "Molten Blast Longbow": {
+   "sprite": "itemicon_weapon_special_alkaz_arr01",
+   "id": "beq.wpn.bow.t04.arch.event.alkz.1",
+   "name": "beq.wpn.bow.t04.arch.event.alkz"
+  },
+  "Farstring Longbow": {
+   "sprite": "itemicon_weapon_stpat_bow01",
+   "id": "beq.wpn.bow.t04.arch.event.stp.1",
+   "name": "beq.wpn.bow.t04.arch.event.stp"
+  },
+  "Antlerbone Longbow": {
+   "sprite": "itemicon_weapon_t04_bow06",
+   "id": "beq.wpn.bow.t04.arch.nminv.1",
+   "name": "beq.wpn.bow.t04.arch.nminv"
+  },
+  "Spidersilk Strung Bow": {
+   "sprite": "itemicon_weapon_spidersilk_strung_bow_epic",
+   "id": "beq.wpn.bow.t04.event.bpaug2025.dps.1",
+   "name": "beq.wpn.bow.t04.event.bpaug2025.dps"
+  },
+  "Orcsbane Longbow": {
+   "sprite": "itemicon_weapon_t04_bow05",
+   "id": "beq.wpn.bow.t04.event.bpjan2024.1",
+   "name": "beq.wpn.bow.t04.event.bpjan2024"
+  },
+  "Stormcrest Longbow": {
+   "sprite": "itemicon_weapon_t04_bow_s3m2_bp39",
+   "id": "beq.wpn.bow.t04.s3m2.bp39.1",
+   "name": "beq.wpn.bow.t04.s3m2.bp39"
+  },
+  "Bronze Lance": {
+   "sprite": "itemicon_weapon_t01_lance01",
+   "id": "beq.wpn.lan.t01.1",
+   "name": "beq.wpn.lan.t01"
+  },
+  "Iron Lance": {
+   "sprite": "itemicon_weapon_t02_lance02",
+   "id": "beq.wpn.lan.t02.1",
+   "name": "beq.wpn.lan.t02"
+  },
+  "Steel Lance": {
+   "sprite": "itemicon_weapon_t03_lance03",
+   "id": "beq.wpn.lan.t03.1",
+   "name": "beq.wpn.lan.t03"
+  },
+  "Puresteel Lance": {
+   "sprite": "itemicon_weapon_t04_lance04",
+   "id": "beq.wpn.lan.t04.1",
+   "name": "beq.wpn.lan.t04"
+  },
+  "Firesteel Lance": {
+   "sprite": "itemicon_weapon_t04_lance06",
+   "id": "beq.wpn.lan.t04.fire.1",
+   "name": "beq.wpn.lan.t04.fire"
+  },
+  "Froststeel Lance": {
+   "sprite": "itemicon_weapon_t04_lance05",
+   "id": "beq.wpn.lan.t04.frst.1",
+   "name": "beq.wpn.lan.t04.frst"
+  },
+  "Bronze Rockbreaker Head": {
+   "sprite": "itemicon_mweapon_t01_ramhead01",
+   "id": "beq.wpn.ram.t01.1",
+   "name": "beq.wpn.ram.t01"
+  },
+  "Iron Rockbreaker Head": {
+   "sprite": "itemicon_mweapon_t02_ramhead02",
+   "id": "beq.wpn.ram.t02.1",
+   "name": "beq.wpn.ram.t02"
+  },
+  "Steel Rockbreaker Head": {
+   "sprite": "itemicon_mweapon_t03_ramhead03",
+   "id": "beq.wpn.ram.t03.1",
+   "name": "beq.wpn.ram.t03"
+  },
+  "Ironseam Rockbreaker Head": {
+   "sprite": "itemicon_mweapon_t03_ramhead_s2m3_bp37",
+   "id": "beq.wpn.ram.t03.s2m3.bp37.1",
+   "name": "beq.wpn.ram.t03.s2m3.bp37"
+  },
+  "Puresteel Rockbreaker Head": {
+   "sprite": "itemicon_mweapon_t04_ramhead04",
+   "id": "beq.wpn.ram.t04.1",
+   "name": "beq.wpn.ram.t04"
+  },
+  "Obsidian Rockbreaker Head": {
+   "sprite": "itemicon_mweapon_t04_ramhead06",
+   "id": "beq.wpn.ram.t04.fire.1",
+   "name": "beq.wpn.ram.t04.fire"
+  },
+  "Cobalt Rockbreaker Head": {
+   "sprite": "itemicon_mweapon_t04_ramhead05",
+   "id": "beq.wpn.ram.t04.frst.1",
+   "name": "beq.wpn.ram.t04.frst"
+  },
+  "Goldseam Rockbreaker Head": {
+   "sprite": "itemicon_mweapon_t04_ramhead_s2m3_bp37",
+   "id": "beq.wpn.ram.t04.s2m3.bp37.1",
+   "name": "beq.wpn.ram.t04.s2m3.bp37"
+  },
+  "Bronze Shortsword": {
+   "sprite": "itemicon_weapon_t01_sword01",
+   "id": "beq.wpn.swd.t01.1",
+   "name": "beq.wpn.swd.t01"
+  },
+  "Iron Shortsword": {
+   "sprite": "itemicon_weapon_t02_sword02",
+   "id": "beq.wpn.swd.t02.1",
+   "name": "beq.wpn.swd.t02"
+  },
+  "Fireiron Shortsword": {
+   "sprite": "itemicon_weapon_t02_sword03",
+   "id": "beq.wpn.swd.t02.fire.1",
+   "name": "beq.wpn.swd.t02.fire"
+  },
+  "Frostiron Shortsword": {
+   "sprite": "itemicon_weapon_t02_sword04",
+   "id": "beq.wpn.swd.t02.frst.1",
+   "name": "beq.wpn.swd.t02.frst"
+  },
+  "Voltiron Shortsword": {
+   "sprite": "itemicon_weapon_t02_shrtswd_light",
+   "id": "beq.wpn.swd.t02.light.1",
+   "name": "beq.wpn.swd.t02.light"
+  },
+  "Wintry Broadsword": {
+   "sprite": "itemicon_broadsword_runicfrost_t02",
+   "id": "beq.wpn.swd.t02.swdm.runic.frst.1",
+   "name": "beq.wpn.swd.t02.swdm.runic.frst"
+  },
+  "Steel Shortsword": {
+   "sprite": "itemicon_weapon_t03_sword03",
+   "id": "beq.wpn.swd.t03.1",
+   "name": "beq.wpn.swd.t03"
+  },
+  "Steel Cavalry Saber": {
+   "sprite": "itemicon_weapon_t03_sword05",
+   "id": "beq.wpn.swd.t03.cavl.1",
+   "name": "beq.wpn.swd.t03.cavl"
+  },
+  "Sand Alloy Cavalry Saber": {
+   "sprite": "itemicon_weapon_t03_bp29",
+   "id": "beq.wpn.swd.t03.cavl.event.bp29.1",
+   "name": "beq.wpn.swd.t03.cavl.event.bp29"
+  },
+  "Fearstrike Cavalry Saber": {
+   "sprite": "itemicon_weapon_t03_bp32",
+   "id": "beq.wpn.swd.t03.cavl.event.bp32.1",
+   "name": "beq.wpn.swd.t03.cavl.event.bp32"
+  },
+  "Firesteel Cavalry Saber": {
+   "sprite": "itemicon_weapon_t03_sword09",
+   "id": "beq.wpn.swd.t03.cavl.fire.1",
+   "name": "beq.wpn.swd.t03.cavl.fire"
+  },
+  "Froststeel Cavalry Saber": {
+   "sprite": "itemicon_weapon_t03_sword11",
+   "id": "beq.wpn.swd.t03.cavl.frst.1",
+   "name": "beq.wpn.swd.t03.cavl.frst"
+  },
+  "Sparksteel Cavalry Saber": {
+   "sprite": "itemicon_weapon_t03_saber_light",
+   "id": "beq.wpn.swd.t03.cavl.light.1",
+   "name": "beq.wpn.swd.t03.cavl.light"
+  },
+  "Ashborn Cavalry Saber": {
+   "sprite": "itemicon_weapon_t03_sword_s4m1_bp41",
+   "id": "beq.wpn.swd.t03.cavl.s4m1.bp41.fire.1",
+   "name": "beq.wpn.swd.t03.cavl.s4m1.bp41.fire"
+  },
+  "Firesteel Shortsword": {
+   "sprite": "itemicon_weapon_t03_sword07",
+   "id": "beq.wpn.swd.t03.fire.1",
+   "name": "beq.wpn.swd.t03.fire"
+  },
+  "Froststeel Shortsword": {
+   "sprite": "itemicon_weapon_t03_sword06",
+   "id": "beq.wpn.swd.t03.frst.1",
+   "name": "beq.wpn.swd.t03.frst"
+  },
+  "Sparksteel Shortsword": {
+   "sprite": "itemicon_weapon_t03_shrtswd_light",
+   "id": "beq.wpn.swd.t03.light.1",
+   "name": "beq.wpn.swd.t03.light"
+  },
+  "Steel Broadsword": {
+   "sprite": "itemicon_weapon_t03_sword04",
+   "id": "beq.wpn.swd.t03.swdm.1",
+   "name": "beq.wpn.swd.t03.swdm"
+  },
+  "Firesteel Broadsword": {
+   "sprite": "itemicon_weapon_t03_sword10",
+   "id": "beq.wpn.swd.t03.swdm.fire.1",
+   "name": "beq.wpn.swd.t03.swdm.fire"
+  },
+  "Froststeel Broadsword": {
+   "sprite": "itemicon_weapon_t03_sword08",
+   "id": "beq.wpn.swd.t03.swdm.frst.1",
+   "name": "beq.wpn.swd.t03.swdm.frst"
+  },
+  "Sparksteel Broadsword": {
+   "sprite": "itemicon_weapon_t04_sword15",
+   "id": "beq.wpn.swd.t03.swdm.light.1",
+   "name": "beq.wpn.swd.t03.swdm.light"
+  },
+  "Arctic Broadsword": {
+   "sprite": "itemicon_broadsword_runicfrost_t03",
+   "id": "beq.wpn.swd.t03.swdm.runic.frst.1",
+   "name": "beq.wpn.swd.t03.swdm.runic.frst"
+  },
+  "Voltedge Broadsword": {
+   "sprite": "itemicon_weapon_t03_sword_s3m1_bp38",
+   "id": "beq.wpn.swd.t03.swdm.s3m1.bp38.light.1",
+   "name": "beq.wpn.swd.t03.swdm.s3m1.bp38.light"
+  },
+  "Puresteel Shortsword": {
+   "sprite": "itemicon_weapon_t04_sword06",
+   "id": "beq.wpn.swd.t04.1",
+   "name": "beq.wpn.swd.t04"
+  },
+  "Desert Alloy Cavalry Saber": {
+   "sprite": "itemicon_weapon_t04_bp29",
+   "id": "beq.wpn.swd.t04.cavl.event.bp29.1",
+   "name": "beq.wpn.swd.t04.cavl.event.bp29"
+  },
+  "Dreadforged Cavalry Saber": {
+   "sprite": "itemicon_weapon_t04_bp32",
+   "id": "beq.wpn.swd.t04.cavl.event.bp32.1",
+   "name": "beq.wpn.swd.t04.cavl.event.bp32"
+  },
+  "Obsidian Cavalry Saber": {
+   "sprite": "itemicon_weapon_t04_sword13",
+   "id": "beq.wpn.swd.t04.cavl.fire.1",
+   "name": "beq.wpn.swd.t04.cavl.fire"
+  },
+  "Cobalt Cavalry Saber": {
+   "sprite": "itemicon_weapon_t04_sword10 1",
+   "id": "beq.wpn.swd.t04.cavl.frst.1",
+   "name": "beq.wpn.swd.t04.cavl.frst"
+  },
+  "Starmetal Cavalry Saber": {
+   "sprite": "itemicon_weapon_t04_saber_light",
+   "id": "beq.wpn.swd.t04.cavl.light.1",
+   "name": "beq.wpn.swd.t04.cavl.light"
+  },
+  "Emberwrath Cavalry Saber": {
+   "sprite": "itemicon_weapon_t04_sword_s4m1_bp41",
+   "id": "beq.wpn.swd.t04.cavl.s4m1.bp41.fire.1",
+   "name": "beq.wpn.swd.t04.cavl.s4m1.bp41.fire"
+  },
+  "Rime-forged Broadsword": {
+   "sprite": "itemicon_weapon_t04_icebroadsword01",
+   "id": "beq.wpn.swd.t04.event.bpjan2024.frst.1",
+   "name": "beq.wpn.swd.t04.event.bpjan2024.frst"
+  },
+  "Lucky Sword": {
+   "sprite": "itemicon_weapon_stpat_sword01",
+   "id": "beq.wpn.swd.t04.event.stp.1",
+   "name": "beq.wpn.swd.t04.event.stp"
+  },
+  "Obsidian Shortsword": {
+   "sprite": "itemicon_weapon_t04_firebroadsword01",
+   "id": "beq.wpn.swd.t04.fire.1",
+   "name": "beq.wpn.swd.t04.fire"
+  },
+  "Cobalt Shortsword": {
+   "sprite": "itemicon_weapon_t04_frostshordsword01",
+   "id": "beq.wpn.swd.t04.frst.1",
+   "name": "beq.wpn.swd.t04.frst"
+  },
+  "Starmetal Shortsword": {
+   "sprite": "itemicon_weapon_t04_shrtswd_light",
+   "id": "beq.wpn.swd.t04.light.1",
+   "name": "beq.wpn.swd.t04.light"
+  },
+  "Molten Longsword": {
+   "sprite": "itemicon_weapon_event01_sword01",
+   "id": "beq.wpn.swd.t04.swdm.event.fire.1",
+   "name": "beq.wpn.swd.t04.swdm.event.fire"
+  },
+  "Obsidian Broadsword": {
+   "sprite": "itemicon_weapon_t04_sword12",
+   "id": "beq.wpn.swd.t04.swdm.fire.1",
+   "name": "beq.wpn.swd.t04.swdm.fire"
+  },
+  "Cobalt Broadsword": {
+   "sprite": "itemicon_weapon_t04_sword11",
+   "id": "beq.wpn.swd.t04.swdm.frst.1",
+   "name": "beq.wpn.swd.t04.swdm.frst"
+  },
+  "Starmetal Broadsword": {
+   "sprite": "itemicon_weapon_t04_sword16",
+   "id": "beq.wpn.swd.t04.swdm.light.1",
+   "name": "beq.wpn.swd.t04.swdm.light"
+  },
+  "Glacial Broadsword": {
+   "sprite": "itemicon_broadsword_runicfrost_t04",
+   "id": "beq.wpn.swd.t04.swdm.runic.frst.1",
+   "name": "beq.wpn.swd.t04.swdm.runic.frst"
+  },
+  "Stormcrest Broadsword": {
+   "sprite": "itemicon_weapon_t04_sword_s3m1_bp38",
+   "id": "beq.wpn.swd.t04.swdm.s3m1.bp38.light.1",
+   "name": "beq.wpn.swd.t04.swdm.s3m1.bp38.light"
+  },
+  "Bonecrush Flail": {
+   "sprite": "itemicon_weapon_t03_flail_s3m3_bp40",
+   "id": "beq.wpn.tank.t03.s3m3.bp40.1",
+   "name": "beq.wpn.tank.t03.s3m3.bp40"
+  },
+  "Boneshatter Flail": {
+   "sprite": "itemicon_weapon_t04_flail_s3m3_bp40",
+   "id": "beq.wpn.tank.t04.s3m3.bp40.1",
+   "name": "beq.wpn.tank.t04.s3m3.bp40"
+  },
+  "Crossbow": {
+   "sprite": "itemicon_weapon_t01_crossbow01",
+   "id": "beq.wpn.xbw.t01.1",
+   "name": "beq.wpn.xbw.t01"
+  },
+  "Recurve Crossbow": {
+   "sprite": "itemicon_weapon_t02_crossbow02",
+   "id": "beq.wpn.xbw.t02.1",
+   "name": "beq.wpn.xbw.t02"
+  },
+  "Composite Crossbow": {
+   "sprite": "itemicon_weapon_t03_crossbow03",
+   "id": "beq.wpn.xbw.t03.1",
+   "name": "beq.wpn.xbw.t03"
+  },
+  "Fearstrike Crossbow": {
+   "sprite": "itemicon_weapon_t03_crossbow_bp33",
+   "id": "beq.wpn.xbw.t03.event.bp33.1",
+   "name": "beq.wpn.xbw.t03.event.bp33"
+  },
+  "Ashborn Crossbow": {
+   "sprite": "itemicon_weapon_t03_crossbow_s4m2_bp42",
+   "id": "beq.wpn.xbw.t03.s4m2.bp42.1",
+   "name": "beq.wpn.xbw.t03.s4m2.bp42"
+  },
+  "Steel Composite Crossbow": {
+   "sprite": "itemicon_weapon_t04_crossbow04",
+   "id": "beq.wpn.xbw.t04.1",
+   "name": "beq.wpn.xbw.t04"
+  },
+  "Dreadforged Crossbow": {
+   "sprite": "itemicon_weapon_t04_crossbow_bp33",
+   "id": "beq.wpn.xbw.t04.event.bp33.1",
+   "name": "beq.wpn.xbw.t04.event.bp33"
+  },
+  "Emberwrath Crossbow": {
+   "sprite": "itemicon_weapon_t04_crossbow_s4m2_bp42",
+   "id": "beq.wpn.xbw.t04.s4m2.bp42.1",
+   "name": "beq.wpn.xbw.t04.s4m2.bp42"
+  }
+ },
+ "champion": {
+  "Kalathar Duskweaver": {
+   "sprite": "championportrait_61-e_kalatharduskweaver_1x",
+   "id": "hero.elf.eng.t04.treb.sp1"
+  },
+  "Draven Stormhoof": {
+   "sprite": "championportrait_63-o_dravenstormhoof_1x",
+   "id": "hero.elf.off.t04.cavl.light.sp1"
+  },
+  "Khaz'thul Voidcaller": {
+   "sprite": "championportrait_52-o_khazthul_1x",
+   "id": "hero.elf.off.t04.sf3.o1"
+  },
+  "Thorne Dawnstrider": {
+   "sprite": "championportrait_55-o_thorne_1x",
+   "id": "hero.elf.off.t04.sf3.o2"
+  },
+  "Vanessira Moongrave": {
+   "sprite": "championportrait_59-o_vanessiramoongrave_1x",
+   "id": "hero.elf.off.t04.xbwm.light.sp1"
+  },
+  "Lysandra Sparkweave": {
+   "sprite": "championportrait_72-o_lysandra_1x",
+   "id": "hero.elf.off.t05.arch.gen1"
+  },
+  "Kael Stormblade": {
+   "sprite": "championportrait_71-o_kael_1x",
+   "id": "hero.elf.off.t05.swdm.gen1"
+  },
+  "Nigel": {
+   "sprite": "championportrait_1-e_nigel_1x",
+   "id": "hero.hum.eng.t01.mac"
+  },
+  "Tariq": {
+   "sprite": "championportrait_3-e_tariq_1x",
+   "id": "hero.hum.eng.t02.bram"
+  },
+  "Matilda": {
+   "sprite": "championportrait_2-e_matilda_1x",
+   "id": "hero.hum.eng.t02.catp"
+  },
+  "Lance": {
+   "sprite": "championportrait_4-e_lance_1x",
+   "id": "hero.hum.eng.t02.treb"
+  },
+  "Marian": {
+   "sprite": "championportrait_5-e_marian_1x",
+   "id": "hero.hum.eng.t03.mac.o1"
+  },
+  "Osbert": {
+   "sprite": "championportrait_6-e_osbert_1x",
+   "id": "hero.hum.eng.t03.mac.o2"
+  },
+  "Isadora": {
+   "sprite": "championportrait_7-e_isadora_1x",
+   "id": "hero.hum.eng.t04.bram.o1"
+  },
+  "Edor Murkmist": {
+   "sprite": "championportrait_9-e_edor_1x",
+   "id": "hero.hum.eng.t04.catp.o1"
+  },
+  "Jae": {
+   "sprite": "championportrait_8-e_jae_1x",
+   "id": "hero.hum.eng.t04.treb.o1"
+  },
+  "Aldric Vane ": {
+   "sprite": "championportrait_76-e_aldric_1x",
+   "id": "hero.hum.eng.t05.treb.gen2"
+  },
+  "Captain Winowen": {
+   "sprite": "championportrait_80-g_captainwinowen_1x",
+   "id": "hero.hum.garr.t03.buff1"
+  },
+  "Wystan": {
+   "sprite": "championportrait_77-g_wystan_1x",
+   "id": "hero.hum.garr.t03.cc1"
+  },
+  "Gatekeeper William": {
+   "sprite": "championportrait_81-g_gatekeeperwilliam_1x",
+   "id": "hero.hum.garr.t03.cc2"
+  },
+  "Ralph": {
+   "sprite": "championportrait_2-m_ralph_1x",
+   "id": "hero.hum.mnr.t01.o1"
+  },
+  "Halina": {
+   "sprite": "championportrait_3-m_halina_1x",
+   "id": "hero.hum.mnr.t02.o1"
+  },
+  "Thomas": {
+   "sprite": "championportrait_4-m_atlan_1x",
+   "id": "hero.hum.mnr.t02.o2"
+  },
+  "Walter": {
+   "sprite": "championportrait_1-m_walter_1x",
+   "id": "hero.hum.mnr.t03.o1"
+  },
+  "Roger": {
+   "sprite": "championportrait_5-m_roger_1x",
+   "id": "hero.hum.mnr.t03.o2"
+  },
+  "Michael": {
+   "sprite": "championportrait_6-m_michael_1x",
+   "id": "hero.hum.mnr.t03.o3"
+  },
+  "Rory": {
+   "sprite": "championportrait_7-m_rory_1x",
+   "id": "hero.hum.mnr.t04.o1"
+  },
+  "Patrick": {
+   "sprite": "championportrait_8-m_ellac_1x",
+   "id": "hero.hum.mnr.t04.o2"
+  },
+  "Caldus": {
+   "sprite": "championportrait_9-m_caldus_1x",
+   "id": "hero.hum.mnr.t05.gen1"
+  },
+  "Agnes": {
+   "sprite": "championportrait_1-o_agnes_1x",
+   "id": "hero.hum.off.t01.inf"
+  },
+  "William": {
+   "sprite": "championportrait_2-o_william_1x",
+   "id": "hero.hum.off.t01.mnt"
+  },
+  "Razeen": {
+   "sprite": "championportrait_3-o_razeen_1x",
+   "id": "hero.hum.off.t01.o1"
+  },
+  "Varessa": {
+   "sprite": "championportrait_32-o_varessa_1x",
+   "id": "hero.hum.off.t01.o10.frst"
+  },
+  "Mei Lin": {
+   "sprite": "championportrait_4-o_meilin_1x",
+   "id": "hero.hum.off.t01.o2"
+  },
+  "Sorelle": {
+   "sprite": "championportrait_28-o_sorelle_1x",
+   "id": "hero.hum.off.t01.o5"
+  },
+  "Winowen": {
+   "sprite": "championportrait_31-o_winowen_1x",
+   "id": "hero.hum.off.t01.o6"
+  },
+  "Wallace": {
+   "sprite": "championportrait_25-o_wallace_1x",
+   "id": "hero.hum.off.t01.o7.fire"
+  },
+  "Darvash": {
+   "sprite": "championportrait_29-o_darvash_1x",
+   "id": "hero.hum.off.t01.o8.fire"
+  },
+  "Soren": {
+   "sprite": "championportrait_30-o_soren_1x",
+   "id": "hero.hum.off.t01.o9.frst"
+  },
+  "OLD Rowan": {
+   "sprite": "championportrait_18-o_rowan_1x",
+   "id": "hero.hum.off.t02.arch"
+  },
+  "Hawthorn": {
+   "sprite": "championportrait_33-o_hawthorn_1x",
+   "id": "hero.hum.off.t02.arch.o1"
+  },
+  "Erik": {
+   "sprite": "championportrait_6-o_erik_1x",
+   "id": "hero.hum.off.t02.axem"
+  },
+  "Liona": {
+   "sprite": "championportrait_14-o_liona_1x",
+   "id": "hero.hum.off.t02.cavl"
+  },
+  "Arga": {
+   "sprite": "championportrait_35-o_agra_1x",
+   "id": "hero.hum.off.t02.cavl.o1"
+  },
+  "Valentina": {
+   "sprite": "championportrait_13-o_valentina_1x",
+   "id": "hero.hum.off.t02.lanc"
+  },
+  "Rowan": {
+   "sprite": "championportrait_18-o_rowan_1x",
+   "id": "hero.hum.off.t02.sp1"
+  },
+  "Gerard": {
+   "sprite": "championportrait_11-o_gerard_1x",
+   "id": "hero.hum.off.t02.swdm"
+  },
+  "Erinna": {
+   "sprite": "championportrait_34-o_erinna_1x",
+   "id": "hero.hum.off.t02.swdm.o1"
+  },
+  "OLD Julia": {
+   "sprite": "championportrait_15-o_julia_1x",
+   "id": "hero.hum.off.t02.xbwm"
+  },
+  "Sigurd": {
+   "sprite": "championportrait_5-o_sigurd_1x",
+   "id": "hero.hum.off.t03.inf.o1"
+  },
+  "Hilda": {
+   "sprite": "championportrait_8-o_hilda_1x",
+   "id": "hero.hum.off.t03.inf.o1.fire"
+  },
+  "Henry": {
+   "sprite": "championportrait_24-o_henry_1x",
+   "id": "hero.hum.off.t03.inf.o1.frst"
+  },
+  "Godfrey": {
+   "sprite": "championportrait_12-o_godfry_1x",
+   "id": "hero.hum.off.t03.inf.o2"
+  },
+  "Sarah": {
+   "sprite": "championportrait_10-o_sarah_1x",
+   "id": "hero.hum.off.t03.inf.o2.fire"
+  },
+  "Ulric": {
+   "sprite": "championportrait_9-o_ulric_1x",
+   "id": "hero.hum.off.t03.inf.o2.frst"
+  },
+  "Krugar": {
+   "sprite": "championportrait_26-o_krugar_1x",
+   "id": "hero.hum.off.t03.inf.o3.fire"
+  },
+  "Cassian": {
+   "sprite": "championportrait_19-o_cassian_1x",
+   "id": "hero.hum.off.t03.mnt.o1"
+  },
+  "Jehzra": {
+   "sprite": "championportrait_39-o_jehzra_1x",
+   "id": "hero.hum.off.t03.mnt.o1.fire"
+  },
+  "Unger": {
+   "sprite": "championportrait_37-o_unger_1x",
+   "id": "hero.hum.off.t03.mnt.o1.frst"
+  },
+  "Aubrey": {
+   "sprite": "championportrait_16-o_aubrey_1x",
+   "id": "hero.hum.off.t03.mnt.o2"
+  },
+  "Dirk": {
+   "sprite": "championportrait_17-o_dirk_1x",
+   "id": "hero.hum.off.t03.mnt.o2.fire"
+  },
+  "Muriel": {
+   "sprite": "championportrait_7-o_muriel_1x",
+   "id": "hero.hum.off.t03.mnt.o2.frst"
+  },
+  "Julia": {
+   "sprite": "championportrait_15-o_julia_1x",
+   "id": "hero.hum.off.t03.sp1"
+  },
+  "Khamsin": {
+   "sprite": "championportrait_27-o_khamsin_1x",
+   "id": "hero.hum.off.t04.arch.o1"
+  },
+  "Alkaz the Red": {
+   "sprite": "championportrait_42-o_alkazthered_1x",
+   "id": "hero.hum.off.t04.arch.o3"
+  },
+  "Nexarra": {
+   "sprite": "championportrait_50-o_nexarrat4_1x",
+   "id": "hero.hum.off.t04.arch.o4"
+  },
+  "Maelith Silkborn": {
+   "sprite": "championportrait_60-o_maelithsilkborn_1x",
+   "id": "hero.hum.off.t04.arch.sp1"
+  },
+  "Rose": {
+   "sprite": "championportrait_62-o_rose_1x",
+   "id": "hero.hum.off.t04.arch.sp2"
+  },
+  "Baldric": {
+   "sprite": "championportrait_20-o_baldric_1x",
+   "id": "hero.hum.off.t04.axem.o1"
+  },
+  "Spookhollow Brute": {
+   "sprite": "championbossportrait_1-o_halloween2026_1x",
+   "id": "hero.hum.off.t04.boss.fos26"
+  },
+  "Tarum the Immortal": {
+   "sprite": "championbossportrait_1-o_hum_1x",
+   "id": "hero.hum.off.t04.boss.med.gen2s4"
+  },
+  "Bulom the Stonecrusher": {
+   "sprite": "championbossportrait_1-o_hum_1x",
+   "id": "hero.hum.off.t04.boss.o1"
+  },
+  "Vogi Icecrasher": {
+   "sprite": "championbossportrait_5-o_frostraidergiant_1x",
+   "id": "hero.hum.off.t04.boss.o2"
+  },
+  "Tarum the Disruptor": {
+   "sprite": "championbossportrait_1-o_hum_1x",
+   "id": "hero.hum.off.t04.boss.o3"
+  },
+  "Terric": {
+   "sprite": "championportrait_22-o_terric_1x",
+   "id": "hero.hum.off.t04.cavl.o1"
+  },
+  "Alyssia": {
+   "sprite": "championportrait_38-o_alyssia_1x",
+   "id": "hero.hum.off.t04.cavl.o2"
+  },
+  "Farah Silverstar": {
+   "sprite": "championportrait_47-o_farah_1x",
+   "id": "hero.hum.off.t04.cavl.o3"
+  },
+  "Scarlett": {
+   "sprite": "championportrait_57-o_maiden_1x",
+   "id": "hero.hum.off.t04.fire.sp"
+  },
+  "Soryn Wildmark": {
+   "sprite": "championportrait_64-o_sorynwildmark_1x",
+   "id": "hero.hum.off.t04.fire.sp1"
+  },
+  "Robert": {
+   "sprite": "championportrait_23-o_robert_1x",
+   "id": "hero.hum.off.t04.lanc.o1"
+  },
+  "Basilea": {
+   "sprite": "championportrait_21-o_ingrid_1x",
+   "id": "hero.hum.off.t04.swdm.o2"
+  },
+  "Aurela Razorwind": {
+   "sprite": "championportrait_49-o_aurela_1x",
+   "id": "hero.hum.off.t04.swdm.o3"
+  },
+  "Thyra Frostbane": {
+   "sprite": "championportrait_56-o_thyra_1x",
+   "id": "hero.hum.off.t04.swdm.o4"
+  },
+  "Kaori": {
+   "sprite": "championportrait_36-o_kaori_1x",
+   "id": "hero.hum.off.t04.xbwm.o2"
+  },
+  "Thorvald Ironbolt": {
+   "sprite": "championportrait_43-o_thorvald_1x",
+   "id": "hero.hum.off.t04.xbwm.o3"
+  },
+  "Commander Terric": {
+   "sprite": "championportrait_66-o_commanderterric_1x",
+   "id": "hero.hum.off.t05.cavl.gen1"
+  },
+  "Orn Giantsbane": {
+   "sprite": "championportrait_73-o_orn_1x",
+   "id": "hero.hum.off.t05.tank.titan.gen1"
+  },
+  "Commander Kaori": {
+   "sprite": "championportrait_67-o_commanderkaori_1x",
+   "id": "hero.hum.off.t05.xbwm.gen1"
+  },
+  "Engineer 1": {
+   "sprite": "hero_1_e",
+   "id": "hero.hum.t1.eng"
+  },
+  "Officer 1": {
+   "sprite": "hero_1_o",
+   "id": "hero.hum.t1.off"
+  },
+  "Engineer 2": {
+   "sprite": "hero_2_e",
+   "id": "hero.hum.t2.eng"
+  },
+  "Officer 2": {
+   "sprite": "hero_2_o",
+   "id": "hero.hum.t2.off"
+  },
+  "Engineer 3": {
+   "sprite": "hero_3_e",
+   "id": "hero.hum.t3.eng"
+  },
+  "Officer 3": {
+   "sprite": "hero_3_o",
+   "id": "hero.hum.t3.off"
+  },
+  "Engineer 4": {
+   "sprite": "hero_4_e",
+   "id": "hero.hum.t4.eng"
+  },
+  "Officer 4": {
+   "sprite": "hero_4_o",
+   "id": "hero.hum.t4.off"
+  },
+  "Mortimer the Tinkerer": {
+   "sprite": "championportrait_11-e_mortimer_1x",
+   "id": "hero.orc.eng.t04.catp.o2"
+  },
+  "Commander Khor'ash": {
+   "sprite": "championportrait_68-e_khorash_1x",
+   "id": "hero.orc.eng.t05.treb.gen1"
+  },
+  "Narzak": {
+   "sprite": "championportrait_78-g_narzak_1x",
+   "id": "hero.orc.garr.t04.cc1"
+  },
+  "An Orc Guy": {
+   "sprite": "combat_orc_hres",
+   "id": "hero.orc.off.t01.o1"
+  },
+  "Bluudklot": {
+   "sprite": "championnpcportrait_1-o_bluudklot_1x",
+   "id": "hero.orc.off.t02.o1"
+  },
+  "Zeke": {
+   "sprite": "championportrait_40-o_zeke_1x",
+   "id": "hero.orc.off.t03.arch.o1"
+  },
+  "Krakok Drakesclaw ": {
+   "sprite": "championnpcportrait_2-o_krakok_1x",
+   "id": "hero.orc.off.t03.o2"
+  },
+  "Guttrot Tuskbreak ": {
+   "sprite": "championnpcportrait_3-o_guttrot_1x",
+   "id": "hero.orc.off.t03.o3"
+  },
+  "Gorza": {
+   "sprite": "championportrait_41-o_gorza_1x",
+   "id": "hero.orc.off.t03.tank.o1"
+  },
+  "Grummok the Berserker": {
+   "sprite": "championportrait_45-o_grummok_1x",
+   "id": "hero.orc.off.t04.axem.o1"
+  },
+  "Immortal Cinderbone Enforcer": {
+   "sprite": "championnpcportrait_4-o_mulak_1x",
+   "id": "hero.orc.off.t04.boss.o1"
+  },
+  "Mulak the Ragebringer": {
+   "sprite": "championnpcportrait_4-o_mulak_1x",
+   "id": "hero.orc.off.t04.o4"
+  },
+  "Cinderbone Enforcer": {
+   "sprite": "championnpcportrait_4-o_mulak_1x",
+   "id": "hero.orc.off.t04.o5"
+  },
+  "Gur'rak Doomfang": {
+   "sprite": "championnpcportrait_9-o_gurrak_1x",
+   "id": "hero.orc.off.t04.o6"
+  },
+  "Vul'koth": {
+   "sprite": "championportrait_48-o_orcmage_1x",
+   "id": "hero.orc.off.t04.xbwm.o1"
+  },
+  "Uzkhal Direhide": {
+   "sprite": "championportrait_74-o_uzkhal_1x",
+   "id": "hero.orc.off.t05.cavl.gen2.light"
+  },
+  "Zulra Dreadquiver": {
+   "sprite": "championportrait_75-o_zulra_1x",
+   "id": "hero.orc.off.t05.xbwm.gen2"
+  },
+  "Faldir": {
+   "sprite": "championportrait_54-o_faldir_1x",
+   "id": "hero.titan.elf1.dps.arrow.b.t04"
+  },
+  "Alarion Razorwind": {
+   "sprite": "championportrait_53-o_alarion_1x",
+   "id": "hero.titan.elf1.tank.medium.b.t04"
+  },
+  "Dra'Ghul": {
+   "sprite": "championportrait_10-t_dra'ghul_1x",
+   "id": "hero.titan.orc1.dps.bolt.a.t04"
+  },
+  "Ascended Dra'Ghul": {
+   "sprite": "championportrait_9-t_dra'ghul_1x",
+   "id": "hero.titan.orc1.dps.bolt.b.t04"
+  },
+  "Zar'Ghul": {
+   "sprite": "championportrait_58-o_zar'ghult3_1x",
+   "id": "hero.titan.orc1.tank.heavy.a.t04"
+  },
+  "Ascended Zar'Ghul": {
+   "sprite": "championportrait_58-o_zar'ghult4_1x",
+   "id": "hero.titan.orc1.tank.heavy.b.t04"
+  },
+  "Valdora": {
+   "sprite": "championportrait_50-o_valdorat3_1x",
+   "id": "hero.titan.und1.rng.bldr.t03"
+  },
+  "Ascended Valdora": {
+   "sprite": "championportrait_50-o_valdorat4_1x",
+   "id": "hero.titan.und1.rng.bldr.t04"
+  },
+  "Rexler": {
+   "sprite": "championportrait_51-o_rexlert3_1x",
+   "id": "hero.titan.und1.tank.light.t03"
+  },
+  "Ascended Rexler": {
+   "sprite": "championportrait_51-o_rexlert4_1x",
+   "id": "hero.titan.und1.tank.light.t04"
+  },
+  "Thrax Mortalis": {
+   "sprite": "championportrait_65-e_thraxmortalis_1x",
+   "id": "hero.und.eng.t04.catp.sp1"
+  },
+  "Ysolde": {
+   "sprite": "championportrait_79-g_ysolde_1x",
+   "id": "hero.und.garr.t05.dps.gen1"
+  },
+  "Gaspar Eld": {
+   "sprite": "championnpcportrait_5-o_gaspar_1x",
+   "id": "hero.und.off.t02.o1"
+  },
+  "Desdemona Grimward": {
+   "sprite": "championnpcportrait_6-o_desdemona_1x",
+   "id": "hero.und.off.t03.o2"
+  },
+  "Emora Gaulwind": {
+   "sprite": "championnpcportrait_7-o_emora_1x",
+   "id": "hero.und.off.t03.o3"
+  },
+  "Dreadthane Ragnar": {
+   "sprite": "championportrait_44-o_dreadthane_1x",
+   "id": "hero.und.off.t04.axem.o1"
+  },
+  "Xenyth the Fallen": {
+   "sprite": "championportrait_46-o_xenyth_1x",
+   "id": "hero.und.off.t04.axem.o2"
+  },
+  "Enraged Bleakfrost Council": {
+   "sprite": "championbossportrait_1-o_light_1x",
+   "id": "hero.und.off.t04.boss.lit.gen1s3"
+  },
+  "Enraged Bleakfrost Council (Alliance)": {
+   "sprite": "championbossportrait_1-o_light_1x",
+   "id": "hero.und.off.t04.boss.lit.gen1s3.b"
+  },
+  "Bleakfrost Council": {
+   "sprite": "championbossportrait_1-o_light_1x",
+   "id": "hero.und.off.t04.boss.o1"
+  },
+  "The Grave Queen": {
+   "sprite": "championbossportrait_4-o_gravequeen_1x",
+   "id": "hero.und.off.t04.boss.o4"
+  },
+  "Immortal Grave Queen": {
+   "sprite": "championbossportrait_4-o_gravequeen_1x",
+   "id": "hero.und.off.t04.boss.o6"
+  },
+  "The Voidbearer": {
+   "sprite": "championnpcportrait_8-o_voidbearer_1x",
+   "id": "hero.und.off.t04.o4"
+  },
+  "Nightbringer Morfran": {
+   "sprite": "championnpcportrait_10-o_morfran_1x",
+   "id": "hero.und.off.t04.o5"
+  },
+  "Night Bringer": {
+   "sprite": "championnpcportrait_8-o_voidbearer_1x",
+   "id": "hero.und.off.t04.o6"
+  },
+  "Eldyth Nightfall": {
+   "sprite": "championportrait_10-e_eldyth_1x",
+   "id": "hero.und.off.t04.treb.o1"
+  },
+  "Boreas Frostguard": {
+   "sprite": "championportrait_69-o_commanderboreas_1x",
+   "id": "hero.und.off.t05.axem.gen1"
+  },
+  "Cyrex Soulbane": {
+   "sprite": "championportrait_70-o_cyrex_1x",
+   "id": "hero.und.off.t05.catp.gen1"
+  }
+ },
+ "research_by_idname": {
+  "re.city.build.cost2": {
+   "sprite": "researchicon_treadwheelchisel",
+   "id": "re.city.build.cost2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.build.cost4": {
+   "sprite": "researchicon_treadwheelchisel",
+   "id": "re.city.build.cost4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.build.def.cost2": {
+   "sprite": "researchicon_treadwheelchisel",
+   "id": "re.city.build.def.cost2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.build.def.cost4": {
+   "sprite": "researchicon_treadwheelchisel",
+   "id": "re.city.build.def.cost4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.build.def.time2": {
+   "sprite": "researchicon_fortification",
+   "id": "re.city.build.def.time2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.build.time1": {
+   "sprite": "researchicon_gen_taskfaster",
+   "id": "re.city.build.time1.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.build.time2": {
+   "sprite": "researchicon_gen_taskfaster",
+   "id": "re.city.build.time2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.build.time4": {
+   "sprite": "researchicon_gen_taskfaster",
+   "id": "re.city.build.time4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.craft.cost3": {
+   "sprite": "researchicon_triphammer",
+   "id": "re.city.craft.cost3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.craft.cost4": {
+   "sprite": "researchicon_triphammer",
+   "id": "re.city.craft.cost4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.dbl.build.time1": {
+   "sprite": "researchicon_susgood_buildspeed",
+   "id": "re.city.dbl.build.time1.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.dbl.mine.prot2": {
+   "sprite": "researchicon_susgood_loadprotection",
+   "id": "re.city.dbl.mine.prot2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.dbl.mine.rate2": {
+   "sprite": "researchicon_susgood_miningrate",
+   "id": "re.city.dbl.mine.rate2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.dbl.mine.spec.rate.true3": {
+   "sprite": "researchicon_suspiciouslygoodspecialminingspeed",
+   "id": "re.city.dbl.mine.spec.rate.true3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.dbl.res.rate1": {
+   "sprite": "researchicon_susgood_production",
+   "id": "re.city.dbl.res.rate1.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.dbl.tech.time1": {
+   "sprite": "researchicon_susgood_researchspeed",
+   "id": "re.city.dbl.tech.time1.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.def.atk3": {
+   "sprite": "researchicon_com_unlockwarroom",
+   "id": "re.city.def.atk3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.def.atk4": {
+   "sprite": "researchicon_com_unlockwarroom",
+   "id": "re.city.def.atk4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.def.def3": {
+   "sprite": "researchicon_com_unlockwarroom",
+   "id": "re.city.def.def3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.field.yield1": {
+   "sprite": "researchicon_com_unlocklauder",
+   "id": "re.city.field.yield1.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.field.yield4": {
+   "sprite": "researchicon_com_unlocklauder",
+   "id": "re.city.field.yield4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.food.rate1": {
+   "sprite": "researchicon_ironplow",
+   "id": "re.city.food.rate1.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.food.rate3": {
+   "sprite": "researchicon_steelplow",
+   "id": "re.city.food.rate3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.food.rate3b": {
+   "sprite": "researchicon_steelplow",
+   "id": "re.city.food.rate3b.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.garr.size2": {
+   "sprite": "researchicon_basicrangedhp",
+   "id": "re.city.garr.size2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.garr.size3": {
+   "sprite": "researchicon_basicrangedhp",
+   "id": "re.city.garr.size3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.garr.size4": {
+   "sprite": "researchicon_basicrangedhp",
+   "id": "re.city.garr.size4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.gate.def2": {
+   "sprite": "researchicon_ironporcullis",
+   "id": "re.city.gate.def2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.gate.def4": {
+   "sprite": "researchicon_ironporcullis",
+   "id": "re.city.gate.def4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.heal.cost2": {
+   "sprite": "researchicon_heal_cheapercure",
+   "id": "re.city.heal.cost2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.heal.cost4": {
+   "sprite": "researchicon_heal_cheapercure",
+   "id": "re.city.heal.cost4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.heal.time4": {
+   "sprite": "researchicon_heal_cheapercure",
+   "id": "re.city.heal.time4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.keep.def2": {
+   "sprite": "researchicon_ironporcullis",
+   "id": "re.city.keep.def2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.keep.def3": {
+   "sprite": "researchicon_steelporcullis",
+   "id": "re.city.keep.def3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.keep.def4": {
+   "sprite": "researchicon_steelporcullis",
+   "id": "re.city.keep.def4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.mine.cap2": {
+   "sprite": "researchicon_banking",
+   "id": "re.city.mine.cap2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.mine.cap2b": {
+   "sprite": "researchicon_banking",
+   "id": "re.city.mine.cap2b.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.mine.gem.rate2": {
+   "sprite": "researchicon_treadwheelcrane",
+   "id": "re.city.mine.gem.rate2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.mine.gem.rate3": {
+   "sprite": "researchicon_treadwheelcrane",
+   "id": "re.city.mine.gem.rate3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.mine.metal.rate2": {
+   "sprite": "researchicon_treadwheelcrane",
+   "id": "re.city.mine.metal.rate2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.mine.metal.rate3": {
+   "sprite": "researchicon_treadwheelcrane",
+   "id": "re.city.mine.metal.rate3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.mine.ore.rate2": {
+   "sprite": "researchicon_treadwheelcrane",
+   "id": "re.city.mine.ore.rate2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.mine.ore.rate3": {
+   "sprite": "researchicon_treadwheelcrane",
+   "id": "re.city.mine.ore.rate3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.mine.prot3": {
+   "sprite": "researchicon_com_unlockwarroom",
+   "id": "re.city.mine.prot3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.mine.prot3b": {
+   "sprite": "researchicon_com_unlockwarroom",
+   "id": "re.city.mine.prot3b.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.mine.rate2": {
+   "sprite": "researchicon_treadwheelcrane",
+   "id": "re.city.mine.rate2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.plat.atk2": {
+   "sprite": "researchicon_platformgarrison",
+   "id": "re.city.plat.atk2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.plat.atk3": {
+   "sprite": "researchicon_platformgarrison",
+   "id": "re.city.plat.atk3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.plat.atk4": {
+   "sprite": "researchicon_platformgarrison",
+   "id": "re.city.plat.atk4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.plat.def2": {
+   "sprite": "researchicon_platformgarrison",
+   "id": "re.city.plat.def2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.plat.def3": {
+   "sprite": "researchicon_platformgarrison",
+   "id": "re.city.plat.def3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.plat.range3": {
+   "sprite": "researchicon_platformgarrison",
+   "id": "re.city.plat.range3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.plat.range3b": {
+   "sprite": "researchicon_platformgarrison",
+   "id": "re.city.plat.range3b.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.plat.rng2": {
+   "sprite": "researchicon_platformgarrison",
+   "id": "re.city.plat.rng2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.pop.rate1": {
+   "sprite": "researchicon_populationrate",
+   "id": "re.city.pop.rate1.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.pop.rate2": {
+   "sprite": "researchicon_populationrate",
+   "id": "re.city.pop.rate2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.pop.rate3": {
+   "sprite": "researchicon_populationrate",
+   "id": "re.city.pop.rate3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.silver.rate4": {
+   "sprite": "researchicon_aid",
+   "id": "re.city.silver.rate4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.stone.rate1": {
+   "sprite": "researchicon_ironpickaxe",
+   "id": "re.city.stone.rate1.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.stone.rate3": {
+   "sprite": "researchicon_steelpicks",
+   "id": "re.city.stone.rate3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.stone.rate3b": {
+   "sprite": "researchicon_steelpicks",
+   "id": "re.city.stone.rate3b.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.tech.cost2": {
+   "sprite": "researchicon_literacy",
+   "id": "re.city.tech.cost2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.tech.cost4": {
+   "sprite": "researchicon_literacy",
+   "id": "re.city.tech.cost4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.tech.time1": {
+   "sprite": "researchicon_gen_taskfaster",
+   "id": "re.city.tech.time1.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.tech.time3": {
+   "sprite": "researchicon_gen_taskfaster",
+   "id": "re.city.tech.time3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.tech.time4": {
+   "sprite": "researchicon_gen_taskfaster",
+   "id": "re.city.tech.time4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.turr.atk2": {
+   "sprite": "researchicon_arrowslits",
+   "id": "re.city.turr.atk2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.turr.atk4": {
+   "sprite": "researchicon_arrowslits",
+   "id": "re.city.turr.atk4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.turr.def2": {
+   "sprite": "researchicon_arrowslits",
+   "id": "re.city.turr.def2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.turr.def4": {
+   "sprite": "researchicon_arrowslits",
+   "id": "re.city.turr.def4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.turr.range2": {
+   "sprite": "researchicon_arrowslits",
+   "id": "re.city.turr.range2.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.turr.range3": {
+   "sprite": "researchicon_arrowslits",
+   "id": "re.city.turr.range3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.turr.range4": {
+   "sprite": "researchicon_arrowslits",
+   "id": "re.city.turr.range4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.wall.def3": {
+   "sprite": "researchicon_wallhealth",
+   "id": "re.city.wall.def3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.wall.def4": {
+   "sprite": "researchicon_wallhealth",
+   "id": "re.city.wall.def4.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.wood.rate1": {
+   "sprite": "researchicon_ironsaw",
+   "id": "re.city.wood.rate1.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.wood.rate3": {
+   "sprite": "researchicon_steelsaws",
+   "id": "re.city.wood.rate3.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.city.wood.rate3b": {
+   "sprite": "researchicon_steelsaws",
+   "id": "re.city.wood.rate3b.1",
+   "tree": "mnu.tree.city"
+  },
+  "re.com.adv.unit.unlock1": {
+   "sprite": "researchicon_combat",
+   "id": "re.com.adv.unit.unlock1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.adv.unit.unlock2": {
+   "sprite": "researchicon_combat",
+   "id": "re.com.adv.unit.unlock2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.adv.unit.unlock3": {
+   "sprite": "researchicon_combat",
+   "id": "re.com.adv.unit.unlock3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.adv.unit.unlock4": {
+   "sprite": "researchicon_combat",
+   "id": "re.com.adv.unit.unlock4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.arc.unlock1": {
+   "sprite": "unit-archer1",
+   "id": "re.com.arc.unlock1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.arc.unlock2": {
+   "sprite": "unit-archer2",
+   "id": "re.com.arc.unlock2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.arc.unlock2b": {
+   "sprite": "unit-archer2b",
+   "id": "re.com.arc.unlock2b.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.arc.unlock3": {
+   "sprite": "unit-archer3",
+   "id": "re.com.arc.unlock3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.arc.unlock3b": {
+   "sprite": "unit-archer3b",
+   "id": "re.com.arc.unlock3b.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.arc.unlock4": {
+   "sprite": "unit-archer3",
+   "id": "re.com.arc.unlock4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.arc.unlock4b": {
+   "sprite": "unit-archer4b",
+   "id": "re.com.arc.unlock4b.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.army.deploy.cost1": {
+   "sprite": "researchicon_trade_cheaperbribe",
+   "id": "re.com.army.deploy.cost1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.axe.speed2": {
+   "sprite": "researchicon_aid",
+   "id": "re.com.axe.speed2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.axe.unlock1": {
+   "sprite": "unit-axmen1",
+   "id": "re.com.axe.unlock1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.axe.unlock2": {
+   "sprite": "unit-axmen2",
+   "id": "re.com.axe.unlock2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.axe.unlock2b": {
+   "sprite": "unit-axmen2b",
+   "id": "re.com.axe.unlock2b.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.axe.unlock3": {
+   "sprite": "unit-axmen3",
+   "id": "re.com.axe.unlock3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.axe.unlock3b": {
+   "sprite": "unit-axmen3b",
+   "id": "re.com.axe.unlock3b.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.axe.unlock4": {
+   "sprite": "unit-axmen3",
+   "id": "re.com.axe.unlock4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.batt.size3": {
+   "sprite": "researchicon_militiarecruit",
+   "id": "re.com.batt.size3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.batt.size4": {
+   "sprite": "researchicon_militiarecruit",
+   "id": "re.com.batt.size4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.beq.cost2": {
+   "sprite": "researchicon_trade_cheaperbribe",
+   "id": "re.com.beq.cost2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.beq.e.unlock3": {
+   "sprite": "researchicon_epiccraft",
+   "id": "re.com.beq.e.unlock3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.beq.e.unlock4": {
+   "sprite": "researchicon_epiccraft",
+   "id": "re.com.beq.e.unlock4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.beq.r.unlock3": {
+   "sprite": "researchicon_rarecraft",
+   "id": "re.com.beq.r.unlock3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.beq.uc.unlock2": {
+   "sprite": "researchicon_uncomcraft",
+   "id": "re.com.beq.uc.unlock2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.cav.unlock1": {
+   "sprite": "unit-cavalry1",
+   "id": "re.com.cav.unlock1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.cav.unlock2": {
+   "sprite": "unit-cavalry2",
+   "id": "re.com.cav.unlock2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.cav.unlock2b": {
+   "sprite": "unit-cavalry2b",
+   "id": "re.com.cav.unlock2b.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.cav.unlock3": {
+   "sprite": "unit-cavalry3",
+   "id": "re.com.cav.unlock3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.cav.unlock3b": {
+   "sprite": "unit-cavalry3b",
+   "id": "re.com.cav.unlock3b.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.cav.unlock4": {
+   "sprite": "unit-cavalry3",
+   "id": "re.com.cav.unlock4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.cav.unlock4b": {
+   "sprite": "unit-cavalry4b",
+   "id": "re.com.cav.unlock4b.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.dbl.heal.troop.time3": {
+   "sprite": "researchicon_susgood_troophealspeed",
+   "id": "re.com.dbl.heal.troop.time3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.dbl.pve.dmg1": {
+   "sprite": "researchicon_susgood_pvedamage",
+   "id": "re.com.dbl.pve.dmg1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.dbl.pvp.dmg3": {
+   "sprite": "researchicon_susgood_pvpdamage",
+   "id": "re.com.dbl.pvp.dmg3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.dbl.train.mac.speed3": {
+   "sprite": "researchicon_susgood_machinetrainingspeed",
+   "id": "re.com.dbl.train.mac.speed3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.com.dbl.train.troop.speed2": {
+   "sprite": "researchicon_susgood_training",
+   "id": "re.com.dbl.train.troop.speed2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.dbl.troop.hp2": {
+   "sprite": "researchicon_susgood_troophealth",
+   "id": "re.com.dbl.troop.hp2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.heal.inf.time2": {
+   "sprite": "researchicon_heal_unlockcure",
+   "id": "re.com.heal.inf.time2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.heal.mnt.time2": {
+   "sprite": "researchicon_heal_unlockcure",
+   "id": "re.com.heal.mnt.time2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.heal.rng.time2": {
+   "sprite": "researchicon_heal_unlockcure",
+   "id": "re.com.heal.rng.time2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.heal.troop.time3": {
+   "sprite": "researchicon_gen_taskfaster",
+   "id": "re.com.heal.troop.time3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.inf.dmg.bld3": {
+   "sprite": "researchicon_infantrytraining",
+   "id": "re.com.inf.dmg.bld3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.inf.dmg1": {
+   "sprite": "researchicon_sharpenswords",
+   "id": "re.com.inf.dmg1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.inf.dmg3": {
+   "sprite": "researchicon_sharpenswords",
+   "id": "re.com.inf.dmg3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.inf.hp1": {
+   "sprite": "researchicon_basicmeleehp",
+   "id": "re.com.inf.hp1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.inf.hp3": {
+   "sprite": "researchicon_advancedmeleehp",
+   "id": "re.com.inf.hp3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.inf.hp4": {
+   "sprite": "researchicon_advancedmeleehp",
+   "id": "re.com.inf.hp4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.lan.unlock1": {
+   "sprite": "unit-lancer1",
+   "id": "re.com.lan.unlock1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.lan.unlock2": {
+   "sprite": "unit-lancer2",
+   "id": "re.com.lan.unlock2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.lan.unlock3": {
+   "sprite": "unit-lancer3",
+   "id": "re.com.lan.unlock3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.lan.unlock4": {
+   "sprite": "unit-lancer3",
+   "id": "re.com.lan.unlock4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.mnt.dmg.bld3": {
+   "sprite": "researchicon_mountedtraining",
+   "id": "re.com.mnt.dmg.bld3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.mnt.dmg1": {
+   "sprite": "researchicon_sharpenaxes",
+   "id": "re.com.mnt.dmg1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.mnt.dmg4": {
+   "sprite": "researchicon_sharpenaxes",
+   "id": "re.com.mnt.dmg4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.mnt.hp1": {
+   "sprite": "researchicon_basicmountedhp",
+   "id": "re.com.mnt.hp1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.mnt.hp3": {
+   "sprite": "researchicon_advancedmountedhp",
+   "id": "re.com.mnt.hp3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.mnt.speed2": {
+   "sprite": "researchicon_aid",
+   "id": "re.com.mnt.speed2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.mount.dmg3": {
+   "sprite": "researchicon_sharpenaxes",
+   "id": "re.com.mount.dmg3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.rng.dmg.bld3": {
+   "sprite": "researchicon_rangedtraining",
+   "id": "re.com.rng.dmg.bld3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.rng.dmg1": {
+   "sprite": "researchicon_bowyering",
+   "id": "re.com.rng.dmg1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.rng.dmg2": {
+   "sprite": "researchicon_bowyering",
+   "id": "re.com.rng.dmg2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.rng.dmg4": {
+   "sprite": "researchicon_bowyering",
+   "id": "re.com.rng.dmg4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.rng.hp1": {
+   "sprite": "researchicon_basicrangedhp",
+   "id": "re.com.rng.hp1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.rng.hp3": {
+   "sprite": "researchicon_advancedrangedhp",
+   "id": "re.com.rng.hp3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.rng.speed3": {
+   "sprite": "researchicon_aid",
+   "id": "re.com.rng.speed3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.staged.armies.max1": {
+   "sprite": "researchicon_stagingincrease",
+   "id": "re.com.staged.armies.max1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.staged.armies.max2": {
+   "sprite": "researchicon_stagingincrease",
+   "id": "re.com.staged.armies.max2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.staged.armies.max3": {
+   "sprite": "researchicon_stagingincrease",
+   "id": "re.com.staged.armies.max3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.staged.armies.max4": {
+   "sprite": "researchicon_stagingincrease",
+   "id": "re.com.staged.armies.max4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.staged.max1": {
+   "sprite": "researchicon_stagingarmies",
+   "id": "re.com.staged.max1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.staged.max2": {
+   "sprite": "researchicon_stagingarmies",
+   "id": "re.com.staged.max2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.staged.max3": {
+   "sprite": "researchicon_stagingarmies",
+   "id": "re.com.staged.max3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.staged.max4": {
+   "sprite": "researchicon_stagingarmies",
+   "id": "re.com.staged.max4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.sus.army.max": {
+   "sprite": "researchicon_armyslot",
+   "id": "re.com.sus.army.max.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.swd.unlock1": {
+   "sprite": "unit-swordsman1",
+   "id": "re.com.swd.unlock1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.swd.unlock2": {
+   "sprite": "unit-swordsman2",
+   "id": "re.com.swd.unlock2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.swd.unlock2b": {
+   "sprite": "unit-swordsman2b",
+   "id": "re.com.swd.unlock2b.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.swd.unlock3": {
+   "sprite": "unit-swordsman3",
+   "id": "re.com.swd.unlock3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.swd.unlock3b": {
+   "sprite": "unit-swordsman3b",
+   "id": "re.com.swd.unlock3b.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.swd.unlock4": {
+   "sprite": "unit-swordsman3",
+   "id": "re.com.swd.unlock4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.swd.unlock4b": {
+   "sprite": "unit-swordsman4b",
+   "id": "re.com.swd.unlock4b.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.inf.cost1": {
+   "sprite": "researchicon_trade_cheaperbribe",
+   "id": "re.com.train.inf.cost1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.inf.cost2": {
+   "sprite": "researchicon_trade_cheaperbribe",
+   "id": "re.com.train.inf.cost2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.inf.cost4": {
+   "sprite": "researchicon_trade_cheaperbribe",
+   "id": "re.com.train.inf.cost4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.inf.time2": {
+   "sprite": "researchicon_infantrytraining",
+   "id": "re.com.train.inf.time2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.inf.time4": {
+   "sprite": "researchicon_infantrytraining",
+   "id": "re.com.train.inf.time4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.mnt.cost1": {
+   "sprite": "researchicon_trade_cheaperbribe",
+   "id": "re.com.train.mnt.cost1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.mnt.cost2": {
+   "sprite": "researchicon_trade_cheaperbribe",
+   "id": "re.com.train.mnt.cost2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.mnt.cost4": {
+   "sprite": "researchicon_trade_cheaperbribe",
+   "id": "re.com.train.mnt.cost4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.mnt.time2": {
+   "sprite": "researchicon_mountedtraining",
+   "id": "re.com.train.mnt.time2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.mnt.time4": {
+   "sprite": "researchicon_mountedtraining",
+   "id": "re.com.train.mnt.time4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.rng.cost1": {
+   "sprite": "researchicon_trade_cheaperbribe",
+   "id": "re.com.train.rng.cost1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.rng.cost2": {
+   "sprite": "researchicon_trade_cheaperbribe",
+   "id": "re.com.train.rng.cost2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.rng.cost4": {
+   "sprite": "researchicon_trade_cheaperbribe",
+   "id": "re.com.train.rng.cost4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.rng.time2": {
+   "sprite": "researchicon_rangedtraining",
+   "id": "re.com.train.rng.time2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.rng.time4": {
+   "sprite": "researchicon_rangedtraining",
+   "id": "re.com.train.rng.time4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.train.troop.time1": {
+   "sprite": "researchicon_combat",
+   "id": "re.com.train.troop.time1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.troop.dmg3": {
+   "sprite": "researchicon_com_unlockarmory",
+   "id": "re.com.troop.dmg3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.troop.dmg3b": {
+   "sprite": "researchicon_com_unlockarmory",
+   "id": "re.com.troop.dmg3b.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.troop.hp1": {
+   "sprite": "researchicon_heal_unlockcure",
+   "id": "re.com.troop.hp1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.troop.hp3": {
+   "sprite": "researchicon_heal_unlockcure",
+   "id": "re.com.troop.hp3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.xbw.unlock1": {
+   "sprite": "unit-crossbowman1",
+   "id": "re.com.xbw.unlock1.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.xbw.unlock2": {
+   "sprite": "unit-crossbowman2",
+   "id": "re.com.xbw.unlock2.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.xbw.unlock2b": {
+   "sprite": "unit-crossbowman2b",
+   "id": "re.com.xbw.unlock2b.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.xbw.unlock3": {
+   "sprite": "unit-crossbowman3",
+   "id": "re.com.xbw.unlock3.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.xbw.unlock3b": {
+   "sprite": "unit-crossbowman3b",
+   "id": "re.com.xbw.unlock3b.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.xbw.unlock4": {
+   "sprite": "unit-crossbowman3",
+   "id": "re.com.xbw.unlock4.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.com.xbw.unlock4b": {
+   "sprite": "unit-crossbowman4b",
+   "id": "re.com.xbw.unlock4b.1",
+   "tree": "mnu.tree.combat"
+  },
+  "re.craft3": {
+   "sprite": "researchicon_triphammer",
+   "id": "re.craft3.1",
+   "tree": "mnu.tree.dummy"
+  },
+  "re.fam.agen3": {
+   "sprite": "researchicon_agent",
+   "id": "re.fam.agen3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.arrest3": {
+   "sprite": "researchicon_arrestboost",
+   "id": "re.fam.arrest3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.dipl2": {
+   "sprite": "researchicon_diplomat",
+   "id": "re.fam.dipl2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.dung2": {
+   "sprite": "researchicon_dungeonxp",
+   "id": "re.fam.dung2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.dung3": {
+   "sprite": "researchicon_dungeonxp",
+   "id": "re.fam.dung3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.evict2": {
+   "sprite": "researchicon_evictboost",
+   "id": "re.fam.evict2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.exec3": {
+   "sprite": "researchicon_commander",
+   "id": "re.fam.exec3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.items3": {
+   "sprite": "researchicon_uncomcraft",
+   "id": "re.fam.items3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.items3b": {
+   "sprite": "researchicon_rarecraft",
+   "id": "re.fam.items3b.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.knig2": {
+   "sprite": "researchicon_knight",
+   "id": "re.fam.knig2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.mars2": {
+   "sprite": "researchicon_marshall",
+   "id": "re.fam.mars2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.merc1": {
+   "sprite": "researchicon_merchant",
+   "id": "re.fam.merc1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.nobs1": {
+   "sprite": "researchicon_familysize1",
+   "id": "re.fam.nobs1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.nobs2": {
+   "sprite": "researchicon_familysize2",
+   "id": "re.fam.nobs2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.nobs3": {
+   "sprite": "researchicon_familysize3",
+   "id": "re.fam.nobs3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.rogu1": {
+   "sprite": "researchicon_rouge",
+   "id": "re.fam.rogu1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.room1": {
+   "sprite": "researchicon_xprooms",
+   "id": "re.fam.room1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.trade2": {
+   "sprite": "researchicon_silvertrade",
+   "id": "re.fam.trade2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.trade3": {
+   "sprite": "researchicon_silvertrade",
+   "id": "re.fam.trade3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.fam.ward1": {
+   "sprite": "researchicon_warden",
+   "id": "re.fam.ward1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.hidden.explorer2": {
+   "sprite": "icon_role_adventurer",
+   "id": "re.hidden.explorer2.1",
+   "tree": null
+  },
+  "re.mac.cat.aoe2": {
+   "sprite": "researchicon_arcwep1",
+   "id": "re.mac.cat.aoe2.1",
+   "tree": "mnu.tree.dummy"
+  },
+  "re.nob.activity.dung2": {
+   "sprite": "researchicon_generic_task",
+   "id": "re.nob.activity.dung2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.activity.dung3": {
+   "sprite": "researchicon_generic_task",
+   "id": "re.nob.activity.dung3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.activity.mine2": {
+   "sprite": "researchicon_generic_task",
+   "id": "re.nob.activity.mine2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.activity.mine3": {
+   "sprite": "researchicon_generic_task",
+   "id": "re.nob.activity.mine3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.activity.trade2": {
+   "sprite": "researchicon_generic_task",
+   "id": "re.nob.activity.trade2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.activity.trade3": {
+   "sprite": "researchicon_generic_task",
+   "id": "re.nob.activity.trade3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.dbl.nursery.size3": {
+   "sprite": "researchicon_nurseryslots",
+   "id": "re.nob.dbl.nursery.size3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.dbl.quality2": {
+   "sprite": "researchicon_breeding_suspiciouslygood",
+   "id": "re.nob.dbl.quality2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.dbl.speed.rein1": {
+   "sprite": "researchicon_susgood_reactions",
+   "id": "re.nob.dbl.speed.rein1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.dbl.speed.road3": {
+   "sprite": "researchicon_susgood_equestrian",
+   "id": "re.nob.dbl.speed.road3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.dbl.talent.staterec2": {
+   "sprite": "researchicon_susgood_genes",
+   "id": "re.nob.dbl.talent.staterec2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.eeq.cost2": {
+   "sprite": "researchicon_trade_cheaperbribe",
+   "id": "re.nob.eeq.cost2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.eeq.e.unlock3": {
+   "sprite": "researchicon_epiccraft",
+   "id": "re.nob.eeq.e.unlock3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.eeq.r.unlock3": {
+   "sprite": "researchicon_rarecraft",
+   "id": "re.nob.eeq.r.unlock3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.eeq.uc.unlock2": {
+   "sprite": "researchicon_uncomcraft",
+   "id": "re.nob.eeq.uc.unlock2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.nobs.size1": {
+   "sprite": "researchicon_familysize1",
+   "id": "re.nob.nobs.size1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.nobs.size2": {
+   "sprite": "researchicon_familysize2",
+   "id": "re.nob.nobs.size2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.nobs.size3": {
+   "sprite": "researchicon_familysize3",
+   "id": "re.nob.nobs.size3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.nobs.size4": {
+   "sprite": "researchicon_familysize3",
+   "id": "re.nob.nobs.size4.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.nobs.xp1": {
+   "sprite": "researchicon_gen_xpgain",
+   "id": "re.nob.nobs.xp1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.quality1": {
+   "sprite": "researchicon_breeding_impressive",
+   "id": "re.nob.quality1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.quality2": {
+   "sprite": "researchicon_breeding_exceptional",
+   "id": "re.nob.quality2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.quality3": {
+   "sprite": "researchicon_breeding_legendary",
+   "id": "re.nob.quality3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.agent2": {
+   "sprite": "icon_role_agent",
+   "id": "re.nob.role.agent2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.captain1": {
+   "sprite": "icon_role_captain",
+   "id": "re.nob.role.captain1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.collier2": {
+   "sprite": "icon_role_collier",
+   "id": "re.nob.role.collier2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.executioner3": {
+   "sprite": "icon_role_conqueror",
+   "id": "re.nob.role.executioner3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.explorer1": {
+   "sprite": "icon_role_explorer",
+   "id": "re.nob.role.explorer1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.justicar4": {
+   "sprite": "icon_role_justicar",
+   "id": "re.nob.role.justicar4.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.knight1": {
+   "sprite": "icon_role_knight",
+   "id": "re.nob.role.knight1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.knight2": {
+   "sprite": "roleicon-command",
+   "id": "re.nob.role.knight2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.marshal2": {
+   "sprite": "icon_role_marshal",
+   "id": "re.nob.role.marshal2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.merchant1": {
+   "sprite": "icon_role_merchant",
+   "id": "re.nob.role.merchant1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.paladin3": {
+   "sprite": "icon_role_paladin",
+   "id": "re.nob.role.paladin3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.prospector3": {
+   "sprite": "icon_role_prospector",
+   "id": "re.nob.role.prospector3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.ranger2": {
+   "sprite": "icon_role_ranger",
+   "id": "re.nob.role.ranger2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.rogue2": {
+   "sprite": "icon_role_subjugator",
+   "id": "re.nob.role.rogue2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.rogue3": {
+   "sprite": "roleicon-command",
+   "id": "re.nob.role.rogue3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.sentinel4": {
+   "sprite": "icon_role_sentinel",
+   "id": "re.nob.role.sentinel4.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.surveyor4": {
+   "sprite": "icon_role_haulier",
+   "id": "re.nob.role.surveyor4.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.role.vanquisher4": {
+   "sprite": "icon_role_vanquisher",
+   "id": "re.nob.role.vanquisher4.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.sus.family.size": {
+   "sprite": "researchicon_susgood_familysize",
+   "id": "re.nob.sus.family.size.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.talent.capture3": {
+   "sprite": "researchicon_arrestboost",
+   "id": "re.nob.talent.capture3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.talent.evict1": {
+   "sprite": "researchicon_gen_taskbetter",
+   "id": "re.nob.talent.evict1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.talent.evict4": {
+   "sprite": "researchicon_gen_taskbetter",
+   "id": "re.nob.talent.evict4.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.talent.guard4": {
+   "sprite": "researchicon_gen_taskbetter",
+   "id": "re.nob.talent.guard4.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.talent.heist4": {
+   "sprite": "researchicon_gen_taskbetter",
+   "id": "re.nob.talent.heist4.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.talent.recovery3": {
+   "sprite": "roleicon-health",
+   "id": "re.nob.talent.recovery3.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.talent.recovery4": {
+   "sprite": "roleicon-health",
+   "id": "re.nob.talent.recovery4.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.talent.rmboost1": {
+   "sprite": "researchicon_gen_taskbetter",
+   "id": "re.nob.talent.rmboost1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.talent.rmguard2": {
+   "sprite": "researchicon_gen_taskbetter",
+   "id": "re.nob.talent.rmguard2.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.talent.rmhelp1": {
+   "sprite": "researchicon_gen_taskbetter",
+   "id": "re.nob.talent.rmhelp1.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.nob.talent.sabotage4": {
+   "sprite": "researchicon_gen_taskbetter",
+   "id": "re.nob.talent.sabotage4.1",
+   "tree": "mnu.tree.noble"
+  },
+  "re.sge.adv.unit.unlock2": {
+   "sprite": "researchicon_combat",
+   "id": "re.sge.adv.unit.unlock2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.adv.unit.unlock3": {
+   "sprite": "researchicon_combat",
+   "id": "re.sge.adv.unit.unlock3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.adv.unit.unlock4": {
+   "sprite": "researchicon_combat",
+   "id": "re.sge.adv.unit.unlock4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.bal.dmg2": {
+   "sprite": "researchicon_boltwep1",
+   "id": "re.sge.bal.dmg2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.bal.dmg3": {
+   "sprite": "researchicon_boltwep2",
+   "id": "re.sge.bal.dmg3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.bal.dmg4": {
+   "sprite": "researchicon_boltwep2",
+   "id": "re.sge.bal.dmg4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.bal.hp4": {
+   "sprite": "researchicon_damascusplates",
+   "id": "re.sge.bal.hp4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.bal.unlock2": {
+   "sprite": "unit-ballista1",
+   "id": "re.sge.bal.unlock2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.bal.unlock3": {
+   "sprite": "unit-ballista2",
+   "id": "re.sge.bal.unlock3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.bal.unlock4": {
+   "sprite": "unit-ballista3",
+   "id": "re.sge.bal.unlock4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.beq.cost3": {
+   "sprite": "researchicon_trade_cheaperbribe",
+   "id": "re.sge.beq.cost3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.beq.e.unlock3": {
+   "sprite": "researchicon_epiccraft",
+   "id": "re.sge.beq.e.unlock3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.beq.e.unlock4": {
+   "sprite": "researchicon_epiccraft",
+   "id": "re.sge.beq.e.unlock4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.beq.r.unlock3": {
+   "sprite": "researchicon_rarecraft",
+   "id": "re.sge.beq.r.unlock3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.beq.uc.unlock2": {
+   "sprite": "researchicon_arcwep1",
+   "id": "re.sge.beq.uc.unlock2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.cat.aoe2": {
+   "sprite": "researchicon_arcwep1",
+   "id": "re.sge.cat.aoe2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.cat.aoe3": {
+   "sprite": "researchicon_arcwep1",
+   "id": "re.sge.cat.aoe3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.cat.aoe4": {
+   "sprite": "researchicon_arcwep1",
+   "id": "re.sge.cat.aoe4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.cat.dmg2": {
+   "sprite": "researchicon_arcwep2",
+   "id": "re.sge.cat.dmg2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.cat.dmg3": {
+   "sprite": "researchicon_arcwep2",
+   "id": "re.sge.cat.dmg3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.cat.dmg4": {
+   "sprite": "researchicon_arcwep2",
+   "id": "re.sge.cat.dmg4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.cat.hp4": {
+   "sprite": "researchicon_damascusplates",
+   "id": "re.sge.cat.hp4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.cat.unlock2": {
+   "sprite": "unit-catapult1",
+   "id": "re.sge.cat.unlock2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.cat.unlock2b": {
+   "sprite": "unit-catapult2b",
+   "id": "re.sge.cat.unlock2b.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.cat.unlock3": {
+   "sprite": "unit-catapult2",
+   "id": "re.sge.cat.unlock3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.cat.unlock3b": {
+   "sprite": "unit-catapult3b",
+   "id": "re.sge.cat.unlock3b.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.cat.unlock4": {
+   "sprite": "unit-catapult3",
+   "id": "re.sge.cat.unlock4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.dbl.mac.dmg2": {
+   "sprite": "researchicon_susgood_machinedamage",
+   "id": "re.sge.dbl.mac.dmg2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.dbl.mac.hp2": {
+   "sprite": "researchicon_susgood_machinehealth",
+   "id": "re.sge.dbl.mac.hp2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.dbl.train.mac.speed3": {
+   "sprite": "researchicon_susgood_machinetrainingspeed",
+   "id": "re.sge.dbl.train.mac.speed3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.heal.bal.time4": {
+   "sprite": "researchicon_hevmachconst",
+   "id": "re.sge.heal.bal.time4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.heal.cat.time4": {
+   "sprite": "researchicon_hevmachconst",
+   "id": "re.sge.heal.cat.time4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.heal.mac.time3": {
+   "sprite": "researchicon_hevmachconst",
+   "id": "re.sge.heal.mac.time3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.heal.ram.time4": {
+   "sprite": "researchicon_hevmachconst",
+   "id": "re.sge.heal.ram.time4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.heal.trb.time4": {
+   "sprite": "researchicon_hevmachconst",
+   "id": "re.sge.heal.trb.time4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.mac.cost2": {
+   "sprite": "researchicon_lightmachconst",
+   "id": "re.sge.mac.cost2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.mac.cost3": {
+   "sprite": "researchicon_trade_cheaperbribe",
+   "id": "re.sge.mac.cost3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.mac.cost4": {
+   "sprite": "researchicon_lightmachconst",
+   "id": "re.sge.mac.cost4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.mac.dmg2": {
+   "sprite": "researchicon_siege",
+   "id": "re.sge.mac.dmg2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.mac.dmg3": {
+   "sprite": "researchicon_siege",
+   "id": "re.sge.mac.dmg3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.mac.dmg3b": {
+   "sprite": "researchicon_siege",
+   "id": "re.sge.mac.dmg3b.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.mac.hp2": {
+   "sprite": "researchicon_ironplates",
+   "id": "re.sge.mac.hp2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.mac.hp3": {
+   "sprite": "researchicon_steelplates",
+   "id": "re.sge.mac.hp3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.mac.hp4": {
+   "sprite": "researchicon_ironplates",
+   "id": "re.sge.mac.hp4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.mac.speed4": {
+   "sprite": "researchicon_aid",
+   "id": "re.sge.mac.speed4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.ram.cap2": {
+   "sprite": "researchicon_banking",
+   "id": "re.sge.ram.cap2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.ram.cap3": {
+   "sprite": "researchicon_banking",
+   "id": "re.sge.ram.cap3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.ram.cost4": {
+   "sprite": "researchicon_treadwheelchisel",
+   "id": "re.sge.ram.cost4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.ram.deploy.cost4": {
+   "sprite": "researchicon_trade_cheaperbribe",
+   "id": "re.sge.ram.deploy.cost4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.ram.dmg4": {
+   "sprite": "researchicon_impactwep2",
+   "id": "re.sge.ram.dmg4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.ram.hp4": {
+   "sprite": "researchicon_damascusplates",
+   "id": "re.sge.ram.hp4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.ram.speed2": {
+   "sprite": "researchicon_aid",
+   "id": "re.sge.ram.speed2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.ram.speed3": {
+   "sprite": "researchicon_aid",
+   "id": "re.sge.ram.speed3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.ram.unlock2": {
+   "sprite": "unit-batteringram1",
+   "id": "re.sge.ram.unlock2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.ram.unlock3": {
+   "sprite": "unit-batteringram2",
+   "id": "re.sge.ram.unlock3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.ram.unlock4": {
+   "sprite": "unit-batteringram3",
+   "id": "re.sge.ram.unlock4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.train.mac.time2": {
+   "sprite": "researchicon_gen_taskfaster",
+   "id": "re.sge.train.mac.time2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.trb.dmg4": {
+   "sprite": "researchicon_arcwep2",
+   "id": "re.sge.trb.dmg4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.trb.hp4": {
+   "sprite": "researchicon_damascusplates",
+   "id": "re.sge.trb.hp4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.trb.rng2": {
+   "sprite": "researchicon_arcwep1",
+   "id": "re.sge.trb.rng2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.trb.rng3": {
+   "sprite": "researchicon_arcwep2",
+   "id": "re.sge.trb.rng3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.trb.setup2": {
+   "sprite": "researchicon_assultchas2",
+   "id": "re.sge.trb.setup2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.trb.setup3": {
+   "sprite": "researchicon_assultchas2",
+   "id": "re.sge.trb.setup3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.trb.unlock2": {
+   "sprite": "unit-trebuchet1",
+   "id": "re.sge.trb.unlock2.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.trb.unlock3": {
+   "sprite": "unit-trebuchet2",
+   "id": "re.sge.trb.unlock3.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.sge.trb.unlock4": {
+   "sprite": "unit-trebuchet3",
+   "id": "re.sge.trb.unlock4.1",
+   "tree": "mnu.tree.siege"
+  },
+  "re.test1": {
+   "sprite": "researchicon_populationrate",
+   "id": "re.test1.1",
+   "tree": "mnu.tree.dummy"
+  },
+  "re.titan.elf1.rng.arr3": {
+   "sprite": "researchicon_titanduneridert3",
+   "id": "re.titan.elf1.rng.arr3.1",
+   "tree": "mnu.tree.titan"
+  },
+  "re.titan.elf1.rng.arr4": {
+   "sprite": "researchicon_titanduneridert4",
+   "id": "re.titan.elf1.rng.arr4.1",
+   "tree": "mnu.tree.titan"
+  },
+  "re.titan.elf1.tank.med3": {
+   "sprite": "researchicon_sparkgolemt3",
+   "id": "re.titan.elf1.tank.med3.1",
+   "tree": "mnu.tree.titan"
+  },
+  "re.titan.elf1.tank.med4": {
+   "sprite": "researchicon_sparkgolemt4",
+   "id": "re.titan.elf1.tank.med4.1",
+   "tree": "mnu.tree.titan"
+  },
+  "re.titan.orc1.rng.bolt3": {
+   "sprite": "researchicon_grukchukt3",
+   "id": "re.titan.orc1.rng.bolt3.1",
+   "tree": "mnu.tree.titan"
+  },
+  "re.titan.orc1.rng.bolt4": {
+   "sprite": "researchicon_grukchukt4",
+   "id": "re.titan.orc1.rng.bolt4.1",
+   "tree": "mnu.tree.titan"
+  },
+  "re.titan.orc1.tank.hvy3": {
+   "sprite": "researchicon_orctitant3",
+   "id": "re.titan.orc1.tank.hvy3.1",
+   "tree": "mnu.tree.titan"
+  },
+  "re.titan.orc1.tank.hvy4": {
+   "sprite": "researchicon_orctitant4",
+   "id": "re.titan.orc1.tank.hvy4.1",
+   "tree": "mnu.tree.titan"
+  },
+  "re.titan.und1.rng.bldr3": {
+   "sprite": "researchicon_titanundeadt3",
+   "id": "re.titan.und1.rng.bldr3.1",
+   "tree": "mnu.tree.titan"
+  },
+  "re.titan.und1.rng.bldr4": {
+   "sprite": "researchicon_titanundeadt4",
+   "id": "re.titan.und1.rng.bldr4.1",
+   "tree": "mnu.tree.titan"
+  },
+  "re.titan.und1.tank.light3": {
+   "sprite": "researchicon_titannightstalkert3",
+   "id": "re.titan.und1.tank.light3.1",
+   "tree": "mnu.tree.titan"
+  },
+  "re.titan.und1.tank.light4": {
+   "sprite": "researchicon_titannightstalkert4",
+   "id": "re.titan.und1.tank.light4.1",
+   "tree": "mnu.tree.titan"
+  }
+ },
+ "noble-gear": {
+  "Dragontomb Frostmail": {
+   "sprite": "itemicon_frostraider_chest_01",
+   "id": "ee.bd.elem.frost.body01.9",
+   "name": "ee.bd.elem.frost.body01"
+  },
+  "DEPRICATED Frost Armor": {
+   "sprite": "itemicon_frostraider_chest_01",
+   "id": "ee.bd.elem.frost.hand01.9",
+   "name": "ee.bd.elem.frost.hand01"
+  },
+  "DEPRICATED Frost Axe": {
+   "sprite": "itemicon_arcane_frostaxe_01",
+   "id": "ee.bd.elem.frost.head01.9",
+   "name": "ee.bd.elem.frost.head01"
+  },
+  "Regulation Captain's Armor": {
+   "sprite": "itemicon_captain_chest_04",
+   "id": "ee.bd.t04.captain01.8",
+   "name": "ee.bd.t04.captain01"
+  },
+  "Regulation Conqueror's Outfit": {
+   "sprite": "itemicon_executioner_chest_04",
+   "id": "ee.bd.t04.conqueror01.9",
+   "name": "ee.bd.t04.conqueror01"
+  },
+  "Adventurer's Armor": {
+   "sprite": "itemicon_explorer_chest_01",
+   "id": "ee.bd.t01.explorer.8",
+   "name": "ee.bd.t01.explorer"
+  },
+  "Regulation Justicar's Outfit": {
+   "sprite": "itemicon_justicar_chest_04",
+   "id": "ee.bd.t04.justicar01.9",
+   "name": "ee.bd.t04.justicar01"
+  },
+  "Regulation Knight's Armor": {
+   "sprite": "itemicon_knight_chest_04",
+   "id": "ee.bd.t04.knight01.8",
+   "name": "ee.bd.t04.knight01"
+  },
+  "Regulation Marshal's Armor": {
+   "sprite": "itemicon_marshal_chest_04",
+   "id": "ee.bd.t04.marshal01.9",
+   "name": "ee.bd.t04.marshal01"
+  },
+  "Regulation Paladin's Armor": {
+   "sprite": "itemicon_paladin_chest_04",
+   "id": "ee.bd.t04.paladin01.9",
+   "name": "ee.bd.t04.paladin01"
+  },
+  "Prisoner Rags": {
+   "sprite": "itemicon_prisoner_chest_01",
+   "id": "ee.quest.bd.prisoner01.1",
+   "name": "ee.quest.bd.prisoner01"
+  },
+  "Family Armor": {
+   "sprite": "itemicon_family_chest_01",
+   "id": "ee.bd.t01.quest.armor01.4",
+   "name": "ee.bd.t01.quest.armor01"
+  },
+  "Regulation Sentinal's Armor": {
+   "sprite": "itemicon_sentinel_chest_04",
+   "id": "ee.bd.t04.sentinal01.9",
+   "name": "ee.bd.t04.sentinal01"
+  },
+  "Regulation Subjugator's Outfit": {
+   "sprite": "itemicon_rogue_chest_04",
+   "id": "ee.bd.t04.subjugator01.8",
+   "name": "ee.bd.t04.subjugator01"
+  },
+  "Regulation Vanquisher's Outfit": {
+   "sprite": "itemicon_vanquisher_chest_04",
+   "id": "ee.bd.t04.vanquisher01.9",
+   "name": "ee.bd.t04.vanquisher01"
+  },
+  "Uncommon Adventurer's Armor": {
+   "sprite": "itemicon_adventurer_chest_02",
+   "id": "ee.bd.t02.explorer.8",
+   "name": "ee.bd.t02.explorer"
+  },
+  "Collier's Uniform": {
+   "sprite": "itemicon_surveyor_chest_04",
+   "id": "ee.bd.t02.surveyor01.8",
+   "name": "ee.bd.t02.surveyor01"
+  },
+  "Grand Adventurer's Armor": {
+   "sprite": "itemicon_adventurer_chest_03",
+   "id": "ee.bd.t03.explorer.9",
+   "name": "ee.bd.t03.explorer"
+  },
+  "Prospector's Uniform": {
+   "sprite": "itemicon_surveyor_chest_04",
+   "id": "ee.bd.t03.surveyor01.9",
+   "name": "ee.bd.t03.surveyor01"
+  },
+  "Pyrethorn Plate": {
+   "sprite": "itemicon_sentinel_gen2s4_body_01",
+   "id": "ee.bd.t04.elem.fire.body01.bp43.9",
+   "name": "ee.bd.t04.elem.fire.body01.bp43"
+  },
+  "The Buoyant Mallard": {
+   "sprite": "itemicon_midsommer26_body_01",
+   "id": "ee.bd.t04.midsommer26.body01.9",
+   "name": "ee.bd.t04.midsommer26.body01"
+  },
+  "Trollslayer Armor": {
+   "sprite": "itemicon_redtusk_chest_01",
+   "id": "ee.bd.t04.redt.slayer01.9",
+   "name": "ee.bd.t04.redt.slayer01"
+  },
+  "Surveyor's Uniform": {
+   "sprite": "itemicon_surveyor_chest_04",
+   "id": "ee.bd.t04.surveyor01.9",
+   "name": "ee.bd.t04.surveyor01"
+  },
+  "Tradesman's Outfit": {
+   "sprite": "itemicon_tradesman26_body_01",
+   "id": "ee.bd.t04.tradesman26.body01.9",
+   "name": "ee.bd.t04.tradesman26.body01"
+  },
+  "Axemen Banner": {
+   "sprite": "herald_def3",
+   "id": "ee.def.t03.axe.4",
+   "name": "ee.def.t03.axe"
+  },
+  "Veteran Axemen Banner": {
+   "sprite": "herald_def3",
+   "id": "ee.def.t03.axe.inf.ut3.4",
+   "name": "ee.def.t03.axe.inf.ut3"
+  },
+  "Regular Axemen Banner": {
+   "sprite": "herald_def2",
+   "id": "ee.def.t02.axe.ut2.4",
+   "name": "ee.def.t02.axe.ut2"
+  },
+  "Archers Banner": {
+   "sprite": "herald_def3",
+   "id": "ee.def.t03.bow.4",
+   "name": "ee.def.t03.bow"
+  },
+  "Veteran Archers Banner": {
+   "sprite": "herald_def3",
+   "id": "ee.def.t03.bow.inf.ut3.4",
+   "name": "ee.def.t03.bow.inf.ut3"
+  },
+  "Regular Archers Banner": {
+   "sprite": "herald_def2",
+   "id": "ee.def.t02.bow.ut2.4",
+   "name": "ee.def.t02.bow.ut2"
+  },
+  "Lancers Banner": {
+   "sprite": "herald_def3",
+   "id": "ee.def.t03.lan.hrs.4",
+   "name": "ee.def.t03.lan.hrs"
+  },
+  "Regular Lancers Banner": {
+   "sprite": "herald_def2",
+   "id": "ee.def.t02.lan.hrs.ut2.4",
+   "name": "ee.def.t02.lan.hrs.ut2"
+  },
+  "Veteran Lancers Banner": {
+   "sprite": "herald_def3",
+   "id": "ee.def.t03.lan.hrs.ut3.4",
+   "name": "ee.def.t03.lan.hrs.ut3"
+  },
+  "Swordsmen Banner": {
+   "sprite": "herald_def3",
+   "id": "ee.def.t03.swd.4",
+   "name": "ee.def.t03.swd"
+  },
+  "Cavalry Banner": {
+   "sprite": "herald_def3",
+   "id": "ee.def.t03.swd.hrs.4",
+   "name": "ee.def.t03.swd.hrs"
+  },
+  "Regular Cavalry Banner": {
+   "sprite": "herald_def2",
+   "id": "ee.def.t02.swd.hrs.ut2.4",
+   "name": "ee.def.t02.swd.hrs.ut2"
+  },
+  "Veteran Cavalry Banner": {
+   "sprite": "herald_def3",
+   "id": "ee.def.t03.swd.hrs.ut3.4",
+   "name": "ee.def.t03.swd.hrs.ut3"
+  },
+  "Veteran Swordsmen Banner": {
+   "sprite": "herald_def3",
+   "id": "ee.def.t03.swd.inf.ut3.4",
+   "name": "ee.def.t03.swd.inf.ut3"
+  },
+  "Regular Swordsmen Banner": {
+   "sprite": "herald_def2",
+   "id": "ee.def.t02.swd.ut2.4",
+   "name": "ee.def.t02.swd.ut2"
+  },
+  "Crossbowmen Banner": {
+   "sprite": "herald_def3",
+   "id": "ee.def.t03.xbw.4",
+   "name": "ee.def.t03.xbw"
+  },
+  "Veteran Crossbowmen Banner": {
+   "sprite": "herald_def3",
+   "id": "ee.def.t03.xbw.inf.ut3.4",
+   "name": "ee.def.t03.xbw.inf.ut3"
+  },
+  "Regular Crossbowmen Banner": {
+   "sprite": "herald_def2",
+   "id": "ee.def.t02.xbw.ut2.4",
+   "name": "ee.def.t02.xbw.ut2"
+  },
+  "Fortification City Banner": {
+   "sprite": "banner_city_fortification_epic",
+   "id": "ee.def.t04.ct.fort.9",
+   "name": "ee.def.t04.ct.fort"
+  },
+  "Ranged Infantry Banner": {
+   "sprite": "banner_city_rangedinfantry_epic",
+   "id": "ee.def.t04.inf.rng.9",
+   "name": "ee.def.t04.inf.rng"
+  },
+  "Dragontomb Bonemask": {
+   "sprite": "itemicon_frostraider_head_01",
+   "id": "ee.hd.elem.frost.head01.9",
+   "name": "ee.hd.elem.frost.head01"
+  },
+  "Feastival Crown": {
+   "sprite": "itemicon_hf2026_head_01",
+   "id": "ee.hd.special.hf26.head01.1",
+   "name": "ee.hd.special.hf26.head01"
+  },
+  "Feastival Tricorn": {
+   "sprite": "itemicon_hf2026_head_02",
+   "id": "ee.hd.special.hf26.head02.1",
+   "name": "ee.hd.special.hf26.head02"
+  },
+  "Feastival Helmet": {
+   "sprite": "itemicon_hf2026_head_03",
+   "id": "ee.hd.special.hf26.head03.1",
+   "name": "ee.hd.special.hf26.head03"
+  },
+  "Goblin Cap of Gifting": {
+   "sprite": "itemicon_winterholm_goblinhat_01",
+   "id": "ee.hd.special.winterholm.cap.4",
+   "name": "ee.hd.special.winterholm.cap"
+  },
+  "Mistletoe Mask": {
+   "sprite": "itemicon_winterholm_mask_01",
+   "id": "ee.hd.special.winterholm.mask.4",
+   "name": "ee.hd.special.winterholm.mask"
+  },
+  "Yuletide Beardcap": {
+   "sprite": "itemicon_xmas25_hat",
+   "id": "ee.hd.special.xmas25.hat.1",
+   "name": "ee.hd.special.xmas25.hat"
+  },
+  "Regulation Captain's Sallet": {
+   "sprite": "itemicon_captain_helm_04",
+   "id": "ee.hd.t04.captain01.8",
+   "name": "ee.hd.t04.captain01"
+  },
+  "Regulation Conqueror's Headwrap": {
+   "sprite": "itemicon_executioner_helm_04",
+   "id": "ee.hd.t04.conqueror01.9",
+   "name": "ee.hd.t04.conqueror01"
+  },
+  "Adventurer's Cap": {
+   "sprite": "itemicon_explorer_helm_01",
+   "id": "ee.hd.t01.explorer.8",
+   "name": "ee.hd.t01.explorer"
+  },
+  "Regulation Justicar's Plummet": {
+   "sprite": "itemicon_justicar_helm_04",
+   "id": "ee.hd.t04.justicar01.9",
+   "name": "ee.hd.t04.justicar01"
+  },
+  "Regulation Knight's Helmet": {
+   "sprite": "itemicon_knight_helm_04",
+   "id": "ee.hd.t04.knight01.8",
+   "name": "ee.hd.t04.knight01"
+  },
+  "Regulation Marshal's Chaperon": {
+   "sprite": "itemicon_marshal_helm_04",
+   "id": "ee.hd.t04.marshal01.9",
+   "name": "ee.hd.t04.marshal01"
+  },
+  "Regulation Paladin's Helm": {
+   "sprite": "itemicon_paladin_helm_04",
+   "id": "ee.hd.t04.paladin01.9",
+   "name": "ee.hd.t04.paladin01"
+  },
+  "Regulation Sentinal's Guardet": {
+   "sprite": "itemicon_sentinel_helm_04",
+   "id": "ee.hd.t04.sentinal01.9",
+   "name": "ee.hd.t04.sentinal01"
+  },
+  "Regulation Subjugator's Hood": {
+   "sprite": "itemicon_rogue_helm_04",
+   "id": "ee.hd.t04.subjugator01.8",
+   "name": "ee.hd.t04.subjugator01"
+  },
+  "Regulation Vanquisher's Cowl": {
+   "sprite": "itemicon_vanquisher_helm_04",
+   "id": "ee.hd.t04.vanquisher01.9",
+   "name": "ee.hd.t04.vanquisher01"
+  },
+  "Uncommon Adventurer's Cap": {
+   "sprite": "itemicon_adventurer_helm_02",
+   "id": "ee.hd.t02.explorer.8",
+   "name": "ee.hd.t02.explorer"
+  },
+  "Collier's Helm": {
+   "sprite": "itemicon_surveyor_helm_04",
+   "id": "ee.hd.t02.surveyor01.8",
+   "name": "ee.hd.t02.surveyor01"
+  },
+  "Grand Adventurer's Cap": {
+   "sprite": "itemicon_adventurer_helm_03",
+   "id": "ee.hd.t03.explorer.9",
+   "name": "ee.hd.t03.explorer"
+  },
+  "Prospector's Helm": {
+   "sprite": "itemicon_surveyor_helm_04",
+   "id": "ee.hd.t03.surveyor01.9",
+   "name": "ee.hd.t03.surveyor01"
+  },
+  "Pyrethorn Helm": {
+   "sprite": "itemicon_sentinel_gen2s4_head_01",
+   "id": "ee.hd.t04.elem.fire.head01.bp42.9",
+   "name": "ee.hd.t04.elem.fire.head01.bp42"
+  },
+  "Lunar Steed Helm": {
+   "sprite": "itemicon_bp33_lunar_head",
+   "id": "ee.hd.t04.fire.head01.bp33.9",
+   "name": "ee.hd.t04.fire.head01.bp33"
+  },
+  "Trollslayer Helm": {
+   "sprite": "itemicon_redtusk_helm_01",
+   "id": "ee.hd.t04.redt.slayer01.9",
+   "name": "ee.hd.t04.redt.slayer01"
+  },
+  "Starplume Helm": {
+   "sprite": "itemicon_skyfire26_helm_01",
+   "id": "ee.hd.t04.skyfire26.head01.9",
+   "name": "ee.hd.t04.skyfire26.head01"
+  },
+  "Floral Crown": {
+   "sprite": "itemicon_passionfaire_flowercrown_04",
+   "id": "ee.hd.t04.springfirth26.head01.9",
+   "name": "ee.hd.t04.springfirth26.head01"
+  },
+  "Surveyor's Helm": {
+   "sprite": "itemicon_surveyor_helm_04",
+   "id": "ee.hd.t04.surveyor01.9",
+   "name": "ee.hd.t04.surveyor01"
+  },
+  "Tradesman's Hat": {
+   "sprite": "itemicon_tradesman26_head_01",
+   "id": "ee.hd.t04.tradesman26.head01.9",
+   "name": "ee.hd.t04.tradesman26.head01"
+  },
+  "Firebrand Longsword": {
+   "sprite": "itemicon_arcane_firesword_01",
+   "id": "ee.hn.elem.fire.firesword01.9",
+   "name": "ee.hn.elem.fire.firesword01"
+  },
+  "Cursebound Icemarrow": {
+   "sprite": "itemicon_arcane_frostaxe_01",
+   "id": "ee.hn.elem.frost.hand01.9",
+   "name": "ee.hn.elem.frost.hand01"
+  },
+  "Stormbrand Longsword": {
+   "sprite": "itemicon_weapon_lightning_flamesever",
+   "id": "ee.hn.elem.light.sword01.9",
+   "name": "ee.hn.elem.light.sword01"
+  },
+  "Harvest Scythe": {
+   "sprite": "itemicon_harvest_scythe_01",
+   "id": "ee.hn.special.harvest01.1",
+   "name": "ee.hn.special.harvest01"
+  },
+  "Regulation Captain's Sword": {
+   "sprite": "itemicon_captain_medsword_04",
+   "id": "ee.hn.t04.captain01.8",
+   "name": "ee.hn.t04.captain01"
+  },
+  "Regulation Conqueror's Axe": {
+   "sprite": "itemicon_executioner_axe_04",
+   "id": "ee.hn.t04.conqueror01.9",
+   "name": "ee.hn.t04.conqueror01"
+  },
+  "Adventurer's Axe": {
+   "sprite": "itemicon_minigame_axe_01",
+   "id": "ee.hn.t01.explorer.axe.8",
+   "name": "ee.hn.t01.explorer.axe"
+  },
+  "Adventurer's Bow": {
+   "sprite": "itemicon_minigame_bow_01",
+   "id": "ee.hn.t01.explorer.bow.8",
+   "name": "ee.hn.t01.explorer.bow"
+  },
+  "Adventurer's Sword": {
+   "sprite": "itemicon_minigame_sword_02",
+   "id": "ee.hn.t01.explorer.swd.8",
+   "name": "ee.hn.t01.explorer.swd"
+  },
+  "Head Shrinking Powder": {
+   "sprite": "shrinking_dust_128x128",
+   "id": "ee.hn.t01.headshrink.1",
+   "name": "ee.hn.t01.headshrink"
+  },
+  "Regulation Justicar's Halberd": {
+   "sprite": "itemicon_justicar_halberd_04",
+   "id": "ee.hn.t04.justicar01.9",
+   "name": "ee.hn.t04.justicar01"
+  },
+  "Regulation Knight's Longsword": {
+   "sprite": "itemicon_knight_longsword_04",
+   "id": "ee.hn.t04.knight01.8",
+   "name": "ee.hn.t04.knight01"
+  },
+  "Regulation Marshal's Saber": {
+   "sprite": "itemicon_marshal_saber_04",
+   "id": "ee.hn.t04.marshal01.9",
+   "name": "ee.hn.t04.marshal01"
+  },
+  "Regulation Paladin's Lance": {
+   "sprite": "itemicon_paladin_saber_04",
+   "id": "ee.hn.t04.paladin01.9",
+   "name": "ee.hn.t04.paladin01"
+  },
+  "Royal Sword": {
+   "sprite": "itemicon_captain_medsword_04",
+   "id": "ee.hn.t01.royal.club01.1",
+   "name": "ee.hn.t01.royal.club01"
+  },
+  "Royal Dagger": {
+   "sprite": "itemicon_rogue_dagger_04",
+   "id": "ee.hn.t01.royal.dagger01.1",
+   "name": "ee.hn.t01.royal.dagger01"
+  },
+  "Regulation Sentinal's Crossbow": {
+   "sprite": "itemicon_sentinel_crossbow_04",
+   "id": "ee.hn.t04.sentinal01.9",
+   "name": "ee.hn.t04.sentinal01"
+  },
+  "Regulation Subjugator's Dagger": {
+   "sprite": "itemicon_rogue_dagger_04",
+   "id": "ee.hn.t04.subjugator01.8",
+   "name": "ee.hn.t04.subjugator01"
+  },
+  "Regulation Vanquisher's Axe": {
+   "sprite": "itemicon_vanquisher_axe_04",
+   "id": "ee.hn.t04.vanquisher01.9",
+   "name": "ee.hn.t04.vanquisher01"
+  },
+  "Crafted Adventurer's Axe": {
+   "sprite": "itemicon_minigame_axe_02",
+   "id": "ee.hn.t02.explorer.axe.8",
+   "name": "ee.hn.t02.explorer.axe"
+  },
+  "Crafted Adventurer's Bow": {
+   "sprite": "itemicon_minigame_bow_02",
+   "id": "ee.hn.t02.explorer.bow.8",
+   "name": "ee.hn.t02.explorer.bow"
+  },
+  "Crafted Adventurer's Sword": {
+   "sprite": "itemicon_minigame_sword_03",
+   "id": "ee.hn.t02.explorer.swd.8",
+   "name": "ee.hn.t02.explorer.swd"
+  },
+  "Collier's Rock Hammer": {
+   "sprite": "itemicon_surveyor_pickaxe_04",
+   "id": "ee.hn.t02.surveyor01.8",
+   "name": "ee.hn.t02.surveyor01"
+  },
+  "Grand Adventurer's Axe": {
+   "sprite": "itemicon_minigame_axe_03",
+   "id": "ee.hn.t03.explorer.axe.9",
+   "name": "ee.hn.t03.explorer.axe"
+  },
+  "Grand Adventurer's Bow": {
+   "sprite": "itemicon_minigame_bow_03",
+   "id": "ee.hn.t03.explorer.bow.9",
+   "name": "ee.hn.t03.explorer.bow"
+  },
+  "Grand Adventurer's Sword": {
+   "sprite": "itemicon_minigame_sword_04",
+   "id": "ee.hn.t03.explorer.swd.9",
+   "name": "ee.hn.t03.explorer.swd"
+  },
+  "Ragefrost Cleaver": {
+   "sprite": "itemicon_ragefrost_01",
+   "id": "ee.hn.t03.sf1.slayer01.9",
+   "name": "ee.hn.t03.sf1.slayer01"
+  },
+  "Razorwind's Blade": {
+   "sprite": "itemicon_titan_razordwindsblade",
+   "id": "ee.hn.t03.sf2.slayer01.9",
+   "name": "ee.hn.t03.sf2.slayer01"
+  },
+  "Prospector's Rock Hammer": {
+   "sprite": "itemicon_surveyor_pickaxe_04",
+   "id": "ee.hn.t03.surveyor01.9",
+   "name": "ee.hn.t03.surveyor01"
+  },
+  "Divorce Scroll": {
+   "sprite": "noble_consumable_divorce_128x128",
+   "id": "ee.hn.t04.divorcepapers.1",
+   "name": "ee.hn.t04.divorcepapers"
+  },
+  "Pyrethorn Scythe": {
+   "sprite": "itemicon_sentinel_gen2s4_hand_01",
+   "id": "ee.hn.t04.elem.fire.hand01.bp41.9",
+   "name": "ee.hn.t04.elem.fire.hand01.bp41"
+  },
+  "Frostwarden Axe": {
+   "sprite": "itemicon_frostaxe_fishing26_bp35",
+   "id": "ee.hn.t04.elem.frst.hand02.bp35.9",
+   "name": "ee.hn.t04.elem.frst.hand02.bp35"
+  },
+  "Trollslayer Longsword": {
+   "sprite": "itemicon_redtusk_sword_01",
+   "id": "ee.hn.t04.redt.slayer01.9",
+   "name": "ee.hn.t04.redt.slayer01"
+  },
+  "Ragefrost Devastator": {
+   "sprite": "itemicon_ragefrost_02",
+   "id": "ee.hn.t04.sf1.slayer01.9",
+   "name": "ee.hn.t04.sf1.slayer01"
+  },
+  "Ithuriel the Falling Star": {
+   "sprite": "itemicon_titan_ithurielthefallingstar",
+   "id": "ee.hn.t04.sf2.slayer01.9",
+   "name": "ee.hn.t04.sf2.slayer01"
+  },
+  "Surveyor's Rock Hammer": {
+   "sprite": "itemicon_surveyor_pickaxe_04",
+   "id": "ee.hn.t04.surveyor01.9",
+   "name": "ee.hn.t04.surveyor01"
+  },
+  "Gobblebreaker ": {
+   "sprite": "itemicon_thanksgiving_mace_01",
+   "id": "ee.hn.t04.thanksgiving25.9",
+   "name": "ee.hn.t04.thanksgiving25"
+  },
+  "Tradesman's Scroll": {
+   "sprite": "itemicon_tradesman26_hand_01",
+   "id": "ee.hn.t04.tradesman26.hand01.9",
+   "name": "ee.hn.t04.tradesman26.hand01"
+  },
+  "Sovereign's Crown": {
+   "sprite": "itemicon_crown_helm_01",
+   "id": "ee.lrd.prot.unique.1",
+   "name": "ee.lrd.prot.unique"
+  },
+  "Agent's Outfit": {
+   "sprite": "itemicon_agent_chest_04",
+   "id": "ee.m3.bd.t04.agent01.4",
+   "name": "ee.m3.bd.t04.agent01"
+  },
+  "Captain's Armor": {
+   "sprite": "itemicon_captain_chest_04",
+   "id": "ee.m3.bd.t04.captain01.4",
+   "name": "ee.m3.bd.t04.captain01"
+  },
+  "Collier's Outfit": {
+   "sprite": "itemicon_collier_chest_04",
+   "id": "ee.m3.bd.t04.collier01.4",
+   "name": "ee.m3.bd.t04.collier01"
+  },
+  "Executioner's Outfit": {
+   "sprite": "itemicon_executioner_chest_04",
+   "id": "ee.m3.bd.t04.executioner01.4",
+   "name": "ee.m3.bd.t04.executioner01"
+  },
+  "Explorer's Outfit": {
+   "sprite": "itemicon_explorer_chest_04",
+   "id": "ee.m3.bd.t04.explorer01.4",
+   "name": "ee.m3.bd.t04.explorer01"
+  },
+  "Knight's Armor": {
+   "sprite": "itemicon_knight_chest_04",
+   "id": "ee.m3.bd.t04.knight01.4",
+   "name": "ee.m3.bd.t04.knight01"
+  },
+  "Marshal's Armor": {
+   "sprite": "itemicon_marshal_chest_04",
+   "id": "ee.m3.bd.t04.marshal01.4",
+   "name": "ee.m3.bd.t04.marshal01"
+  },
+  "Merchant's Outfit": {
+   "sprite": "itemicon_merchant_chest_04",
+   "id": "ee.m3.bd.t04.merchant01.4",
+   "name": "ee.m3.bd.t04.merchant01"
+  },
+  "Paladin's Armor": {
+   "sprite": "itemicon_paladin_chest_04",
+   "id": "ee.m3.bd.t04.paladin01.4",
+   "name": "ee.m3.bd.t04.paladin01"
+  },
+  "Prospector's Outfit": {
+   "sprite": "itemicon_prospector_chest_04",
+   "id": "ee.quest.bd.prospector03.1",
+   "name": "ee.quest.bd.prospector03"
+  },
+  "Ranger's Outfit": {
+   "sprite": "itemicon_ranger_chest_04",
+   "id": "ee.m3.bd.t04.ranger01.4",
+   "name": "ee.m3.bd.t04.ranger01"
+  },
+  "Rogue's Outfit": {
+   "sprite": "itemicon_rogue_chest_04",
+   "id": "ee.m3.bd.t04.rogue01.4",
+   "name": "ee.m3.bd.t04.rogue01"
+  },
+  "Agent's Hat": {
+   "sprite": "itemicon_agent_helm_04",
+   "id": "ee.m3.hd.t04.agent01.4",
+   "name": "ee.m3.hd.t04.agent01"
+  },
+  "Captain's Sallet": {
+   "sprite": "itemicon_captain_helm_04",
+   "id": "ee.m3.hd.t04.captain01.4",
+   "name": "ee.m3.hd.t04.captain01"
+  },
+  "Collier's Safety Hat": {
+   "sprite": "itemicon_collier_helm_04",
+   "id": "ee.m3.hd.t04.collier01.4",
+   "name": "ee.m3.hd.t04.collier01"
+  },
+  "Executioner's Headwrap": {
+   "sprite": "itemicon_executioner_helm_04",
+   "id": "ee.m3.hd.t04.executioner01.4",
+   "name": "ee.m3.hd.t04.executioner01"
+  },
+  "Explorer's Cap": {
+   "sprite": "itemicon_explorer_helm_04",
+   "id": "ee.m3.hd.t04.explorer01.4",
+   "name": "ee.m3.hd.t04.explorer01"
+  },
+  "Knight's Helmet": {
+   "sprite": "itemicon_knight_helm_04",
+   "id": "ee.m3.hd.t04.knight01.4",
+   "name": "ee.m3.hd.t04.knight01"
+  },
+  "Marshal's Chaperon": {
+   "sprite": "itemicon_marshal_helm_04",
+   "id": "ee.m3.hd.t04.marshal01.4",
+   "name": "ee.m3.hd.t04.marshal01"
+  },
+  "Merchant's Flat Cap": {
+   "sprite": "itemicon_merchant_helm_04",
+   "id": "ee.m3.hd.t04.merchant01.4",
+   "name": "ee.m3.hd.t04.merchant01"
+  },
+  "Paladin's Helm": {
+   "sprite": "itemicon_paladin_helm_04",
+   "id": "ee.m3.hd.t04.paladin01.4",
+   "name": "ee.m3.hd.t04.paladin01"
+  },
+  "Prospector's Toque": {
+   "sprite": "itemicon_prospector_helm_04",
+   "id": "ee.m3.hd.t04.prospector01.4",
+   "name": "ee.m3.hd.t04.prospector01"
+  },
+  "Ranger's Hood": {
+   "sprite": "itemicon_ranger_helm_04",
+   "id": "ee.m3.hd.t04.ranger01.4",
+   "name": "ee.m3.hd.t04.ranger01"
+  },
+  "Rogue's Hood": {
+   "sprite": "itemicon_rogue_helm_04",
+   "id": "ee.m3.hd.t04.rogue01.4",
+   "name": "ee.m3.hd.t04.rogue01"
+  },
+  "Club of Seduction": {
+   "sprite": "itemicon_sevdays_hand01_h02",
+   "id": "ee.m3.hn.club.seduction.1",
+   "name": "ee.m3.hn.club.seduction"
+  },
+  "Agent's Scroll": {
+   "sprite": "itemicon_agent_scroll_04",
+   "id": "ee.m3.hn.t04.agent01.4",
+   "name": "ee.m3.hn.t04.agent01"
+  },
+  "Captain's Sword": {
+   "sprite": "itemicon_captain_medsword_04",
+   "id": "ee.m3.hn.t04.captain01.4",
+   "name": "ee.m3.hn.t04.captain01"
+  },
+  "Collier's Shovel": {
+   "sprite": "itemicon_collier_shovel_04",
+   "id": "ee.m3.hn.t04.collier01.4",
+   "name": "ee.m3.hn.t04.collier01"
+  },
+  "Executioner's Axe": {
+   "sprite": "itemicon_executioner_axe_04",
+   "id": "ee.m3.hn.t04.executioner01.4",
+   "name": "ee.m3.hn.t04.executioner01"
+  },
+  "Explorer's Hand Lens": {
+   "sprite": "itemicon_explorer_magnifyingglass_04",
+   "id": "ee.m3.hn.t04.explorer01.4",
+   "name": "ee.m3.hn.t04.explorer01"
+  },
+  "Knight's Longsword": {
+   "sprite": "itemicon_knight_longsword_04",
+   "id": "ee.m3.hn.t04.knight01.4",
+   "name": "ee.m3.hn.t04.knight01"
+  },
+  "Marshal's Saber": {
+   "sprite": "itemicon_marshal_saber_04",
+   "id": "ee.m3.hn.t04.marshal01.4",
+   "name": "ee.m3.hn.t04.marshal01"
+  },
+  "Merchant's Abacus": {
+   "sprite": "itemicon_merchant_abacus_04",
+   "id": "ee.m3.hn.t04.merchant01.4",
+   "name": "ee.m3.hn.t04.merchant01"
+  },
+  "Paladin's Lance": {
+   "sprite": "itemicon_paladin_saber_04",
+   "id": "ee.m3.hn.t04.paladin01.4",
+   "name": "ee.m3.hn.t04.paladin01"
+  },
+  "Prospector's Pickaxe": {
+   "sprite": "itemicon_prospector_pickaxe_04",
+   "id": "ee.m3.hn.t04.prospector01.4",
+   "name": "ee.m3.hn.t04.prospector01"
+  },
+  "Ranger's Shortsword": {
+   "sprite": "itemicon_ranger_shortsword_04",
+   "id": "ee.m3.hn.t04.ranger01.4",
+   "name": "ee.m3.hn.t04.ranger01"
+  },
+  "Rogue's Dagger": {
+   "sprite": "itemicon_rogue_dagger_04",
+   "id": "ee.m3.hn.t04.rogue01.4",
+   "name": "ee.m3.hn.t04.rogue01"
+  },
+  "Red Agent Robes": {
+   "sprite": "itemicon_agent_chest_02",
+   "id": "ee.quest.bd.agent01.1",
+   "name": "ee.quest.bd.agent01"
+  },
+  "Blue Agent Robes": {
+   "sprite": "itemicon_agent_chest_02",
+   "id": "ee.quest.bd.agent02.1",
+   "name": "ee.quest.bd.agent02"
+  },
+  "Violet Agent Robes": {
+   "sprite": "itemicon_agent_chest_02",
+   "id": "ee.quest.bd.agent03.1",
+   "name": "ee.quest.bd.agent03"
+  },
+  "Orange Agent Robes": {
+   "sprite": "itemicon_agent_chest_02",
+   "id": "ee.quest.bd.agent04.1",
+   "name": "ee.quest.bd.agent04"
+  },
+  "Green Agent Robes": {
+   "sprite": "itemicon_agent_chest_02",
+   "id": "ee.quest.bd.agent05.1",
+   "name": "ee.quest.bd.agent05"
+  },
+  "Amin's Armor": {
+   "sprite": "itemicon_knight_chest_03",
+   "id": "ee.quest.bd.amin01.1",
+   "name": "ee.quest.bd.amin01"
+  },
+  "Archivist's Robes": {
+   "sprite": "itemicon_ranger_chest_03",
+   "id": "ee.quest.bd.archivist01.1",
+   "name": "ee.quest.bd.archivist01"
+  },
+  "Basilea's Armor": {
+   "sprite": "itemicon_paladin_chest_04",
+   "id": "ee.quest.bd.basilea01.1",
+   "name": "ee.quest.bd.basilea01"
+  },
+  "Brandywyne's Clothes": {
+   "sprite": "itemicon_merchant_chest_02",
+   "id": "ee.quest.bd.brandywyne01.1",
+   "name": "ee.quest.bd.brandywyne01"
+  },
+  "Grey Captain Armor": {
+   "sprite": "itemicon_captain_chest_04",
+   "id": "ee.quest.bd.captain01.1",
+   "name": "ee.quest.bd.captain01"
+  },
+  "Brown Captain Armor": {
+   "sprite": "itemicon_captain_chest_04",
+   "id": "ee.quest.bd.captain02.1",
+   "name": "ee.quest.bd.captain02"
+  },
+  "Cassandra's Robes": {
+   "sprite": "itemicon_ranger_chest_03",
+   "id": "ee.quest.bd.cassandra01.1",
+   "name": "ee.quest.bd.cassandra01"
+  },
+  "Chosen Garb": {
+   "sprite": "itemicon_executioner_chest_02",
+   "id": "ee.quest.bd.chosen01.1",
+   "name": "ee.quest.bd.chosen01"
+  },
+  "Chosen Leader Armor": {
+   "sprite": "itemicon_marshal_chest_03",
+   "id": "ee.quest.bd.chosen02.1",
+   "name": "ee.quest.bd.chosen02"
+  },
+  "Obsidian Orc Armor": {
+   "sprite": "itemicon_half-blood_chest_01",
+   "id": "ee.quest.bd.doran01.4",
+   "name": "ee.quest.bd.doran01"
+  },
+  "Elf King Armor": {
+   "sprite": "itemicon_paladin_chest_03",
+   "id": "ee.quest.bd.elfking01.1",
+   "name": "ee.quest.bd.elfking01"
+  },
+  "Elf Scout Armor": {
+   "sprite": "itemicon_rogue_chest_02",
+   "id": "ee.quest.bd.elfscout01.1",
+   "name": "ee.quest.bd.elfscout01"
+  },
+  "Red Executioner Garb": {
+   "sprite": "itemicon_executioner_chest_02",
+   "id": "ee.quest.bd.executioner01.1",
+   "name": "ee.quest.bd.executioner01"
+  },
+  "Blue Executioner Garb": {
+   "sprite": "itemicon_executioner_chest_02",
+   "id": "ee.quest.bd.executioner02.1",
+   "name": "ee.quest.bd.executioner02"
+  },
+  "Violet Executioner Garb": {
+   "sprite": "itemicon_executioner_chest_02",
+   "id": "ee.quest.bd.executioner03.1",
+   "name": "ee.quest.bd.executioner03"
+  },
+  "Orange Executioner Garb": {
+   "sprite": "itemicon_executioner_chest_02",
+   "id": "ee.quest.bd.executioner04.1",
+   "name": "ee.quest.bd.executioner04"
+  },
+  "Grey Executioner Garb": {
+   "sprite": "itemicon_executioner_chest_02",
+   "id": "ee.quest.bd.executioner05.1",
+   "name": "ee.quest.bd.executioner05"
+  },
+  "Fabian's Clothes": {
+   "sprite": "itemicon_executioner_chest_01",
+   "id": "ee.quest.bd.fabian01.1",
+   "name": "ee.quest.bd.fabian01"
+  },
+  "Faye's Robes": {
+   "sprite": "itemicon_agent_chest_02",
+   "id": "ee.quest.bd.faye01.1",
+   "name": "ee.quest.bd.faye01"
+  },
+  "Felicia's Clothes": {
+   "sprite": "itemicon_agent_chest_02",
+   "id": "ee.quest.bd.felicia01.1",
+   "name": "ee.quest.bd.felicia01"
+  },
+  "Hazm's Armor": {
+   "sprite": "itemicon_rogue_chest_02",
+   "id": "ee.quest.bd.hazm01.1",
+   "name": "ee.quest.bd.hazm01"
+  },
+  "Huchon's Armor": {
+   "sprite": "itemicon_knight_chest_03",
+   "id": "ee.quest.bd.huchon01.1",
+   "name": "ee.quest.bd.huchon01"
+  },
+  "Isadora's Clothes": {
+   "sprite": "itemicon_agent_chest_02",
+   "id": "ee.quest.bd.isadora01.1",
+   "name": "ee.quest.bd.isadora01"
+  },
+  "Grey Knight Armor": {
+   "sprite": "itemicon_knight_chest_02",
+   "id": "ee.quest.bd.knight01.1",
+   "name": "ee.quest.bd.knight01"
+  },
+  "Red Knight Armor": {
+   "sprite": "itemicon_knight_chest_02",
+   "id": "ee.quest.bd.knight02.1",
+   "name": "ee.quest.bd.knight02"
+  },
+  "Blue Knight Armor": {
+   "sprite": "itemicon_knight_chest_02",
+   "id": "ee.quest.bd.knight03.1",
+   "name": "ee.quest.bd.knight03"
+  },
+  "Brown Knight Armor": {
+   "sprite": "itemicon_knight_chest_02",
+   "id": "ee.quest.bd.knight04.1",
+   "name": "ee.quest.bd.knight04"
+  },
+  "Kragon Clothes": {
+   "sprite": "itemicon_agent_chest_01",
+   "id": "ee.quest.bd.kragon01.1",
+   "name": "ee.quest.bd.kragon01"
+  },
+  "Lahiri's Robes": {
+   "sprite": "itemicon_ranger_chest_03",
+   "id": "ee.quest.bd.lahiri01.1",
+   "name": "ee.quest.bd.lahiri01"
+  },
+  "Leyla's Robes": {
+   "sprite": "itemicon_merchant_chest_04",
+   "id": "ee.quest.bd.leyla01.1",
+   "name": "ee.quest.bd.leyla01"
+  },
+  "Majenta's Clothes": {
+   "sprite": "itemicon_merchant_chest_03",
+   "id": "ee.quest.bd.majenta01.1",
+   "name": "ee.quest.bd.majenta01"
+  },
+  "Red Merchant Robes": {
+   "sprite": "itemicon_merchant_chest_03",
+   "id": "ee.quest.bd.merchant01.1",
+   "name": "ee.quest.bd.merchant01"
+  },
+  "Blue Merchant Robes": {
+   "sprite": "itemicon_merchant_chest_03",
+   "id": "ee.quest.bd.merchant02.1",
+   "name": "ee.quest.bd.merchant02"
+  },
+  "Violet Merchant Robes": {
+   "sprite": "itemicon_merchant_chest_03",
+   "id": "ee.quest.bd.merchant03.1",
+   "name": "ee.quest.bd.merchant03"
+  },
+  "Orange Merchant Robes": {
+   "sprite": "itemicon_merchant_chest_03",
+   "id": "ee.quest.bd.merchant04.1",
+   "name": "ee.quest.bd.merchant04"
+  },
+  "Grey Merchant Robes": {
+   "sprite": "itemicon_merchant_chest_03",
+   "id": "ee.quest.bd.merchant05.1",
+   "name": "ee.quest.bd.merchant05"
+  },
+  "Milad's Armor": {
+   "sprite": "itemicon_rogue_chest_02",
+   "id": "ee.quest.bd.miladarmor01.1",
+   "name": "ee.quest.bd.miladarmor01"
+  },
+  "Mira's Armor": {
+   "sprite": "itemicon_captain_chest_04",
+   "id": "ee.quest.bd.mira01.1",
+   "name": "ee.quest.bd.mira01"
+  },
+  "Red Noble Clothes": {
+   "sprite": "itemicon_generic_chest_01",
+   "id": "ee.quest.bd.noble01.1",
+   "name": "ee.quest.bd.noble01"
+  },
+  "Blue Noble Clothes": {
+   "sprite": "itemicon_generic_chest_01",
+   "id": "ee.quest.bd.noble02.1",
+   "name": "ee.quest.bd.noble02"
+  },
+  "Gold Noble Clothes": {
+   "sprite": "itemicon_generic_chest_01",
+   "id": "ee.quest.bd.noble03.1",
+   "name": "ee.quest.bd.noble03"
+  },
+  "Green Noble Clothes": {
+   "sprite": "itemicon_generic_chest_01",
+   "id": "ee.quest.bd.noble04.1",
+   "name": "ee.quest.bd.noble04"
+  },
+  "Brown Noble Clothes": {
+   "sprite": "itemicon_generic_chest_01",
+   "id": "ee.quest.bd.noble05.1",
+   "name": "ee.quest.bd.noble05"
+  },
+  "Nyla's Merchant Robes": {
+   "sprite": "itemicon_merchant_chest_03",
+   "id": "ee.quest.bd.nyla01.1",
+   "name": "ee.quest.bd.nyla01"
+  },
+  "Posey's Robes": {
+   "sprite": "itemicon_ranger_chest_02",
+   "id": "ee.quest.bd.posey01.1",
+   "name": "ee.quest.bd.posey01"
+  },
+  "Queen Sky's Tabard": {
+   "sprite": "itemicon_marshal_chest_03",
+   "id": "ee.quest.bd.queensky01.1",
+   "name": "ee.quest.bd.queensky01"
+  },
+  "Regent's Armor": {
+   "sprite": "itemicon_marshal_chest_02",
+   "id": "ee.quest.bd.regent01.1",
+   "name": "ee.quest.bd.regent01"
+  },
+  "Reikah's Armor": {
+   "sprite": "itemicon_knight_chest_03",
+   "id": "ee.quest.bd.reikah01.1",
+   "name": "ee.quest.bd.reikah01"
+  },
+  "Red Rogue Armor": {
+   "sprite": "itemicon_rogue_chest_02",
+   "id": "ee.quest.bd.rogue01.1",
+   "name": "ee.quest.bd.rogue01"
+  },
+  "Blue Rogue Armor": {
+   "sprite": "itemicon_rogue_chest_02",
+   "id": "ee.quest.bd.rogue02.1",
+   "name": "ee.quest.bd.rogue02"
+  },
+  "Violet Rogue Armor": {
+   "sprite": "itemicon_rogue_chest_02",
+   "id": "ee.quest.bd.rogue03.1",
+   "name": "ee.quest.bd.rogue03"
+  },
+  "Green Rogue Armor": {
+   "sprite": "itemicon_rogue_chest_02",
+   "id": "ee.quest.bd.rogue04.1",
+   "name": "ee.quest.bd.rogue04"
+  },
+  "Black Rogue Armor": {
+   "sprite": "itemicon_rogue_chest_04",
+   "id": "ee.quest.bd.rogue05.1",
+   "name": "ee.quest.bd.rogue05"
+  },
+  "Rook's Red Garb": {
+   "sprite": "itemicon_marshal_chest_02",
+   "id": "ee.quest.bd.rookred01.1",
+   "name": "ee.quest.bd.rookred01"
+  },
+  "Ryder's Garb": {
+   "sprite": "itemicon_explorer_chest_03",
+   "id": "ee.quest.bd.ryder01.1",
+   "name": "ee.quest.bd.ryder01"
+  },
+  "Seraphina's Robes": {
+   "sprite": "itemicon_merchant_chest_03",
+   "id": "ee.quest.bd.seraphina01.1",
+   "name": "ee.quest.bd.seraphina01"
+  },
+  "Silas' Robes": {
+   "sprite": "itemicon_marshal_chest_02",
+   "id": "ee.quest.bd.silas01.1",
+   "name": "ee.quest.bd.silas01"
+  },
+  "Sol's Robes": {
+   "sprite": "itemicon_merchant_chest_03",
+   "id": "ee.quest.bd.solthewise01.1",
+   "name": "ee.quest.bd.solthewise01"
+  },
+  "Blue Sorcerer Robes": {
+   "sprite": "itemicon_ranger_chest_02",
+   "id": "ee.quest.bd.sorcerer01.1",
+   "name": "ee.quest.bd.sorcerer01"
+  },
+  "Red Sorcerer Robes": {
+   "sprite": "itemicon_ranger_chest_02",
+   "id": "ee.quest.bd.sorcerer02.1",
+   "name": "ee.quest.bd.sorcerer02"
+  },
+  "Violet Sorcerer Robes": {
+   "sprite": "itemicon_ranger_chest_02",
+   "id": "ee.quest.bd.sorcerer03.1",
+   "name": "ee.quest.bd.sorcerer03"
+  },
+  "White Sorcerer Robes": {
+   "sprite": "itemicon_ranger_chest_02",
+   "id": "ee.quest.bd.sorcerer04.1",
+   "name": "ee.quest.bd.sorcerer04"
+  },
+  "Green Sorcerer Robes": {
+   "sprite": "itemicon_ranger_chest_02",
+   "id": "ee.quest.bd.sorcerer05.1",
+   "name": "ee.quest.bd.sorcerer05"
+  },
+  "Black Sorcerer Robes": {
+   "sprite": "itemicon_ranger_chest_03",
+   "id": "ee.quest.bd.sorcerer06.1",
+   "name": "ee.quest.bd.sorcerer06"
+  },
+  "Black Slayer Battleplate": {
+   "sprite": "itemicon_orc_chest_03",
+   "id": "ee.quest.bd.t03.orcblack.01.1",
+   "name": "ee.quest.bd.t03.orcblack.01"
+  },
+  "Slayer's Battleplate": {
+   "sprite": "itemicon_orc_chest_03",
+   "id": "ee.quest.bd.t03.orcnoble.01.5",
+   "name": "ee.quest.bd.t03.orcnoble.01"
+  },
+  "Red Slayer Battleplate": {
+   "sprite": "itemicon_orc_chest_03",
+   "id": "ee.quest.bd.t03.orcred.01.1",
+   "name": "ee.quest.bd.t03.orcred.01"
+  },
+  "Black Devastator's Warplate": {
+   "sprite": "itemicon_orc_chest_04",
+   "id": "ee.quest.bd.t04.orcblack.01.1",
+   "name": "ee.quest.bd.t04.orcblack.01"
+  },
+  "Devastator's Warplate": {
+   "sprite": "itemicon_orc_chest_04",
+   "id": "ee.quest.bd.t04.orcnoble.01.5",
+   "name": "ee.quest.bd.t04.orcnoble.01"
+  },
+  "Red Devastator's Warplate": {
+   "sprite": "itemicon_orc_chest_04",
+   "id": "ee.quest.bd.t04.orcred.01.1",
+   "name": "ee.quest.bd.t04.orcred.01"
+  },
+  "Troll Queen's Garb": {
+   "sprite": "itemicon_executioner_chest_03",
+   "id": "ee.quest.bd.trollqueen01.1",
+   "name": "ee.quest.bd.trollqueen01"
+  },
+  "Antler Crown": {
+   "sprite": "itemicon_half-blood_helm_01",
+   "id": "ee.quest.hd.t01.halfblood.01.4",
+   "name": "ee.quest.hd.t01.halfblood.01"
+  },
+  "Slayer's Helm": {
+   "sprite": "itemicon_orc_helm_03",
+   "id": "ee.quest.hd.t03.orcnoble.01.5",
+   "name": "ee.quest.hd.t03.orcnoble.01"
+  },
+  "Devastator's Warhelm": {
+   "sprite": "itemicon_orc_helm_04",
+   "id": "ee.quest.hd.t04.orcnoble.01.5",
+   "name": "ee.quest.hd.t04.orcnoble.01"
+  },
+  "Dark Onyx Staff": {
+   "sprite": "itemicon_nobles_staff_02",
+   "id": "ee.quest.hn.cassandra02.4",
+   "name": "ee.quest.hn.cassandra02"
+  },
+  "Sorcerer's Staff": {
+   "sprite": "itemicon_magicalstaff_01",
+   "id": "ee.quest.hn.sorcererstaff01.1",
+   "name": "ee.quest.hn.sorcererstaff01"
+  },
+  "Wrathful Axe": {
+   "sprite": "itemicon_half-blood_axe_01",
+   "id": "ee.quest.hn.t01.halfblood.01.4",
+   "name": "ee.quest.hn.t01.halfblood.01"
+  },
+  "Slayer's Glaive": {
+   "sprite": "itemicon_orc_glaive_03",
+   "id": "ee.quest.hn.t03.orcnoble.01.5",
+   "name": "ee.quest.hn.t03.orcnoble.01"
+  },
+  "Seafarer's Spear": {
+   "sprite": "itemicon_seafarerspear_01",
+   "id": "ee.quest.hn.t01.seafarerspear01.4",
+   "name": "ee.quest.hn.t01.seafarerspear01"
+  },
+  "Devastator's Warglaive": {
+   "sprite": "itemicon_orc_glaive_04",
+   "id": "ee.quest.hn.t04.orcnoble.01.5",
+   "name": "ee.quest.hn.t04.orcnoble.01"
+  },
+  "Plague Mask": {
+   "sprite": "itemicon_halloween_helm_plague",
+   "id": "ee.special.fos25.mask01.1",
+   "name": "ee.special.fos25.mask01"
+  },
+  "Masquerade Mask": {
+   "sprite": "itemicon_halloween_helm_masquerade",
+   "id": "ee.special.fos25.mask02.1",
+   "name": "ee.special.fos25.mask02"
+  },
+  "Iron Mask": {
+   "sprite": "itemicon_halloween_helm_iron",
+   "id": "ee.special.fos25.mask03.1",
+   "name": "ee.special.fos25.mask03"
+  },
+  "Orc Mask": {
+   "sprite": "itemicon_halloween_helm_orc",
+   "id": "ee.special.fos25.mask04.1",
+   "name": "ee.special.fos25.mask04"
+  },
+  "Pumpkin Mask": {
+   "sprite": "itemicon_halloween_helm_pumpkin",
+   "id": "ee.special.trickortreat.mask01.1",
+   "name": "ee.special.trickortreat.mask01"
+  },
+  "Frankenorc Mask": {
+   "sprite": "itemicon_halloween_helm_monster",
+   "id": "ee.special.trickortreat.mask02.1",
+   "name": "ee.special.trickortreat.mask02"
+  },
+  "Skull Mask": {
+   "sprite": "itemicon_halloween_helm_skull",
+   "id": "ee.special.trickortreat.mask03.1",
+   "name": "ee.special.trickortreat.mask03"
+  },
+  "Exceptional Underwear": {
+   "sprite": "underwear_exceptional_tier4",
+   "id": "ee.uw.t02.exceptional01.4",
+   "name": "ee.uw.t02.exceptional01"
+  },
+  "Impressive Underwear": {
+   "sprite": "underwear_impressive_tier4",
+   "id": "ee.uw.t02.impressive01.4",
+   "name": "ee.uw.t02.impressive01"
+  },
+  "Legendary Underwear": {
+   "sprite": "underwear_legendary_tier4",
+   "id": "ee.uw.t02.legendary01.4",
+   "name": "ee.uw.t02.legendary01"
+  },
+  "Mythical Underwear": {
+   "sprite": "underwear_mythical_tier4",
+   "id": "ee.uw.t02.mythical01.4",
+   "name": "ee.uw.t02.mythical01"
+  }
+ }
+}
