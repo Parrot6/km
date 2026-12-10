@@ -658,3 +658,56 @@ select.armyCardBattalion.t4 {
 .armyReportCopy {
     margin-top: 4px;
 }
+/* Alliance Portal → Armies: read-only view of a member's templates. */
+.sharedArmyTemplate {
+    margin: 6px 0 10px;
+}
+.sharedArmyTemplateHead {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+.sharedArmyTemplateName {
+    font-weight: 700;
+}
+.sharedArmy {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(0, 255, 255, 0.35);
+    border-radius: 8px;
+    padding: 6px 8px;
+    margin-bottom: 6px;
+}
+.sharedArmyHead {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 8px;
+    margin-bottom: 4px;
+}
+.sharedArmyName {
+    font-weight: 700;
+}
+.sharedArmyMeta {
+    font-size: 12px;
+    opacity: 0.85;
+}
+.sharedArmyTroops {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 2px;
+}
+.sharedArmyTroop {
+    text-align: center;
+    width: 46px;
+}
+.sharedArmyTroop .armyTroopIcon {
+    width: 44px;
+    height: 44px;
+}
+.sharedArmyCount {
+    font-size: 11px;
+    font-weight: 700;
+}

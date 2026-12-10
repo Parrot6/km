@@ -1048,3 +1048,128 @@ function openTemplateUnitPicker(troop, onPick) {
     container.style.display = 'block';
     container.scrollTop = 0;
 }
+
+// ---------------------------------------------------------------------
+// Read-only view of another player's template (Alliance Portal →
+// Armies). Nothing here writes to the viewer's ArmyTemplates except the
+// explicit "Copy to my templates" button.
+// ---------------------------------------------------------------------
+function copySharedArmyTemplate(template, ownerName) {
+    if (Object.keys(ArmyTemplates).length >= ARMY_TEMPLATE_MAX_TEMPLATES) {
+        alert('You can keep at most ' + ARMY_TEMPLATE_MAX_TEMPLATES + ' armies templates. Delete one on the Army screen first.');
+        return null;
+    }
+    var base = (template.name || 'Template') + ' (from ' + (ownerName || 'ally') + ')';
+    var name = base, n = 2;
+    while (ArmyTemplates[name] != undefined) name = base + ' ' + (n++);
+    var armies = JSON.parse(JSON.stringify(template.armies || [])).slice(0, ARMY_TEMPLATE_MAX_ARMIES).map(function (a) {
+        var army = emptyTemplateArmy(a.name);
+        army.power = a.power || null;
+        // Commanders are the owner's nobles, not the viewer's.
+        army.commander = null;
+        for (var i = 0; i < 7; i++) {
+            var t = a.troops && a.troops[i];
+            if (t && typeof t === 'object') army.troops[i] = Object.assign(emptyTemplateTroop(), t);
+        }
+        if (a.champions && typeof a.champions === 'object') ARMY_CHAMP_SLOTS.forEach(function (s) { army.champions[s] = a.champions[s] || null; });
+        if (a.banners && typeof a.banners === 'object') army.banners = { Level45: a.banners.Level45 || null, Level100: a.banners.Level100 || null };
+        return army;
+    });
+    ArmyTemplates[name] = { name: name, createdAt: Date.now(), updatedAt: Date.now(), source: 'alliance', armies: armies };
+    ActiveArmyTemplate = name;
+    saveArmyTemplates();
+    return name;
+}
+function buildSharedArmyTemplate(template, ownerName, ownerIsSelf) {
+    var box = document.createElement('div');
+    box.className = 'sharedArmyTemplate';
+    var head = document.createElement('div');
+    head.className = 'sharedArmyTemplateHead';
+    var title = document.createElement('span');
+    title.className = 'sharedArmyTemplateName';
+    title.innerText = (template.name || 'Template') + ' — ' + (template.armies || []).length + ((template.armies || []).length === 1 ? ' army' : ' armies');
+    head.appendChild(title);
+    if (!ownerIsSelf) {
+        var copy = document.createElement('button');
+        copy.type = 'button';
+        copy.className = 'armyBarBtn';
+        copy.innerHTML = '<i class="bi bi-copy"></i> Copy';
+        copy.title = 'Copy to my army templates';
+        copy.onclick = function () {
+            var name = copySharedArmyTemplate(template, ownerName);
+            if (name) {
+                copy.disabled = true;
+                copy.innerText = 'Copied';
+                copy.title = 'Saved as "' + name + '" on your Army screen';
+            }
+        };
+        head.appendChild(copy);
+    }
+    box.appendChild(head);
+    (template.armies || []).forEach(function (army) { box.appendChild(buildSharedArmyRow(army)); });
+    return box;
+}
+function buildSharedArmyRow(army) {
+    var row = document.createElement('div');
+    row.className = 'sharedArmy';
+    var head = document.createElement('div');
+    head.className = 'sharedArmyHead';
+    var nm = document.createElement('span');
+    nm.className = 'sharedArmyName';
+    nm.innerText = army.name || 'Army';
+    head.appendChild(nm);
+    var meta = [];
+    if (army.commander) meta.push('Commander: ' + army.commander);
+    if (army.power) meta.push('⚔ ' + army.power);
+    if (meta.length) {
+        var m = document.createElement('span');
+        m.className = 'sharedArmyMeta';
+        m.innerText = meta.join(' · ');
+        head.appendChild(m);
+    }
+    row.appendChild(head);
+
+    var troops = document.createElement('div');
+    troops.className = 'sharedArmyTroops';
+    (army.troops || []).forEach(function (t) {
+        if (!t || !t.unitClass) return;
+        var chip = document.createElement('div');
+        chip.className = 'sharedArmyTroop';
+        chip.title = armyTroopLabel(t) + (t.count ? ' × ' + t.count : '');
+        var pic = document.createElement('div');
+        pic.style.position = 'relative';
+        var img = document.createElement('img');
+        img.className = 'armyTroopIcon';
+        img.src = armyTroopIconUrl(t);
+        img.alt = armyTroopLabel(t);
+        pic.appendChild(img);
+        if (t.tier) {
+            var badge = document.createElement('span');
+            badge.className = 'armyTierBadge';
+            badge.innerText = ARMY_ROMAN[t.tier - 1] || '';
+            pic.appendChild(badge);
+        }
+        chip.appendChild(pic);
+        var c = document.createElement('div');
+        c.className = 'sharedArmyCount';
+        c.innerText = (t.countApprox ? '≈' : '') + (t.count || 0);
+        chip.appendChild(c);
+        troops.appendChild(chip);
+    });
+    if (!troops.childNodes.length) {
+        var none = document.createElement('span');
+        none.className = 'sharedArmyMeta';
+        none.innerText = 'No troops set';
+        troops.appendChild(none);
+    }
+    row.appendChild(troops);
+
+    var champs = ARMY_CHAMP_SLOTS.map(function (s) { return army.champions ? army.champions[s] : null; }).filter(Boolean);
+    if (champs.length) {
+        var ch = document.createElement('div');
+        ch.className = 'sharedArmyMeta';
+        ch.innerText = 'Champions: ' + champs.join(', ');
+        row.appendChild(ch);
+    }
+    return row;
+}
