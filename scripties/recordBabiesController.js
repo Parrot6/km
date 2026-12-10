@@ -124,8 +124,21 @@ function readRecordBabyPairStorage() {
     }
 }
 
+// The roster is only loaded into Nobles when a roster sheet (Saved
+// Nobles, Army) initializes. Opening this sheet straight from the
+// menu or a reload left Nobles empty, so every roster lookup here —
+// the remembered pair and the parent-list recovery — saw "no such
+// noble" (and the pair memory was forgotten). Load it on demand.
+function recordBabyEnsureRoster() {
+    try {
+        if (typeof Nobles === 'undefined' || !Nobles || Object.keys(Nobles).length) return;
+        if (typeof loadState === 'function' && localStorage['Nobles']) loadState();
+    } catch (e) { /* the lookups below just find nothing */ }
+}
+
 function findLocalNobleByUuid(uuid) {
     if (!uuid || typeof Nobles === 'undefined') return null;
+    recordBabyEnsureRoster();
     for (var name in Nobles) {
         if (Nobles[name] && Nobles[name].UUID === uuid) return Nobles[name];
     }
@@ -570,6 +583,8 @@ function recordBabyMarkSent(record, serverId) {
         if (r && r.id === record.id) {
             r.sent = true;
             if (serverId) r.serverId = serverId;
+            // The post carried the record's current (recovered) lists.
+            delete r.repairPending;
         }
     });
     storeRecordedBabies(list);
@@ -717,8 +732,9 @@ function recordBabyDrainBulk(api, pending, state) {
 // timer armed here; a genuine refusal names the server's answer.
 function recordBabyFinishFlush(state) {
     var remaining = state.total - state.sent;
+    if (state.repairsLeft && state.rateLimited) recordBabyScheduleOutboxContinuation();
     if (remaining <= 0) {
-        recordBabyClearOutboxContinuation();
+        if (!state.repairsLeft) recordBabyClearOutboxContinuation();
         var el = document.getElementById('recordBabyFetchStatus');
         if (el && (el.textContent.indexOf('Uploading') === 0 || el.textContent.indexOf('Couldn\u2019t upload') === 0)) {
             el.textContent = '';
@@ -739,6 +755,77 @@ function recordBabyFinishFlush(state) {
     }
 }
 
+// The repair drain: recovered parent lists for records already in the
+// table go up through POST /KM/recordBabiesRepair in capped chunks.
+// Only the recovered sides are sent, and the server only ever fills a
+// stored list that is unusable. A 404 (a server predating the
+// endpoint) latches repairs off for the session and leaves them
+// pending; 'not_found' means the row is gone — the fetch's re-queue
+// re-posts that record with its full lists, so the repair is dropped.
+var RecordBabyRepairPath = 'recordBabiesRepair';
+var recordBabyRepairUnavailable = false;
+
+function recordBabyRepairPayload(record) {
+    var out = { id: record.serverId };
+    var sides = (record.recovered && Array.isArray(record.recovered.sides)) ? record.recovered.sides : [];
+    if (sides.indexOf('breeder1') !== -1 && record.breeder1 && Array.isArray(record.breeder1.traits)) {
+        out.XX = record.breeder1.traits.filter(function (id) { return typeof id === 'string'; });
+    }
+    if (sides.indexOf('breeder2') !== -1 && record.breeder2 && Array.isArray(record.breeder2.traits)) {
+        out.XY = record.breeder2.traits.filter(function (id) { return typeof id === 'string'; });
+    }
+    return out;
+}
+
+function recordBabyClearRepair(recordId) {
+    var list = loadRecordedBabies();
+    list.forEach(function (r) { if (r && r.id === recordId) delete r.repairPending; });
+    storeRecordedBabies(list);
+}
+
+function recordBabyDrainRepairs(api, records, state) {
+    var chunks = [];
+    for (var i = 0; i < records.length; i += RecordBabyBulkCap) chunks.push(records.slice(i, i + RecordBabyBulkCap));
+    var chain = Promise.resolve();
+    chunks.forEach(function (chunk) {
+        chain = chain.then(function () {
+            if (state.stopped) { state.repairsLeft = true; return; }
+            var body = { repairs: chunk.map(recordBabyRepairPayload) };
+            var retries = 0;
+            function attempt() {
+                return api(RecordBabyRepairPath, { method: 'POST', body: body }).then(function (res) {
+                    if (res && res.status === 404 && !(res.json && res.json.error)) {
+                        recordBabyRepairUnavailable = true;
+                        state.stopped = true;
+                        state.repairsLeft = true;
+                        return;
+                    }
+                    if (res && res.ok && !res.html && res.json && Array.isArray(res.json.results)) {
+                        res.json.results.forEach(function (entry) {
+                            var record = entry && chunk[entry.index];
+                            if (!record) return;
+                            if (entry.ok === true || entry.error === 'not_found') recordBabyClearRepair(record.id);
+                            else state.repairsLeft = true;
+                        });
+                        return;
+                    }
+                    if (recordBabyResIsTransient(res) && retries < RecordBabyOutboxMaxRetries) {
+                        var schedule = (res && res.status === 429) ? RecordBabyOutbox429DelaysMs : RecordBabyOutboxRetryDelaysMs;
+                        var delay = schedule[Math.min(retries, schedule.length - 1)];
+                        retries++;
+                        return recordBabyOutboxDelay(delay).then(attempt);
+                    }
+                    if (res && res.status === 429) state.rateLimited = true;
+                    state.stopped = true;
+                    state.repairsLeft = true;
+                });
+            }
+            return attempt();
+        });
+    });
+    return chain;
+}
+
 // Posts every unsent record, oldest first — through the bulk
 // endpoint in capped chunks, or singly when bulk is unavailable.
 // Success is the endpoint's real answer only: kmApi already refuses
@@ -755,7 +842,10 @@ function recordBabyFinishFlush(state) {
 function flushRecordBabyOutbox() {
     if (recordBabyFlushInFlight) { recordBabyFlushAgain = true; return Promise.resolve(); }
     var pending = visibleRecordedBabies().filter(function (r) { return r.sent !== true; });
-    if (!pending.length) { recordBabyClearOutboxContinuation(); return Promise.resolve(); }
+    var repairs = recordBabyRepairUnavailable ? [] : visibleRecordedBabies().filter(function (r) {
+        return r.repairPending && r.sent === true && r.serverId;
+    });
+    if (!pending.length && !repairs.length) { recordBabyClearOutboxContinuation(); return Promise.resolve(); }
     var api = recordBabyApi();
     if (!api || !recordBabySignedIn()) return Promise.resolve();
     recordBabyFlushInFlight = true;
@@ -765,9 +855,15 @@ function flushRecordBabyOutbox() {
         rateLimited: false, stopped: false, bulkDone: false
     };
     recordBabyUploadProgress(0, state.total);
-    var drain = recordBabyBulkUnavailable
+    var drain = !pending.length ? Promise.resolve() : (recordBabyBulkUnavailable
         ? recordBabyDrainSingle(api, pending, state)
-        : recordBabyDrainBulk(api, pending, state);
+        : recordBabyDrainBulk(api, pending, state));
+    if (repairs.length) {
+        drain = drain.then(function () {
+            if (state.stopped) { state.repairsLeft = true; return; }
+            return recordBabyDrainRepairs(api, repairs, state);
+        });
+    }
     // Whatever happens inside the drain (a storage write that
     // throws, a render error), the in-flight latch is released: a
     // flush that rejected used to leave it set for the rest of the
@@ -1439,6 +1535,255 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     });
 }
 
+// ---- re-snapshot recovery ------------------------------------------------
+// Records saved before the XX/XY columns were widened could lose a
+// parent's stored trait list: the table clipped long lists at 255
+// characters, and merges up to v1.334 copied the clipped (unreadable)
+// or emptied list back over the phone's copy. Those records are left
+// out of the stats (their denominator is unknowable). When the player
+// confirms the parents' traits have not changed since the breedings,
+// the lost lists can be re-snapshotted from the parents as they are on
+// the roster now. Only a DAMAGED side is ever written (no countable
+// entries: empty, unreadable or missing); a usable list is never
+// touched. Every recovered record is marked (record.recovered) so it
+// stays identifiable in the list, the export, and here. An uploaded
+// record's table row is repaired to match through
+// POST /KM/recordBabiesRepair (which, likewise, only fills an
+// unusable stored list); an unsent record simply posts its recovered
+// lists with its normal upload.
+
+function recordBabyCountableEntries(list) {
+    if (!Array.isArray(list)) return 0;
+    var n = 0;
+    list.forEach(function (id) {
+        if (typeof id !== 'string') return;
+        if (RecordBabyNonInheritableTraits[recordBabyBaseNameOfTraitId(id)]) return;
+        if (recordBabyRarityOfTraitId(id)) n++;
+    });
+    return n;
+}
+
+function recordBabySideDamaged(breeder) {
+    return !breeder || recordBabyCountableEntries(breeder.traits) === 0;
+}
+
+// The roster noble a stored parent snapshot names: by uuid first, by
+// exact name as a fallback. Borrowed (alliance) breeders and fetched
+// records with no stored identity resolve to nothing.
+function recordBabyRosterNobleFor(breeder) {
+    if (!breeder) return null;
+    recordBabyEnsureRoster();
+    var noble = breeder.uuid ? findLocalNobleByUuid(breeder.uuid) : null;
+    if (!noble && breeder.name && typeof Nobles !== 'undefined' && Nobles
+        && Nobles[breeder.name] && Nobles[breeder.name].Name === breeder.name) {
+        noble = Nobles[breeder.name];
+    }
+    return noble || null;
+}
+
+// What a recovery would do, without doing it: the records it can
+// restore (with the lists each damaged side would get), and how many
+// damaged records it cannot (a parent no longer on the roster, or no
+// stored identity at all).
+function recordBabyRecoveryPlan() {
+    var plan = { items: [], unidentified: 0, parentNames: {} };
+    visibleRecordedBabies().forEach(function (r) {
+        var damaged = ['breeder1', 'breeder2'].filter(function (side) { return recordBabySideDamaged(r[side]); });
+        if (!damaged.length) return;
+        var lists = {};
+        var ok = damaged.every(function (side) {
+            var noble = recordBabyRosterNobleFor(r[side]);
+            if (!noble) return false;
+            var snap = recordBabyParentSnapshot(noble);
+            if (!snap || recordBabyCountableEntries(snap.traits) === 0) return false;
+            lists[side] = snap.traits.slice();
+            plan.parentNames[snap.name] = true;
+            return true;
+        });
+        if (ok) plan.items.push({ id: r.id, lists: lists });
+        else plan.unidentified++;
+    });
+    return plan;
+}
+
+function recoverRecordedBabyParentLists() {
+    var plan = recordBabyRecoveryPlan();
+    if (!plan.items.length) return 0;
+    var byId = {};
+    plan.items.forEach(function (item) { byId[item.id] = item; });
+    var list = loadRecordedBabies();
+    var now = Date.now();
+    var recovered = 0;
+    list.forEach(function (r) {
+        var item = r && !r.deleted && byId[r.id];
+        if (!item) return;
+        var sides = [];
+        Object.keys(item.lists).forEach(function (side) {
+            // Re-check at write time: never overwrite a usable list.
+            if (!recordBabySideDamaged(r[side])) return;
+            r[side] = r[side] || { name: '', uuid: null, traits: [] };
+            r[side].traits = item.lists[side].slice();
+            sides.push(side);
+        });
+        if (!sides.length) return;
+        var prior = (r.recovered && Array.isArray(r.recovered.sides)) ? r.recovered.sides : [];
+        r.recovered = {
+            at: now,
+            source: 'roster',
+            sides: prior.concat(sides.filter(function (s) { return prior.indexOf(s) === -1; }))
+        };
+        if (r.sent === true && r.serverId) r.repairPending = true;
+        recovered++;
+    });
+    storeRecordedBabies(list);
+    if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
+    flushRecordBabyOutbox();
+    return recovered;
+}
+
+function recordBabyRecoveryButton() {
+    var n = recoverRecordedBabyParentLists();
+    var el = document.getElementById('recordBabyRecoveryStatus');
+    if (el) {
+        el.textContent = n
+            ? 'Restored ' + n + (n === 1 ? ' record' : ' records') + ' from the parents’ current traits.'
+            : 'Nothing to restore.';
+    }
+}
+
+function renderRecordBabyRecovery() {
+    var holder = document.getElementById('recordBabyRecovery');
+    if (!holder) return;
+    var status = document.getElementById('recordBabyRecoveryStatus');
+    var keep = status ? status.textContent : '';
+    holder.innerHTML = '';
+    var plan = recordBabyRecoveryPlan();
+    var recoveredCount = visibleRecordedBabies().filter(function (r) { return r.recovered; }).length;
+    if (plan.items.length) {
+        var names = Object.keys(plan.parentNames).join(' + ');
+        var p = document.createElement('div');
+        p.className = 'recordBabyHint';
+        p.textContent = plan.items.length + (plan.items.length === 1 ? ' record is' : ' records are')
+            + ' missing a parent’s trait list (lost to an old upload bug), so '
+            + (plan.items.length === 1 ? 'it is' : 'they are') + ' left out of the stats. If '
+            + names + ' have the same traits now as when you bred them, you can restore the lists from their current traits.';
+        holder.appendChild(p);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'editBtn mt-1';
+        btn.textContent = 'Restore from current traits';
+        btn.onclick = recordBabyRecoveryButton;
+        holder.appendChild(btn);
+    }
+    if (plan.unidentified) {
+        var u = document.createElement('div');
+        u.className = 'recordBabyHint';
+        u.textContent = plan.unidentified + (plan.unidentified === 1 ? ' record' : ' records')
+            + ' with a missing parent list can’t be restored (the parent isn’t on your roster).';
+        holder.appendChild(u);
+    }
+    if (recoveredCount) {
+        var r = document.createElement('div');
+        r.className = 'recordBabyHint';
+        r.textContent = recoveredCount + (recoveredCount === 1 ? ' record uses' : ' records use')
+            + ' parent traits restored from the roster.';
+        holder.appendChild(r);
+    }
+    var s = document.createElement('div');
+    s.id = 'recordBabyRecoveryStatus';
+    s.className = 'recordBabyHint';
+    s.textContent = keep;
+    holder.appendChild(s);
+}
+
+// ---- parent names and pairs -------------------------------------------
+// A record's parents by name: the names stored with the record (every
+// device-born record has them), else — for a record fetched from the
+// table, which stores only the trait lists — the roster noble whose
+// current trait list is exactly the stored list. '?' when neither
+// identifies the parent.
+var recordBabyRosterSigCache = null;
+
+function recordBabyTraitSignature(list) {
+    if (!Array.isArray(list) || !list.length) return null;
+    return list.filter(function (id) { return typeof id === 'string'; }).slice().sort().join('|');
+}
+
+function recordBabyRosterSignatures() {
+    if (recordBabyRosterSigCache) return recordBabyRosterSigCache;
+    var map = {};
+    recordBabyEnsureRoster();
+    if (typeof Nobles !== 'undefined' && Nobles) {
+        Object.keys(Nobles).forEach(function (key) {
+            var n = Nobles[key];
+            if (!n || !n.Name || typeof n.GetTraitIdArray !== 'function') return;
+            var sig;
+            try { sig = recordBabyTraitSignature(n.GetTraitIdArray()); } catch (e) { sig = null; }
+            if (!sig) return;
+            // Two roster nobles with identical lists: ambiguous, name neither.
+            map[sig] = (map[sig] === undefined) ? n.Name : null;
+        });
+    }
+    recordBabyRosterSigCache = map;
+    return map;
+}
+
+function recordBabyParentName(breeder) {
+    if (breeder && breeder.name) return breeder.name;
+    var sig = breeder ? recordBabyTraitSignature(breeder.traits) : null;
+    var name = sig ? recordBabyRosterSignatures()[sig] : null;
+    return name || '?';
+}
+
+function recordBabyPairNames(record) {
+    return [recordBabyParentName(record && record.breeder1), recordBabyParentName(record && record.breeder2)];
+}
+
+// The pair a record belongs to, order-free (a swapped pair is the same
+// pair): "Abdiel + Ailia Auriel".
+function recordBabyPairKey(record) {
+    var names = recordBabyPairNames(record);
+    if (names[0] === '?' && names[1] === '?') return 'Unknown parents';
+    return names.slice().sort(function (a, b) { return a.localeCompare(b); }).join(' + ');
+}
+
+// The stats' pair filter: '' = every pair. Remembered across reloads.
+var RecordBabyPairFilterKey = 'RecordBabyPairFilter';
+
+function recordBabyPairFilter() {
+    try { return localStorage[RecordBabyPairFilterKey] || ''; } catch (e) { return ''; }
+}
+
+function setRecordBabyPairFilter(value) {
+    try { localStorage[RecordBabyPairFilterKey] = value || ''; } catch (e) { /* ignore */ }
+    renderRecordBabyStats();
+}
+
+function renderRecordBabyPairFilter() {
+    var sel = document.getElementById('recordBabyPairFilter');
+    if (!sel) return;
+    var counts = {};
+    var all = visibleRecordedBabies();
+    all.forEach(function (r) {
+        var key = recordBabyPairKey(r);
+        counts[key] = (counts[key] || 0) + 1;
+    });
+    var current = recordBabyPairFilter();
+    if (current && !counts[current]) current = '';
+    sel.innerHTML = '';
+    var opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = 'All pairs (' + all.length + ')';
+    sel.appendChild(opt);
+    Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); }).forEach(function (key) {
+        var o = document.createElement('option');
+        o.value = key;
+        o.textContent = key + ' (' + counts[key] + ')';
+        sel.appendChild(o);
+    });
+    sel.value = current;
+}
+
 // ---- running inheritance stats ----------------------------------------
 // Calculated exactly the way the "Recorded" simulation model was fit
 // (km-record-babies-fit.md): an "entry" is one trait on one parent — a
@@ -1485,7 +1830,7 @@ function recordBabyBaseNameOfTraitId(id) {
     return id;
 }
 
-function recordBabyInheritanceStats() {
+function recordBabyInheritanceStats(pairKey) {
     var entries = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
     var babies = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
     // The breakdown's spelled-out components, accumulated in the
@@ -1511,7 +1856,10 @@ function recordBabyInheritanceStats() {
     // entries; pooled over a list where most records were wiped,
     // the rates ran past 100% — 266 babies against the 10
     // surviving records' 290 entries read as 91.7%.)
+    var considered = 0;
     visibleRecordedBabies().forEach(function (r) {
+        if (pairKey && recordBabyPairKey(r) !== pairKey) return;
+        considered++;
         if (!r || !r.breeder1 || !r.breeder2) return;
         if (!Array.isArray(r.breeder1.traits) || !Array.isArray(r.breeder2.traits)) return;
         var recEntries = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
@@ -1558,7 +1906,7 @@ function recordBabyInheritanceStats() {
         totalExcluded += excluded[rarity];
     });
     return {
-        usable: usable, entries: entries, babies: babies,
+        usable: usable, considered: considered, entries: entries, babies: babies,
         entriesParent1: entriesParent1, entriesParent2: entriesParent2,
         excluded: excluded, totalExcluded: totalExcluded,
         totalEntries: totalEntries, totalBabies: totalBabies
@@ -1573,7 +1921,9 @@ function recordBabyPct(num, den) {
 function renderRecordBabyStats() {
     var holder = document.getElementById('recordBabyStats');
     if (!holder) return;
-    var s = recordBabyInheritanceStats();
+    recordBabyRosterSigCache = null; // the roster may have changed since the last render
+    renderRecordBabyPairFilter();
+    var s = recordBabyInheritanceStats(recordBabyPairFilter());
     holder.innerHTML = '';
     var avg = document.createElement('div');
     avg.className = 'recordBabyStatsAvg';
@@ -1589,7 +1939,13 @@ function renderRecordBabyStats() {
         line.appendChild(document.createTextNode(' ' + recordBabyPct(s.babies[rarity], s.entries[rarity])));
     });
     holder.appendChild(line);
+    var basis = document.createElement('div');
+    basis.className = 'recordBabyStatsBasis';
+    basis.textContent = 'From ' + s.usable + ' of ' + s.considered + (s.considered === 1 ? ' record' : ' records')
+        + (s.usable < s.considered ? ' (' + (s.considered - s.usable) + ' missing a parent\u2019s trait list)' : '') + '.';
+    holder.appendChild(basis);
     renderRecordBabyStatsBreakdown(s);
+    renderRecordBabyRecovery();
 }
 
 // The worked calculation behind the stats block, in the collapsed
@@ -1671,76 +2027,57 @@ function renderRecordBabyStatsBreakdown(s) {
     var body = document.getElementById('recordBabyStatsBreakdownBody');
     if (!body) return;
     body.innerHTML = '';
-    var order = ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'];
-    // Every number on screen is a real counted thing with its own
-    // label — nothing is condensed into a single merged figure.
-    // Per rarity: the traits inherited (the sheet's counts are
-    // TRAIT counts — one baby can inherit 2 Mythical, and it is the
-    // 2 that is counted), each parent's entries shown separately
-    // before they are added, the per-record structure stated (each
-    // parent's entries are counted once for every record), the
-    // records counted, and the Inbred / Bastard / Married entries
-    // left out shown as their own count.
-    var counted = document.createElement('div');
-    counted.className = 'recordBabyBreakdownParts';
-    counted.textContent = 'Records counted: ' + s.usable;
-    body.appendChild(counted);
-    order.forEach(function (rarity) {
-        var block = document.createElement('div');
-        block.className = 'recordBabyBreakdownRarity';
-        var parts = document.createElement('div');
-        parts.className = 'recordBabyBreakdownParts';
-        var word = document.createElement('span');
-        word.className = 'recordBabyStat' + rarity;
-        word.textContent = rarity;
-        parts.appendChild(word);
-        parts.appendChild(document.createTextNode(
-            ' traits inherited: ' + s.babies[rarity]
-            + '. ' + rarity + ' entries on Parent 1: ' + s.entriesParent1[rarity]
-            + ', counted once for each of the ' + s.usable + ' records'
-            + '. ' + rarity + ' entries on Parent 2: ' + s.entriesParent2[rarity]
-            + ', counted once for each of the ' + s.usable + ' records'
-            + '. Inbred, Bastard and Married entries left out of the ' + rarity + ' entries: ' + s.excluded[rarity] + '.'));
-        block.appendChild(parts);
-        var tex = '\\frac{\\text{' + s.babies[rarity] + ' ' + rarity + ' traits inherited}}'
-            + '{\\text{' + s.entriesParent1[rarity] + ' ' + rarity + ' entries on Parent 1} + \\text{'
-            + s.entriesParent2[rarity] + ' ' + rarity + ' entries on Parent 2}} = '
-            + recordBabyPct(s.babies[rarity], s.entries[rarity]).replace('%', '\\%');
-        var plain = s.babies[rarity] + ' ÷ (' + s.entriesParent1[rarity] + ' + ' + s.entriesParent2[rarity]
-            + ') = ' + recordBabyPct(s.babies[rarity], s.entries[rarity]);
-        block.appendChild(recordBabyFormulaElement(tex, plain));
-        body.appendChild(block);
+    // One rule, one table. Every number in the headline comes from
+    // the same computed object, so the two can never disagree.
+    var rule = document.createElement('div');
+    rule.className = 'recordBabyBreakdownRules';
+    rule.textContent = 'Chance at a rarity = traits the babies inherited at that rarity \u00f7 that rarity\u2019s traits on both parents, added up over every counted record. Inbred, Bastard and Married never count (they can\u2019t be inherited).';
+    body.appendChild(rule);
+    body.appendChild(recordBabyFormulaElement(
+        '\\text{chance} = \\frac{\\text{traits inherited}}{\\text{Parent 1 traits} + \\text{Parent 2 traits}}',
+        'chance = traits inherited \u00f7 (Parent 1 traits + Parent 2 traits)'));
+    var table = document.createElement('table');
+    table.className = 'recordBabyBreakdownTable';
+    var head = document.createElement('tr');
+    ['Rarity', 'Inherited', 'Parent 1 + Parent 2', 'Chance'].forEach(function (h) {
+        var th = document.createElement('th');
+        th.textContent = h;
+        head.appendChild(th);
     });
-    // The Average, spelled out the same way: the sum of the five
-    // rarities' traits inherited over the sum of the five
-    // rarities' entry pairs, every component visible.
-    var avgBlock = document.createElement('div');
-    avgBlock.className = 'recordBabyBreakdownRarity';
-    var numSum = order.map(function (rarity) { return s.babies[rarity]; }).join(' + ');
-    var denPairs = order.map(function (rarity) {
-        return '(' + s.entriesParent1[rarity] + ' + ' + s.entriesParent2[rarity] + ')';
-    }).join(' + ');
-    var avgParts = document.createElement('div');
-    avgParts.className = 'recordBabyBreakdownParts';
-    avgParts.textContent = 'Average: traits inherited in total: ' + numSum + ' = ' + s.totalBabies
-        + '. Parent entries in total: ' + denPairs + ' = ' + s.totalEntries
-        + '. Inbred, Bastard and Married entries left out in total: ' + s.totalExcluded + '.';
-    avgBlock.appendChild(avgParts);
-    var avgTex = '\\frac{\\text{(' + numSum + ') traits inherited in total}}'
-        + '{\\text{' + denPairs + ' parent entries in total}} = '
-        + recordBabyPct(s.totalBabies, s.totalEntries).replace('%', '\\%');
-    var avgPlain = '(' + numSum + ') ÷ ' + denPairs + ' = ' + recordBabyPct(s.totalBabies, s.totalEntries);
-    avgBlock.appendChild(recordBabyFormulaElement(avgTex, avgPlain));
-    body.appendChild(avgBlock);
-    var rules = document.createElement('div');
-    rules.className = 'recordBabyBreakdownRules';
-    rules.textContent = 'Each percentage is the traits inherited at that rarity divided by the '
-        + 'parent trait entries counted at that rarity. An entry is one trait on one parent, '
-        + 'counted once per record — a trait on both parents counts twice. Inbred, Bastard and '
-        + 'Married entries are left out of the entry counts, because a baby can never inherit '
-        + 'them. Records without both parents\u2019 trait lists, and records whose lists hold no '
-        + 'countable entries, are left out entirely.';
-    body.appendChild(rules);
+    table.appendChild(head);
+    function addRow(label, cls, inherited, p1, p2, pct) {
+        var tr = document.createElement('tr');
+        var cells = [label, String(inherited), p1 + ' + ' + p2 + ' = ' + (p1 + p2), pct];
+        cells.forEach(function (text, i) {
+            var td = document.createElement('td');
+            if (i === 0 && cls) {
+                var span = document.createElement('span');
+                span.className = cls;
+                span.textContent = text;
+                td.appendChild(span);
+            } else {
+                td.textContent = text;
+            }
+            tr.appendChild(td);
+        });
+        table.appendChild(tr);
+        return tr;
+    }
+    var p1Total = 0, p2Total = 0;
+    ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'].forEach(function (rarity) {
+        p1Total += s.entriesParent1[rarity];
+        p2Total += s.entriesParent2[rarity];
+        addRow(rarity, 'recordBabyStat' + rarity, s.babies[rarity], s.entriesParent1[rarity], s.entriesParent2[rarity],
+            recordBabyPct(s.babies[rarity], s.entries[rarity]));
+    });
+    addRow('All', null, s.totalBabies, p1Total, p2Total, recordBabyPct(s.totalBabies, s.totalEntries)).className = 'recordBabyBreakdownTotal';
+    body.appendChild(table);
+    var notes = document.createElement('div');
+    notes.className = 'recordBabyBreakdownRules';
+    notes.textContent = 'Records counted: ' + s.usable + ' of ' + s.considered
+        + '. A record is left out when either parent\u2019s trait list is missing.'
+        + (s.totalExcluded ? ' Inbred/Bastard/Married traits skipped: ' + s.totalExcluded + '.' : '');
+    body.appendChild(notes);
 }
 
 function toggleRecordBabyBreakdown() {
@@ -1748,6 +2085,8 @@ function toggleRecordBabyBreakdown() {
     if (!body) return;
     var opening = body.style.display === 'none';
     body.style.display = opening ? '' : 'none';
+    var btn = document.getElementById('recordBabyBreakdownToggle');
+    if (btn) btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
     // First open starts the KaTeX lazy load; when it lands, the
     // breakdown re-renders typeset (see ensureRecordBabyKatex).
     if (opening) ensureRecordBabyKatex();
@@ -1813,18 +2152,17 @@ function renderRecordedBabiesList() {
         row.className = 'recordBabyRecordRow';
         var head = document.createElement('div');
         head.className = 'recordBabyRecordHead';
-        var b1Name = r.breeder1 ? r.breeder1.name : '';
-        var b2Name = r.breeder2 ? r.breeder2.name : '';
-        if (b1Name || b2Name) {
+        // Parent names: stored with device-born records; for a row
+        // fetched from the table (trait lists only) they are matched
+        // from the roster by trait list. Fetched rows carry no date.
+        var names = recordBabyPairNames(r);
+        var pairText = (names[0] === '?' && names[1] === '?') ? 'Unknown parents' : names[0] + ' + ' + names[1];
+        if (r.date || !r.fetched) {
             var when = r.date ? new Date(r.date) : new Date(r.ts || 0);
             head.textContent = when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-                + ' — ' + (b1Name || '?') + ' + ' + (b2Name || '?');
+                + ' \u2014 ' + pairText;
         } else {
-            // A row fetched from the table: it never stored parent
-            // names or a post date (only the trait arrays), so there
-            // is no name/date line to show — the counts below are
-            // the record.
-            head.textContent = 'Server record' + (r.serverId ? ' #' + r.serverId : '');
+            head.textContent = pairText;
         }
         row.appendChild(head);
         if (r.sent !== true) {
@@ -1832,6 +2170,13 @@ function renderRecordedBabiesList() {
             unsent.className = 'recordBabyHint';
             unsent.textContent = 'Not uploaded yet — it retries on its own.';
             row.appendChild(unsent);
+        }
+        if (r.recovered) {
+            var rec = document.createElement('div');
+            rec.className = 'recordBabyHint';
+            rec.textContent = 'Parent traits restored from the roster'
+                + (r.repairPending ? ' — updating the server copy.' : '.');
+            row.appendChild(rec);
         }
         var countsLine = document.createElement('div');
         countsLine.textContent = recordBabyCountsText(r);
@@ -1862,7 +2207,7 @@ function recordBabyCsvCell(value) {
 function buildRecordedBabiesCsv() {
     var records = visibleRecordedBabies().slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
     var header = ['Id', 'Date', 'Breeder1', 'Breeder2', 'Breeder1Traits', 'Breeder2Traits',
-        'BabyTraits', 'Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'];
+        'BabyTraits', 'Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal', 'RestoredParentLists'];
     var lines = [header.map(recordBabyCsvCell).join(',')];
     records.forEach(function (r, i) {
         var counts = recordBabyCountsOf(r);
@@ -1877,7 +2222,8 @@ function buildRecordedBabiesCsv() {
             JSON.stringify(r.breeder1 ? (r.breeder1.traits || []) : []),
             JSON.stringify(r.breeder2 ? (r.breeder2.traits || []) : []),
             JSON.stringify(babyTraits),
-            counts.Mythical, counts.Legendary, counts.Exceptional, counts.Impressive, counts.Normal
+            counts.Mythical, counts.Legendary, counts.Exceptional, counts.Impressive, counts.Normal,
+            (r.recovered && Array.isArray(r.recovered.sides)) ? r.recovered.sides.join(' ') : ''
         ];
         lines.push(row.map(recordBabyCsvCell).join(','));
     });
