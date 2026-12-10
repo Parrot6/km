@@ -227,10 +227,19 @@ function delistNoble(thisNoble, silent = false) {
         uuid: thisNoble.UUID
     }
 
+    // The server only lets a listing's owner delist it: send the
+    // signed-in session so it can check.
+    var delistHeaders = {};
+    var delistToken = window.kmAuth && typeof window.kmAuth.getToken === 'function' ? window.kmAuth.getToken() : null;
+    if (delistToken) {
+        delistHeaders['Authorization'] = 'Bearer ' + delistToken;
+        delistHeaders['X-Arcade-Token'] = delistToken;
+    }
     $.ajax({
         url: this.ApiUrl("delistNoble"),
         type: "POST",
         data: postObj,
+        headers: delistHeaders,
         success: function (data) {
             thisNoble.OnlineTags["Online"] = false;
             saveState();
@@ -238,8 +247,10 @@ function delistNoble(thisNoble, silent = false) {
             if(!silent) window.alert("Noble Delisted Successfully!");
             return true;
         },
-        error: function (data) {
-            window.alert("Error or Noble is not listed already...");
+        error: function (xhr) {
+            if (xhr && xhr.status === 401) window.alert("Sign in with Google to delist this noble.");
+            else if (xhr && xhr.status === 403) window.alert("Only the account that listed this noble can delist it.");
+            else window.alert("Error or Noble is not listed already...");
         }
     });
 }

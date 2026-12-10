@@ -586,6 +586,58 @@ console.log('RECOVER: re-snapshot lost parent lists from the roster');
     await ctx.close();
 }
 
+// --- ACCT ------------------------------------------------------------
+// Records belong to the account they were posted under. Signed in as
+// test@example.com, records of other@example.com (stamped, or unstamped
+// on a device that has used both accounts) are never re-queued by a
+// fetch of this account's rows, never uploaded into it, and kept
+// untouched in the local list.
+console.log('ACCT: another account\'s records are never re-sent');
+{
+    backend = freshBackend();
+    const stamped = rec({ sent: true, serverId: 777, account: 'other@example.com' });
+    const unstamped = rec({ sent: true, serverId: 778 });
+    const queuedOther = rec({ sent: false, account: 'other@example.com' });
+    const mine = rec({ sent: false });
+    const { ctx, page } = await newCasePage({
+        RecordedBabies: [stamped, unstamped, queuedOther, mine],
+        RecordBabyAccounts: ['other@example.com', 'test@example.com']
+    });
+    await page.evaluate(() => fetchRecordedBabies());
+    await page.evaluate(() => flushRecordBabyOutbox());
+    await page.waitForTimeout(500);
+    const list = await getList(page);
+    const byId = Object.fromEntries(list.map(r => [r.id, r]));
+    check('ACCT: only this account\'s record was uploaded', backend.rows.length === 1 && backend.rows[0].client_ref === mine.id,
+        'rows=' + backend.rows.map(r => r.client_ref).join(','));
+    check('ACCT: stamped other-account record not re-queued', byId[stamped.id] && byId[stamped.id].sent === true && byId[stamped.id].serverId === 777);
+    check('ACCT: unstamped record on a two-account device not re-queued', byId[unstamped.id] && byId[unstamped.id].sent === true);
+    check('ACCT: other account\'s queued record stays queued', byId[queuedOther.id] && byId[queuedOther.id].sent !== true);
+    check('ACCT: the uploaded record is stamped with its account', byId[mine.id] && byId[mine.id].account === 'test@example.com');
+    await ctx.close();
+}
+
+// --- DELSYNC ---------------------------------------------------------
+// A record deleted on another device (its ref arrives in the synced
+// hidden list) leaves this device's list and stats.
+console.log('DELSYNC: a delete made on another device applies here');
+{
+    backend = freshBackend();
+    const keep = rec({ sent: true, serverId: 1000, fetched: true, clientRef: 'rb-keep' });
+    const gone = rec({ sent: true, serverId: 1001, fetched: true, clientRef: 'rb-gone' });
+    backend.rows.push({ id: 1000, XX: JSON.stringify(A), XY: JSON.stringify(B), Legendary: 0, Exceptional: 0, Impressive: 1, Normal: 1, Mythical: 0, client_ref: 'rb-keep' });
+    backend.rows.push({ id: 1001, XX: JSON.stringify(A), XY: JSON.stringify(B), Legendary: 0, Exceptional: 0, Impressive: 1, Normal: 1, Mythical: 0, client_ref: 'rb-gone' });
+    backend.nextId = 1002;
+    const { ctx, page } = await newCasePage({ RecordedBabies: [keep, gone], RecordBabyHiddenClientRefs: ['rb-gone'] });
+    const visible = await page.evaluate(() => visibleRecordedBabies().map(r => r.clientRef));
+    check('DELSYNC: hidden record not visible', visible.length === 1 && visible[0] === 'rb-keep', JSON.stringify(visible));
+    check('DELSYNC: stats count the kept record only', (await stats(page)).usable === 1);
+    await page.evaluate(() => fetchRecordedBabies());
+    const list = await getList(page);
+    check('DELSYNC: a fetch does not bring it back', !list.some(r => r.clientRef === 'rb-gone'), JSON.stringify(list.map(r => r.clientRef)));
+    await ctx.close();
+}
+
 await browser.close();
 server.close();
 console.log('\nRecord Babies suite: ' + passes + ' passed, ' + failures + ' failed');

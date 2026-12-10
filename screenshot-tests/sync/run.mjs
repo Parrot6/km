@@ -132,6 +132,7 @@ function freshBackend() {
         log: [],             // {kind:'noble'|'tombstone'|'blob', ...}
         tombstoneCalls: {},  // uuid -> count
         onTombstone: null,   // fn(t, row, callNo) -> result entry | null (default accept)
+        strictBlobs: false,  // putState answers 409 on a base_version mismatch (like KM.php)
         deltaOnce: null      // {nobles, blobs} answered to the first since>0 pull
     };
 }
@@ -231,10 +232,13 @@ function handleApi(u, method, postData) {
     }
     if (pathName.endsWith('/putState')) {
         const body = JSON.parse(postData || '{}');
-        backend.log.push({ kind: 'blob', key: body.state_key });
+        backend.log.push({ kind: 'blob', key: body.state_key, base_version: body.base_version, doc: body.doc });
         const prev = backend.blobs.get(body.state_key);
+        if (backend.strictBlobs && (prev ? prev.version : 0) !== (body.base_version || 0)) {
+            return { __status: 409, error: 'conflict', current: prev ? { state_key: body.state_key, version: prev.version, hash: prev.hash, doc: prev.doc, updated_at_ms: prev.updated_at_ms || null } : null };
+        }
         const version = (prev ? prev.version : 0) + 1;
-        backend.blobs.set(body.state_key, { version, hash: body.hash, doc: body.doc });
+        backend.blobs.set(body.state_key, { version, hash: body.hash, doc: body.doc, updated_at_ms: Date.now() });
         return { version };
     }
     if (pathName.endsWith('/claimIdentity')) return { status: 'claimed' };
@@ -250,7 +254,9 @@ async function newCasePage(seeds) {
         if (url.includes('parrot6.com/KM/')) {
             const u = new URL(url);
             const body = handleApi(u, route.request().method(), route.request().postData());
-            return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+            const status = body && body.__status ? body.__status : 200;
+            if (body && body.__status) delete body.__status;
+            return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
         }
         if (url.includes('parrot6.com/RecipeHero')) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"valid":true,"email":"test@example.com","name":"Test"}' });
         if (url.includes('jquery')) return route.fulfill({ path: LIBS.jquery, contentType: 'text/javascript' });
@@ -676,6 +682,154 @@ console.log('Part 2 G1: shifted noble record repaired on load');
         && legacyCall.Gender === 'Female' && legacyCall.army.Banner === 'y' && legacyCall.trade === true, JSON.stringify(legacyCall));
     const falseUuid = await page.evaluate(() => new Noble('X', 'Normal', {}, {}, 'Captain', 1, true, false).UUID);
     check('G1: a false uuid is never kept', typeof falseUuid === 'string' && falseUuid.length > 5, String(falseUuid));
+    await ctx.close();
+}
+
+
+// --- H1: a conflict ARCHIVE row ('settings.conflict-<date>') arriving
+// in a delta is never applied over live settings. Pre-fix its entries
+// were written into localStorage, so the losing side of every blob
+// conflict overwrote the winner and the next flush uploaded it.
+// The same pull unions the synced Record Babies deletion lists.
+console.log('Part 2 H1: conflict archive rows are never applied');
+{
+    backend = freshBackend();
+    backend.deltaOnce = { blobs: [
+        { state_key: 'settings.conflict-2026-12-09', version: 1, km_version: 60, hash: 'h-archive', doc: JSON.stringify({ BuilderSeparateClassTraits: 'LOSER', quickbarLinks: '{"#loser":true}' }) },
+        { state_key: 'nursery', version: 3, km_version: 61, hash: 'h-nursery', doc: JSON.stringify({ RecordBabyHiddenServerIds: '[5]' }) }
+    ] };
+    const { ctx, page } = await newCasePage({
+        Nobles: { Keeper: noble('Keeper', 'uuid-keeper') },
+        km_sync: markerFor({}, {}), km_sync_progress: null,
+        BuilderSeparateClassTraits: 'WINNER',
+        RecordBabyHiddenServerIds: '[7]'
+    });
+    await page.waitForFunction(() => window.kmSync && window.kmSync._getState().mode === 'idle' && !!(JSON.parse(localStorage.getItem('km_sync') || '{}').lastSyncAt), null, { timeout: 25000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    const v = await page.evaluate(() => ({ b: localStorage.getItem('BuilderSeparateClassTraits'), hidden: localStorage.getItem('RecordBabyHiddenServerIds'), keys: Object.keys(localStorage) }));
+    const settingsPush = backend.log.filter(l => l.kind === 'blob' && l.key === 'settings').pop();
+    check('H1: archive entries not written locally', v.b === 'WINNER', 'BuilderSeparateClassTraits=' + v.b);
+    check('H1: the uploaded settings keep the winner', !settingsPush || !String(settingsPush.doc).includes('LOSER'));
+    check('H1: archive never uploaded back as a group', !backend.log.some(l => l.kind === 'blob' && String(l.key).includes('.conflict-')));
+    check('H1: deletion lists are unioned, not replaced', JSON.stringify(JSON.parse(v.hidden || '[]').sort()) === '[5,7]', v.hidden);
+    await ctx.close();
+}
+
+// --- H2: blob conflicts are newest-edit-wins by THIS device's latest
+// edit time. Pre-fix the device's stamp was written once at first sync
+// and never moved, so a fresh local edit lost to an older cloud write.
+console.log('Part 2 H2: a fresh local edit beats an older cloud write');
+{
+    backend = freshBackend();
+    backend.strictBlobs = true;
+    const hour = 3600 * 1000;
+    backend.blobs.set('settings', { version: 5, hash: 'h5', doc: JSON.stringify({ BuilderSeparateClassTraits: 'CLOUD' }), updated_at_ms: Date.now() - hour });
+    const seedMarker = markerFor({}, {});
+    // The marker is current with the cloud (v5); its first-sync stamp is
+    // two days old — the stamp the pre-fix client compared against.
+    seedMarker.blobVersions = { settings: 5 }; seedMarker.blobHashes = { settings: 'stale' };
+    seedMarker.blobTimes = { settings: Date.now() - 48 * hour };
+    const { ctx, page } = await newCasePage({
+        Nobles: { Keeper: noble('Keeper', 'uuid-keeper') }, km_sync: seedMarker, km_sync_progress: null,
+        BuilderSeparateClassTraits: 'LOCALOLD'
+    });
+    await page.waitForFunction(() => window.kmSync._getState().mode === 'idle' && !!JSON.parse(localStorage.getItem('km_sync') || '{}').lastSyncAt, null, { timeout: 25000 }).catch(() => {});
+    await page.waitForTimeout(1000);
+    const settleThenEdit = async (cloudValue, cloudWriteMs, localValue) => {
+        const cur = backend.blobs.get('settings');
+        backend.blobs.set('settings', { version: cur.version + 1, hash: 'h-' + cloudValue, doc: JSON.stringify({ BuilderSeparateClassTraits: cloudValue }), updated_at_ms: cloudWriteMs });
+        const mark = backend.log.length;
+        await page.evaluate((v) => { localStorage.setItem('BuilderSeparateClassTraits', v); window.kmSync.notifyDirty(); }, localValue);
+        for (let i = 0; i < 60; i++) {
+            await page.waitForTimeout(250);
+            const pushed = backend.log.slice(mark).some(l => l.kind === 'blob' && l.key === 'settings');
+            const idle = await page.evaluate(() => window.kmSync._getState().mode === 'idle');
+            if (pushed && idle) break;
+        }
+        await page.waitForTimeout(1000);
+        return page.evaluate(() => localStorage.getItem('BuilderSeparateClassTraits'));
+    };
+    // Another device wrote a minute ago; this device edits NOW.
+    const after = await settleThenEdit('CLOUD2', Date.now() - 60 * 1000, 'LOCAL');
+    const cloudDoc = backend.blobs.get('settings').doc;
+    check('H2: the fresh local edit wins the conflict', after === 'LOCAL', 'local=' + after);
+    check('H2: the cloud now holds the fresh edit', String(cloudDoc).includes('"LOCAL"'), String(cloudDoc).slice(0, 120));
+    check('H2: the loser was archived', [...backend.blobs.keys()].some(k => k.startsWith('settings.conflict-')));
+    // And the other way round: a cloud write newer than this device's
+    // edit wins.
+    await page.waitForTimeout(500);
+    const after2 = await settleThenEdit('CLOUD3', Date.now() + hour, 'LOCAL2');
+    check('H2: a newer cloud write wins over an older local edit', after2 === 'CLOUD3', 'local=' + after2);
+    check('H2: a second same-day loser is archived too', [...backend.blobs.keys()].filter(k => k.startsWith('settings.conflict-')).length >= 2,
+        [...backend.blobs.keys()].join(','));
+    await ctx.close();
+}
+
+// --- H3: a marker left by ANOTHER account never drives a sync. Pre-fix
+// "Sync now" flushed with it under the new account: uploads, re-mints.
+console.log('Part 2 H3: another account\'s marker is never used');
+{
+    backend = freshBackend();
+    const own = noble('Mine', 'uuid-mine');
+    const otherMarker = markerFor({ 'uuid-mine': 2 }, { 'uuid-mine': 'old-hash' });
+    otherMarker.email = 'other@example.com'; otherMarker.account_id = 99;
+    const { ctx, page } = await newCasePage({ Nobles: { Mine: own }, km_sync: otherMarker, km_sync_progress: null });
+    await page.waitForTimeout(3000);
+    await page.evaluate(() => window.kmSync.syncNow());
+    await page.waitForTimeout(5000);
+    const st = await page.evaluate(() => window.kmSync._getState().mode);
+    const nobles = await getNobles(page);
+    check('H3: nothing uploaded without the first-sync confirmation', !backend.log.some(l => l.kind === 'noble' || l.kind === 'blob' || l.kind === 'tombstone'),
+        JSON.stringify(backend.log.map(l => l.kind)));
+    check('H3: first sync is offered for the new account', st === 'awaiting-confirm', 'mode=' + st);
+    check('H3: the noble keeps its id', !!nobles.Mine && nobles.Mine.UUID === 'uuid-mine');
+    await ctx.close();
+}
+
+// --- H4: a roster that has not loaded is never healed into (and never
+// saved): pre-fix the heal installed the cloud nobles into the empty
+// roster and saveState wrote them OVER the stored roster, losing every
+// noble that had never reached the cloud.
+console.log('Part 2 H4: no cloud installs into an unloaded roster');
+{
+    backend = freshBackend();
+    const local = noble('LocalOnly', 'uuid-localonly');
+    const { ctx, page } = await newCasePage({ Nobles: { LocalOnly: local }, km_sync: markerFor({}, {}), km_sync_progress: null });
+    await page.waitForFunction(() => window.kmSync && window.kmSync._getState().mode === 'idle', null, { timeout: 25000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    const cloudOnly = noble('CloudOnly', 'uuid-cloudonly');
+    backend.nobles.set('uuid-cloudonly', { uuid: 'uuid-cloudonly', version: 1, hash: await tagOf(cloudOnly), noble_json: JSON.stringify(cloudOnly), deleted: false });
+    await page.evaluate(async () => {
+        // A noble that is stored here but never reached the cloud.
+        const stored = JSON.parse(localStorage.getItem('Nobles') || '{}');
+        stored.NeverSynced = Object.assign({}, stored.LocalOnly, { Name: 'NeverSynced', UUID: 'uuid-neversynced' });
+        localStorage.setItem('Nobles', JSON.stringify(stored));
+        window.NoblesRosterLoaded = false;   // as if loadState never finished
+        window.Nobles = {};
+        await window.kmSync.healMissingNobles();
+        saveState();
+    });
+    const stored = await getNobles(page);
+    check('H4: the stored roster still holds the never-synced noble', !!stored.NeverSynced, Object.keys(stored).join(','));
+    await ctx.close();
+}
+
+// --- H5: an upload conflict whose cloud row holds the SAME content
+// (only the version moved) adopts the version; no copy is minted.
+console.log('Part 2 H5: same-content upload conflict makes no copy');
+{
+    backend = freshBackend();
+    const edited = noble('Same', 'uuid-same', { Level: 20 });
+    const editedTag = await tagOf(edited);
+    backend.nobles.set('uuid-same', { uuid: 'uuid-same', version: 3, hash: editedTag, noble_json: JSON.stringify(edited), deleted: false });
+    const { ctx, page } = await newCasePage({ Nobles: { Same: edited }, km_sync: markerFor({ 'uuid-same': 1 }, { 'uuid-same': 'old-tag' }), km_sync_progress: null });
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem('km_sync') || '{}').nobleVersions || {})['uuid-same'] === 3, null, { timeout: 25000 }).catch(() => {});
+    await page.waitForFunction(() => window.kmSync._getState().mode === 'idle', null, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(1000);
+    const nobles = await page.evaluate(() => { const o = {}; Object.keys(Nobles).forEach(k => { o[k] = { UUID: Nobles[k].UUID }; }); return o; });
+    const marker = await getMarker(page);
+    check('H5: no copy minted', Object.keys(nobles).length === 1, Object.keys(nobles).join(','));
+    check('H5: marker adopts the cloud version', !!marker && (marker.nobleVersions || {})['uuid-same'] === 3);
     await ctx.close();
 }
 

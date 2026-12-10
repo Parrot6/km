@@ -30,9 +30,19 @@
                 'CurrentTradeSpeed', 'NoblePayouts', 'Events', 'Resources', 'MyResources']
         },
         base: { prefix: 'baseDesignState:', extraKeys: ['baseDesignSaveNames'] },
-        nursery: { keys: ['RecordedBabyCouples', 'currentUploadBabyConfig'] }
+        nursery: { keys: ['RecordedBabyCouples', 'currentUploadBabyConfig', 'RecordBabyHiddenServerIds', 'RecordBabyHiddenClientRefs'] }
     };
     var BLOB_GROUP_NAMES = Object.keys(BLOB_GROUPS);
+
+    // True only for the five real blob groups. The server also stores
+    // preserved conflict losers as '<group>.conflict-<date>' rows in the
+    // same table, and they arrive in manifests and deltas beside the
+    // real groups. They are an archive, never data to apply: writing
+    // one's entries into localStorage put the LOSING side of every blob
+    // conflict back over the winner, and the next flush uploaded it.
+    function isSyncGroup(key) {
+        return typeof key === 'string' && Object.prototype.hasOwnProperty.call(BLOB_GROUPS, key);
+    }
 
     function dateStamp(d) {
         // "28 Nov 2026" — used in conflict copy names (design section 4.3).
@@ -228,7 +238,7 @@
     // localList / cloudList: [{key, hash}]. Returns state_key arrays.
     function classifyBlobs(localList, cloudList) {
         var local = indexBy(localList, 'key');
-        var cloud = indexBy(cloudList, 'key');
+        var cloud = indexBy((cloudList || []).filter(function (b) { return isSyncGroup(b && b.key); }), 'key');
         var plan = { upload: [], skip: [], conflicts: [], download: [] };
         Object.keys(local).forEach(function (key) {
             if (!cloud[key]) plan.upload.push(key);
@@ -425,6 +435,7 @@
     var Pure = {
         BLOB_GROUPS: BLOB_GROUPS,
         BLOB_GROUP_NAMES: BLOB_GROUP_NAMES,
+        isSyncGroup: isSyncGroup,
         dateStamp: dateStamp,
         isoDate: isoDate,
         suffixedCopyName: suffixedCopyName,
@@ -481,6 +492,13 @@
     // apart from "someone edited or restored this noble AFTER I
     // deleted it" (see settleTombstones).
     var DELETE_TIMES_KEY = 'km_deleted_at';
+    // group -> ms of this device's LATEST local edit to that blob group.
+    // A blob conflict is "newest edit wins"; the old stamp
+    // (marker.blobTimes) was written once at first sync and never moved,
+    // so every later conflict compared the cloud's last write against
+    // that old time and the cloud nearly always won.
+    var EDIT_TIMES_KEY = 'km_blob_edit_times';
+    var blobSeen = {};          // group -> raw snapshot last observed
 
     var marker = null;        // km_sync record (ongoing-sync mode) or null
     var progress = null;      // km_sync_progress record during first sign-in
@@ -566,12 +584,90 @@
         var times = loadDeleteTimes();
         if (times[uuid] !== undefined) { delete times[uuid]; storageSet(DELETE_TIMES_KEY, times); }
     }
+    function groupSnapshot(stateKey) {
+        try {
+            return groupStorageKeys(stateKey).sort().map(function (k) {
+                return k + '=' + (localStorage.getItem(k) || '');
+            }).join('\x00');
+        } catch (e) { return null; }
+    }
+    function loadEditTimes() { return storageGet(EDIT_TIMES_KEY) || {}; }
+    // Record the time of any local edit to a blob group since the last
+    // observation. Called on every local save (notifyDirty) and at the
+    // start of a flush; sync's own write-backs are folded in silently
+    // by resetBlobSeen so they never read as edits.
+    function noteBlobEdits() {
+        var times = null;
+        BLOB_GROUP_NAMES.forEach(function (k) {
+            var snap = groupSnapshot(k);
+            if (snap === null) return;
+            if (blobSeen[k] !== undefined && blobSeen[k] !== snap) {
+                times = times || loadEditTimes();
+                times[k] = Date.now();
+            }
+            blobSeen[k] = snap;
+        });
+        if (times) storageSet(EDIT_TIMES_KEY, times);
+    }
+    function resetBlobSeen() {
+        BLOB_GROUP_NAMES.forEach(function (k) {
+            var snap = groupSnapshot(k);
+            if (snap !== null) blobSeen[k] = snap;
+        });
+    }
+    // When this device last edited the group. Unknown (an edit made
+    // before edit times were tracked) counts as now: the edit is
+    // pending, so it happened after the last confirmed sync.
+    function localEditTime(stateKey) {
+        var t = loadEditTimes()[stateKey];
+        return (typeof t === 'number' && t > 0) ? t : Date.now();
+    }
+    // The cloud row's last write as epoch ms. The server's updated_at is
+    // a zone-less local datetime; updated_at_ms (epoch, from the server)
+    // is preferred whenever present.
+    function cloudWriteTime(cur) {
+        if (cur && typeof cur.updated_at_ms === 'number' && cur.updated_at_ms > 0) return cur.updated_at_ms;
+        var ms = cur && cur.updated_at ? Date.parse(String(cur.updated_at).replace(' ', 'T')) : 0;
+        return isNaN(ms) ? 0 : ms;
+    }
     function loadProgress() { progress = storageGet(PROGRESS_KEY); }
     function saveProgress() { if (progress) storageSet(PROGRESS_KEY, progress); }
     function clearProgress() { progress = null; storageRemove(PROGRESS_KEY); }
 
     function authToken() {
         return window.kmAuth ? window.kmAuth.getToken() : null;
+    }
+
+    function currentEmail() {
+        var e = window.kmAuth && typeof window.kmAuth.getEmail === 'function' ? window.kmAuth.getEmail() : null;
+        return e ? String(e).trim().toLowerCase() : null;
+    }
+
+    // The in-memory marker is only usable for the account that is signed
+    // in NOW. The marker is loaded from storage at startup whatever the
+    // session, and used to drive flushes regardless of who was signed
+    // in: after a Google account switch the old account's marker pushed
+    // into the new account (reminting ids it called foreign), pulled the
+    // new account's delta past the first-sync confirmation, and healed
+    // its nobles in. Modes before a verified ongoing sync never flush.
+    var NO_FLUSH_MODES = { 'signed-out': true, checking: true, 'awaiting-confirm': true, declined: true, 'first-sync': true };
+    function markerForCurrentAccount() {
+        if (!marker) return false;
+        var email = currentEmail();
+        if (!email || !marker.email) return false;
+        return String(marker.email).trim().toLowerCase() === email;
+    }
+    // The roster finished loading from storage (mainController's
+    // loadState sets NoblesRosterLoaded). Until then the in-memory
+    // roster is empty or partial, and a cloud noble installed into it
+    // would be saved OVER the full stored roster, losing every noble
+    // that never reached the cloud. A mainController too old to set the
+    // flag leaves it undefined: treated as loaded (the old behaviour).
+    function rosterReady() {
+        return typeof NoblesRosterLoaded === 'undefined' || NoblesRosterLoaded === true;
+    }
+    function syncAllowed() {
+        return !!authToken() && markerForCurrentAccount() && !NO_FLUSH_MODES[mode];
     }
 
     // One KM cloud call. Resolves {ok, status, json, html} — html=true when
@@ -721,7 +817,9 @@
             nobles: (json.nobles || []).map(function (n) {
                 return { uuid: n.uuid, version: n.version || 0, hash: n.hash || '', updated_at: n.updated_at || null, deleted: !!(n.deleted || n.deleted_at) };
             }),
-            blobs: (json.blobs || []).map(function (b) {
+            blobs: (json.blobs || []).filter(function (b) {
+                return Pure.isSyncGroup(b && (b.state_key || b.key));
+            }).map(function (b) {
                 return { key: b.state_key || b.key, version: b.version || 0, hash: b.hash || '', updated_at: b.updated_at || null };
             })
         };
@@ -739,6 +837,7 @@
                 out.noblesByUuid[n.uuid] = n;
             });
             (res.json.blobs || []).forEach(function (b) {
+                if (!Pure.isSyncGroup(b && (b.state_key || b.key))) return;
                 out.blobsByKey[b.state_key || b.key] = b;
             });
             return out;
@@ -814,18 +913,35 @@
     // echoed back, a doc written before the key existed — must never
     // erase them by omission.
     var ADDITIVE_BLOB_KEYS = { ChampionInventory: true, ResearchPlan: true, ResearchPlanBaseline: true };
+    // Grow-only lists (Record Babies deletions made on any device): an
+    // incoming doc is UNIONED with the local list, never a replacement,
+    // so two devices deleting different records both keep their deletes.
+    var UNION_BLOB_KEYS = { RecordBabyHiddenServerIds: true, RecordBabyHiddenClientRefs: true };
+    function unionListString(localRaw, incomingRaw) {
+        function parse(raw) {
+            try { var v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+        }
+        var out = parse(localRaw);
+        parse(incomingRaw).forEach(function (v) { if (out.indexOf(v) === -1) out.push(v); });
+        return JSON.stringify(out);
+    }
 
     // Write a blob doc's entries back into localStorage (+ live globals for
     // the keys other screens hold in memory).
     function applyBlobDoc(stateKey, docObj) {
-        if (!docObj) return;
+        if (!docObj || !Pure.isSyncGroup(stateKey)) return;
         var entries = stateKey === 'base' ? (docObj.keys || {}) : docObj;
         var groupKeys = {};
         groupStorageKeys(stateKey).forEach(function (k) { groupKeys[k] = true; });
         Object.keys(entries).forEach(function (k) { groupKeys[k] = true; });
         Object.keys(groupKeys).forEach(function (k) {
             try {
-                if (entries[k] === undefined && ADDITIVE_BLOB_KEYS[k]) {
+                if (UNION_BLOB_KEYS[k]) {
+                    if (entries[k] !== undefined && entries[k] !== null) {
+                        localStorage.setItem(k, unionListString(localStorage.getItem(k), entries[k]));
+                    }
+                }
+                else if (entries[k] === undefined && ADDITIVE_BLOB_KEYS[k]) {
                     // absent ≠ deleted for additive keys — keep the local value
                 }
                 else if (entries[k] === undefined || entries[k] === null) localStorage.removeItem(k);
@@ -937,7 +1053,8 @@
                         doc: cur.doc != null ? cur.doc : null,
                         version: cur.version || 0,
                         hash: cur.hash || '',
-                        updated_at: cur.updated_at || null
+                        updated_at: cur.updated_at || null,
+                        updated_at_ms: cur.updated_at_ms || null
                     }
                 };
             }
@@ -952,13 +1069,23 @@
     function resolveBlobConflict(stateKey, ctx) {
         var cloudDocObj = Pure.parseBlobDoc(ctx.current.doc);
         var localDocObj = Pure.parseBlobDoc(ctx.localDoc);
-        var cloudMs = ctx.current.updated_at ? Date.parse(ctx.current.updated_at) : 0;
-        var plan = Pure.planBlobResolution(stateKey, localDocObj, cloudDocObj, ctx.localUpdatedAt || 0, isNaN(cloudMs) ? 0 : cloudMs);
+        var cloudMs = cloudWriteTime(ctx.current);
+        var plan = Pure.planBlobResolution(stateKey, localDocObj, cloudDocObj, ctx.localUpdatedAt || 0, cloudMs);
         var conflictKey = Pure.conflictDocKey(stateKey, new Date());
         var preserve = function (loserDoc) {
             if (!plan.preserveLoser || loserDoc == null) return Promise.resolve();
-            return sha256Hex(typeof loserDoc === 'string' ? loserDoc : JSON.stringify(loserDoc)).then(function (h) {
-                return putBlob(conflictKey, typeof loserDoc === 'string' ? loserDoc : JSON.stringify(loserDoc), h, 0, new Date().toISOString());
+            var docStr = typeof loserDoc === 'string' ? loserDoc : JSON.stringify(loserDoc);
+            return sha256Hex(docStr).then(function (h) {
+                return putBlob(conflictKey, docStr, h, 0, new Date().toISOString()).then(function (res) {
+                    // One archive per group per day already exists: keep
+                    // this loser too, under a time-suffixed key, instead
+                    // of silently dropping it on the 409.
+                    if (res && res.outcome === 'conflict') {
+                        var t = new Date();
+                        var hms = String(t.getHours()).padStart(2, '0') + String(t.getMinutes()).padStart(2, '0') + String(t.getSeconds()).padStart(2, '0');
+                        return putBlob(conflictKey + 'T' + hms, docStr, h, 0, t.toISOString());
+                    }
+                });
             }).then(function () { /* artifact is best-effort */ });
         };
         if (plan.winner === 'local') {
@@ -970,7 +1097,9 @@
             });
         }
         return preserve(ctx.localDoc).then(function () {
+            noteBlobEdits();
             applyBlobDoc(stateKey, cloudDocObj);
+            resetBlobSeen();
             return { applied: 'cloud', version: ctx.current.version };
         });
     }
@@ -993,6 +1122,12 @@
     }
 
     function prepareFirstSync(manifest) {
+        if (!rosterReady()) {
+            // Plan against the real roster, never a not-yet-loaded one.
+            mode = 'checking';
+            setTimeout(function () { if (mode === 'checking') prepareFirstSync(manifest); }, 1000);
+            return Promise.resolve(null);
+        }
         mode = 'checking';
         statusText = 'Checking what needs to sync…';
         renderPanel();
@@ -1380,7 +1515,7 @@
                 // it is used), the group must be sent again.
                 if (progress.confirmedBlobs[stateKey] && progress.confirmedBlobHashes[stateKey] === b.hash) return Promise.resolve();
                 var baseVersion = cloudBlobByKey[stateKey] ? cloudBlobByKey[stateKey].version : 0;
-                var localTime = Date.now();
+                var localTime = localEditTime(stateKey);
                 return putBlob(stateKey, b.doc, b.hash, baseVersion, new Date(localTime).toISOString()).then(function (res) {
                     if (res.outcome === 'accepted') {
                         progress.confirmedBlobs[stateKey] = res.version;
@@ -1418,6 +1553,7 @@
                 blobChain = blobChain.then(function () { return doPut(stateKey); });
             });
             plan.blobs.download.forEach(function (stateKey) {
+                if (!Pure.isSyncGroup(stateKey)) return;
                 blobChain = blobChain.then(function () {
                     if (progress.confirmedBlobs[stateKey] && progress.appliedCloud[stateKey]) return;
                     return cloudContent().then(function (content) {
@@ -1562,8 +1698,16 @@
     // ---------------- ongoing sync (design section 5) ----------------
 
     function flush() {
-        if (!authToken() || !marker) return Promise.resolve();
+        if (!syncAllowed()) return Promise.resolve();
         if (mode === 'cloud-off') return Promise.resolve();
+        if (!rosterReady()) {
+            // The roster has not loaded (yet, or at all): nothing may be
+            // pulled into it, pushed from it or healed into it. Retry
+            // shortly; a roster that never loads never syncs.
+            clearTimeout(retryTimer);
+            retryTimer = setTimeout(function () { flush(); }, 3000);
+            return Promise.resolve();
+        }
         if (flushing) { flushQueued = true; return Promise.resolve(); }
         flushing = true;
         var fpAtStart = localFingerprint();
@@ -1736,7 +1880,9 @@
 
                     function applyDeltaBlob(row) {
                         var key = row.state_key || row.key;
-                        if (!key) return Promise.resolve();
+                        // Conflict archives ('<group>.conflict-<date>')
+                        // and any other non-group row are never applied.
+                        if (!Pure.isSyncGroup(key)) return Promise.resolve();
                         if (row.deleted || row.deleted_at) {
                             delete marker.blobVersions[key];
                             delete marker.blobHashes[key];
@@ -1855,8 +2001,10 @@
         // write-backs must not read as fresh local edits afterwards).
         function pullAndPersist() {
             var before = applied.nobles + applied.blobs;
+            noteBlobEdits();
             return pullDelta().then(function () {
                 if (applied.nobles + applied.blobs > before) { changedThisFlush = true; persistLocal(); }
+                resetBlobSeen();
                 saveMarker();
             });
         }
@@ -1927,6 +2075,13 @@
                                     marker.nobleVersions[item.uuid] = r.version || r.current.version || 0;
                                     delete marker.nobleHashes[item.uuid];
                                     changedThisFlush = true;
+                                } else if (action === 'conflict' && r.current && r.current.noble_json
+                                    && r.current.hash && (r.current.hash === item.hash)) {
+                                    // Same content, only the version moved
+                                    // (a restore, a bookkeeping bump): adopt
+                                    // the cloud version. Never a copy.
+                                    marker.nobleVersions[item.uuid] = r.version || r.current.version || 1;
+                                    marker.nobleHashes[item.uuid] = item.hash;
                                 } else if (action === 'conflict' && r.current && r.current.noble_json) {
                                     // Cloud keeps the uuid; local becomes a
                                     // plain-named copy (no device suffix).
@@ -1969,8 +2124,8 @@
                     chain = chain.then(function () {
                         if (marker.blobHashes[b.key] === b.hash) return;
                         changedThisFlush = true;
-                        var stamp = marker.blobTimes[b.key] || Date.now();
-                        if (marker.blobHashes[b.key] === undefined) stamp = Date.now();
+                        var stamp = localEditTime(b.key);
+                        marker.blobTimes = marker.blobTimes || {};
                         marker.blobTimes[b.key] = stamp;
                         return putBlob(b.key, b.doc, b.hash, marker.blobVersions[b.key] || 0, new Date(stamp).toISOString()).then(function (res) {
                             if (res.outcome !== 'failed') pushLanded = true;
@@ -2071,7 +2226,7 @@
     // ---------------- identity claim (design section 2.2) ----------------
 
     function claimIdentity() {
-        if (!authToken() || !marker) return;
+        if (!syncAllowed()) return;
         var name = null, shard = null;
         try {
             name = localStorage.getItem('playerNameInput');
@@ -2098,6 +2253,9 @@
 
     function onAuthChanged() {
         if (!authToken()) {
+            // Signed out: forget the in-memory marker (the stored copy is
+            // kept and re-adopted only if the same account signs back in).
+            marker = null;
             mode = 'signed-out';
             statusText = '';
             summaryText = '';
@@ -2127,7 +2285,9 @@
             var manifest = cloudManifestFrom(res.json);
             var email = window.kmAuth ? window.kmAuth.getEmail() : null;
             loadMarker();
-            if (markerMatchesAccount(manifest, email)) {
+            if (marker && markerMatchesAccount(manifest, email)
+                && (!marker.email || !email || String(marker.email).toLowerCase() === String(email).toLowerCase())) {
+                if (!marker.email && email) marker.email = email;
                 marker.account_id = manifest.account_id != null ? manifest.account_id : marker.account_id;
                 mode = 'idle';
                 if (marker.lastSummary) summaryText = marker.lastSummary;
@@ -2136,6 +2296,8 @@
                 claimIdentity();
                 flush();
             } else {
+                // Another account's marker: never used under this one.
+                marker = null;
                 loadProgress();
                 prepareFirstSync(manifest);
             }
@@ -2168,7 +2330,8 @@
 
     function notifyDirty() {
         if (suppressDirty) return;
-        if (!authToken() || !marker) return;
+        noteBlobEdits();
+        if (!syncAllowed()) return;
         if (!localChanged()) return;
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(function () { flush(); }, 2500);
@@ -2176,7 +2339,7 @@
 
     function syncNow() {
         if (!authToken()) return;
-        if (marker) { mode = 'idle'; flush(); }
+        if (markerForCurrentAccount() && !NO_FLUSH_MODES[mode]) { mode = 'idle'; flush(); }
         else onAuthChanged();
     }
 
@@ -2273,7 +2436,7 @@
     var lastHealAt = 0;
     var healing = false;
     function maybeHealMissingNobles() {
-        if (healing || !authToken() || !marker) return Promise.resolve(0);
+        if (healing || !syncAllowed() || !rosterReady()) return Promise.resolve(0);
         if (lastHealAt && Date.now() - lastHealAt < HEAL_INTERVAL_MS) return Promise.resolve(0);
         healing = true;
         lastHealAt = Date.now();
@@ -2543,6 +2706,11 @@
     // and hash so later syncs treat them as ordinary synced nobles.
     function downloadMissingNobles() {
         if (deletedState.downloading) return;
+        if (!rosterReady() || (marker && !markerForCurrentAccount())) {
+            deletedState.actionError = 'Your nobles are still loading — try again in a moment.';
+            renderDeletedPanel();
+            return;
+        }
         deletedState.downloading = true;
         deletedState.actionError = '';
         renderDeletedPanel();
@@ -2648,6 +2816,7 @@
         if (initialized) return;
         initialized = true;
         loadMarker();
+        resetBlobSeen();
         loadProgress();
         if (window.kmAuth) {
             window.kmAuth.onChange(onAuthChanged);
