@@ -52,7 +52,63 @@ function storeRecordedBabies(list) {
 }
 
 function visibleRecordedBabies() {
-    return loadRecordedBabies().filter(function (r) { return r && !r.deleted; });
+    // A record deleted on ANY device is hidden here too: the hidden
+    // server-id / client-ref lists ride the nursery sync group, so a
+    // delete made on another device takes the record out of this
+    // device's list, stats and outbox as well.
+    var hidden = loadRecordBabyHiddenServerIds();
+    var hiddenRefs = loadRecordBabyHiddenClientRefs();
+    return loadRecordedBabies().filter(function (r) {
+        if (!r || r.deleted) return false;
+        if (r.serverId && hidden.indexOf(r.serverId) !== -1) return false;
+        var ref = r.clientRef || null;
+        if (ref && hiddenRefs.indexOf(ref) !== -1) return false;
+        return true;
+    });
+}
+
+// ---- account scoping --------------------------------------------------
+// The local list belongs to the DEVICE, but each uploaded record belongs
+// to the account it was posted under. Records carry that account
+// (lower-cased email): the outbox only sends a record under its own
+// account, and a fetch only binds, re-queues or prunes records of the
+// signed-in account. Before this, signing into a second Google account
+// re-queued every record of the first (their rows are not in the second
+// account's table) and uploaded them into it.
+var RecordBabyAccountsKey = 'RecordBabyAccounts';
+
+function recordBabyAccount() {
+    var e = window.kmAuth && typeof window.kmAuth.getEmail === 'function' ? window.kmAuth.getEmail() : null;
+    return e ? String(e).trim().toLowerCase() : null;
+}
+
+function recordBabyAccountsSeen() {
+    try {
+        var parsed = JSON.parse(localStorage[RecordBabyAccountsKey] || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function noteRecordBabyAccount(account) {
+    if (!account) return;
+    var seen = recordBabyAccountsSeen();
+    if (seen.indexOf(account) === -1) {
+        seen.push(account);
+        try { localStorage[RecordBabyAccountsKey] = JSON.stringify(seen); } catch (e) { /* ignore */ }
+    }
+}
+
+// True when the record may be treated as the signed-in account's own.
+// A record stamped with another account never is. An unstamped record
+// (made before records carried an account) is only when this device has
+// never used more than one account.
+function recordBabyOwnedBy(record, account) {
+    if (!record || !account) return false;
+    if (record.account) return record.account === account;
+    var seen = recordBabyAccountsSeen();
+    return seen.length <= 1 && (seen.length === 0 || seen[0] === account);
 }
 
 function recordedBabyNewId() {
@@ -336,6 +392,8 @@ function saveRecordedBaby() {
         counts: readRecordBabyCounts(),
         sent: false
     };
+    var recordAccount = recordBabyAccount();
+    if (recordAccount) record.account = recordAccount;
     var list = loadRecordedBabies();
     list.push(record);
     storeRecordedBabies(list);
@@ -579,9 +637,11 @@ function recordBabyUploadProgress(sent, total) {
 // A landed post pins the server row id onto the local record.
 function recordBabyMarkSent(record, serverId) {
     var list = loadRecordedBabies();
+    var account = recordBabyAccount();
     list.forEach(function (r) {
         if (r && r.id === record.id) {
             r.sent = true;
+            if (!r.account && account) r.account = account;
             if (serverId) r.serverId = serverId;
             // The post carried the record's current (recovered) lists.
             delete r.repairPending;
@@ -841,13 +901,19 @@ function recordBabyDrainRepairs(api, records, state) {
 // them sitting in the outbox until some unrelated trigger.
 function flushRecordBabyOutbox() {
     if (recordBabyFlushInFlight) { recordBabyFlushAgain = true; return Promise.resolve(); }
-    var pending = visibleRecordedBabies().filter(function (r) { return r.sent !== true; });
+    var outboxAccount = recordBabyAccount();
+    // Only this account's records (or unstamped ones, which are stamped
+    // with the account they are sent under) ever go out.
+    var pending = visibleRecordedBabies().filter(function (r) {
+        return r.sent !== true && (!r.account || r.account === outboxAccount);
+    });
     var repairs = recordBabyRepairUnavailable ? [] : visibleRecordedBabies().filter(function (r) {
-        return r.repairPending && r.sent === true && r.serverId;
+        return r.repairPending && r.sent === true && r.serverId && recordBabyOwnedBy(r, outboxAccount);
     });
     if (!pending.length && !repairs.length) { recordBabyClearOutboxContinuation(); return Promise.resolve(); }
     var api = recordBabyApi();
-    if (!api || !recordBabySignedIn()) return Promise.resolve();
+    if (!api || !recordBabySignedIn() || !outboxAccount) return Promise.resolve();
+    noteRecordBabyAccount(outboxAccount);
     recordBabyFlushInFlight = true;
     var state = {
         total: pending.length, sent: 0,
@@ -1132,7 +1198,21 @@ function mergeRecordedBabiesFromServer(rows, complete) {
     if (complete === undefined) complete = true;
     var hidden = loadRecordBabyHiddenServerIds();
     var hiddenRefs = loadRecordBabyHiddenClientRefs();
-    var list = loadRecordedBabies();
+    var mergeAccount = recordBabyAccount();
+    noteRecordBabyAccount(mergeAccount);
+    var allRecords = loadRecordedBabies();
+    // Records of another account sit out the whole merge untouched:
+    // they are never bound to, pruned by or re-queued for this
+    // account's rows. Records deleted on another device (hidden
+    // server id or ref, synced) leave the list here.
+    var foreignRecords = [];
+    var list = [];
+    allRecords.forEach(function (r) {
+        if (r && r.account && mergeAccount && r.account !== mergeAccount) { foreignRecords.push(r); return; }
+        if (r && r.serverId && hidden.indexOf(r.serverId) !== -1) return;
+        if (r && r.clientRef && hiddenRefs.indexOf(r.clientRef) !== -1) return;
+        list.push(r);
+    });
     var added = 0;
     var pruned = 0;
     var byServerId = {};
@@ -1299,6 +1379,8 @@ function mergeRecordedBabiesFromServer(rows, complete) {
             if (!r || r.deleted || r.fetched) return;
             if (r.sent !== true || !r.serverId) return;
             if (returnedIds[r.serverId]) return;
+            // Never re-send a record that may belong to another account.
+            if (!recordBabyOwnedBy(r, mergeAccount)) return;
             r.sent = false;
             delete r.serverId;
             requeued++;
@@ -1308,7 +1390,13 @@ function mergeRecordedBabiesFromServer(rows, complete) {
     recordBabyLastFetchAdded = added;
     recordBabyLastFetchPruned = pruned;
     recordBabyLastFetchRequeued = requeued;
-    storeRecordedBabies(list);
+    // Records bound to (or added from) this account's rows are its own.
+    if (mergeAccount) {
+        list.forEach(function (r) {
+            if (r && !r.account && r.serverId && boundRecords[r.id]) r.account = mergeAccount;
+        });
+    }
+    storeRecordedBabies(list.concat(foreignRecords));
 }
 
 var recordBabyFetchInFlight = false;

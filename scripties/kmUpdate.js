@@ -94,8 +94,10 @@
                 .then(function () { return fetchImpl(url, { cache: 'no-store', credentials: 'same-origin' }); })
                 .then(function (res) {
                     if (!res || !res.ok) return null;
-                    var ct = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
-                    if (ct.indexOf('text/html') !== -1) return null; // bot-check splash
+                    // Judged by the BODY (parseBuild), never the
+                    // Content-Type header: a host that labels
+                    // version.json text/html would otherwise block every
+                    // update for good, and a splash body never parses.
                     return res.text();
                 })
                 .then(function (text) {

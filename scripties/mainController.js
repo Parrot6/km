@@ -86,7 +86,7 @@ function mainControllerEngage() {
         // URL the host has never served and the worker always updates.
         // Bump v together with the cache name inside sw.js.
         const kmBuild = (window.kmUpdate && kmUpdate.runningBuild()) || 'dev';
-        const swUrl = new URL('sw.js?v=344&b=' + encodeURIComponent(kmBuild), window.location.href);
+        const swUrl = new URL('sw.js?v=345&b=' + encodeURIComponent(kmBuild), window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
             kmRefreshVersionLabel();
@@ -654,7 +654,30 @@ function saveState(allowEmptyRoster) {
             if (window.console && console.warn) console.warn('[saveState] refused to overwrite a stored roster of ' + storedCount + ' nobles with an empty in-memory roster');
         }
     }
-    if (!skipRosterWrite) localStorage['Nobles'] = JSON.stringify(Nobles);
+    // A roster that was never loaded is never written: the in-memory
+    // copy then holds only what something else put there (a cloud
+    // install), and writing it would replace the whole stored roster.
+    if (!allowEmptyRoster && !NoblesRosterLoaded && localStorage['Nobles']) {
+        skipRosterWrite = true;
+        if (window.console && console.warn) console.warn('[saveState] roster not loaded yet; stored roster left untouched');
+    }
+    if (!skipRosterWrite) {
+        var toStore = Nobles;
+        var skippedKeys = Object.keys(NoblesLoadSkipped);
+        if (skippedKeys.length) {
+            // Keep records that failed to load, unless the same key or
+            // uuid now holds a live noble.
+            var liveUuids = {};
+            Object.keys(Nobles).forEach(function (k) { if (Nobles[k] && Nobles[k].UUID) liveUuids[Nobles[k].UUID] = true; });
+            toStore = Object.assign({}, Nobles);
+            skippedKeys.forEach(function (k) {
+                var rec = NoblesLoadSkipped[k];
+                if (toStore[k] || (rec && rec.UUID && liveUuids[rec.UUID])) { delete NoblesLoadSkipped[k]; return; }
+                toStore[k] = rec;
+            });
+        }
+        localStorage['Nobles'] = JSON.stringify(toStore);
+    }
     // Borrowed (alliance) breeders are never persisted as nobles: only the
     // descriptor {source:'alliance', alliance_id, uuid, owner_display_name}
     // is recorded, and the noble is re-fetched from the pool on load (§8.3).
@@ -917,6 +940,15 @@ function rehydrateNobleJson(thisNoble) {
     if (repairNobleJson(thisNoble)) NobleRecordsRepaired++;
     return new Noble(thisNoble.Name, thisNoble.Tier, thisNoble.InheretedTraits, thisNoble.InnateTraits, thisNoble.Role ?? Roles.Captain, thisNoble.Level ?? 1, false, thisNoble.UUID, thisNoble.OnlineTags, thisNoble.ArmyComposition ?? null, thisNoble.Gender ?? null);
 }
+// True once loadState has read the stored roster into Nobles. Cloud sync
+// installs nothing into the roster before this (kmSync rosterReady), and
+// saveState never writes a roster that was never loaded.
+var NoblesRosterLoaded = false;
+// Stored records that failed to rehydrate on load, by roster key. They are
+// not in Nobles, so without this every later saveState dropped them from
+// storage for good; saveState writes them back untouched instead.
+var NoblesLoadSkipped = {};
+
 function loadState() {
     var stored = localStorage['Nobles'];
     if (stored) stored = JSON.parse(stored);
@@ -937,8 +969,10 @@ function loadState() {
             }
         } catch (e) {
             if (window.console && console.error) console.error('[loadState] noble failed to load, skipping', key, e);
+            if (thisNoble && thisNoble.Name && Nobles[key] == null) NoblesLoadSkipped[key] = thisNoble;
         }
     }
+    NoblesRosterLoaded = true;
 
     // Name cleanup (Matthew, 2026-12-08): the "(from this device,
     // <date>)" suffix sync's old conflict copies baked into stored

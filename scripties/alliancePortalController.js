@@ -56,7 +56,11 @@ function allianceApi(path, options) {
             if (trimmed && trimmed.charAt(0) !== '<') {
                 try { json = JSON.parse(trimmed); } catch (e) { /* not json */ }
             }
-            return { ok: res.ok, status: res.status, json: json };
+            // A 2xx whose body is not JSON is the host's bot-check splash
+            // (or another non-answer): never "ok". Callers that check
+            // res.ok alone (the flag probe above all) read it as data.
+            var html = json === null && trimmed.length > 0;
+            return { ok: res.ok && !html, status: res.status, json: json, html: html };
         });
     }).catch(function () {
         return { ok: false, status: 0, json: null, networkError: true };
