@@ -348,6 +348,10 @@ function deleteRecordedBaby(id) {
     });
     if (kept.length !== list.length) {
         if (removed && removed.serverId) hideRecordBabyServerId(removed.serverId);
+        // Hide its ref as well: an unsent record can still land
+        // (a flush already in flight), and a ref-carrying row from
+        // that post must not bring the record back.
+        if (removed) hideRecordBabyClientRef(recordBabyClientRefOf(removed));
         storeRecordedBabies(kept);
         renderRecordedBabiesList();
     }
@@ -372,6 +376,35 @@ function hideRecordBabyServerId(serverId) {
     if (hidden.indexOf(serverId) === -1) {
         hidden.push(serverId);
         try { localStorage[RecordBabyHiddenServerIdsKey] = JSON.stringify(hidden); } catch (e) { /* ignore */ }
+    }
+}
+
+// The client_ref a record posts under (and is recognised by in a
+// fetch): its own local id. A fetched record keeps the ref its row
+// came with.
+function recordBabyClientRefOf(record) {
+    if (!record) return null;
+    if (record.clientRef) return record.clientRef;
+    return (typeof record.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(record.id)) ? record.id : null;
+}
+
+var RecordBabyHiddenClientRefsKey = 'RecordBabyHiddenClientRefs';
+
+function loadRecordBabyHiddenClientRefs() {
+    try {
+        var parsed = JSON.parse(localStorage[RecordBabyHiddenClientRefsKey] || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function hideRecordBabyClientRef(ref) {
+    if (!ref) return;
+    var hidden = loadRecordBabyHiddenClientRefs();
+    if (hidden.indexOf(ref) === -1) {
+        hidden.push(ref);
+        try { localStorage[RecordBabyHiddenClientRefsKey] = JSON.stringify(hidden); } catch (e) { /* ignore */ }
     }
 }
 
@@ -404,7 +437,12 @@ function recordBabyPostPayload(record) {
         Exceptional: counts.Exceptional,
         Impressive: counts.Impressive,
         Normal: counts.Normal,
-        Mythical: counts.Mythical
+        Mythical: counts.Mythical,
+        // The idempotency key: the record's own local id. A retried
+        // post (lost answer, splash, 5xx) carries the same ref, and
+        // the server answers it with the row the first attempt
+        // landed instead of inserting a copy.
+        client_ref: recordBabyClientRefOf(record)
     };
     // The player name lives in the Settings input (saveState mirrors it
     // into localStorage from there) — read the input first, like the
@@ -730,10 +768,19 @@ function flushRecordBabyOutbox() {
     var drain = recordBabyBulkUnavailable
         ? recordBabyDrainSingle(api, pending, state)
         : recordBabyDrainBulk(api, pending, state);
-    return drain.then(function () {
+    // Whatever happens inside the drain (a storage write that
+    // throws, a render error), the in-flight latch is released: a
+    // flush that rejected used to leave it set for the rest of the
+    // session, and every later flush then quietly did nothing.
+    return drain.catch(function (e) {
+        state.stopped = true;
+        if (window.console) console.warn('Record Babies upload stopped:', e);
+    }).then(function () {
         recordBabyFlushInFlight = false;
-        recordBabyFinishFlush(state);
-        if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
+        try {
+            recordBabyFinishFlush(state);
+            if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
+        } catch (e) { /* the latch is already released */ }
         if (recordBabyFlushAgain) {
             recordBabyFlushAgain = false;
             return flushRecordBabyOutbox();
@@ -891,6 +938,13 @@ function recordBabyContentKey(traits1, traits2, counts, mythicalUnknown) {
 function recordBabyAdoptRowTraits(localTraits, rowJson) {
     var parsed = recordBabyParseTraitArrayStrict(rowJson);
     if (parsed === null) return localTraits;
+    // An EMPTY row list is never adopted. "[]" in the table means "the
+    // device had no readable list when it posted" (a damaged local
+    // list is re-uploaded as "[]"), not "this parent has no traits".
+    // Adopting it turned an unreadable local list — left out of the
+    // stats — into an empty array, and a record with one good parent
+    // and one empty one then counted against half its entries.
+    if (parsed.length === 0) return localTraits;
     if (!Array.isArray(localTraits)) return parsed;
     return parsed.length >= localTraits.length ? parsed : localTraits;
 }
@@ -943,54 +997,56 @@ var recordBabyLastFetchRequeued = 0;
 //
 //   Phase 1 — a local record carrying the row's server id is that
 //     row's record; the row refreshes it.
-//   Phase 2 — a row with no id-match adopts the local record that
-//     demonstrably is the same record: identical parents' trait
-//     arrays and identical baby counts, paired chronologically
-//     (rows in ascending id = insert order, candidates in save
-//     order). A second pass relaxes only the Mythical count for the
-//     lost-Mythical signature (the table read 0 where the local
-//     record has a real count — rows posted before the Mythical
-//     column existed, or restored from the pre-Mythical export);
-//     the local Mythical survives the adoption.
-//   Phase 3 — a still-unmatched row whose content matches a
-//     device-born record that is already uploaded (bound to another
-//     row in this fetch, or carrying a server id of its own) is a
-//     SURPLUS copy of a record this device already has exactly
-//     once — the retry-storm shape, where one save posted several
-//     rows and only one id ever made it back into the local record.
-//     It is skipped, not added. (The pre-fix merge could never
-//     match such rows: adoption required a local with NO server
-//     id, so every surplus row fell through to "brand-new" and the
-//     list grew by the storm's copy count — 65 records became 95.)
-//     A row matching nothing on this device is genuinely new here
-//     (recorded on another device) and joins as a fetched record.
-//   Phase 4 — prune: a fetched record left over from an earlier,
-//     broken merge whose content duplicates a device-born uploaded
-//     record is removed, so an already-inflated list converges back
-//     to the truth on the next successful fetch. A fetched record
-//     with no device-born twin always stays — it may be the only
-//     copy of a record made elsewhere.
+//   Phase 1b — a row carrying a client_ref (every post since v1.339)
+//     belongs to the local record whose own id is that ref. Identity
+//     is proven by the ref, not by content: all of a player's babies
+//     from one pair share parents, so content (the five counts) is
+//     NOT an identity — two different babies with the same counts
+//     are byte-identical. A ref row whose record is already bound to
+//     another row is a surplus copy (a pre-unique-key retry) and is
+//     skipped; a ref the player deleted locally stays hidden.
+//   Phase 2 — LEGACY rows only (no client_ref): a row with no id
+//     match adopts a local record that was posted by a build that
+//     never pinned server ids — sent, but carrying no server id —
+//     with identical parents' trait arrays and baby counts, paired
+//     chronologically. A second pass relaxes only the Mythical count
+//     for the lost-Mythical signature. UNSENT records are never
+//     candidates: they are this device's outbox, and letting a
+//     same-counts row (a duplicate, or another baby altogether)
+//     claim one marked it sent under someone else's row id, so it
+//     never uploaded.
+//   Phase 3 — a still-unmatched ref row is a record made on another
+//     device and joins as a fetched record. A still-unmatched LEGACY
+//     row whose content matches a device-born uploaded record is
+//     treated as a surplus retry-storm copy and skipped; otherwise it
+//     joins as a fetched record.
+//   Phase 4 — prune legacy fetched copies (no ref) that duplicate a
+//     device-born uploaded record — the heal for lists an earlier
+//     merge inflated. Ref-carrying fetched records are never pruned
+//     by content.
 //   Phase 5 — re-queue: a device-born record marked sent whose
-//     server id is ABSENT from the returned row set has lost its
-//     table row (the rows were dropped — e.g. the clipped-XX/XY
-//     cleanup — while the phone kept its copies pinned to ids that
-//     no longer exist). The merge only ever runs on a complete,
-//     successful fetch, so absence here is a fact, not a transient:
-//     the record goes back to the outbox (server id cleared, marked
-//     unsent) and the normal flush re-posts it exactly once, pinning
-//     the fresh row id. Records carrying no server id keep the
-//     phase-2 adoption path only — with no id there is nothing to
-//     prove absent.
+//     server id is ABSENT from the returned rows has lost its table
+//     row. Only run when the fetch read EVERY page (complete): the
+//     endpoint pages at 500 rows, and treating "on a later page" as
+//     "gone" re-posted the oldest records on every fetch.
 //
 // Local UNSENT records with no server counterpart are never touched:
 // they are still this device's outbox.
-function mergeRecordedBabiesFromServer(rows) {
+function mergeRecordedBabiesFromServer(rows, complete) {
+    if (complete === undefined) complete = true;
     var hidden = loadRecordBabyHiddenServerIds();
+    var hiddenRefs = loadRecordBabyHiddenClientRefs();
     var list = loadRecordedBabies();
     var added = 0;
     var pruned = 0;
     var byServerId = {};
-    list.forEach(function (r) { if (r && !r.deleted && r.serverId) byServerId[r.serverId] = r; });
+    var byClientRef = {};
+    list.forEach(function (r) {
+        if (!r || r.deleted) return;
+        if (r.serverId) byServerId[r.serverId] = r;
+        var ref = recordBabyClientRefOf(r);
+        if (ref && !byClientRef[ref]) byClientRef[ref] = r;
+    });
     var boundRecords = {};
     var boundRowIds = {};
 
@@ -1010,11 +1066,16 @@ function mergeRecordedBabiesFromServer(rows) {
         return !!(record && !record.deleted && !record.fetched
             && (record.sent === true || record.serverId));
     }
+    function rowRef(row) {
+        return (row && typeof row.client_ref === 'string' && row.client_ref) ? row.client_ref : null;
+    }
 
     // Ascending id is the table's insert order — pair rows and
     // records chronologically, never arbitrarily.
     var ordered = (rows || []).filter(function (row) {
-        return row && row.id && hidden.indexOf(row.id) === -1;
+        if (!row || !row.id || hidden.indexOf(row.id) !== -1) return false;
+        var ref = rowRef(row);
+        return !(ref && hiddenRefs.indexOf(ref) !== -1);
     }).slice().sort(function (a, b) { return a.id - b.id; });
 
     // Phase 1: match by server id.
@@ -1027,19 +1088,35 @@ function mergeRecordedBabiesFromServer(rows) {
         }
     });
 
-    // Phase 2: adoption, strict content first, then the
+    // Phase 1b: match by client_ref.
+    ordered.forEach(function (row) {
+        if (boundRowIds[row.id]) return;
+        var ref = rowRef(row);
+        if (!ref) return;
+        var target = byClientRef[ref];
+        if (!target) return;
+        if (boundRecords[target.id]) {
+            // The record already has its row: this one is a surplus
+            // copy of the same post. Skip it.
+            boundRowIds[row.id] = true;
+            return;
+        }
+        applyRecordBabyServerRow(target, row);
+        boundRecords[target.id] = true;
+        boundRowIds[row.id] = true;
+        byServerId[row.id] = target;
+    });
+
+    // Phase 2: legacy adoption, strict content first, then the
     // lost-Mythical relaxation.
     [false, true].forEach(function (loose) {
         ordered.forEach(function (row) {
-            if (boundRowIds[row.id]) return;
+            if (boundRowIds[row.id] || rowRef(row)) return;
             var rowKey = keyForRow(row, loose);
             var candidates = list.filter(function (cand) {
-                if (!cand || cand.deleted || cand.serverId || boundRecords[cand.id]) return false;
+                if (!cand || cand.deleted || cand.serverId || cand.fetched || boundRecords[cand.id]) return false;
+                if (cand.sent !== true) return false;
                 if (keyForRecord(cand, loose) !== rowKey) return false;
-                // The loose pass is only for the lost-Mythical
-                // signature: the table's 0 against a real local
-                // count. Any other Mythical disagreement is a
-                // different record, not a damaged copy of this one.
                 if (loose && !((row.Mythical || 0) === 0 && recordBabyCountsOf(cand).Mythical > 0)) return false;
                 return true;
             });
@@ -1053,16 +1130,19 @@ function mergeRecordedBabiesFromServer(rows) {
         });
     });
 
-    // Phase 3: suppress surplus copies; add genuinely new rows.
+    // Phase 3: add genuinely new rows; suppress legacy surplus copies.
     ordered.forEach(function (row) {
         if (boundRowIds[row.id]) return;
-        var surplus = [false, true].some(function (loose) {
-            var rowKey = keyForRow(row, loose);
-            return list.some(function (r) {
-                return isUploadedDeviceBorn(r) && keyForRecord(r, loose) === rowKey;
+        var ref = rowRef(row);
+        if (!ref) {
+            var surplus = [false, true].some(function (loose) {
+                var rowKey = keyForRow(row, loose);
+                return list.some(function (r) {
+                    return isUploadedDeviceBorn(r) && keyForRecord(r, loose) === rowKey;
+                });
             });
-        });
-        if (surplus) return;
+            if (surplus) return;
+        }
         var counts = recordBabyCountsFromServerRow(row);
         var fresh = {
             id: 'srv-' + row.id,
@@ -1075,8 +1155,7 @@ function mergeRecordedBabiesFromServer(rows) {
             fetched: true,
             // Strict parse: a damaged row (truncated XX/XY) joins
             // with NO trait list rather than an empty one, so the
-            // stats leave the record out entirely instead of
-            // counting its babies against zero parent entries.
+            // stats leave the record out entirely.
             breeder1: { name: '', uuid: null, traits: recordBabyParseTraitArrayStrict(row.XX) },
             breeder2: { name: '', uuid: null, traits: recordBabyParseTraitArrayStrict(row.XY) },
             counts: {
@@ -1086,15 +1165,17 @@ function mergeRecordedBabiesFromServer(rows) {
             },
             sent: true
         };
+        if (ref) fresh.clientRef = ref;
         list.push(fresh);
         byServerId[row.id] = fresh;
+        if (ref) byClientRef[ref] = fresh;
         boundRecords[fresh.id] = true;
         boundRowIds[row.id] = true;
         added++;
     });
 
-    // Phase 4: prune fetched copies that duplicate a device-born
-    // uploaded record (heals lists an earlier merge already inflated).
+    // Phase 4: prune LEGACY fetched copies that duplicate a
+    // device-born uploaded record.
     var uploadedKeys = {};
     var uploadedLooseKeys = {};
     list.forEach(function (r) {
@@ -1104,7 +1185,7 @@ function mergeRecordedBabiesFromServer(rows) {
         }
     });
     list = list.filter(function (r) {
-        if (!r || r.deleted || !r.fetched) return true;
+        if (!r || r.deleted || !r.fetched || r.clientRef) return true;
         if (uploadedKeys[keyForRecord(r, false)] || uploadedLooseKeys[keyForRecord(r, true)]) {
             pruned++;
             return false;
@@ -1112,22 +1193,21 @@ function mergeRecordedBabiesFromServer(rows) {
         return true;
     });
 
-    // Phase 5: re-queue device-born records whose server row is
-    // gone. The returned set is judged on the RAW rows (a locally
-    // hidden id still names a live row — it must not re-queue
-    // anything). Fetched records are not touched here: they were
-    // born from rows, and phase 4 is their only removal path.
-    var returnedIds = {};
-    (rows || []).forEach(function (row) { if (row && row.id) returnedIds[row.id] = true; });
+    // Phase 5: re-queue device-born records whose server row is gone
+    // — only on a complete read of every page.
     var requeued = 0;
-    list.forEach(function (r) {
-        if (!r || r.deleted || r.fetched) return;
-        if (r.sent !== true || !r.serverId) return;
-        if (returnedIds[r.serverId]) return;
-        r.sent = false;
-        delete r.serverId;
-        requeued++;
-    });
+    if (complete) {
+        var returnedIds = {};
+        (rows || []).forEach(function (row) { if (row && row.id) returnedIds[row.id] = true; });
+        list.forEach(function (r) {
+            if (!r || r.deleted || r.fetched) return;
+            if (r.sent !== true || !r.serverId) return;
+            if (returnedIds[r.serverId]) return;
+            r.sent = false;
+            delete r.serverId;
+            requeued++;
+        });
+    }
 
     recordBabyLastFetchAdded = added;
     recordBabyLastFetchPruned = pruned;
@@ -1203,13 +1283,38 @@ function fetchRecordedBabies() {
     recordBabyFetchInFlight = true;
     recordBabyLastFetchAdded = 0;
     recordBabyLastFetchRequeued = 0;
+    // The endpoint pages at 500 rows (newest first). Every page is
+    // read before the merge runs, and the merge is told whether the
+    // read was complete: only a complete read may conclude that a
+    // row is gone (phase 5). A server predating paging answers with
+    // no "complete" flag; a page shorter than the cap is then the
+    // whole set, a full one is not.
+    var RecordBabyFetchPageCap = 500;
+    var RecordBabyFetchMaxPages = 40;
+    var collected = [];
+    var pagesRead = 0;
     var retriesUsed = 0;
-    function tryOnce() {
-        return api('recordedBabies').then(function (res) {
+    function finish(ok, outcome) {
+        recordBabyFetchInFlight = false;
+        recordBabyLastFetchOutcome = outcome;
+        return ok;
+    }
+    function tryOnce(beforeId) {
+        var path = 'recordedBabies' + (beforeId ? '?before_id=' + encodeURIComponent(beforeId) : '');
+        return api(path).then(function (res) {
             if (res && res.ok && !res.html && res.json && Array.isArray(res.json.records)) {
-                recordBabyFetchInFlight = false;
-                recordBabyLastFetchOutcome = 'ok';
-                mergeRecordedBabiesFromServer(res.json.records);
+                var page = res.json.records;
+                collected = collected.concat(page);
+                pagesRead++;
+                retriesUsed = 0;
+                var complete = res.json.complete === true
+                    || (res.json.complete === undefined && page.length < RecordBabyFetchPageCap);
+                var next = res.json.next_before_id;
+                if (!complete && next && pagesRead < RecordBabyFetchMaxPages) {
+                    return tryOnce(next);
+                }
+                finish(true, 'ok');
+                mergeRecordedBabiesFromServer(collected, complete);
                 if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
                 // Records the merge re-queued (their server rows
                 // are gone) go straight back out through the normal
@@ -1222,25 +1327,21 @@ function fetchRecordedBabies() {
                 // Definitive: the server rejected the session. Not
                 // retried, and the only mid-fetch path that may call
                 // the fetch "signed out".
-                recordBabyFetchInFlight = false;
-                recordBabyLastFetchOutcome = 'unauthorized';
-                return false;
+                return finish(false, 'unauthorized');
             }
             var transient = !res || res.html || !!res.networkError || res.status === 0 || res.status === 429 || res.status >= 500;
             if (transient && retriesUsed < RecordBabyFetchRetryDelaysMs.length) {
                 var delay = RecordBabyFetchRetryDelaysMs[retriesUsed++];
-                return new Promise(function (resolve) { setTimeout(resolve, delay); }).then(tryOnce);
+                return new Promise(function (resolve) { setTimeout(resolve, delay); }).then(function () { return tryOnce(beforeId); });
             }
-            recordBabyFetchInFlight = false;
-            recordBabyLastFetchOutcome = 'failed';
-            return false;
+            // A failure part-way through the pages merges nothing:
+            // a partial set must never be judged.
+            return finish(false, 'failed');
         }, function () {
-            recordBabyFetchInFlight = false;
-            recordBabyLastFetchOutcome = 'failed';
-            return false;
+            return finish(false, 'failed');
         });
     }
-    recordBabyFetchPromise = tryOnce().then(function (ok) {
+    recordBabyFetchPromise = tryOnce(null).then(function (ok) {
         recordBabyFetchPromise = null;
         reconcileRecordBabyFetchStatus();
         return ok;
@@ -1428,9 +1529,18 @@ function recordBabyInheritanceStats() {
                 if (rarity) { recEntries[rarity]++; side[1][rarity]++; }
             });
         });
-        var recTotalEntries = 0;
-        RecordedBabyRarities.forEach(function (rarity) { recTotalEntries += recEntries[rarity]; });
-        if (recTotalEntries === 0) return;
+        // The gate is PER PARENT: both parents must contribute at
+        // least one countable entry. A record with one usable list
+        // and one empty one (a damaged list a server copy emptied, or
+        // a re-upload of an unreadable list as "[]") would otherwise
+        // count ALL of the baby's inherited traits against only ONE
+        // parent's entries — roughly doubling every rate it touched.
+        var recTotalParent1 = 0, recTotalParent2 = 0;
+        RecordedBabyRarities.forEach(function (rarity) {
+            recTotalParent1 += recEntriesParent1[rarity];
+            recTotalParent2 += recEntriesParent2[rarity];
+        });
+        if (recTotalParent1 === 0 || recTotalParent2 === 0) return;
         var counts = recordBabyCountsOf(r);
         RecordedBabyRarities.forEach(function (rarity) {
             entries[rarity] += recEntries[rarity];
