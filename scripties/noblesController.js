@@ -1824,6 +1824,23 @@ class Noble {
         "Alliance": false
     };
     constructor(name, tier = TierQuality.Normal, inhertedTraits, innateTraits, role, level = 1, copy = false, uuid = null, tags = {}, armyComposition = null, gender = null) {
+        // A caller still on the pre-v1.211 layout (a stat summary
+        // before the role: a stale cached script next to this file)
+        // shifts every argument one slot, and the noble was saved with
+        // Level = its role, Gender = its army, UUID = false. Recognise
+        // that layout (a role name arriving as the level) and read the
+        // arguments where that caller put them.
+        var roleNames = (typeof Roles !== 'undefined') ? Object.values(Roles) : [];
+        if (typeof level === 'string' && roleNames.indexOf(level) !== -1 && roleNames.indexOf(role) === -1) {
+            var a = arguments;
+            role = a[5];
+            level = a[6] === undefined ? 1 : a[6];
+            copy = a[7] === undefined ? false : a[7];
+            uuid = a[8] === undefined ? null : a[8];
+            tags = a[9] === undefined ? {} : a[9];
+            armyComposition = a[10] === undefined ? null : a[10];
+            gender = a[11] === undefined ? null : a[11];
+        }
         this.Name = name;
         this.Tier = tier ?? TierQuality.Normal;
         this.InheretedTraits = inhertedTraits ?? [];
@@ -1865,7 +1882,8 @@ class Noble {
             this.connectToHTML();
         }
 
-        this.UUID = uuid ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
+        // `||`, not `??`: a false/empty uuid is no identity.
+        this.UUID = uuid || (Date.now().toString(36) + Math.random().toString(36).slice(2));
     }
     copy() {
         return new Noble(this.Name, this.Tier, this.InheretedTraits, this.InnateTraits, this.Role, this.Level, true, this.UUID, this.OnlineTags, this.ArmyComposition, this.Gender)

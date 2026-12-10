@@ -86,7 +86,7 @@ function mainControllerEngage() {
         // URL the host has never served and the worker always updates.
         // Bump v together with the cache name inside sw.js.
         const kmBuild = (window.kmUpdate && kmUpdate.runningBuild()) || 'dev';
-        const swUrl = new URL('sw.js?v=343&b=' + encodeURIComponent(kmBuild), window.location.href);
+        const swUrl = new URL('sw.js?v=344&b=' + encodeURIComponent(kmBuild), window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
             kmRefreshVersionLabel();
@@ -901,13 +901,27 @@ function ShowHelpWidget() {
     IsHelpShown = true;
     localStorage['IsHelpShown'] = true;
 }
+// Put back a noble record saved with shifted fields (see
+// kmSyncPure.repairNobleRecord). Returns true when it changed.
+function repairNobleJson(thisNoble) {
+    try {
+        return !!(window.kmSyncPure && typeof window.kmSyncPure.repairNobleRecord === 'function'
+            && window.kmSyncPure.repairNobleRecord(thisNoble));
+    } catch (e) {
+        if (window.console && console.error) console.error('[repairNobleJson] repair failed', e);
+        return false;
+    }
+}
+var NobleRecordsRepaired = 0;
 function rehydrateNobleJson(thisNoble) {
+    if (repairNobleJson(thisNoble)) NobleRecordsRepaired++;
     return new Noble(thisNoble.Name, thisNoble.Tier, thisNoble.InheretedTraits, thisNoble.InnateTraits, thisNoble.Role ?? Roles.Captain, thisNoble.Level ?? 1, false, thisNoble.UUID, thisNoble.OnlineTags, thisNoble.ArmyComposition ?? null, thisNoble.Gender ?? null);
 }
 function loadState() {
     var stored = localStorage['Nobles'];
     if (stored) stored = JSON.parse(stored);
     else stored = { a: 'test', b: [1, 2, 3] };
+    var repairedBefore = NobleRecordsRepaired;
 
     for (key in stored) {
         var thisNoble = stored[key];
@@ -953,6 +967,12 @@ function loadState() {
             renamedAny = true;
         });
         if (renamedAny && typeof saveState === 'function') saveState();
+    }
+    // Records repaired on this load (shifted fields put back) are
+    // written back once, so the fix sticks and syncs like an edit.
+    if (NobleRecordsRepaired > repairedBefore && typeof saveState === 'function') {
+        if (window.console && console.warn) console.warn('[loadState] repaired ' + (NobleRecordsRepaired - repairedBefore) + ' noble record(s) with shifted fields');
+        saveState();
     }
 
     if (localStorage['IsHelpShown'] != undefined) {
