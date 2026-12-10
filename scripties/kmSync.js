@@ -965,6 +965,8 @@
                     var el = document.getElementById(id);
                     if (el && entries[id] !== undefined) el.value = entries[id];
                 });
+                // A pulled blank name: refill it from the server profile.
+                if (window.AlliancePortal && window.AlliancePortal.fillBlankName) window.AlliancePortal.fillBlankName();
                 if (entries.mapHomeX !== undefined && typeof MapHome !== 'undefined') {
                     MapHome.X = entries.mapHomeX;
                     MapHome.Y = entries.mapHomeY;

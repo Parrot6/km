@@ -354,6 +354,8 @@ function allianceResolveImage(fileInput, currentUrl) {
 // field edits the same name other alliance members see.
 function allianceSyncSharedDisplayName(name) {
     var input = document.getElementById('playerNameInput');
+    // Never yank the field out from under someone typing in it.
+    if (input && document.activeElement === input) return;
     if (input && input.value !== name) input.value = name;
     try { localStorage.setItem('playerNameInput', name); } catch (e) { /* ignore */ }
     if (typeof saveState === 'function') { try { saveState(); } catch (e) { /* ignore */ } }
@@ -1665,6 +1667,24 @@ function restoreBorrowedBreeder(slot, descriptor) {
     });
 })();
 
+// Fill a blank Tools "Name:" field from the server profile. The field is
+// restored from localStorage at startup and from cloud sync, but a device
+// that never had the name locally (or pulled a blank one) stayed empty until
+// the Alliance screen happened to load the profile. Run this at startup, on
+// sign-in, and after a sync pull so the name shows without that detour.
+function allianceFillBlankName() {
+    var input = document.getElementById('playerNameInput');
+    if (!input || input.value.trim() || !allianceSignedIn()) return;
+    if (AlliancePortalState.displayName) {
+        allianceSyncSharedDisplayName(AlliancePortalState.displayName);
+        return;
+    }
+    // ensureAllianceMine copies the profile's display_name into the field.
+    ensureAlliancePortalReady();
+}
+if (typeof $ === 'function') $(function () { allianceFillBlankName(); });
+else allianceFillBlankName();
+
 // Sign-out drops every cached pool/mine (other people's nobles are never
 // kept on the device beyond the session).
 if (window.kmAuth && window.kmAuth.onChange) {
@@ -1677,6 +1697,7 @@ if (window.kmAuth && window.kmAuth.onChange) {
             if (typeof nobleView !== 'undefined') { nobleView.poolAlliance = false; nobleView.poolAllianceId = null; }
             clearRankPoolSetting();
         }
+        else allianceFillBlankName();
         var root = document.getElementById('alliancePortalRoot');
         if (root && AlliancePortalState.enabled) renderAlliancePortalHome(root);
     });
@@ -1688,6 +1709,7 @@ window.AlliancePortal = {
     isEnabled: alliancePortalEnabled,
     ensureMine: ensureAllianceMine,
     ensurePool: ensureAlliancePool,
+    fillBlankName: allianceFillBlankName,
     restoreBorrowed: restoreBorrowedBreeder,
     state: AlliancePortalState
 };
