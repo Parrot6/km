@@ -645,7 +645,7 @@ function buildTemplateArmyCard(template, army, armyIdx) {
     return wrap;
 }
 
-// One troop slot, mirroring getArmyCard: portrait + count on the first
+// One troop slot, laid out like the retired per-noble card: portrait + count on the first
 // line, the class combo under it, then the equipment slots row.
 function buildTemplateTroopSlot(template, army, troop, ti) {
     var outer = document.createElement('div');
@@ -817,7 +817,7 @@ function buildTemplateEquipSlot(template, troop, field) {
     return slot;
 }
 
-// Champion cell, mirroring getChampCard: champion portrait + select,
+// Champion cell, laid out like the retired per-noble card: champion portrait + select,
 // with the slot's troop underneath.
 function buildTemplateChampCell(template, armyIdx, army, slot, troopIdx) {
     var outer = document.createElement('div');
@@ -866,19 +866,26 @@ function buildTemplateChampCell(template, armyIdx, army, slot, troopIdx) {
     return outer;
 }
 
-// Banner cell, mirroring getBannerCard: the Level 45 banner select,
+// Banner cell, laid out like the retired per-noble card: the Level 45 banner select,
 // plus the Level 100 banner once the commander reaches level 100
 // (locked banner art below that).
 function buildTemplateBannerCell(template, army, level) {
     var outer = document.createElement('div');
     outer.className = 'row armyCardBattalionHolder h-100';
+    // An empty slot takes the t0 (grey) tier colours like an empty
+    // champion select; with no tier class the select drew black text on
+    // its black background and read as a blank box.
     function bannerSelect(bslot) {
         var current = army.banners && army.banners[bslot] ? army.banners[bslot] : null;
+        var lvl = bslot === 'Level100' ? '100' : '45';
         var sel = document.createElement('select');
-        sel.className = 'col-12 bannerCardSelect p-0 text-center ' + (current ? current.Tier : '');
+        sel.className = 'col-12 bannerCardSelect p-0 text-center ' + (current && current.Tier ? current.Tier : 't0');
+        sel.title = 'Banner (level ' + lvl + ')';
+        sel.setAttribute('aria-label', sel.title);
         var none = document.createElement('option');
         none.value = '';
-        none.innerText = '(none)';
+        none.className = 't0';
+        none.innerText = 'Banner (Lv ' + lvl + ')';
         sel.appendChild(none);
         if (typeof Banners !== 'undefined') {
             for (var bkey in Banners) {
