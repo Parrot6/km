@@ -763,19 +763,15 @@ Tutorials = {
         "-#5": "The dropdown at the top should now include a new couple. Select an existing couple to see their baby history and add new babies. Babies created via 'Current Selected XX and XY' will still add the their respective couples results even if that couple is not specifically selected."
     },
     army: {
-        "#1": "Create army configurations for each of your nobles.",
+        "#1": "Plan your armies in templates. Pick a template from the list at the top, or choose \"+ New template\u2026\" to start one. The pencil renames it and the bin deletes it.",
         "hr1": "",
-        "#2": "Change the level of your nobles to unlock more army slots.",
-        "Img1": "armyStep1",
+        "[ + Army ]": "Add another army to the selected template.",
         "hr2": "",
-        "#3": "Use dropdowns to choose unit types, banners, and champions. Click the champion image to get Champion Picture based selection.",
-        "Img2": "armyStep2",
+        "[ Import ]": "Fill a template from a screenshot of the game's armies list.",
         "hr3": "",
-        "[ Save Config ]": "Save this army configuration to load into other noble army slots or use to create Army Guides.",
+        "#2": "Tap a troop's picture to choose its unit type (one row per type, highest tier first), or use the dropdown under it. Tap a champion picture to pick a champion.",
         "hr4": "",
-        "[ Load Config ]": "Load in a previously saved army config.",
-        "hr5": "",
-        "[ Discord ]": "Share this army config to one of your saved discord channels."
+        "#3": "Set a Commander to use that noble's level, then Apply to copy the army onto their army card."
     },
     map: {
         "[ Show Legend ]": "View List of Ores. Hover ore options to see highlighted locations on the map. Click ore options to keep those selections toggled on.",
