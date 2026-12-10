@@ -1825,7 +1825,6 @@ function renderRecordBabyRecovery() {
     var keep = status ? status.textContent : '';
     holder.innerHTML = '';
     var plan = recordBabyRecoveryPlan();
-    var recoveredCount = visibleRecordedBabies().filter(function (r) { return r.recovered; }).length;
     if (plan.items.length) {
         var names = Object.keys(plan.parentNames).join(' + ');
         var p = document.createElement('div');
@@ -1851,13 +1850,6 @@ function renderRecordBabyRecovery() {
             + (Object.keys(plan.missingNames).length === 1 ? ' isn\u2019t' : ' aren\u2019t')
             + ' on this device\u2019s roster, and no record still has its trait list.';
         holder.appendChild(u);
-    }
-    if (recoveredCount) {
-        var r = document.createElement('div');
-        r.className = 'recordBabyHint';
-        r.textContent = recoveredCount + (recoveredCount === 1 ? ' record uses' : ' records use')
-            + ' restored parent traits.';
-        holder.appendChild(r);
     }
     var s = document.createElement('div');
     s.id = 'recordBabyRecoveryStatus';
@@ -2083,6 +2075,201 @@ function recordBabyInheritanceStats(pairKey) {
     };
 }
 
+// ---- confidence ----------------------------------------------------------
+// How sure a rate is, from how much data backs it: the 95% Wilson score
+// interval for k inherited out of n parent entries, shown as ± its
+// half-width. Wilson (not the plain normal approximation) stays sane
+// for small counts and rates near 0%, which is exactly the rare-rarity
+// case (a handful of Mythical entries). It treats each parent entry as
+// an independent chance; it says nothing about traits changing between
+// breedings.
+function recordBabyWilson(k, n) {
+    if (!n) return null;
+    var z = 1.959964;
+    var p = k / n;
+    var z2 = z * z;
+    var denom = 1 + z2 / n;
+    var centre = (p + z2 / (2 * n)) / denom;
+    var half = (z * Math.sqrt(p * (1 - p) / n + z2 / (4 * n * n))) / denom;
+    return { lo: Math.max(0, centre - half), hi: Math.min(1, centre + half), half: half };
+}
+
+// "±3.1%" for a rate, '' when there is no data.
+function recordBabyPlusMinus(k, n) {
+    var w = recordBabyWilson(k, n);
+    return w ? '±' + (100 * w.half).toFixed(1) + '%' : '';
+}
+
+// ---- running stats (the chart's data) ------------------------------------
+// The stats as they stood after each counted baby, oldest first: the
+// same per-record gate and the same pooled sums as the headline, so the
+// last point of every line IS the headline number. One point per
+// counted record, in recording order (the record's date; rows fetched
+// from the table carry none and sort by their row id, first).
+function recordBabyRecordTime(r) {
+    var t = r && r.date ? Date.parse(r.date) : NaN;
+    return isNaN(t) ? (r && r.ts) || 0 : t;
+}
+
+function recordBabyRunningSeries(pairKey) {
+    var order = ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'];
+    var babies = {}, entries = {};
+    order.forEach(function (r) { babies[r] = 0; entries[r] = 0; });
+    var out = { points: 0, rarity: {}, avg: [], avgLo: [], avgHi: [] };
+    order.forEach(function (r) { out.rarity[r] = []; });
+    var records = visibleRecordedBabies().filter(function (r) {
+        return !pairKey || recordBabyPairKey(r) === pairKey;
+    }).sort(function (a, b) { return recordBabyRecordTime(a) - recordBabyRecordTime(b); });
+    records.forEach(function (r) {
+        // The single-record view of the headline's gate: a record counts
+        // exactly when the stats over it alone would count it.
+        var one = recordBabyEntriesOfRecord(r);
+        if (!one) return;
+        var counts = recordBabyCountsOf(r);
+        var totB = 0, totE = 0;
+        order.forEach(function (rar) {
+            babies[rar] += counts[rar];
+            entries[rar] += one[rar];
+            totB += babies[rar];
+            totE += entries[rar];
+            out.rarity[rar].push(entries[rar] ? 100 * babies[rar] / entries[rar] : null);
+        });
+        var w = recordBabyWilson(totB, totE);
+        out.avg.push(totE ? 100 * totB / totE : null);
+        out.avgLo.push(w ? 100 * w.lo : null);
+        out.avgHi.push(w ? 100 * w.hi : null);
+        out.points++;
+    });
+    return out;
+}
+
+// A record's countable parent entries per rarity, or null when the
+// stats leave it out (either parent without a countable entry) — the
+// same rule recordBabyInheritanceStats applies.
+function recordBabyEntriesOfRecord(r) {
+    if (!r || !r.breeder1 || !r.breeder2) return null;
+    if (!Array.isArray(r.breeder1.traits) || !Array.isArray(r.breeder2.traits)) return null;
+    var e = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
+    var p1 = 0, p2 = 0;
+    [[r.breeder1.traits, 1], [r.breeder2.traits, 2]].forEach(function (side) {
+        side[0].forEach(function (id) {
+            id = String(id);
+            if (RecordBabyNonInheritableTraits[recordBabyBaseNameOfTraitId(id)]) return;
+            var rarity = recordBabyRarityOfTraitId(id);
+            if (!rarity) return;
+            e[rarity]++;
+            if (side[1] === 1) p1++; else p2++;
+        });
+    });
+    return (p1 && p2) ? e : null;
+}
+
+// ---- the chart -------------------------------------------------------------
+// "Chance over time": one line per rarity plus the average, each point
+// the running rate after that baby, with the average's 95% range as a
+// faint band. Rarity colours are the sheet's own (they carry identity
+// everywhere else on this sheet); Impressive and Exceptional sit close
+// in hue, so each line also has its own dash pattern, and the legend
+// names every line. Drawn with the app's Chart.js (2.9) — when that
+// CDN script is unavailable the expander says so and the table above
+// still carries every number.
+var RecordBabyChartColors = {
+    Mythical: '#f5c542', Legendary: '#9b30ff', Exceptional: '#19c2c2', Impressive: '#2fbf4f', Normal: '#c9c9c9'
+};
+var RecordBabyChartDashes = {
+    Mythical: [], Legendary: [6, 3], Exceptional: [], Impressive: [2, 3], Normal: [8, 3, 2, 3]
+};
+var recordBabyChart = null;
+
+function renderRecordBabyChart(holder, pairKey) {
+    var wrap = document.createElement('div');
+    wrap.className = 'recordBabyChartWrap';
+    var title = document.createElement('div');
+    title.className = 'recordBabyChartTitle';
+    title.textContent = 'Chance over time (after each baby)';
+    wrap.appendChild(title);
+    holder.appendChild(wrap);
+    var data = recordBabyRunningSeries(pairKey);
+    if (recordBabyChart) { try { recordBabyChart.destroy(); } catch (e) { /* ignore */ } recordBabyChart = null; }
+    if (data.points < 2) {
+        var few = document.createElement('div');
+        few.className = 'recordBabyBreakdownRules';
+        few.textContent = 'The chart appears once two or more babies are counted.';
+        wrap.appendChild(few);
+        return;
+    }
+    if (typeof window.Chart !== 'function') {
+        var none = document.createElement('div');
+        none.className = 'recordBabyBreakdownRules';
+        none.textContent = 'The chart couldn’t load right now; the table above has the same numbers.';
+        wrap.appendChild(none);
+        return;
+    }
+    var box = document.createElement('div');
+    box.className = 'recordBabyChartBox';
+    var canvas = document.createElement('canvas');
+    canvas.id = 'recordBabyChartCanvas';
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', 'Running inheritance chance per rarity after each of ' + data.points + ' babies');
+    box.appendChild(canvas);
+    wrap.appendChild(box);
+    var labels = [];
+    for (var i = 1; i <= data.points; i++) labels.push(i);
+    var ink = getComputedStyle(holder).color || '#e8e8e8';
+    var datasets = [
+        // The average's 95% range: an upper edge filled down to the lower.
+        { label: '95% range', data: data.avgHi, borderWidth: 0, pointRadius: 0, fill: '+1',
+          backgroundColor: 'rgba(255,255,255,0.10)', borderColor: 'rgba(0,0,0,0)', recordBabyBand: true },
+        { label: '95% range (low)', data: data.avgLo, borderWidth: 0, pointRadius: 0, fill: false,
+          borderColor: 'rgba(0,0,0,0)', recordBabyBand: true },
+        { label: 'Average', data: data.avg, borderColor: ink, borderWidth: 3, pointRadius: 0, pointHitRadius: 8, fill: false, lineTension: 0 }
+    ];
+    ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'].forEach(function (rarity) {
+        datasets.push({
+            label: rarity, data: data.rarity[rarity], borderColor: RecordBabyChartColors[rarity],
+            borderDash: RecordBabyChartDashes[rarity], borderWidth: 2, pointRadius: 0, pointHitRadius: 8,
+            fill: false, lineTension: 0, spanGaps: true
+        });
+    });
+    recordBabyChart = new window.Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: { labels: labels, datasets: datasets },
+        options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            legend: {
+                position: 'bottom',
+                labels: {
+                    fontColor: ink, boxWidth: 18,
+                    filter: function (item, chart) { return !chart.datasets[item.datasetIndex].recordBabyBand || item.text === '95% range'; }
+                }
+            },
+            tooltips: {
+                mode: 'index', intersect: false,
+                filter: function (item, chart) { return !chart.datasets[item.datasetIndex].recordBabyBand; },
+                callbacks: {
+                    title: function (items) { return items.length ? 'After baby ' + items[0].label : ''; },
+                    label: function (item, chart) {
+                        var v = item.yLabel;
+                        return chart.datasets[item.datasetIndex].label + ': ' + (v === null || v === undefined || isNaN(v) ? '—' : Number(v).toFixed(1) + '%');
+                    }
+                }
+            },
+            hover: { mode: 'index', intersect: false },
+            scales: {
+                xAxes: [{
+                    scaleLabel: { display: true, labelString: 'Babies counted', fontColor: ink },
+                    ticks: { fontColor: ink, maxTicksLimit: 8, autoSkip: true, maxRotation: 0 },
+                    gridLines: { display: false }
+                }],
+                yAxes: [{
+                    ticks: { fontColor: ink, beginAtZero: true, maxTicksLimit: 6, callback: function (v) { return v + '%'; } },
+                    gridLines: { color: 'rgba(128,128,128,0.18)', zeroLineColor: 'rgba(128,128,128,0.35)' }
+                }]
+            }
+        }
+    });
+}
+
 function recordBabyPct(num, den) {
     if (!den) return '—';
     return (100 * num / den).toFixed(1) + '%';
@@ -2097,7 +2284,8 @@ function renderRecordBabyStats() {
     holder.innerHTML = '';
     var avg = document.createElement('div');
     avg.className = 'recordBabyStatsAvg';
-    avg.textContent = 'Average inheritance chance: ' + recordBabyPct(s.totalBabies, s.totalEntries);
+    avg.textContent = 'Average inheritance chance: ' + recordBabyPct(s.totalBabies, s.totalEntries)
+        + (s.totalEntries ? ' ' + recordBabyPlusMinus(s.totalBabies, s.totalEntries) : '');
     holder.appendChild(avg);
     var line = document.createElement('div');
     ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'].forEach(function (rarity, i) {
@@ -2106,13 +2294,15 @@ function renderRecordBabyStats() {
         word.className = 'recordBabyStat' + rarity;
         word.textContent = rarity;
         line.appendChild(word);
-        line.appendChild(document.createTextNode(' ' + recordBabyPct(s.babies[rarity], s.entries[rarity])));
+        line.appendChild(document.createTextNode(' ' + recordBabyPct(s.babies[rarity], s.entries[rarity])
+            + (s.entries[rarity] ? ' ' + recordBabyPlusMinus(s.babies[rarity], s.entries[rarity]) : '')));
     });
     holder.appendChild(line);
     var basis = document.createElement('div');
     basis.className = 'recordBabyStatsBasis';
     basis.textContent = 'From ' + s.usable + ' of ' + s.considered + (s.considered === 1 ? ' record' : ' records')
-        + (s.usable < s.considered ? ' (' + (s.considered - s.usable) + ' missing a parent\u2019s trait list)' : '') + '.';
+        + (s.usable < s.considered ? ' (' + (s.considered - s.usable) + ' missing a parent\u2019s trait list)' : '')
+        + '. \u00b1 = 95% range; more babies narrow it.';
     holder.appendChild(basis);
     renderRecordBabyStatsBreakdown(s);
     renderRecordBabyRecovery();
@@ -2238,16 +2428,22 @@ function renderRecordBabyStatsBreakdown(s) {
         p1Total += s.entriesParent1[rarity];
         p2Total += s.entriesParent2[rarity];
         addRow(rarity, 'recordBabyStat' + rarity, s.babies[rarity], s.entriesParent1[rarity], s.entriesParent2[rarity],
-            recordBabyPct(s.babies[rarity], s.entries[rarity]));
+            recordBabyPct(s.babies[rarity], s.entries[rarity]) + (s.entries[rarity] ? ' ' + recordBabyPlusMinus(s.babies[rarity], s.entries[rarity]) : ''));
     });
-    addRow('All', null, s.totalBabies, p1Total, p2Total, recordBabyPct(s.totalBabies, s.totalEntries)).className = 'recordBabyBreakdownTotal';
+    addRow('All', null, s.totalBabies, p1Total, p2Total, recordBabyPct(s.totalBabies, s.totalEntries)
+        + (s.totalEntries ? ' ' + recordBabyPlusMinus(s.totalBabies, s.totalEntries) : '')).className = 'recordBabyBreakdownTotal';
     body.appendChild(table);
     var notes = document.createElement('div');
     notes.className = 'recordBabyBreakdownRules';
     notes.textContent = 'Records counted: ' + s.usable + ' of ' + s.considered
         + '. A record is left out when either parent\u2019s trait list is missing.'
-        + (s.totalExcluded ? ' Inbred/Bastard/Married traits skipped: ' + s.totalExcluded + '.' : '');
+        + (s.totalExcluded ? ' Inbred/Bastard/Married traits skipped: ' + s.totalExcluded + '.' : '')
+        + ' \u00b1 is a 95% range.';
     body.appendChild(notes);
+    // The chart draws only while the expander is open (a canvas in a
+    // hidden box has no size); opening the expander re-renders.
+    var section = document.getElementById('recordBabyStatsBreakdown');
+    if (section && section.style.display !== 'none') renderRecordBabyChart(body, recordBabyPairFilter());
 }
 
 function toggleRecordBabyBreakdown() {
@@ -2260,6 +2456,7 @@ function toggleRecordBabyBreakdown() {
     // First open starts the KaTeX lazy load; when it lands, the
     // breakdown re-renders typeset (see ensureRecordBabyKatex).
     if (opening) ensureRecordBabyKatex();
+    if (opening) renderRecordBabyStats();
 }
 
 // ---- records list -----------------------------------------------------

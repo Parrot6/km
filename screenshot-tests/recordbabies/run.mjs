@@ -31,6 +31,10 @@
 //           rendered (sync removing it) is restored from an intact
 //           record of the same parent; with no source anywhere, the
 //           status line names the missing parent.
+//   CONF    each headline rate carries its 95% Wilson ± (checked
+//           against an independent computation), and the breakdown's
+//           chart has one point per counted baby whose last point is
+//           the headline; the chart honours the pair filter.
 //   RECOVER re-snapshot recovery: damaged sides of the pair's records
 //           get the parents' current roster lists (usable lists and
 //           records whose parent is not on the roster are untouched),
@@ -41,7 +45,7 @@
 //           intact records alone to every recoverable one.
 //
 // Run:
-//   npm i --prefix /tmp/rbdeps jquery@3.5.1 underscore@1.13.6 backbone@1.5.0   # once
+//   npm i --prefix /tmp/rbdeps jquery@3.5.1 underscore@1.13.6 backbone@1.5.0 chart.js@2.9.4   # once
 //   RB_DEPS=/tmp/rbdeps/node_modules node screenshot-tests/recordbabies/run.mjs
 // Needs the `playwright` (or `playwright-core`) package resolvable and
 // a Chromium it can launch (set CHROME_PATH to override).
@@ -62,7 +66,8 @@ const depFile = (pkg, rel) => path.join(DEPS, pkg, rel);
 const LIBS = {
     jquery: depFile('jquery', 'dist/jquery.min.js'),
     underscore: depFile('underscore', 'underscore-umd-min.js'),
-    backbone: depFile('backbone', 'backbone.js')
+    backbone: depFile('backbone', 'backbone.js'),
+    chartjs: depFile('chart.js', 'dist/Chart.js')
 };
 for (const [k, f] of Object.entries(LIBS)) {
     if (!fs.existsSync(f)) { console.log('NOT RUN — missing ' + k + ' at ' + f + ' (set RB_DEPS)'); process.exit(2); }
@@ -188,6 +193,7 @@ async function newCasePage(seeds) {
         if (url.includes('/jquery')) return route.fulfill({ path: LIBS.jquery, contentType: 'text/javascript' });
         if (url.includes('underscore')) return route.fulfill({ path: LIBS.underscore, contentType: 'text/javascript' });
         if (url.includes('backbone')) return route.fulfill({ path: LIBS.backbone, contentType: 'text/javascript' });
+        if (url.includes('Chart.js/2.9.4')) return route.fulfill({ path: LIBS.chartjs, contentType: 'text/javascript' });
         return route.fulfill({ status: 200, body: '', contentType: 'text/javascript' });
     });
     await page.addInitScript((s) => {
@@ -499,6 +505,48 @@ console.log('VANISH: a parent removed from the roster mid-session');
     const msg = await page.evaluate(() => recordBabyRecoveryMessage(recoverRecordedBabyParentLists()));
     check('VANISH: with no source, the sheet names the missing parent', /Abdiel Parrot6 isn.t on this device.s roster/.test(hint), hint);
     check('VANISH: and Restore says why instead of "Nothing to restore"', /Couldn.t restore: Abdiel Parrot6/.test(msg) && !/Nothing to restore/.test(msg), msg);
+    await ctx.close();
+}
+
+// --- CONF ------------------------------------------------------------
+console.log('CONF: ± ranges and the chance-over-time chart');
+{
+    backend = freshBackend();
+    const pa = { name: 'Abdiel', uuid: 'ua' }, pb = { name: 'Ailia Auriel', uuid: 'ub' }, po = { name: 'Other', uuid: 'uo' };
+    const recs = [];
+    const countsSeq = [[1, 0, 0, 0, 0], [0, 1, 0, 0, 0], [2, 1, 1, 0, 0], [1, 1, 0, 1, 0], [0, 0, 0, 0, 0], [1, 2, 0, 0, 1]];
+    countsSeq.forEach((c, i) => recs.push(rec({ sent: true, serverId: 100 + i, date: new Date(Date.UTC(2026, 11, 9, 10, i)).toISOString(),
+        breeder1: Object.assign({ traits: A.slice() }, pa), breeder2: Object.assign({ traits: B.slice() }, pb),
+        counts: { Normal: c[0], Impressive: c[1], Exceptional: c[2], Legendary: c[3], Mythical: c[4] } })));
+    recs.push(rec({ sent: true, serverId: 200, date: '2026-12-09T11:00:00Z', breeder1: Object.assign({ traits: ['FanaticalLegendary', 'StaunchNormal'] }, po),
+        breeder2: Object.assign({ traits: B.slice() }, pb), counts: { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 2, Mythical: 0 } }));
+    const { ctx, page } = await newCasePage({ RecordedBabies: recs });
+    await page.evaluate(() => { localStorage.setItem('RecordBabyPairFilter', ''); location.hash = '#recordBabies'; });
+    await page.waitForSelector('.recordBabyStatsAvg', { timeout: 15000 });
+    // Independent Wilson 95% half-width.
+    const wilsonHalf = (k, n) => { const z = 1.959964, p = k / n, z2 = z * z; return 100 * (z * Math.sqrt(p * (1 - p) / n + z2 / (4 * n * n))) / (1 + z2 / n); };
+    const s = await page.evaluate(() => recordBabyInheritanceStats(''));
+    const avgText = await page.textContent('.recordBabyStatsAvg');
+    const want = '±' + wilsonHalf(s.totalBabies, s.totalEntries).toFixed(1) + '%';
+    check('CONF: average shows its 95% ± range', avgText.includes(want), avgText + ' want ' + want);
+    const lineText = await page.textContent('#recordBabyStats');
+    const wantN = '±' + wilsonHalf(s.babies.Normal, s.entries.Normal).toFixed(1) + '%';
+    check('CONF: each rarity shows its ± range', lineText.includes('Normal ') && lineText.includes(wantN), wantN);
+    check('CONF: Wilson stays inside 0..100% at a 0% rate', await page.evaluate(() => { const w = recordBabyWilson(0, 12); return w.lo === 0 && w.hi > 0 && w.hi < 1; }));
+    await page.click('#recordBabyBreakdownToggle');
+    await page.waitForFunction(() => recordBabyChart && recordBabyChart.data && recordBabyChart.data.datasets.length === 8, null, { timeout: 10000 });
+    const chart = await page.evaluate(() => {
+        const d = recordBabyChart.data;
+        const avg = d.datasets.find(x => x.label === 'Average').data;
+        return { labels: d.labels.length, last: avg[avg.length - 1], h: document.getElementById('recordBabyChartCanvas').clientHeight };
+    });
+    check('CONF: one chart point per counted baby (all pairs)', chart.labels === 7, 'points=' + chart.labels);
+    check('CONF: last chart point is the headline average', Math.abs(chart.last - 100 * s.totalBabies / s.totalEntries) < 1e-9, chart.last);
+    check('CONF: chart has a real size', chart.h > 100, 'h=' + chart.h);
+    if (process.env.RB_SHOT) await page.screenshot({ path: process.env.RB_SHOT.replace(/\.png$/, '-chart.png'), fullPage: true });
+    await page.selectOption('#recordBabyPairFilter', 'Abdiel + Ailia Auriel');
+    await page.waitForFunction(() => recordBabyChart && recordBabyChart.data.labels.length === 6, null, { timeout: 10000 }).catch(() => {});
+    check('CONF: chart follows the pair filter', await page.evaluate(() => recordBabyChart && recordBabyChart.data.labels.length === 6));
     await ctx.close();
 }
 

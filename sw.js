@@ -1,7 +1,7 @@
 // Per-version cache: holds ONLY the app document. Its name is the
 // release's version stamp (the Settings label reads it), and it is the
 // only cache a new version throws away.
-const dynamicCache = "km-optimizer-v1.345";
+const dynamicCache = "km-optimizer-v1.346";
 // Stable asset cache: survives every version bump. Static assets are
 // immutable behind their ?v= tags — a changed file ships under a NEW
 // tagged URL, so an entry here can never go stale. Keying the cache on
