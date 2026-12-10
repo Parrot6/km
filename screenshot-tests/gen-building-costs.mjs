@@ -1,6 +1,6 @@
 // Generates scripties/buildingData.js — the Building Cost Calculator's data
-// (toolsController.js updateBuildingCosts / updateBuildingCostsTotal) — from
-// the Kingdom Maker build extraction. NOT part of the app runtime: run
+// (scripties/buildingCostsController.js) — from the Kingdom Maker build
+// extraction. NOT part of the app runtime: run
 // manually when the extraction is refreshed.
 //
 //   node screenshot-tests/gen-building-costs.mjs [extractedDir]
@@ -26,7 +26,7 @@
 // rather than being guessed.
 //
 // Game resource -> calculator schema (the schema is fixed by
-// toolsController.js and must not change):
+// the calculator and must not change):
 //   stone                    -> stone
 //   mat.metal.a.1 / a.2      -> common / uncommon with metalType 'bronze'
 //   mat.metal.b.1 / b.2      -> common / uncommon with metalType 'iron'
