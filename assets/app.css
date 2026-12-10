@@ -1228,6 +1228,7 @@ input[type=number]::-webkit-outer-spin-button {
 #researchPlannerIcon,
 #championInventoryIcon,
 #recordBabiesIcon,
+#buildingCostsIcon,
 #moreIcon {
     width: 30px;
     height: 30px;
