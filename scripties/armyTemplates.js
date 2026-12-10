@@ -565,6 +565,9 @@ function renderArmyTemplateBar() {
     barButton(agroup, '<i class="bi bi-camera"></i> Import', 'Import armies from a game screenshot', function () {
         if (typeof showArmyImport === 'function') showArmyImport();
     });
+    barButton(agroup, '<i class="bi bi-people"></i> Alliance', "Browse your alliance members' armies", function () {
+        showAllianceArmiesBrowser();
+    });
     bar.appendChild(agroup);
 }
 
@@ -1184,23 +1187,220 @@ function copySharedArmyTemplate(template, ownerName) {
     var base = (template.name || 'Template') + ' (from ' + (ownerName || 'ally') + ')';
     var name = base, n = 2;
     while (ArmyTemplates[name] != undefined) name = base + ' ' + (n++);
-    var armies = JSON.parse(JSON.stringify(template.armies || [])).slice(0, ARMY_TEMPLATE_MAX_ARMIES).map(function (a) {
-        var army = emptyTemplateArmy(a.name);
-        army.power = a.power || null;
-        // Commanders are the owner's nobles, not the viewer's.
-        army.commander = null;
-        for (var i = 0; i < 7; i++) {
-            var t = a.troops && a.troops[i];
-            if (t && typeof t === 'object') army.troops[i] = Object.assign(emptyTemplateTroop(), t);
-        }
-        if (a.champions && typeof a.champions === 'object') ARMY_CHAMP_SLOTS.forEach(function (s) { army.champions[s] = a.champions[s] || null; });
-        if (a.banners && typeof a.banners === 'object') army.banners = { Level45: a.banners.Level45 || null, Level100: a.banners.Level100 || null };
-        return army;
-    });
+    var armies = (template.armies || []).slice(0, ARMY_TEMPLATE_MAX_ARMIES).map(function (a) { return sharedArmyToMine(a); });
     ArmyTemplates[name] = { name: name, createdAt: Date.now(), updatedAt: Date.now(), source: 'alliance', armies: armies };
     ActiveArmyTemplate = name;
     saveArmyTemplates();
     return name;
+}
+// A clean copy of someone else's army in this app's template shape.
+// Commanders are the owner's nobles, not the viewer's, so it has none.
+function sharedArmyToMine(src, name) {
+    var a = JSON.parse(JSON.stringify(src || {}));
+    var army = emptyTemplateArmy(name || a.name);
+    army.power = a.power || null;
+    army.commander = null;
+    for (var i = 0; i < 7; i++) {
+        var t = a.troops && a.troops[i];
+        if (t && typeof t === 'object') army.troops[i] = Object.assign(emptyTemplateTroop(), t);
+    }
+    if (a.champions && typeof a.champions === 'object') ARMY_CHAMP_SLOTS.forEach(function (s) { army.champions[s] = a.champions[s] || null; });
+    if (a.banners && typeof a.banners === 'object') army.banners = { Level45: a.banners.Level45 || null, Level100: a.banners.Level100 || null };
+    return army;
+}
+// Adds one shared army to one of my templates. A champion the template
+// already uses elsewhere is left off the copy (one champion per
+// template). Returns { ok, message }.
+function copySharedArmyToTemplate(srcArmy, ownerName, templateName) {
+    var t = ArmyTemplates[templateName];
+    if (!t) return { ok: false, message: 'That template no longer exists.' };
+    if (t.armies.length >= ARMY_TEMPLATE_MAX_ARMIES) return { ok: false, message: '"' + templateName + '" already has ' + ARMY_TEMPLATE_MAX_ARMIES + ' armies.' };
+    var army = sharedArmyToMine(srcArmy, (srcArmy.name || 'Army') + (ownerName ? ' (' + ownerName + ')' : ''));
+    var dropped = [];
+    ARMY_CHAMP_SLOTS.forEach(function (s) {
+        var c = army.champions[s];
+        if (c && findChampionInTemplate(t, c, -1, null)) { army.champions[s] = null; dropped.push(c); }
+    });
+    t.armies.push(army);
+    t.updatedAt = Date.now();
+    saveArmyTemplates();
+    return { ok: true, message: 'Added to "' + templateName + '"' + (dropped.length ? '. Left off ' + dropped.join(', ') + ', already used in that template.' : '.') };
+}
+// Army screen → Alliance: members' armies, read-only, each with "Copy
+// to template". Uses the same allianceArmies endpoint as the Alliance
+// Portal (alliancePortalController.js).
+function showAllianceArmiesBrowser() {
+    var old = document.getElementById('allianceArmiesBrowser');
+    if (old) old.remove();
+    var overlay = document.createElement('div');
+    overlay.id = 'allianceArmiesBrowser';
+    overlay.className = 'allianceArmiesOverlay';
+    var panel = document.createElement('div');
+    panel.className = 'allianceArmiesPanel';
+    overlay.appendChild(panel);
+    function close() { overlay.remove(); renderArmyTemplateBar(); renderArmyTemplateCards(); }
+    overlay.onclick = function (e) { if (e.target === overlay) close(); };
+    var head = document.createElement('div');
+    head.className = 'allianceArmiesHead';
+    var h = document.createElement('h4');
+    h.innerText = 'Alliance armies';
+    head.appendChild(h);
+    var x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'armyBarBtn armyBarIcon';
+    x.innerHTML = '<i class="bi bi-x-lg"></i>';
+    x.title = 'Close';
+    x.setAttribute('aria-label', 'Close');
+    x.onclick = close;
+    head.appendChild(x);
+    panel.appendChild(head);
+    var body = document.createElement('div');
+    body.className = 'allianceArmiesBody';
+    panel.appendChild(body);
+    document.body.appendChild(overlay);
+
+    function note(text) {
+        body.innerHTML = '';
+        var d = document.createElement('div');
+        d.className = 'allianceArmiesNote';
+        d.innerText = text;
+        body.appendChild(d);
+    }
+    if (typeof allianceSignedIn !== 'function' || typeof ensureAllianceMine !== 'function') { note('The alliance feature is not available.'); return; }
+    if (!allianceSignedIn()) { note("Sign in under Tools → Account to see your alliance's armies."); return; }
+    note('Loading…');
+    ensureAllianceMine().then(function (mine) {
+        mine = mine || [];
+        if (!mine.length) { note('Join an alliance in the Alliance Portal to see its armies here.'); return; }
+        body.innerHTML = '';
+        var list = document.createElement('div');
+        if (mine.length > 1) {
+            var sel = document.createElement('select');
+            sel.className = 'allianceArmiesSelect';
+            mine.forEach(function (a) {
+                var o = document.createElement('option');
+                o.value = a.alliance_id;
+                o.innerText = a.name || ('Alliance ' + a.alliance_id);
+                sel.appendChild(o);
+            });
+            sel.onchange = function (e) { loadAlliance(e.target.value); };
+            body.appendChild(sel);
+        }
+        body.appendChild(list);
+        function loadAlliance(id) {
+            list.innerHTML = '<div class="allianceArmiesNote">Loading…</div>';
+            allianceFetchArmySummaries(id).then(function (summary) {
+                list.innerHTML = '';
+                var members = summary && Array.isArray(summary.members) ? summary.members.filter(function (m) { return !m.owner_is_self; }) : null;
+                if (members === null) { list.innerHTML = '<div class="allianceArmiesNote">Could not load the alliance armies. Try again later.</div>'; return; }
+                if (!members.length) { list.innerHTML = '<div class="allianceArmiesNote">No other members yet.</div>'; return; }
+                members.forEach(function (m) { list.appendChild(buildAllianceMemberArmies(id, m)); });
+            });
+        }
+        loadAlliance(mine[0].alliance_id);
+    });
+}
+function buildAllianceMemberArmies(allianceId, m) {
+    var owner = m.owner_display_name || 'Player';
+    var templates = m.templates || [];
+    var count = templates.reduce(function (n, t) { return n + (t.army_count || 0); }, 0);
+    var group = document.createElement('div');
+    group.className = 'allianceArmiesMember';
+    var header = document.createElement('button');
+    header.type = 'button';
+    header.className = 'allianceArmiesMemberHead';
+    var label = document.createElement('span');
+    label.innerText = owner + ' — ' + count + (count === 1 ? ' army' : ' armies');
+    header.appendChild(label);
+    var chev = document.createElement('span');
+    chev.innerText = '▸';
+    header.appendChild(chev);
+    group.appendChild(header);
+    var holder = document.createElement('div');
+    holder.style.display = 'none';
+    group.appendChild(holder);
+    var loaded = false;
+    if (!count) header.disabled = true;
+    header.onclick = function () {
+        var open = holder.style.display === 'none';
+        holder.style.display = open ? '' : 'none';
+        chev.innerText = open ? '▾' : '▸';
+        if (!open || loaded) return;
+        loaded = true;
+        holder.innerHTML = '<div class="allianceArmiesNote">Loading…</div>';
+        allianceFetchMemberArmies(allianceId, m.member_handle).then(function (list) {
+            holder.innerHTML = '';
+            if (list === null) { loaded = false; holder.innerHTML = '<div class="allianceArmiesNote">Could not load these armies. Close and reopen to retry.</div>'; return; }
+            list.forEach(function (t) {
+                var tbox = buildSharedArmyTemplate(t, owner, false);
+                // Per-army "Copy to template" under each army row.
+                var rows = tbox.querySelectorAll('.sharedArmy');
+                (t.armies || []).forEach(function (army, i) {
+                    if (rows[i]) rows[i].appendChild(buildCopyArmyControl(army, owner));
+                });
+                holder.appendChild(tbox);
+            });
+            if (!list.length) holder.innerHTML = '<div class="allianceArmiesNote">No armies synced yet</div>';
+        });
+    };
+    return group;
+}
+function buildCopyArmyControl(army, owner) {
+    var row = document.createElement('div');
+    row.className = 'allianceArmiesCopy';
+    var sel = document.createElement('select');
+    sel.title = 'Template to copy this army into';
+    sel.setAttribute('aria-label', 'Template to copy this army into');
+    function fill() {
+        sel.innerHTML = '';
+        Object.keys(ArmyTemplates).forEach(function (n) {
+            var o = document.createElement('option');
+            o.value = n;
+            o.innerText = n;
+            sel.appendChild(o);
+        });
+        var nw = document.createElement('option');
+        nw.value = ARMY_NEW_TEMPLATE_OPTION;
+        nw.innerText = '+ New template…';
+        sel.appendChild(nw);
+        sel.value = ActiveArmyTemplate && ArmyTemplates[ActiveArmyTemplate] ? ActiveArmyTemplate : (Object.keys(ArmyTemplates)[0] || ARMY_NEW_TEMPLATE_OPTION);
+    }
+    fill();
+    sel.kmFill = fill;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'armyBarBtn';
+    btn.innerHTML = '<i class="bi bi-copy"></i> Copy to template';
+    var msg = document.createElement('div');
+    msg.className = 'sharedArmyMeta allianceArmiesMsg';
+    btn.onclick = function () {
+        var target = sel.value;
+        if (target === ARMY_NEW_TEMPLATE_OPTION) {
+            var name = prompt('Name the new armies template:', (owner || 'Ally') + "'s armies");
+            if (name == null) return;
+            var keepActive = ActiveArmyTemplate;
+            var t = createArmyTemplate(name, 'alliance');
+            if (!t) return;
+            t.armies = [];
+            if (keepActive) ActiveArmyTemplate = keepActive;
+            saveArmyTemplates();
+            target = t.name;
+        }
+        var res = copySharedArmyToTemplate(army, owner, target);
+        msg.innerText = res.message;
+        msg.classList.toggle('allianceArmiesErr', !res.ok);
+        // A new template shows up in every army's list.
+        document.querySelectorAll('.allianceArmiesCopy select').forEach(function (s) {
+            if (typeof s.kmFill !== 'function') return;
+            var keep = s === sel ? target : s.value;
+            s.kmFill();
+            if (ArmyTemplates[keep]) s.value = keep;
+        });
+    };
+    row.appendChild(sel);
+    row.appendChild(btn);
+    row.appendChild(msg);
+    return row;
 }
 function buildSharedArmyTemplate(template, ownerName, ownerIsSelf) {
     var box = document.createElement('div');
