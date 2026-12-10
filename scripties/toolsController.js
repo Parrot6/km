@@ -1,7 +1,6 @@
 function initializeToolsScreen() {
     $(".toolSheet").hide();
     $("#toolSheetOptions").show();
-    updateBuildingCosts();
 
     if (!initializedArmyScreen) {
         initializedArmyScreen = true;
@@ -24,134 +23,6 @@ function initializeToolsScreen() {
 
 var initializedArmyScreen = false;
 
-//TEMPLE COSTS TAB
-function updateBuildingCosts() {
-    document.getElementById('buildingCostsContainer').innerHTML = "";
-    
-    var table = document.createElement('table');
-    table.style.width = "100%";
-    table.style.borderCollapse = "collapse";
-    table.style.color = "#ffffff";
-    
-    // Create table header
-    var thead = document.createElement('thead');
-    var headerRow = document.createElement('tr');
-    headerRow.style.borderBottom = "2px solid #ccc";
-    
-    var headers = ["Building", "Current Level", "Desired Level"];
-    headers.forEach(headerText => {
-        var th = document.createElement('th');
-        th.innerText = headerText;
-        th.style.padding = "0px 0px 0px 4px";
-        th.style.textAlign = "left";
-        th.style.fontWeight = "bold";
-        headerRow.appendChild(th);
-    });
-    thead.appendChild(headerRow);
-    table.appendChild(thead);
-    
-    // Create table body
-    var tbody = document.createElement('tbody');
-    
-    Object.keys(buildingData).forEach((key) => {
-        var building = buildingData[key];
-        var row = document.createElement('tr');
-        row.style.borderBottom = "1px solid #eee";
-        
-        // Building name cell
-        var nameCell = document.createElement('td');
-        nameCell.innerText = key.match(/[A-Z][a-z]+|[0-9]+/g).join(" ");
-        nameCell.style.padding = "1px 1px 1px 4px";
-        nameCell.style.minWidth = "120px";
-        row.appendChild(nameCell);
-        
-        // Current level cell
-        var currentCell = document.createElement('td');
-        currentCell.style.padding = "1px 10px 1px 1px";
-        var input = document.createElement('input');
-        input.type = "number";
-        input.id = key + "CurrentLevel";
-        input.style.width = "stretch";
-        input.min = 0;
-        input.max = building.length;
-        input.value = 0;
-        input.oninput = () => {
-            updateBuildingCostsTotal(input);
-        }
-        currentCell.appendChild(input);
-        row.appendChild(currentCell);
-        
-        // Desired level cell
-        var desiredCell = document.createElement('td');
-        desiredCell.style.padding = "1px 10px 1px 1px";
-        var input2 = document.createElement('input');
-        input2.type = "number";
-        input2.style.width = "stretch";
-        input2.id = key + "DesiredLevel";
-        input2.min = 0;
-        input2.max = building.length;
-        input2.value = 0;
-        input2.oninput = () => {
-            updateBuildingCostsTotal(input2);
-        }
-        desiredCell.appendChild(input2);
-        row.appendChild(desiredCell);
-        
-        tbody.appendChild(row);
-    });
-    
-    table.appendChild(tbody);
-    document.getElementById('buildingCostsContainer').appendChild(table);
-    
-    updateBuildingCostsTotal();
-}
-function updateBuildingCostsTotal(input) {
-    if (input != null && input.value < 0) input.value = 0;
-    if (input != null && input.value > parseInt(input.max)) input.value = parseInt(input.max);
-    var totalSoFar = {};
-    Object.keys(buildingData).forEach((key) => {
-            var building = buildingData[key];
-            var currLevel = parseInt(document.getElementById(key + 'CurrentLevel').value);
-            var desLevel = parseInt(document.getElementById(key + 'DesiredLevel').value);
-            for (var x = currLevel; x < desLevel; x++) {
-                if (building[x] != undefined) {
-                    var metalType = capitalizeFirstLetter(building[x].metalType);
-                    Object.keys(building[x]).forEach((key) => {
-                        var keyString = capitalizeFirstLetter(key);
-                        if (key == "keepLevel") return;
-                        if (key == "metalType") return;
-                        if (key == "count") return;
-                        if (key == "common") keyString = "Common " + metalType;
-                        if (key == "uncommon") keyString = "Uncommon " + metalType;
-                        if (totalSoFar[keyString] == undefined) {
-                            totalSoFar[keyString] = 0;
-                        }
-                        totalSoFar[keyString] += building[x][key];
-                    });
-                }
-            }
-    });
-    var stringSoFar = "";
-    var count = 0;
-    Object.keys(totalSoFar).forEach((key) => {
-        stringSoFar += GetStringOrResource(key) + totalSoFar[key].toLocaleString('en-US') + "&nbsp;&nbsp;&nbsp;&nbsp;";
-        count++;
-        if (count % 4 == 0) {
-            stringSoFar += "<br>";
-        }
-    });
-    var stockString = "";
-    if (typeof resourceStockFor === 'function') {
-        var stockParts = [];
-        Object.keys(totalSoFar).forEach((key) => {
-            var stockKey = resourceStockKeyForBuilding(key);
-            var html = resourceStockHtml(stockKey, totalSoFar[key]);
-            if (html) stockParts.push(GetStringOrResource(stockKey) + html);
-        });
-        if (stockParts.length) stockString = "<br>Your Stock: <br>" + stockParts.join("&nbsp;&nbsp;&nbsp;&nbsp;");
-    }
-    document.getElementById('totalbuildingCostsContainer').innerHTML = totalSoFar == {} ? "No Costs" : "Total Costs: <br>" + stringSoFar + stockString;
-}
 function capitalizeFirstLetter(val) {
     return String(val).charAt(0).toUpperCase() + String(val).slice(1);
 }
@@ -159,7 +30,6 @@ function showTool(id) {
     document.getElementById('toolSheetOptions').style.display = "none";
     $('.toolSheet').hide();
     document.getElementById(id).style.display = "flex";
-    if (id === 'researchTree' && typeof initializeResearchTree === 'function') initializeResearchTree();
     if (id === 'myResources' && typeof initializeMyResources === 'function') initializeMyResources();
 }
 

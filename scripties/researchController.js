@@ -24,7 +24,7 @@ var researchPopupNode = null;
 var RT_CARD_W = 112, RT_NAME_H = 46, RT_ICON_H = 68, RT_COL_W = 128, RT_ROW_H = 144;
 
 // ---------------------------------------------------------------------------
-// Entry point (called from toolsController.showTool)
+// Entry point (called by the #researchTree route in navigationLogic.js)
 // ---------------------------------------------------------------------------
 function initializeResearchTree() {
     researchLoadPlan();
