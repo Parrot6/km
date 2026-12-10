@@ -21,7 +21,7 @@
 //      (stale-while-revalidate), where it used to be cached forever.
 //   U6 "Click To Clear Cache" really clears the asset cache.
 //   U7 version label shows the new version on the update's first load.
-//   D1 deploy.yml uploads index.html after every other file and
+//   D1 deploy.yml and promote.yml upload index.html after every other file and
 //      version.json last, and stamps both with one build id.
 //
 // Run:
@@ -275,7 +275,10 @@ try {
         await resume(); await sleep(2000);
         check('U2 resume with nothing deployed -> no reload', (await pageTag()) === tag);
         const v = state.log.filter(p => p.startsWith('/version.json'));
-        check('U2 one version.json request, nothing else from the app', v.length === 1 && state.log.filter(p => !p.startsWith('/version.json')).length === 0, state.log.join(' '));
+        // (The browser's own worker-script update checks, /sw.js, may land
+        // here on their own schedule; they are not app downloads.)
+        const other = state.log.filter(p => !p.startsWith('/version.json') && !p.startsWith('/sw.js'));
+        check('U2 one version.json request, nothing else from the app', v.length === 1 && other.length === 0, state.log.join(' '));
     }
 
     // ---- U3: splash on version.json ------------------------------------
@@ -335,14 +338,16 @@ server.close();
 // ---------------------------------------------------------------------
 // D1 — deploy ordering (the workflow that ships to kmtest)
 // ---------------------------------------------------------------------
-console.log('Part 3: deploy workflow');
+console.log('Part 3: deploy workflows (kmtest deploy + live promote)');
 {
-    const y = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'deploy.yml'), 'utf8');
-    const iMirror = y.indexOf('mirror -R'), iSw = y.indexOf('put sw.js'), iIdx = y.indexOf('put index.html'), iVer = y.indexOf('put version.json');
-    const mirrorLine = y.slice(iMirror, y.indexOf('\n', iMirror));
-    check('D1 mirror excludes the three late files', /--exclude-glob sw\.js/.test(mirrorLine) && /--exclude-glob index\.html/.test(mirrorLine) && /--exclude-glob version\.json/.test(mirrorLine));
-    check('D1 order: mirror, sw.js, index.html, version.json', iMirror > 0 && iMirror < iSw && iSw < iIdx && iIdx < iVer);
-    check('D1 build stamp written to index.html and version.json', /km-build" content="'"\$BUILD"'"/.test(y) && /> version\.json/.test(y));
+    for (const wf of ['deploy.yml', 'promote.yml']) {
+        const y = fs.readFileSync(path.join(ROOT, '.github', 'workflows', wf), 'utf8');
+        const iMirror = y.indexOf('mirror -R'), iSw = y.indexOf('put sw.js'), iIdx = y.indexOf('put index.html'), iVer = y.indexOf('put version.json');
+        const mirrorLine = y.slice(iMirror, y.indexOf('\n', iMirror));
+        check('D1 ' + wf + ': mirror excludes the three late files', /--exclude-glob sw\.js/.test(mirrorLine) && /--exclude-glob index\.html/.test(mirrorLine) && /--exclude-glob version\.json/.test(mirrorLine));
+        check('D1 ' + wf + ': order: mirror, sw.js, index.html, version.json', iMirror > 0 && iMirror < iSw && iSw < iIdx && iIdx < iVer);
+        check('D1 ' + wf + ': build stamp written to index.html and version.json', /km-build" content="'"\$BUILD"'"/.test(y) && /> version\.json/.test(y));
+    }
 }
 
 console.log('\n' + passes + ' passed, ' + failures + ' failed');

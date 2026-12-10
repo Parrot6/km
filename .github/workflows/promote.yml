@@ -105,8 +105,23 @@ jobs:
           sed -i "s|https://discordapp.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN|${DISCORD_WEBHOOK_URL}|g" scripties/discordWebHook.js
           ! grep -q "YOUR_WEBHOOK_TOKEN" scripties/toolsController.js scripties/discordWebHook.js
 
+      - name: Stamp the build id
+        if: inputs.mode == 'promote'
+        # Same as deploy.yml: one id in index.html (<meta name="km-build">)
+        # and version.json, so an open app reloads into this build when it
+        # comes back to the foreground (scripties/kmUpdate.js).
+        run: |
+          BUILD="${GITHUB_SHA::12}-live${GITHUB_RUN_NUMBER}"
+          sed -i 's|<meta name="km-build" content="dev">|<meta name="km-build" content="'"$BUILD"'">|' index.html
+          grep -q "<meta name=\"km-build\" content=\"$BUILD\">" index.html
+          printf '{"build":"%s"}\n' "$BUILD" > version.json
+          echo "Build $BUILD"
+
       - name: Mirror to live /km over FTPS
         if: inputs.mode == 'promote'
+        # Order matters (see deploy.yml): every other file first, then
+        # sw.js, then index.html, and version.json last, so no load during
+        # the upload can fetch a new ?v= tag before its file is in place.
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
@@ -121,6 +136,9 @@ jobs:
             set net:max-retries 2;
             open -u $FTP_USERNAME,$FTP_PASSWORD $FTP_SERVER;
             mkdir -p -f $REMOTE_DIR;
-            mirror -R --delete --no-perms --exclude .github/ --exclude .git/ --exclude screenshot-tests/ --exclude tools/ --exclude research/ ./ $REMOTE_DIR;
+            mirror -R --delete --no-perms --exclude .github/ --exclude .git/ --exclude screenshot-tests/ --exclude tools/ --exclude research/ --exclude-glob sw.js --exclude-glob index.html --exclude-glob version.json ./ $REMOTE_DIR;
+            put sw.js -o $REMOTE_DIR/sw.js;
+            put index.html -o $REMOTE_DIR/index.html;
+            put version.json -o $REMOTE_DIR/version.json;
             chmod 755 $REMOTE_DIR;
             bye"
