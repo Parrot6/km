@@ -41,6 +41,20 @@ function ApiUrl(path) {
 //#endregion NETWORK
 
 // START ENGINES
+function kmRefreshVersionLabel() {
+    if (!('caches' in window)) return;
+    caches.keys().then((keys) => {
+        const versions = keys
+            .map((k) => { const m = k.match(/^km-optimizer-v(.+)$/); return m ? m[1] : null; })
+            .filter(Boolean)
+            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        const label = document.getElementById('kmVersionLabel');
+        if (label && versions.length) {
+            label.textContent = 'v' + versions[versions.length - 1] + ' - Click To Clear Cache';
+        }
+    }).catch(() => { /* keep the static label */ });
+}
+
 function mainControllerEngage() {
     //Trait Builder Tab
     initializeTraitScreen();
@@ -56,78 +70,52 @@ function mainControllerEngage() {
 
     // The version label reflects the actually-running service worker cache
     // (km-optimizer-vX.Y), so it can never drift from the real build again.
-    if ('caches' in window) {
-        caches.keys().then((keys) => {
-            const versions = keys
-                .map((k) => { const m = k.match(/^km-optimizer-v(.+)$/); return m ? m[1] : null; })
-                .filter(Boolean)
-                .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-            const label = document.getElementById('kmVersionLabel');
-            if (label && versions.length) {
-                label.textContent = 'v' + versions[versions.length - 1] + ' - Click To Clear Cache';
-            }
-        }).catch(() => { /* keep the static label */ });
-    }
-
+    // It is re-read when a new worker takes control: on the load that
+    // installs a new build the worker activates a moment AFTER this runs,
+    // and the label used to show the previous version until a second
+    // refresh, which read as "the update needs two refreshes".
+    kmRefreshVersionLabel();
     // What's New popup: once per release, latest version only (whatsNew.js).
     if (typeof maybeShowWhatsNew === 'function') { maybeShowWhatsNew(); }
 
     if ('serviceWorker' in navigator) {
         if (window.location.hostname != 'localhost') {
-        // The worker script is registered under a versioned URL: this host's
-        // server cache pins fixed URLs so hard that update checks kept
-        // receiving the ancient script and the worker never updated.
-        // Bump the query together with the cache name inside sw.js.
-        const swUrl = new URL('sw.js?v=338', window.location.href);
+        // The worker script is registered under a URL that carries the
+        // deploy's build stamp (index.html <meta name="km-build">): this
+        // host's server cache pins fixed URLs, so every deploy registers a
+        // URL the host has never served and the worker always updates.
+        // Bump v together with the cache name inside sw.js.
+        const kmBuild = (window.kmUpdate && kmUpdate.runningBuild()) || 'dev';
+        const swUrl = new URL('sw.js?v=343&b=' + encodeURIComponent(kmBuild), window.location.href);
         const swScope = new URL('./', window.location.href).href;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            kmRefreshVersionLabel();
+            if (typeof maybeShowWhatsNew === 'function') { maybeShowWhatsNew(); }
+        });
         navigator.serviceWorker.register(swUrl, { scope: swScope })
             .then((reg) => {
                 console.log('Service Worker Registered', reg);
-                // Actively check for a newer worker on every load (updates first).
-                if (reg.update) { try { reg.update(); } catch (e) { /* noop */ } }
-
-                // Handle updates
+                if (reg.update) { try { const p = reg.update(); if (p && p.catch) p.catch(() => { /* offline */ }); } catch (e) { /* noop */ } }
                 reg.addEventListener('updatefound', () => {
                     const newWorker = reg.installing;
-                    console.log('New Service Worker found');
-
                     newWorker.onstatechange = () => {
                         if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                            // Auto-activate: no prompt. The worker also
-                            // skipWaiting()s on install; this is a fallback.
-                            // The open page is NOT reloaded into the new
-                            // build: its files are immutable tagged URLs,
-                            // so the session stays one consistent set, and
-                            // the new build applies at the next cold start.
+                            // The worker skipWaiting()s on install; fallback.
                             newWorker.postMessage({ action: 'skipWaiting' });
                         }
                     };
                 });
-
-                // No mid-session update checks and no reload on
-                // controllerchange. [sw-no-mid-session-updates]
-                // Until v1.329 this page re-checked for a new worker on
-                // every foreground return, on pageshow and every 10
-                // minutes, and reloaded itself into each build it found —
-                // a phone sitting open through a day of builds downloaded
-                // (and reloaded into) EVERY interim build, and the old
-                // worker's network-first handler re-downloaded the whole
-                // asset set on each one. Now an update is discovered the
-                // only way it can be: the document is network-first, so
-                // the next cold start fetches the latest build's tag set
-                // directly — interim builds are never requested — and the
-                // worker serves every unchanged tagged asset from its
-                // stable cache, so only the files whose tags moved are
-                // downloaded. The open page never needs the new worker:
-                // its own tagged URLs are immutable, so it runs one
-                // consistent set for the whole session.
-                // [/sw-no-mid-session-updates]
             })
             .catch((error) => {
                 console.error('Service Worker Registration Failed:', error.message);
             });
         }
     }
+
+    // Foreground-return update check (kmUpdate.js): reloads once into a
+    // newer deploy when the app comes back from the background.
+    // [km-resume-update]
+    if (window.kmUpdate) { kmUpdate.create().install(); }
 
     if (window.kmSync) kmSync.init();
 }

@@ -71,7 +71,26 @@ jobs:
           sed -i "s|https://discordapp.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN|${DISCORD_WEBHOOK_URL}|g" scripties/discordWebHook.js
           ! grep -q "YOUR_WEBHOOK_TOKEN" scripties/toolsController.js scripties/discordWebHook.js
 
+      - name: Stamp the build id
+        # One id per deploy, in index.html (<meta name="km-build">) and in
+        # version.json. An open app compares the two on foreground return
+        # and reloads once into the new build (scripties/kmUpdate.js).
+        run: |
+          BUILD="${GITHUB_SHA::12}-${GITHUB_RUN_NUMBER}"
+          sed -i 's|<meta name="km-build" content="dev">|<meta name="km-build" content="'"$BUILD"'">|' index.html
+          grep -q "<meta name=\"km-build\" content=\"$BUILD\">" index.html
+          printf '{"build":"%s"}\n' "$BUILD" > version.json
+          echo "Build $BUILD"
+
       - name: Upload to kmtest over FTPS
+        # Order matters. index.html names every file by its ?v= tag, and the
+        # service worker keeps a tagged file forever once fetched. If
+        # index.html went up first (mirror uploads alphabetically, so it
+        # did, before scripties/), a phone loading mid-deploy fetched a new
+        # tag while the server still had the old file and kept those old
+        # bytes under the new tag for good. So: every other file first,
+        # then sw.js, then index.html, and version.json last — an open app
+        # only learns of the build once everything it needs is in place.
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
@@ -86,6 +105,9 @@ jobs:
             set net:max-retries 2;
             open -u $FTP_USERNAME,$FTP_PASSWORD $FTP_SERVER;
             mkdir -p -f $REMOTE_DIR;
-            mirror -R --delete --no-perms --exclude .github/ --exclude .git/ --exclude screenshot-tests/ --exclude tools/ --exclude research/ ./ $REMOTE_DIR;
+            mirror -R --delete --no-perms --exclude .github/ --exclude .git/ --exclude screenshot-tests/ --exclude tools/ --exclude research/ --exclude-glob sw.js --exclude-glob index.html --exclude-glob version.json ./ $REMOTE_DIR;
+            put sw.js -o $REMOTE_DIR/sw.js;
+            put index.html -o $REMOTE_DIR/index.html;
+            put version.json -o $REMOTE_DIR/version.json;
             chmod 755 $REMOTE_DIR;
             bye"

@@ -240,22 +240,25 @@ jQuery(document).ready(function () {
     Backbone.history.start();
 });
 
+// "Click To Clear Cache": actually clear the app's caches, then reload.
+// Until v1.343 this only re-fetched the page, so a bad copy in the
+// service worker's cache-first asset store could never be cleared.
+// Only caches are touched — localStorage (nobles, settings, records) is
+// left alone. The worker itself stays registered and refills on reload.
 async function userHardReload() {
     console.log("attempting hard reload");
-    // caches.keys().then((keyList) => Promise.all(keyList.map((key) => caches.delete(key))))
-    // const url = new URL(window.location.href);
-    // url.searchParams.set('reloadTime', Date.now().toString());
-    // window.location.href = url.toString();
-    var url = window.location.href;
-    await fetch(url, {
-        headers: {
-            Pragma: 'no-cache',
-            Expires: '-1',
-            'Cache-Control': 'no-cache',
-        },
-    });
-    window.location.href = url;
-    // This is to ensure reload with url's having '#'
+    try {
+        if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys
+                .filter((k) => /^km-(optimizer-v|assets)/.test(k))
+                .map((k) => caches.delete(k)));
+        }
+    } catch (e) { /* reload anyway */ }
+    try {
+        const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+        if (reg && reg.update) await reg.update().catch(() => {});
+    } catch (e) { /* noop */ }
     window.location.reload();
 }
 
