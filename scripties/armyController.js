@@ -795,10 +795,7 @@ function showChampPreview(e) {
     popupTitle.innerText = (champName.trim() == "-" ? "Empty" : champName);
     var popupPreview = document.getElementById('previewChampion');
     popupPreview.style.display = "block";
-    var width = popupPreview.offsetWidth;
     var rarity = Champions[champName]?.Rarity ?? "t0";
-    popupPreview.style.top = $(e.target).offset().top - $(window).scrollTop() + e.target.height;
-    popupPreview.style.left = Math.min(Math.max(0, $(e.target).offset().left), $(window).width() - width);
     popupPreview.classList.remove("t0");
     popupPreview.classList.remove("t1");
     popupPreview.classList.remove("t2");
@@ -807,30 +804,141 @@ function showChampPreview(e) {
     popupPreview.classList.remove("Uncommon");
     popupPreview.classList.remove("Rare");
     popupPreview.classList.remove("Epic");
+    popupPreview.classList.remove("Mythical");
     popupPreview.classList.add(rarity);
     var popupPreviewHolder = document.getElementById('previewChampionHolder');
-    popupPreviewHolder.innerText = "";
+    popupPreviewHolder.innerHTML = "";
     if (Champions[champName] == undefined) {
         popupPreviewHolder.innerHTML = "<img src='assets/Images/empty_champ.png'/>";
+        placeChampPreview(popupPreview, e.target);
         return;
     }
-    // Readable labels; internal fields (portrait URL, slot ids, level)
-    // stay out. Champions added from the game extraction carry the game's
-    // own description as About; passives come from the game data
-    // (screenshot-tests/gen-champion-passives.mjs).
-    var thisChamp = Champions[champName];
-    var labels = { Passive1: 'Passive 1', Passive2: 'Passive 2', Passive3: 'Passive 3', Active1: 'Ability', ActiveTrigger: 'Trigger' };
-    var skip = { Url: 1, Name: 1, Slots: 1, Level: 1 };
-    var lines = [];
-    for (var key in thisChamp) {
-        var v = thisChamp[key];
-        if (skip[key] || /^Passive\dInfo$/.test(key) || v == null || v === '' || (Array.isArray(v) && !v.length)) continue;
-        var line = (labels[key] || key) + ': ' + v;
-        // PassiveNInfo (game description + unlock rank) sits under its passive.
-        if (thisChamp[key + 'Info']) line += '\n    ' + thisChamp[key + 'Info'];
-        lines.push(line);
+    popupPreviewHolder.appendChild(buildChampPreviewBody(Champions[champName]));
+    placeChampPreview(popupPreview, e.target);
+}
+// Below the hovered image, or above it when there is no room underneath;
+// always inside the viewport.
+function placeChampPreview(popup, target) {
+    var r = target.getBoundingClientRect();
+    var w = popup.offsetWidth, h = popup.offsetHeight;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var top = r.bottom + 6;
+    if (top + h > vh - 6) top = Math.max(6, r.top - h - 6);
+    popup.style.top = top + 'px';
+    popup.style.left = Math.min(Math.max(6, r.left), Math.max(6, vw - w - 6)) + 'px';
+}
+var CHAMP_RACE_LABELS = { hum: 'Human', orc: 'Orc', und: 'Undead', elf: 'Elf', titan: 'Titan' };
+var CHAMP_ROLE_LABELS = { tank: 'Tank', dps: 'DPS', miner: 'Miner', engineer: 'Engineer', titan: 'Titan', garrison: 'Garrison' };
+// The game's highlight colours in ability text -> popup classes.
+var CHAMP_TEXT_COLORS = { '009245': 'cpGood', 'ea3a37': 'cpBad', 'e85e0d': 'cpFx' };
+function champEl(tag, cls, text) {
+    var x = document.createElement(tag);
+    if (cls) x.className = cls;
+    if (text != null) x.textContent = text;
+    return x;
+}
+// Renders one line of the game's ability markup (<b>, <i>, <color=#hex>)
+// into `parent` as DOM nodes. Anything else is shown as plain text, so no
+// data string ever reaches innerHTML.
+function appendGameMarkup(parent, src) {
+    var re = /<(\/?)(b|i|color)(?:=#([0-9a-fA-F]{6}))?>/g, stack = [parent], last = 0, m;
+    function text(t) { if (t) stack[stack.length - 1].appendChild(document.createTextNode(t)); }
+    while ((m = re.exec(src))) {
+        text(src.slice(last, m.index));
+        last = re.lastIndex;
+        if (m[1]) { if (stack.length > 1) stack.pop(); continue; }
+        var node;
+        if (m[2] === 'b') node = document.createElement('b');
+        else if (m[2] === 'i') node = document.createElement('i');
+        else {
+            node = document.createElement('span');
+            var hex = (m[3] || '').toLowerCase();
+            if (CHAMP_TEXT_COLORS[hex]) node.className = CHAMP_TEXT_COLORS[hex];
+            else if (hex) node.style.color = '#' + hex;
+        }
+        stack[stack.length - 1].appendChild(node);
+        stack.push(node);
     }
-    popupPreviewHolder.innerText = lines.join('\n');
+    text(src.slice(last));
+}
+// Splits the game's ability text into prose paragraphs and "Label: value"
+// stat lines (Charge, Trigger, Cast On, Radius, Effects, Damage, ...).
+function splitAbilityText(desc) {
+    var paras = [], stats = [], cur = [];
+    desc.split(/<br\s*\/?>/i).forEach(function (seg) {
+        var plain = seg.replace(/<[^>]*>/g, '').trim();
+        var sm = seg.match(/^\s*([A-Za-z][A-Za-z ]{0,24}):\s*(.+)$/);
+        if (sm && plain.length < 80) { stats.push({ label: sm[1], value: sm[2].trim() }); return; }
+        if (!plain) { if (cur.length) { paras.push(cur.join(' ')); cur = []; } return; }
+        cur.push(seg.trim());
+    });
+    if (cur.length) paras.push(cur.join(' '));
+    return { paras: paras, stats: stats };
+}
+// Popup body, laid out like the game's ability card: meta chips, an
+// ACTIVE card (name, description, stat list), PASSIVE cards with their
+// unlock rank, then the About text. Data comes from the game extraction
+// (screenshot-tests/gen-champion-passives.mjs).
+function buildChampPreviewBody(c) {
+    var el = champEl;
+    var body = el('div', 'cpBody');
+
+    var meta = el('div', 'cpMeta');
+    [c.Rarity, CHAMP_ROLE_LABELS[c.Role] || c.Class, CHAMP_RACE_LABELS[c.Race] || c.Race, c.Troop && c.Troop !== 'all' ? c.Troop : null]
+        .filter(Boolean).forEach(function (t, i) {
+            meta.appendChild(el('span', 'cpChip' + (i === 0 ? ' cpRarity' : ''), t));
+        });
+    body.appendChild(meta);
+
+    function card(tag, tagCls, title, sub) {
+        var box = el('div', 'cpCard');
+        var head = el('div', 'cpCardHead');
+        head.appendChild(el('span', 'cpTag ' + tagCls, tag));
+        var names = el('div', 'cpCardTitles');
+        names.appendChild(el('div', 'cpName', title));
+        if (sub) names.appendChild(el('div', 'cpSub', sub));
+        head.appendChild(names);
+        box.appendChild(head);
+        return box;
+    }
+
+    if (c.Active1) {
+        var ab = card('ACTIVE', 'cpTagActive', c.Active1, 'Active Ability');
+        if (c.ActiveDesc) {
+            var parts = splitAbilityText(c.ActiveDesc);
+            parts.paras.forEach(function (p) {
+                var d = el('p', 'cpDesc');
+                appendGameMarkup(d, p);
+                ab.appendChild(d);
+            });
+            if (parts.stats.length) {
+                var list = el('dl', 'cpStats');
+                parts.stats.forEach(function (st) {
+                    list.appendChild(el('dt', null, st.label));
+                    var dd = el('dd');
+                    appendGameMarkup(dd, st.value);
+                    list.appendChild(dd);
+                });
+                ab.appendChild(list);
+            }
+        } else if (c.ActiveTrigger) {
+            ab.appendChild(el('p', 'cpDesc', c.ActiveTrigger));
+        }
+        body.appendChild(ab);
+    }
+
+    [1, 2, 3].forEach(function (n) {
+        if (!c['Passive' + n]) return;
+        var info = c['Passive' + n + 'Info'] || '';
+        var m = info.match(/\s*\(unlocks at rank (\d+)\)\s*$/);
+        var pc = card('PASSIVE ' + n, 'cpTagPassive', c['Passive' + n], m ? 'Unlocks at Rank ' + m[1] : 'Passive Ability');
+        var desc = m ? info.slice(0, m.index) : info;
+        if (desc) pc.appendChild(el('p', 'cpDesc', desc));
+        body.appendChild(pc);
+    });
+
+    if (c.About) body.appendChild(el('p', 'cpAbout', c.About));
+    return body;
 }
 function hideChampPreview(champName, e) {
     var popupPreview = document.getElementById('previewChampion');

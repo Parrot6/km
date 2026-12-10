@@ -13,6 +13,9 @@
 // For every app champion matched by name, writes:
 //   PassiveN      the passive's localized name ('' for an empty slot)
 //   PassiveNInfo  "<description> (unlocks at rank R)"
+//   Active1       the ability's localized name (champions.json abilityName)
+//   ActiveDesc    the ability's in-game card text at max rank (locDesc from
+//                 abilities-full.jsonl, game markup: <b> <i> <br> <color=#hex>)
 // Champions with no export record (app-only legacy entries) are left
 // as they are. Re-running is idempotent.
 //
@@ -27,6 +30,25 @@ const exportPath = process.argv[2] || path.join(ROOT, 'data/gamedata/champion-pa
 const dataPath = path.join(ROOT, 'scripties/data.js');
 
 const records = JSON.parse(fs.readFileSync(exportPath, 'utf8'));
+const gameDir = path.dirname(exportPath);
+// championId -> { abilityName, desc } at the ability's highest level.
+const abilityOf = {};
+try {
+    const champs = JSON.parse(fs.readFileSync(path.join(gameDir, 'champions.json'), 'utf8'));
+    const best = {};
+    for (const line of fs.readFileSync(path.join(gameDir, 'abilities-full.jsonl'), 'utf8').split('\n')) {
+        if (!line.trim()) continue;
+        const a = JSON.parse(line);
+        if (!a.name || !a.locDesc) continue;
+        if (!best[a.name] || a.level > best[a.name].level) best[a.name] = { level: a.level, desc: a.locDesc };
+    }
+    for (const c of champs) {
+        if (c.abilityBase && best[c.abilityBase]) abilityOf[c.id] = { name: c.abilityName || '', desc: best[c.abilityBase].desc, level: best[c.abilityBase].level };
+    }
+} catch (e) {
+    console.warn('No champions.json / abilities-full.jsonl next to the export; ability text left as is.');
+}
+const abilityByName = {};
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
 const byName = {};
 for (const r of records) {
@@ -35,6 +57,7 @@ for (const r of records) {
     const k = norm(r.championName);
     if (byName[k]) throw new Error('Two export records with passives share the name ' + r.championName);
     byName[k] = ps;
+    if (abilityOf[r.championId]) abilityByName[k] = abilityOf[r.championId];
 }
 
 let src = fs.readFileSync(dataPath, 'utf8');
@@ -72,6 +95,13 @@ for (const name of names) {
         return p ? '\n' + indent + '"Passive' + s + 'Info": ' + JSON.stringify(p.description + ' (unlocks at rank ' + p.unlockRank + ')') + ',' : '';
     }).join('');
     blk = blk.replace(m[0], m[0] + info);
+    const ab = abilityByName[norm(name)];
+    blk = blk.replace(/\n\s*"ActiveDesc": [^\n]*,/g, '');
+    if (ab) {
+        if (ab.name) blk = blk.replace(/"Active1": "(?:[^"\\]|\\.)*"/, '"Active1": ' + JSON.stringify(ab.name));
+        const am = blk.match(/\n(\s*)"ActiveTrigger": [^\n]*,/);
+        if (am) blk = blk.replace(am[0], am[0] + '\n' + am[1] + '"ActiveDesc": ' + JSON.stringify(ab.desc) + ',');
+    }
     if (blk !== before) changed.push(name);
     body = body.slice(0, i) + blk + body.slice(j);
 }

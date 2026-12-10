@@ -214,16 +214,140 @@ select.armyCardBattalion.t4 {
     background-color: var(--NobleBackground);
 }
 #previewChampionTitle {
-    font-size: 24px;
-    letter-spacing: 2px;
-    border-bottom: 2px solid greenyellow;
-    border-radius: 8px;
+    font-size: 22px;
+    letter-spacing: 1px;
+    line-height: 1.2;
+    padding: 6px 4px 6px;
+    border-bottom: 2px solid currentColor;
+}
+/* Champion hover popup, styled after the game's ability card: a dark
+   name bar in the rarity colour over a cream body, with ACTIVE / PASSIVE
+   tagged cards and a stat list whose values use the game's colours. */
+#previewChampion {
+    width: min(360px, calc(100vw - 12px));
+    max-height: calc(100vh - 12px);
+    overflow-y: auto;
+    pointer-events: none;
+    background-color: #2a2119;
+    border-width: 3px;
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+#previewChampionTitle {
+    background: #2a2119;
+    border-bottom: 0;
+    padding: 6px 10px 5px;
+    font-size: 20px;
 }
 #previewChampionHolder {
     text-align: left;
-    padding-left: 8px;
-    max-width: 340px;
-    white-space: pre-wrap;
+    padding: 8px 9px 9px;
+    background: #f4ecd8;
+    color: #3d3024;
+    font-weight: 400;
+    font-size: 13px;
+    border-radius: 0 0 10px 10px;
+}
+.cpMeta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+.cpChip {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 8px;
+    border-radius: 10px;
+    background: #e5d9bd;
+    color: #5b4a37;
+}
+#previewChampion .cpChip.cpRarity {
+    background: #2a2119;
+}
+#previewChampion.Common .cpRarity { color: var(--Normal); }
+#previewChampion.Uncommon .cpRarity { color: var(--Impressive); }
+#previewChampion.Rare .cpRarity { color: var(--Exceptional); }
+#previewChampion.Epic .cpRarity { color: var(--Legendary); }
+#previewChampion.Mythical .cpRarity { color: var(--Mythic); }
+.cpCard {
+    background: #fbf6ea;
+    border: 1px solid #ddcfae;
+    border-radius: 10px;
+    padding: 7px 9px 8px;
+    box-shadow: 0 1px 2px rgba(80, 60, 30, 0.15);
+}
+.cpCard + .cpCard {
+    margin-top: 6px;
+}
+.cpCardHead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+.cpTag {
+    flex: 0 0 auto;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    color: #fff;
+}
+.cpTagActive { background: #c8372d; }
+.cpTagPassive { background: #4f6f8f; }
+.cpCardTitles {
+    min-width: 0;
+    line-height: 1.15;
+}
+#previewChampion .cpName {
+    font-weight: 800;
+    font-size: 15px;
+    color: #2a2119;
+}
+.cpSub {
+    font-size: 11px;
+    color: #8a7558;
+}
+.cpDesc {
+    margin: 4px 0 0;
+    line-height: 1.38;
+    color: #4a3b2c;
+}
+.cpDesc i {
+    color: #6d5a44;
+}
+.cpStats {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 10px;
+    row-gap: 1px;
+    margin: 7px 0 0;
+    padding-top: 6px;
+    border-top: 1px dashed #d6c7a4;
+    font-size: 12.5px;
+}
+.cpStats dt {
+    font-weight: 400;
+    color: #7a664d;
+}
+.cpStats dd {
+    margin: 0;
+    color: #3d3024;
+}
+.cpStats b {
+    font-weight: 800;
+}
+.cpGood { color: #0b8a3e; }
+.cpBad { color: #d0342c; }
+.cpFx { color: #d9580b; }
+.cpAbout {
+    margin: 8px 2px 0;
+    font-size: 11.5px;
+    line-height: 1.4;
+    font-style: italic;
+    color: #7a664d;
 }
 .armyChampImage {
     max-height: 100px;
