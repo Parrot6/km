@@ -14,6 +14,7 @@ var TabRouter = Backbone.Router.extend({
         "recordBabies": "recordBabies",
         "researchTree": "researchTree",
         "buildingCosts": "buildingCosts",
+        "craftPlanner": "craftPlanner",
         "army": "army",
         "champions": "champions",
         "base": "base",
@@ -137,6 +138,14 @@ var TabRouter = Backbone.Router.extend({
         document.getElementById('buildingCostsSheet').style.display = "block";
         document.getElementById('buildingCostsSheet').classList.add("active");
         if (typeof initializeBuildingCosts === 'function') initializeBuildingCosts();
+    },
+    craftPlanner: function(){
+        resetButtons();
+        var btn = document.getElementById('craftPlanner');
+        if (btn) btn.classList.add("active");
+        document.getElementById('craftPlannerSheet').style.display = "block";
+        document.getElementById('craftPlannerSheet').classList.add("active");
+        if (typeof initializeCraftPlanner === 'function') initializeCraftPlanner();
     },
     tools: function (tool) {
         // Record Babies was promoted to a standalone sheet (v1.328);
