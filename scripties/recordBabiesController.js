@@ -2251,48 +2251,14 @@ function recordBabyPlusMinus(k, n) {
     return w ? '±' + (100 * w.half).toFixed(1) + '%' : '';
 }
 
-// ---- running stats (the chart's data) ------------------------------------
-// The stats as they stood after each counted baby, oldest first: the
-// same per-record gate and the same pooled sums as the headline, so the
-// last point of every line IS the headline number. One point per
-// counted record, in recording order (the record's date; rows fetched
-// from the table carry none and sort by their row id, first).
+// ---- recording order -----------------------------------------------------
+// The record's date; rows fetched from the table carry none and sort by
+// their row id, first.
 function recordBabyRecordTime(r) {
     var t = r && r.date ? Date.parse(r.date) : NaN;
     return isNaN(t) ? (r && r.ts) || 0 : t;
 }
 
-function recordBabyRunningSeries(pairKey) {
-    var order = ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'];
-    var babies = {}, entries = {};
-    order.forEach(function (r) { babies[r] = 0; entries[r] = 0; });
-    var out = { points: 0, rarity: {}, avg: [], avgLo: [], avgHi: [] };
-    order.forEach(function (r) { out.rarity[r] = []; });
-    var records = visibleRecordedBabies().filter(function (r) {
-        return !pairKey || recordBabyPairKey(r) === pairKey;
-    }).sort(function (a, b) { return recordBabyRecordTime(a) - recordBabyRecordTime(b); });
-    records.forEach(function (r) {
-        // The single-record view of the headline's gate: a record counts
-        // exactly when the stats over it alone would count it.
-        var one = recordBabyEntriesOfRecord(r);
-        if (!one) return;
-        var counts = recordBabyCountsOf(r);
-        var totB = 0, totE = 0;
-        order.forEach(function (rar) {
-            babies[rar] += counts[rar];
-            entries[rar] += one[rar];
-            totB += babies[rar];
-            totE += entries[rar];
-            out.rarity[rar].push(entries[rar] ? 100 * babies[rar] / entries[rar] : null);
-        });
-        var w = recordBabyWilson(totB, totE);
-        out.avg.push(totE ? 100 * totB / totE : null);
-        out.avgLo.push(w ? 100 * w.lo : null);
-        out.avgHi.push(w ? 100 * w.hi : null);
-        out.points++;
-    });
-    return out;
-}
 
 // A record's countable parent entries per rarity, or null when the
 // stats leave it out (either parent without a countable entry) — the
@@ -2430,7 +2396,7 @@ function renderRecordBabySharedBreakdown(parent, pairKey) {
     note.className = 'recordBabyBreakdownRules';
     var text = 'Chance per trait; a trait both parents have counts once.';
     if (st.p !== null) {
-        text += ' Same-rarity comparison: p = ' + (st.p < 0.001 ? '<0.001' : st.p.toFixed(3))
+        text += ' Same-rarity comparison: ' + recordBabyFmtP(st.p)
             + (st.p < 0.05 ? ' (a real difference, not chance).' : ' (could still be chance).');
     } else {
         text += ' No rarity has both kinds yet, so sharing can\u2019t be told apart from rarity.';
@@ -2449,28 +2415,101 @@ function renderRecordBabySharedBreakdown(parent, pairKey) {
 // names every line. Drawn with the app's Chart.js (2.9) — when that
 // CDN script is unavailable the expander says so and the table above
 // still carries every number.
-var RecordBabyChartColors = {
-    Mythical: '#f5c542', Legendary: '#9b30ff', Exceptional: '#19c2c2', Impressive: '#2fbf4f', Normal: '#c9c9c9'
-};
-var RecordBabyChartDashes = {
-    Mythical: [], Legendary: [6, 3], Exceptional: [], Impressive: [2, 3], Normal: [8, 3, 2, 3]
-};
 var recordBabyChart = null;
-// The first babies swing the running rates wildly (one baby can move a
-// rate by tens of points), which squashed the rest of the chart. By
-// default the chart starts after a settling-in stretch: a third of the
-// counted babies, at most 25 (only once there are 10 or more; a short
-// chart is shown whole). "Show all" brings them back.
-var recordBabyChartShowAll = false;
 
-function recordBabyChartSkip(points) {
-    if (recordBabyChartShowAll || points < 10) return 0;
-    return Math.min(25, Math.floor(points / 3));
+// ---- streaks and drift -------------------------------------------------
+// Replaces the running-average chart (a cumulative average flattens out
+// and hides everything after the first few dozen babies). Per counted
+// baby, in recording order: k = traits it inherited, n = countable
+// traits on both parents (the headline's gate and counting).
+//   Drift  the rate over a rolling window of babies, against the
+//          overall rate and the range chance alone would give a window
+//          that size; plus earlier half vs recent half.
+//   Streaks a baby is "good" when it inherited more than its expected
+//          share (k > n x overall rate). Longest good / poor runs vs
+//          what chance predicts, and a runs test for streakiness.
+function recordBabyPerBaby(pairKey) {
+    var out = [];
+    visibleRecordedBabies().filter(function (r) {
+        return !pairKey || recordBabyPairKey(r) === pairKey;
+    }).sort(function (a, b) { return recordBabyRecordTime(a) - recordBabyRecordTime(b); }).forEach(function (r) {
+        var e = recordBabyEntriesOfRecord(r);
+        if (!e) return;
+        var c = recordBabyCountsOf(r), k = 0, n = 0;
+        RecordedBabyRarities.forEach(function (rar) { k += c[rar]; n += e[rar]; });
+        out.push({ k: k, n: n });
+    });
+    return out;
 }
 
-function toggleRecordBabyChartAll() {
-    recordBabyChartShowAll = !recordBabyChartShowAll;
-    renderRecordBabyStats();
+function recordBabyLongestRun(flags, value) {
+    var best = 0, cur = 0;
+    flags.forEach(function (f) { cur = f === value ? cur + 1 : 0; if (cur > best) best = cur; });
+    return best;
+}
+
+// Typical longest run of a result with probability q over N tries.
+function recordBabyExpectedLongestRun(N, q) {
+    if (!(q > 0) || !(q < 1) || N < 1) return null;
+    return Math.max(1, Math.log(N * (1 - q)) / Math.log(1 / q));
+}
+
+function recordBabyStreakDrift(pairKey) {
+    var babies = recordBabyPerBaby(pairKey);
+    var N = babies.length, K = 0, M = 0;
+    babies.forEach(function (b) { K += b.k; M += b.n; });
+    var out = { N: N, rate: M ? K / M : null, window: 0, labels: [], rolling: [], lo: [], hi: [], outside: 0 };
+    if (!M || N < 2) return out;
+    var p = K / M;
+    // Drift: rolling window.
+    var W = Math.max(10, Math.min(40, Math.round(N / 6)));
+    out.window = W;
+    if (N >= W + 5) {
+        var wk = 0, wn = 0;
+        for (var i = 0; i < N; i++) {
+            wk += babies[i].k; wn += babies[i].n;
+            if (i >= W) { wk -= babies[i - W].k; wn -= babies[i - W].n; }
+            if (i < W - 1) continue;
+            var half = 1.959964 * Math.sqrt(p * (1 - p) / wn);
+            var rate = wk / wn;
+            out.labels.push(i + 1);
+            out.rolling.push(100 * rate);
+            out.lo.push(100 * Math.max(0, p - half));
+            out.hi.push(100 * Math.min(1, p + half));
+            if (rate < p - half || rate > p + half) out.outside++;
+        }
+    }
+    // Drift: earlier half vs recent half (two-proportion z test).
+    var h = Math.floor(N / 2), k1 = 0, n1 = 0, k2 = 0, n2 = 0;
+    babies.forEach(function (b, i) { if (i < h) { k1 += b.k; n1 += b.n; } else { k2 += b.k; n2 += b.n; } });
+    if (n1 && n2) {
+        var pp = (k1 + k2) / (n1 + n2);
+        var se = Math.sqrt(pp * (1 - pp) * (1 / n1 + 1 / n2));
+        out.halves = { early: k1 / n1, recent: k2 / n2, p: se > 0 ? 2 * (1 - recordBabyNormalCdf(Math.abs(k1 / n1 - k2 / n2) / se)) : 1 };
+    }
+    // Streaks.
+    var flags = babies.map(function (b) { return b.k > b.n * p; });
+    var good = flags.filter(Boolean).length, poor = N - good;
+    var q = good / N;
+    out.streaks = {
+        good: good, poor: poor,
+        hot: recordBabyLongestRun(flags, true), cold: recordBabyLongestRun(flags, false),
+        hotExpected: recordBabyExpectedLongestRun(N, q), coldExpected: recordBabyExpectedLongestRun(N, 1 - q)
+    };
+    // Wald-Wolfowitz runs test.
+    if (good && poor) {
+        var R = 1;
+        for (var j = 1; j < N; j++) if (flags[j] !== flags[j - 1]) R++;
+        var mu = 2 * good * poor / N + 1;
+        var v = 2 * good * poor * (2 * good * poor - N) / (N * N * (N - 1));
+        var z = v > 0 ? (R - mu) / Math.sqrt(v) : 0;
+        out.runs = { R: R, expected: mu, z: z, p: 2 * (1 - recordBabyNormalCdf(Math.abs(z))) };
+    }
+    return out;
+}
+
+function recordBabyFmtP(p) {
+    return p < 0.001 ? 'p < 0.001' : 'p = ' + p.toFixed(p < 0.01 ? 3 : 2);
 }
 
 function renderRecordBabyChart(holder, pairKey) {
@@ -2478,23 +2517,45 @@ function renderRecordBabyChart(holder, pairKey) {
     wrap.className = 'recordBabyChartWrap';
     var title = document.createElement('div');
     title.className = 'recordBabyChartTitle';
-    title.textContent = 'Chance over time (after each baby)';
+    title.textContent = 'Streaks and drift';
     wrap.appendChild(title);
     holder.appendChild(wrap);
-    var data = recordBabyRunningSeries(pairKey);
     if (recordBabyChart) { try { recordBabyChart.destroy(); } catch (e) { /* ignore */ } recordBabyChart = null; }
-    if (data.points < 2) {
-        var few = document.createElement('div');
-        few.className = 'recordBabyBreakdownRules';
-        few.textContent = 'The chart appears once two or more babies are counted.';
-        wrap.appendChild(few);
+    var d = recordBabyStreakDrift(pairKey);
+    function line(text, id) {
+        var div = document.createElement('div');
+        div.className = 'recordBabyBreakdownRules';
+        if (id) div.id = id;
+        div.textContent = text;
+        wrap.appendChild(div);
+        return div;
+    }
+    if (d.N < 20 || d.rate === null) {
+        line('Streaks and drift appear once 20 or more babies are counted (' + d.N + ' so far).');
         return;
     }
+    var pct = function (x) { return (100 * x).toFixed(1) + '%'; };
+    // Drift summary.
+    var drift = 'Drift: ';
+    if (d.halves) {
+        drift += 'earlier half ' + pct(d.halves.early) + ', recent half ' + pct(d.halves.recent)
+            + ' (' + recordBabyFmtP(d.halves.p) + (d.halves.p < 0.05 ? ', a real change).' : ', no real change).');
+    }
+    line(drift, 'recordBabyDriftLine');
+    // Streak summary.
+    var st = d.streaks;
+    var streak = 'Streaks: a good baby beat its expected share (' + st.good + ' good, ' + st.poor + ' poor). Longest good run '
+        + st.hot + (st.hotExpected ? ' (chance: about ' + Math.round(st.hotExpected) + ')' : '')
+        + ', longest poor run ' + st.cold + (st.coldExpected ? ' (chance: about ' + Math.round(st.coldExpected) + ')' : '') + '.';
+    if (d.runs) {
+        streak += d.runs.p < 0.05
+            ? (d.runs.z < 0 ? ' Streakier than chance' : ' Alternates more than chance') + ' (' + recordBabyFmtP(d.runs.p) + ').'
+            : ' No sign of streaks beyond chance (' + recordBabyFmtP(d.runs.p) + ').';
+    }
+    line(streak, 'recordBabyStreakLine');
+    if (!d.rolling.length) return;
     if (typeof window.Chart !== 'function') {
-        var none = document.createElement('div');
-        none.className = 'recordBabyBreakdownRules';
-        none.textContent = 'The chart couldn’t load right now; the table above has the same numbers.';
-        wrap.appendChild(none);
+        line('The chart couldn’t load right now; the lines above have the numbers.');
         return;
     }
     var box = document.createElement('div');
@@ -2502,74 +2563,50 @@ function renderRecordBabyChart(holder, pairKey) {
     var canvas = document.createElement('canvas');
     canvas.id = 'recordBabyChartCanvas';
     canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', 'Running inheritance chance per rarity after each of ' + data.points + ' babies');
+    canvas.setAttribute('aria-label', 'Inheritance chance over the last ' + d.window + ' babies, against the overall ' + pct(d.rate));
     box.appendChild(canvas);
     wrap.appendChild(box);
-    var skip = recordBabyChartSkip(data.points);
-    var labels = [];
-    for (var i = skip + 1; i <= data.points; i++) labels.push(i);
-    function cut(arr) { return arr.slice(skip); }
-    data.avg = cut(data.avg); data.avgLo = cut(data.avgLo); data.avgHi = cut(data.avgHi);
-    Object.keys(data.rarity).forEach(function (r) { data.rarity[r] = cut(data.rarity[r]); });
-    var note = document.createElement('div');
-    note.className = 'recordBabyBreakdownRules';
-    var showAllNeeded = recordBabyChartShowAll ? data.points >= 10 : skip > 0;
-    note.textContent = skip
-        ? 'From baby ' + (skip + 1) + ' (earlier ones swing too much). '
-        : (showAllNeeded ? 'Showing every baby. ' : '');
-    if (showAllNeeded) {
-        var link = document.createElement('button');
-        link.type = 'button';
-        link.className = 'recordBabyLinkBtn';
-        link.id = 'recordBabyChartAllBtn';
-        link.textContent = recordBabyChartShowAll ? 'Hide the first ' + Math.min(25, Math.floor(data.points / 3)) : 'Show all';
-        link.onclick = toggleRecordBabyChartAll;
-        note.appendChild(link);
-    }
-    if (note.textContent) wrap.insertBefore(note, box);
+    line('Line: chance over the last ' + d.window + ' babies. Shaded: where chance alone keeps it around the overall '
+        + pct(d.rate) + '. Outside the shading ' + d.outside + ' of ' + d.rolling.length + ' times (about '
+        + Math.round(0.05 * d.rolling.length) + ' expected; neighbouring points share babies).', 'recordBabyDriftNote');
     var ink = getComputedStyle(holder).color || '#e8e8e8';
-    var datasets = [
-        // The average's 95% range: an upper edge filled down to the lower.
-        { label: '95% range', data: data.avgHi, borderWidth: 0, pointRadius: 0, fill: '+1',
-          backgroundColor: 'rgba(255,255,255,0.10)', borderColor: 'rgba(0,0,0,0)', recordBabyBand: true },
-        { label: '95% range (low)', data: data.avgLo, borderWidth: 0, pointRadius: 0, fill: false,
-          borderColor: 'rgba(0,0,0,0)', recordBabyBand: true },
-        { label: 'Average', data: data.avg, borderColor: ink, borderWidth: 3, pointRadius: 0, pointHitRadius: 8, fill: false, lineTension: 0 }
-    ];
-    ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'].forEach(function (rarity) {
-        datasets.push({
-            label: rarity, data: data.rarity[rarity], borderColor: RecordBabyChartColors[rarity],
-            borderDash: RecordBabyChartDashes[rarity], borderWidth: 2, pointRadius: 0, pointHitRadius: 8,
-            fill: false, lineTension: 0, spanGaps: true
-        });
-    });
+    var overall = d.rolling.map(function () { return 100 * d.rate; });
     recordBabyChart = new window.Chart(canvas.getContext('2d'), {
         type: 'line',
-        data: { labels: labels, datasets: datasets },
+        data: {
+            labels: d.labels,
+            datasets: [
+                { label: 'Chance range', data: d.hi, borderWidth: 0, pointRadius: 0, fill: '+1',
+                  backgroundColor: 'rgba(255,255,255,0.12)', borderColor: 'rgba(0,0,0,0)', recordBabyBand: true },
+                { label: 'range low', data: d.lo, borderWidth: 0, pointRadius: 0, fill: false,
+                  borderColor: 'rgba(0,0,0,0)', recordBabyBand: true },
+                { label: 'Overall', data: overall, borderColor: 'rgba(200,200,200,0.8)', borderDash: [6, 4], borderWidth: 2,
+                  pointRadius: 0, fill: false, lineTension: 0 },
+                { label: 'Last ' + d.window + ' babies', data: d.rolling, borderColor: '#19c2c2', borderWidth: 3,
+                  pointRadius: 0, pointHitRadius: 8, fill: false, lineTension: 0 }
+            ]
+        },
         options: {
             responsive: true, maintainAspectRatio: false, animation: false,
             legend: {
                 position: 'bottom',
                 labels: {
                     fontColor: ink, boxWidth: 18,
-                    filter: function (item, chart) { return !chart.datasets[item.datasetIndex].recordBabyBand || item.text === '95% range'; }
+                    filter: function (item, chart) { return item.text !== 'range low'; }
                 }
             },
             tooltips: {
                 mode: 'index', intersect: false,
                 filter: function (item, chart) { return !chart.datasets[item.datasetIndex].recordBabyBand; },
                 callbacks: {
-                    title: function (items) { return items.length ? 'After baby ' + items[0].label : ''; },
-                    label: function (item, chart) {
-                        var v = item.yLabel;
-                        return chart.datasets[item.datasetIndex].label + ': ' + (v === null || v === undefined || isNaN(v) ? '—' : Number(v).toFixed(1) + '%');
-                    }
+                    title: function (items) { return items.length ? 'Babies ' + Math.max(1, items[0].label - d.window + 1) + '–' + items[0].label : ''; },
+                    label: function (item, chart) { return chart.datasets[item.datasetIndex].label + ': ' + Number(item.yLabel).toFixed(1) + '%'; }
                 }
             },
             hover: { mode: 'index', intersect: false },
             scales: {
                 xAxes: [{
-                    scaleLabel: { display: true, labelString: 'Babies counted', fontColor: ink },
+                    scaleLabel: { display: true, labelString: 'Baby', fontColor: ink },
                     ticks: { fontColor: ink, maxTicksLimit: 8, autoSkip: true, maxRotation: 0 },
                     gridLines: { display: false }
                 }],
