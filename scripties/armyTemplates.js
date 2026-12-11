@@ -870,12 +870,14 @@ function buildTemplateArmyCard(template, army, armyIdx) {
     }
     card.appendChild(row1);
 
-    // Row 2: champion (Level25) + banners + champion (Level40)
+    // Row 2: champion + banners + champion. Slot keys keep their old names
+    // (Level25/Level40) so saved armies still load; the game opens them at
+    // noble level 1 and 20 (banners at 45, second banner at 100).
     var row2 = document.createElement('div');
     row2.className = 'row px-2 armyCardRow';
-    row2.appendChild(level >= 25 ? inCol4(buildTemplateChampCell(template, armyIdx, army, 'Level25', 3)) : emptyCell());
+    row2.appendChild(level >= 1 ? inCol4(buildTemplateChampCell(template, armyIdx, army, 'Level25', 3)) : emptyCell());
     row2.appendChild(level >= 45 ? inCol4(buildTemplateBannerCell(template, army, level)) : emptyCell());
-    row2.appendChild(level >= 40 ? inCol4(buildTemplateChampCell(template, armyIdx, army, 'Level40', 4)) : emptyCell());
+    row2.appendChild(level >= 20 ? inCol4(buildTemplateChampCell(template, armyIdx, army, 'Level40', 4)) : emptyCell());
     card.appendChild(row2);
 
     // Row 3: champion (Level60) + centre + champion (Level80)
