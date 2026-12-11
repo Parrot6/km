@@ -1399,7 +1399,23 @@ function openTemplateChampPicker(templateName, armyIdx, slot) {
             hideChampPicker();
             renderArmyTemplateCards();
         };
-        return img;
+        // Already slotted somewhere in this template: a small badge in the
+        // corner (cyan = this slot, orange = another slot or army).
+        var used = name !== 'Empty' ? findChampionInTemplate(template, name, -1, null) : null;
+        if (!used) return img;
+        var here = used.armyIndex === armyIdx && used.slot === slot;
+        var cell = document.createElement('span');
+        cell.className = 'champPickerCell';
+        cell.appendChild(img);
+        var badge = document.createElement('span');
+        badge.className = 'champSlottedBadge' + (here ? ' champSlottedHere' : '');
+        badge.innerHTML = here ? '<i class="bi bi-check-lg"></i>' : '<i class="bi bi-person-fill-check"></i>';
+        var where = here ? 'this slot' : '"' + (used.armyName || ('Army ' + (used.armyIndex + 1))) + '" (Lv ' + String(used.slot).replace('Level', '') + ')';
+        cell.title = name + ' is already slotted in ' + where;
+        badge.setAttribute('aria-label', 'Already slotted in ' + where);
+        badge.setAttribute('role', 'img');
+        cell.appendChild(badge);
+        return cell;
     }
     container.appendChild(pickerImg('Empty', 'assets/Images/empty_champ.png', 't0'));
     if (typeof Champions !== 'undefined') {
