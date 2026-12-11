@@ -1,0 +1,47 @@
+/* Dungeons sheet. Cards and tables reuse the Building Cost Calculator's
+   bc* classes and the Craft Planner's craftCats/craftCatBtn/craftSearch. */
+#dungeonsSheet {
+    color: #fff;
+}
+#dungeonsContainer {
+    padding: 0 6px 28px 6px;
+}
+#dungeonsContainer .dgnField {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+}
+#dungeonsContainer .dgnRooms {
+    width: 100%;
+}
+#dungeonsContainer .dgnRewardRow td {
+    border-top: none;
+    padding-top: 0;
+    padding-bottom: 8px;
+}
+#dungeonsContainer .dgnRooms tr:not(.dgnRewardRow) td:nth-child(n+3),
+#dungeonsContainer .dgnFinderTable td:nth-child(n+2) {
+    white-space: nowrap;
+}
+#dungeonsContainer .dgnTotals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: 6px;
+    font-size: 13px;
+}
+#dungeonsContainer .dgnTotals > div {
+    flex: 1 1 240px;
+}
+#dungeonsContainer .dgnFinderTable {
+    margin: 0 8px 10px;
+    width: calc(100% - 16px);
+}
+#dungeonsIcon {
+    width: 30px;
+}
+#dungeonsContainer .dgnEvery {
+    margin: 4px 0 2px;
+    font-size: 13px;
+}
