@@ -144,9 +144,7 @@ function multiSimBuildPairs() {
 // shown at the top of the Multi-Simulator whenever ranking is active.
 function multiSimSummaryText() {
     if (nobleView.rankCategory == null) return '';
-    return 'Showing (best "' + nobleView.rankCategory + '" partner) ' + nobleView.rankMetric
-        + (nobleView.rankMetric != "Breeding Score" ? " ranked - (Only top 10% of scored pairs considered)" : " [avg of max roll and avg min roll]")
-        + (NoblesByRank.length > 49 ? " - showing 50 results of" : "") + " " + NoblesByRank.length + " matches";
+    return nobleRankSummaryText();
 }
 
 // Everything the built pairs (and their trait data) depend on: the
@@ -162,7 +160,8 @@ function multiSimContextSignature() {
         SelectedSuitor ? SelectedSuitor.Name : '',
         nobleView.poolAlliance ? ('pool:' + nobleView.poolAllianceId) : '',
         nobleView.restrictCat ? ('res:' + nobleView.restrictCat) : '',
-        nobleView.sort, nobleView.gender, nobleView.search
+        nobleView.sort, nobleView.gender, nobleView.search,
+        multiSimModel
     ];
     Object.keys(Nobles).sort().forEach(function (k) {
         var n = Nobles[k];
@@ -709,7 +708,16 @@ function multiSimLoadNurseryPair(nameA, nameB) {
 // (see multiSimPoolBuildParent). The Recorded model below uses only
 // multiSimPoolEntriesOf from this section — its chances come from the
 // recorded-babies rates, not from tickets.
-var multiSimModel = 'classic'; // 'classic' | 'recorded'
+// The inherit-chance model is one shared, saved preference: the Nobles
+// Rank popup (breeding score) and the Multi-Simulator both read and
+// set it (kmBreedingModel in localStorage).
+var multiSimModel = (function () {
+    try { return localStorage['kmBreedingModel'] == 'recorded' ? 'recorded' : 'classic'; } catch (e) { return 'classic'; }
+})(); // 'classic' | 'recorded'
+function setBreedingModelPref(model) {
+    multiSimModel = model == 'recorded' ? 'recorded' : 'classic';
+    try { localStorage['kmBreedingModel'] = multiSimModel; } catch (e) { }
+}
 var multiSimPoolDataState = 'idle'; // 'idle' | 'loading' | 'ready' | 'failed'
 var multiSimPoolTableCache = {}; // roleIdx|qualityIdx -> { traitKey: tickets }
 
@@ -819,7 +827,7 @@ function multiSimPoolEntriesOf(noble) {
                 }
                 if (parsed) { name = name == null ? parsed.name : name; tier = tier == null ? parsed.tier : tier; }
             }
-            out.push({ id: id, name: name, tier: tier });
+            out.push({ id: id, name: name, tier: tier, catagory: (canon && canon.Catagory) || (t && t.Catagory) || null, trait: t || canon || null });
         });
     });
     return out;
@@ -913,28 +921,32 @@ function multiSimPoolBuildParent(noble) {
 }
 
 // ---------------------------------------------------------------------------
-// Recorded model (v1.197, replaces the v1.196 ticket-weighted model —
-// Matthew's call, 2026-12-03: "Use recorded baby as the curve for
-// now"). Same per-parent independent-roll structure as before: each
-// parent is processed SEPARATELY, every trait entry that parent
-// carries gets ONE independent roll, a trait both parents carry gets
-// two rolls (one per side) and the baby inherits it if either
-// succeeds: p = 1 - (1-pA)(1-pB). What changed is the CHANCE: no
-// tickets, no parent-quality weighting — flat per-tier rates fitted
-// to the 1,867 real babies players recorded in the app's record_babies
-// table (cleaned export, 2023-12 → 2026-11; see
-// km-record-babies-fit.md). There is no fixed roll count, no pick
-// competition and no removal. Classic is untouched.
+// Recorded model. Same per-parent independent-roll structure since
+// v1.197: each parent is processed SEPARATELY, every trait entry that
+// parent carries gets ONE independent roll, a trait both parents carry
+// gets two rolls (one per side) and the baby inherits it if either
+// succeeds: p = 1 - (1-pA)(1-pB). There is no fixed roll count, no
+// pick competition and no removal. Classic is untouched.
+//
+// Rates (v1.361): a STATIC baseline taken from Parrot6's own Record
+// Babies data (343 babies of one pair, 2026-12), replacing the older
+// 1,867-baby record_babies fit that had no Mythical column and a 1%
+// Normal placeholder. Every player uses this same baseline; it is not
+// recomputed from anyone's live records. Each rate is the raw
+// per-parent-entry rate for that rarity (inherited / parent entries,
+// a shared trait counting as two entries). Raw rather than a fitted
+// curve: Legendary and Mythical rest on ~3,400 entries each, and the
+// per-entry structure above already reproduces the observed ~13% for
+// traits both parents share (1 - 0.933^2 = 12.9%), so sharing is
+// handled by the two rolls, not baked into the rarity rates.
 // Rates by app trait Tier (TierQualityNumerical: Normal 0, Impressive
 // 1, Exceptional 2, Legendary 3, Mythical 4):
 var TraitRecordedRates = {
-    0: 0.01,   // Normal — PLACEHOLDER: recorded data is 0 inheritances in 300
-               // entries; 1% is that sample's statistical upper bound, not a fit.
-    1: 0.085,  // Impressive — recorded 226 / 2,654 entries = 8.52%
-    2: 0.075,  // Exceptional — recorded 889 / 11,818 entries = 7.52%
-    3: 0.07,   // Legendary — recorded 1,186 / 16,941 entries = 7.00%
-    4: 0.07    // Mythical — UNMEASURED: the recording form had no Mythical
-               // column, so no recorded rate exists; uses the Legendary rate.
+    0: 0.093,  // Normal — ~32 / 343 entries (one Normal trait on one parent)
+    1: 0.098,  // Impressive
+    2: 0.076,  // Exceptional
+    3: 0.066,  // Legendary — shared by both parents in the source pair
+    4: 0.067   // Mythical — shared by both parents in the source pair
 };
 
 function multiSimRecordedChance(tier) {
@@ -942,6 +954,13 @@ function multiSimRecordedChance(tier) {
     // An entry whose tier could not be resolved rolls at the Normal
     // placeholder rate rather than never inheriting.
     return p === undefined ? TraitRecordedRates[0] : p;
+}
+
+// 'Other' category entries (Bastard, Inbred, Married ...) are status
+// markers, not inheritable traits: Classic skips them and the Record
+// Babies counts skip them, so the Recorded model does too.
+function multiSimIsOtherCategory(cat) {
+    return !!(cat && cat.includes && cat.includes('Other'));
 }
 
 // One parent's recorded entries: [{ id, name, tier, p }] — the
@@ -955,6 +974,7 @@ function multiSimRecordedParent(noble) {
     multiSimPoolEntriesOf(noble).forEach(function (e) {
         if (seen[e.id]) return;
         seen[e.id] = true;
+        if (multiSimIsOtherCategory(e.catagory)) return;
         out.push({ id: e.id, name: e.name, tier: e.tier, p: multiSimRecordedChance(e.tier) });
     });
     return out;
@@ -999,7 +1019,12 @@ function multiSimEnsureRecorded() {
 }
 
 function multiSimSetModel(model) {
-    multiSimModel = model == 'recorded' ? 'recorded' : 'classic';
+    // A switch made here keeps the built pairs (and their selections):
+    // if the sheet was current, re-stamp its signature under the new
+    // model so coming back from the Nursery restores it as left.
+    var wasCurrent = multiSimPairs.length && multiSimBuiltSignature !== null && multiSimBuiltSignature === multiSimContextSignature();
+    setBreedingModelPref(model);
+    if (wasCurrent) multiSimBuiltSignature = multiSimContextSignature();
     multiSimMcRunId++;
     if (multiSimModel == 'recorded') multiSimEnsureRecorded();
     renderMultiSimResults();
