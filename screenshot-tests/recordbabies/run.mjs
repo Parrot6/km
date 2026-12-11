@@ -464,8 +464,10 @@ console.log('SHEET: names on tiles, pair filter, expander');
     await page.click('#recordBabyBreakdownToggle');
     const open = await page.evaluate(() => ({ shown: document.getElementById('recordBabyStatsBreakdown').style.display !== 'none',
         aria: document.getElementById('recordBabyBreakdownToggle').getAttribute('aria-expanded'),
-        rows: document.querySelectorAll('.recordBabyBreakdownTable tr').length,
-        text: document.getElementById('recordBabyStatsBreakdownBody').textContent.length }));
+        rows: document.querySelectorAll('.recordBabyBreakdownTable:not(.recordBabySharedTable) tr').length,
+        // the core explanation (the optional shared-traits section is its own block)
+        text: document.getElementById('recordBabyStatsBreakdownBody').textContent.length
+            - ((document.getElementById('recordBabySharedBreakdown') || {}).textContent || '').length }));
     check('SHEET: expander opens with a 5-rarity + total table', open.shown && open.aria === 'true' && open.rows === 7, JSON.stringify(open));
     check('SHEET: breakdown text is short', open.text < 700, 'chars=' + open.text);
     if (process.env.RB_SHOT) await page.screenshot({ path: process.env.RB_SHOT, fullPage: true });
@@ -528,6 +530,44 @@ console.log('COLUMNS: per-parent counts follow the noble, not the slot');
     head = await page.$$eval('.recordBabyBreakdownTable th', els => els.map(e => e.textContent));
     const normalRow = await page.$$eval('.recordBabyBreakdownTable tr', els => els.map(e => Array.from(e.children).map(c => c.textContent)).find(t => t[0] === 'Normal'));
     check('COLUMNS: every pair shows one combined column', head[2] === 'Both parents' && normalRow[2] === '3', JSON.stringify([head, normalRow]));
+    await ctx.close();
+}
+
+// --- SHARED ----------------------------------------------------------
+console.log('SHARED: traits both parents have vs one parent');
+{
+    backend = freshBackend();
+    const pa = { name: 'Abdiel', uuid: 'ua' }, pb = { name: 'Ailia Auriel', uuid: 'ub' };
+    // Both have StaunchMythical (shared); Normal only on Abdiel (single);
+    // Legendary: shared in the first 10 records, one-parent in the next 10;
+    // Exceptional: mixed (one shared + one single) -> left out.
+    const recs = [];
+    for (let i = 0; i < 20; i++) {
+        const leg1 = i < 10 ? ['InspiringLegendary'] : ['InspiringLegendary'];
+        const leg2 = i < 10 ? ['InspiringLegendary'] : [];
+        recs.push(rec({ sent: true, serverId: 500 + i,
+            breeder1: Object.assign({ traits: ['StaunchMythical', 'FanaticalNormal', 'BastardNormal', 'WiseExceptional', 'ToughExceptional'].concat(leg1) }, pa),
+            breeder2: Object.assign({ traits: ['StaunchMythical', 'WiseExceptional', 'StaunchImpressive'].concat(leg2) }, pb),
+            counts: { Normal: i % 4 === 0 ? 1 : 0, Impressive: 0, Exceptional: 1, Legendary: i < 10 ? (i % 2) : (i % 5 === 0 ? 1 : 0), Mythical: i % 3 === 0 ? 1 : 0 } }));
+    }
+    const { ctx, page } = await newCasePage({ RecordedBabies: recs });
+    await page.evaluate(() => { localStorage.setItem('RecordBabyPairFilter', ''); location.hash = '#recordBabies'; });
+    await page.waitForSelector('#recordBabyBreakdownToggle', { timeout: 15000 });
+    const st = await page.evaluate(() => recordBabySharedStats(''));
+    check('SHARED: a shared trait is one chance per baby', st.cells.Mythical.sharedN === 20 && st.cells.Mythical.sharedK === 7 && st.cells.Mythical.singleN === 0, JSON.stringify(st.cells.Mythical));
+    check('SHARED: one-parent traits counted (Bastard skipped)', st.cells.Normal.singleN === 20 && st.cells.Normal.singleK === 5 && st.cells.Normal.sharedN === 0, JSON.stringify(st.cells.Normal));
+    check('SHARED: a rarity can have both kinds', st.cells.Legendary.sharedN === 10 && st.cells.Legendary.sharedK === 5 && st.cells.Legendary.singleN === 10 && st.cells.Legendary.singleK === 2, JSON.stringify(st.cells.Legendary));
+    check('SHARED: mixed groups are left out', st.mixed === 20 && st.cells.Exceptional.sharedN === 0 && st.cells.Exceptional.singleN === 0, 'mixed=' + st.mixed);
+    // Independent CMH (one stratum): 5/10 vs 2/10.
+    const n1 = 10, n2 = 10, N = 20, m1 = 7, a = 5;
+    const E = n1 * m1 / N, V = n1 * n2 * m1 * (N - m1) / (N * N * (N - 1));
+    const z = Math.abs(a - E) / Math.sqrt(V);
+    const wantP = await page.evaluate((z) => 2 * (1 - recordBabyNormalCdf(z)), z);
+    check('SHARED: like-for-like test uses only rarities with both kinds', st.strata === 1 && Math.abs(st.p - wantP) < 1e-12 && st.p > 0.1 && st.p < 0.2, 'p=' + st.p);
+    check('SHARED: normal CDF is accurate', await page.evaluate(() => Math.abs(recordBabyNormalCdf(1.959964) - 0.975) < 1e-6 && Math.abs(recordBabyNormalCdf(-1) - 0.158655) < 1e-6));
+    await page.click('#recordBabyBreakdownToggle');
+    const shown = await page.evaluate(() => { const t = document.querySelector('.recordBabySharedTable'); return t ? Array.from(t.querySelectorAll('tr')).map(r => r.textContent) : null; });
+    check('SHARED: the breakdown shows the both/one-parent table', shown && shown.some(t => /^Mythical35\.0%.*\(7\/20\)—$/.test(t)), JSON.stringify(shown));
     await ctx.close();
 }
 
