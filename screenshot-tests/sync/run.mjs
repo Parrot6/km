@@ -909,6 +909,7 @@ console.log('Part 2 I2: older-build row with an army makes no copy (push)');
 // Recently Deleted, via a tombstone), a copy with different content
 // stays, and an army commanded by a removed copy moves to the kept one.
 console.log('Part 2 I3: existing exact duplicates removed safely');
+const Pure_proj = o => Pure.nobleProjectionString(o);
 {
     backend = freshBackend();
     const orig = noble('Arga', 'uuid-a1');
@@ -938,6 +939,96 @@ console.log('Part 2 I3: existing exact duplicates removed safely');
     check('I3: commander moved to the kept noble', tpl.T && tpl.T.armies[0].commander === 'Arga', JSON.stringify(tpl.T && tpl.T.armies[0]));
     check('I3: removal tombstoned (restorable)', backend.nobles.get('uuid-a2').deleted === true);
     check('I3: others still live', !backend.nobles.get('uuid-a1').deleted && !backend.nobles.get('uuid-a3').deleted);
+    const seeded = await page.evaluate(() => JSON.parse(localStorage.getItem('km_noble_base') || '{}'));
+    check('I3: merge bases seeded for confirmed nobles', !!seeded['uuid-a1'] && !!seeded['uuid-a3'], Object.keys(seeded).join(','));
+    await ctx.close();
+}
+
+// --- J1: the same noble edited on two devices, different fields: the
+// pull merges field by field (level from here, role from the cloud),
+// makes NO copy, and uploads the merge.
+const baseFor = (uuid, obj) => ({ [uuid]: Pure.nobleProjectionString(obj) });
+console.log('Part 2 J1: pull merges different-field edits, no copy');
+{
+    backend = freshBackend();
+    const base = noble('Arga', 'uuid-m1');
+    const local = noble('Arga', 'uuid-m1', { Level: 20 });
+    const cloud = noble('Arga', 'uuid-m1', { Role: 'Knight' });
+    const baseTag = await tagOf(base), cloudTag = await tagOf(cloud);
+    backend.nobles.set('uuid-m1', { uuid: 'uuid-m1', version: 5, hash: cloudTag, noble_json: JSON.stringify(cloud), deleted: false });
+    backend.deltaOnce = { nobles: [{ uuid: 'uuid-m1', version: 5, km_version: 55, hash: cloudTag, noble_json: JSON.stringify(cloud), deleted: false }] };
+    const { ctx, page } = await newCasePage({
+        Nobles: { Arga: local },
+        km_sync: markerFor({ 'uuid-m1': 4 }, { 'uuid-m1': baseTag }),
+        km_noble_base: baseFor('uuid-m1', base),
+        km_sync_progress: null
+    });
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem('km_sync') || '{}').nobleVersions || {})['uuid-m1'] === 6, null, { timeout: 25000 }).catch(() => {});
+    await page.waitForTimeout(1000);
+    const nobles = await getNobles(page);
+    const row = backend.nobles.get('uuid-m1');
+    const up = row.noble_json ? JSON.parse(row.noble_json) : {};
+    check('J1: no copy minted', Object.keys(nobles).length === 1, Object.keys(nobles).join(','));
+    check('J1: merged locally (level here, role from cloud)', nobles.Arga && nobles.Arga.Level === 20 && nobles.Arga.Role === 'Knight', JSON.stringify({ L: nobles.Arga && nobles.Arga.Level, R: nobles.Arga && nobles.Arga.Role }));
+    check('J1: merge uploaded at version 5', row.version === 6 && up.Level === 20 && up.Role === 'Knight', 'v=' + row.version);
+    const bases = await page.evaluate(() => JSON.parse(localStorage.getItem('km_noble_base') || '{}'));
+    check('J1: merge base moves to the uploaded merge', bases['uuid-m1'] === Pure_proj(up), bases['uuid-m1']);
+    await ctx.close();
+}
+
+// --- J2: the same on the push side (the cloud moved after our last
+// pull, so the upload conflicts): merged, no copy, merge goes up.
+console.log('Part 2 J2: upload conflict merges different-field edits, no copy');
+{
+    backend = freshBackend();
+    const base = noble('Zulra', 'uuid-m2');
+    const local = noble('Zulra', 'uuid-m2', { Level: 33 });
+    const cloud = noble('Zulra', 'uuid-m2', { Gender: 'Male' });
+    const baseTag = await tagOf(base), cloudTag = await tagOf(cloud);
+    backend.nobles.set('uuid-m2', { uuid: 'uuid-m2', version: 7, hash: cloudTag, noble_json: JSON.stringify(cloud), deleted: false });
+    const { ctx, page } = await newCasePage({
+        Nobles: { Zulra: local },
+        km_sync: markerFor({ 'uuid-m2': 6 }, { 'uuid-m2': baseTag }),
+        km_noble_base: baseFor('uuid-m2', base),
+        km_sync_progress: null
+    });
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem('km_sync') || '{}').nobleVersions || {})['uuid-m2'] === 8, null, { timeout: 25000 }).catch(() => {});
+    await page.waitForTimeout(1000);
+    const nobles = await getNobles(page);
+    const row = backend.nobles.get('uuid-m2');
+    const up = row.noble_json ? JSON.parse(row.noble_json) : {};
+    check('J2: no copy minted', Object.keys(nobles).length === 1, Object.keys(nobles).join(','));
+    check('J2: merged locally', nobles.Zulra && nobles.Zulra.Level === 33 && nobles.Zulra.Gender === 'Male');
+    check('J2: merge uploaded', row.version === 8 && up.Level === 33 && up.Gender === 'Male', 'v=' + row.version);
+    await ctx.close();
+}
+
+// --- J3: the SAME field changed on both sides: still a copy, holding
+// this device's version; the original takes the cloud value there and
+// keeps this device's other edits.
+console.log('Part 2 J3: same field changed on both sides keeps a copy');
+{
+    backend = freshBackend();
+    const base = noble('Ena', 'uuid-m3');
+    const local = noble('Ena', 'uuid-m3', { Level: 40, Role: 'Knight' });
+    const cloud = noble('Ena', 'uuid-m3', { Level: 50 });
+    const baseTag = await tagOf(base), cloudTag = await tagOf(cloud);
+    backend.nobles.set('uuid-m3', { uuid: 'uuid-m3', version: 5, hash: cloudTag, noble_json: JSON.stringify(cloud), deleted: false });
+    backend.deltaOnce = { nobles: [{ uuid: 'uuid-m3', version: 5, km_version: 55, hash: cloudTag, noble_json: JSON.stringify(cloud), deleted: false }] };
+    const { ctx, page } = await newCasePage({
+        Nobles: { Ena: local },
+        km_sync: markerFor({ 'uuid-m3': 4 }, { 'uuid-m3': baseTag }),
+        km_noble_base: baseFor('uuid-m3', base),
+        km_sync_progress: null
+    });
+    await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('Nobles') || '{}')).length === 2, null, { timeout: 25000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    const nobles = await getNobles(page);
+    const copyKey = Object.keys(nobles).find(k => k !== 'Ena');
+    check('J3: a copy was kept', Object.keys(nobles).length === 2 && !!copyKey, Object.keys(nobles).join(','));
+    check('J3: copy is this device\'s version', copyKey && nobles[copyKey].Level === 40 && nobles[copyKey].Role === 'Knight');
+    check('J3: original: cloud level, local role', nobles.Ena && nobles.Ena.UUID === 'uuid-m3' && nobles.Ena.Level === 50 && nobles.Ena.Role === 'Knight',
+        JSON.stringify(nobles.Ena && { L: nobles.Ena.Level, R: nobles.Ena.Role }));
     await ctx.close();
 }
 
