@@ -852,75 +852,41 @@ select.armyCardBattalion.t4 {
     background: linear-gradient(black, #4d7a1c);
     color: white;
 }
-/* Army screen → Alliance: browse members' armies and copy one into a
-   template. */
-.allianceArmiesOverlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.6);
-    z-index: 9000;
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    padding: 4vh 6px;
+/* Army page alliance view: read-only cards for a member's template. */
+.armyBarAlliance select {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 34px;
+    border-radius: 6px;
 }
-.allianceArmiesPanel {
-    width: min(640px, 100%);
-    max-height: 92vh;
-    display: flex;
-    flex-direction: column;
-    background: var(--NobleBackground, #0b1a33);
-    border: 2px solid rgb(0, 255, 255);
-    border-radius: 14px;
-    color: #e8eef5;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+#armyAllianceTemplateSelect {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 320px;
+    height: 34px;
+    border-radius: 6px;
 }
-.allianceArmiesHead {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 10px 6px 14px;
-    border-bottom: 1px solid rgba(0, 255, 255, 0.35);
+.armyCardReadOnly select:disabled,
+.armyCardReadOnly input:disabled {
+    opacity: 1;
+    cursor: default;
 }
-.allianceArmiesHead h4 {
-    margin: 0;
-    font-weight: 700;
+.armyCardReadOnly .armyChampImage,
+.armyCardReadOnly .armyEquipSlot,
+.armyCardReadOnly .armyTroopIcon {
+    cursor: default;
 }
-.allianceArmiesBody {
-    overflow-y: auto;
-    padding: 8px 10px 12px;
+.armyReadOnlyCommander {
+    text-align: left;
+    color: white;
+    font-weight: 600;
+}
+.armyCardReadOnly .allianceArmiesCopy {
+    padding: 0 10px 8px;
 }
 .allianceArmiesNote {
     padding: 10px 4px;
     opacity: 0.85;
-}
-.allianceArmiesSelect {
-    width: 100%;
-    margin-bottom: 8px;
-}
-.allianceArmiesMember + .allianceArmiesMember {
-    margin-top: 6px;
-}
-#allianceArmiesBrowser .allianceArmiesMemberHead {
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 10px;
-    border-radius: 8px;
-    border: 1px solid rgba(0, 255, 255, 0.5);
-    background: linear-gradient(#0d4757, black);
-    color: white !important;
-    background: linear-gradient(#0d4757, black) !important;
-    box-shadow: none !important;
-    font-weight: 700;
-    text-align: left;
-}
-.allianceArmiesMemberHead:disabled {
-    opacity: 0.55;
-}
-.allianceArmiesMember > div {
-    padding: 4px 2px 0;
 }
 .allianceArmiesCopy {
     display: flex;
@@ -1001,4 +967,82 @@ select.armyCardBattalion.t4 {
 }
 .armyTargetInput::placeholder {
     color: #8fa3ba;
+}
+.armyTargetGame { border-color: #e0b84f; color: #f3d98f; }
+button.armyTargetInput {
+    cursor: pointer;
+}
+/* "+ Target" dialog: Target (from the game data) or Custom. */
+.armyDialogOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 9000;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 12vh 8px 0;
+}
+.armyDialogPanel {
+    width: min(380px, 100%);
+    background: var(--NobleBackground, #0b1a33);
+    border: 2px solid rgb(0, 255, 255);
+    border-radius: 14px;
+    color: #e8eef5;
+    padding: 12px 14px 14px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+}
+.armyDialogPanel h5 {
+    margin: 0 0 10px;
+    font-weight: 700;
+}
+.armyDialogTabs {
+    display: flex;
+    gap: 0;
+    margin-bottom: 10px;
+    border: 1px solid rgba(0, 255, 255, 0.6);
+    border-radius: 8px;
+    overflow: hidden;
+}
+.armyDialogTab {
+    flex: 1 1 0;
+    border: 0;
+    padding: 6px 0;
+    background: transparent;
+    color: #cfe;
+    font-weight: 700;
+}
+.armyDialogTab.active {
+    background: linear-gradient(#0d4757, #06232b);
+    color: white;
+}
+.armyDialogFields {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.armyDialogField {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    color: #8fa3ba;
+}
+.armyDialogFields select,
+.armyDialogFields input {
+    height: 36px;
+    border-radius: 6px;
+    font-size: 15px;
+}
+.armyDialogActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+}
+@media (max-width: 600px) {
+    #armyTemplateBar .armyBarAlliance,
+    #armyTemplateBar .armyBarAlliance + .armyBarTemplate {
+        flex: 1 1 100%;
+    }
 }

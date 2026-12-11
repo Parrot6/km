@@ -486,6 +486,7 @@ function renderArmyTemplateBar() {
     var bar = document.getElementById('armyTemplateBar');
     if (!bar) return;
     bar.innerHTML = '';
+    if (ArmyView.mode === 'alliance') { renderAllianceArmyBar(bar); return; }
     var hasActive = !!ActiveArmyTemplate;
 
     function barButton(parent, html, title, fn, disabled, extraClass) {
@@ -566,8 +567,8 @@ function renderArmyTemplateBar() {
     barButton(agroup, '<i class="bi bi-camera"></i> Import', 'Import armies from a game screenshot', function () {
         if (typeof showArmyImport === 'function') showArmyImport();
     });
-    barButton(agroup, '<i class="bi bi-people"></i> Alliance', "Browse your alliance members' armies", function () {
-        showAllianceArmiesBrowser();
+    barButton(agroup, '<i class="bi bi-people"></i> Alliance', "View your alliance members' armies", function () {
+        enterAllianceArmyView();
     });
     bar.appendChild(agroup);
 }
@@ -593,6 +594,7 @@ function renderArmyTemplateCards() {
     var holder = document.getElementById('armyTemplateHolder');
     if (!holder) return;
     holder.innerHTML = '';
+    if (ArmyView.mode === 'alliance') { renderAllianceArmyCards(holder); return; }
     var template = activeArmyTemplate();
     if (!template) {
         var empty = document.createElement('div');
@@ -642,16 +644,18 @@ function buildTemplateArmyCard(template, army, armyIdx) {
     // Title row: army name + commander level + power + remove
     var titleRow = document.createElement('div');
     titleRow.className = 'row pb-2 armyCardTitle';
+    var readOnly = armyViewReadOnly();
     var nameInput = document.createElement('input');
     nameInput.className = 'col mx-2 armyTemplateArmyName';
     nameInput.value = army.name || '';
+    nameInput.readOnly = readOnly;
     nameInput.onchange = function (e) {
         army.name = e.target.value;
         template.updatedAt = Date.now();
         saveArmyTemplates();
     };
     titleRow.appendChild(nameInput);
-    if (army.commander) {
+    if (army.commander && !readOnly) {
         var lvl = document.createElement('span');
         lvl.className = 'col-auto my-auto pe-1';
         lvl.innerText = '- Lvl ' + level;
@@ -687,7 +691,7 @@ function buildTemplateArmyCard(template, army, armyIdx) {
         saveArmyTemplates();
         renderArmyTemplateCards();
     };
-    titleRow.appendChild(removeBtn);
+    if (!readOnly) titleRow.appendChild(removeBtn);
     card.appendChild(titleRow);
 
     // Commander row
@@ -719,7 +723,13 @@ function buildTemplateArmyCard(template, army, armyIdx) {
         saveArmyTemplates();
         renderArmyTemplateCards();
     };
-    cmdRow.appendChild(cmdSelect);
+    if (readOnly) {
+        // Their commander is one of their nobles, not one of yours.
+        var cmdName = document.createElement('span');
+        cmdName.className = 'col my-auto armyReadOnlyCommander';
+        cmdName.innerText = army.commander || '(none)';
+        cmdRow.appendChild(cmdName);
+    } else cmdRow.appendChild(cmdSelect);
     card.appendChild(cmdRow);
 
     function emptyCell() { return inCol4(getEmptyCard().Holder); }
@@ -925,6 +935,7 @@ function buildTemplateEquipSlot(template, troop, field) {
         slot.title = (field === 'weaponElement' ? 'Weapon: ' : 'Armor: ') + (el || 'unrecognised') + ' — tap to change';
     }
     slot.onclick = function () {
+        if (armyViewReadOnly()) return;
         var idx = ARMY_ELEMENTS.indexOf(troop[field]);
         troop[field] = ARMY_ELEMENTS[(idx + 1) % ARMY_ELEMENTS.length];
         template.updatedAt = Date.now();
@@ -997,31 +1008,196 @@ function buildTemplateChampCell(template, armyIdx, army, slot, troopIdx) {
 // ---------------------------------------------------------------------
 var ARMY_TARGET_MAX = 6;
 var ARMY_TARGET_MAX_LEN = 40;
-var ARMY_TARGET_KINDS = ['Fort', 'Army'];
-var ARMY_TARGET_MAX_LEVEL = 45;
-function armyTargetPresets() {
-    var out = [];
-    ARMY_ELEMENTS.forEach(function (el) { ARMY_TARGET_KINDS.forEach(function (k) { out.push(el + ' ' + k); }); });
-    for (var lv = ARMY_TARGET_MAX_LEVEL; lv >= 1; lv--) {
-        ARMY_ELEMENTS.forEach(function (el) { ARMY_TARGET_KINDS.forEach(function (k) { out.push(lv + ' ' + el + ' ' + k); }); });
+// What an army can be aimed at, from the game data (city templates
+// "ct.*" and army compositions "army.*" in the 2026-12-02 extraction,
+// names from the en-US localization table, level ranges from the
+// records). Elements come from the records' tags: cinder = Fire,
+// frost = Ice, lightning = Lightning.
+var ARMY_TARGET_GROUPS = [
+    { group: 'Cinderbone', element: 'Fire', targets: [
+        ['Cinderbone Camp', 1, 38], ['Cinderbone Army', 1, 51], ['Cinderbone Fort', 8, 43],
+        ['Frenzied Cinderbone Fort', 13, 38], ['Cinderbone Lair', 8, 38], ['Cinderbone Raiders', 7, 40]] },
+    { group: 'Graveborn', element: 'Ice', targets: [
+        ['Graveborn Camp', 11, 38], ['Graveborn Army', 12, 51], ['Graveborn Fort', 13, 43],
+        ['Frenzied Graveborn Fort', 13, 43], ['Graveborn Invaders', 7, 42]] },
+    { group: "Ga'shari", element: 'Lightning', targets: [
+        ["Ga'shari Fortress", 13, 38], ["Frenzied Ga'shari Fortress", 13, 38]] },
+    { group: 'Frostraiders', targets: [
+        ['Expert Frostraiders', 7, 45], ['Nightmarish Frostraiders', 9, 45]] },
+    { group: 'Red Tusks', targets: [
+        ['Red Tusks Outpost', 8, 30], ['Red Tusks Fort', 8, 47], ['Red Tusk Army', 7, 42]] },
+    { group: 'Bosses', targets: [
+        ['Cinderbone Vanguard', 10, 40, 'Fire'], ['Immortal Cinderbone Enforcer', 10, 40, 'Fire'],
+        ['Immortal Cinderbone Raiders', 10, 40, 'Fire'], ['Graveborn Queen', 10, 40, 'Ice'],
+        ['Immortal Bleakfrost Council', 10, 40, 'Ice'], ['Immortal Bleakfrost Warden', 10, 40, 'Ice'],
+        ['Hill Giant', 10, 40], ['Immortal Hill Giant', 10, 40], ['Immortal Tarum', 10, 40], ['Tarum the Immortal', 25, 25]] },
+    { group: 'Event forts', targets: [
+        ['Hellspire Fort', 12, 40], ['Doomfang Fort', 21, 45], ['Night Thrall Fort', 21, 45],
+        ['Blood Dune Fort', 21, 48], ["Tarum's Bandit Fort", 15, 40], ['Frenzied Fort', 15, 40]] },
+    { group: 'Kingdom', targets: [
+        ['Marauder Camp', 1, 40], ['Ravager Camp', 1, 40], ['Separatist Army', 9, 40], ['Separatist City', 17, 40],
+        ['Royal Army', 15, 40], ['Royal City', 21, 40], ['Royal Stronghold', 25, 40],
+        ['Night Bringer Army', 13, 40], ['Night Bringer Citadel', 25, 40]] },
+    { group: 'PvP', targets: [['Player City'], ['Player Army'], ['Rally'], ['Defense']] }
+];
+function armyTargetLookup(tag) {
+    var t = String(tag || '').replace(/^\s*(Lv\.?\s*)?\d+\s+/i, '').trim().toLowerCase();
+    for (var g = 0; g < ARMY_TARGET_GROUPS.length; g++) {
+        var grp = ARMY_TARGET_GROUPS[g];
+        for (var i = 0; i < grp.targets.length; i++) {
+            if (grp.targets[i][0].toLowerCase() === t) return { group: grp, target: grp.targets[i], element: grp.targets[i][3] || grp.element || null };
+        }
     }
-    return out;
-}
-function ensureArmyTargetDatalist() {
-    if (document.getElementById('armyTargetPresets')) return 'armyTargetPresets';
-    var dl = document.createElement('datalist');
-    dl.id = 'armyTargetPresets';
-    armyTargetPresets().forEach(function (v) {
-        var o = document.createElement('option');
-        o.value = v;
-        dl.appendChild(o);
-    });
-    document.body.appendChild(dl);
-    return dl.id;
+    return null;
 }
 function armyTargetElementClass(tag) {
-    var m = /\b(Physical|Fire|Ice|Lightning)\b/i.exec(tag || '');
-    return m ? ' armyTarget' + m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() : '';
+    var hit = armyTargetLookup(tag);
+    var el = hit && hit.element;
+    if (!el) {
+        var m = /\b(Physical|Fire|Ice|Lightning)\b/i.exec(tag || '');
+        el = m ? m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() : null;
+    }
+    return el ? ' armyTarget' + el : (hit ? ' armyTargetGame' : '');
+}
+// "+ Target" dialog: Target (group → target → level, from the game data)
+// or Custom (free text). Calls onAdd(text).
+function openArmyTargetDialog(onAdd) {
+    var old = document.getElementById('armyTargetDialog');
+    if (old) old.remove();
+    var overlay = document.createElement('div');
+    overlay.id = 'armyTargetDialog';
+    overlay.className = 'armyDialogOverlay';
+    var panel = document.createElement('div');
+    panel.className = 'armyDialogPanel';
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', 'Add a target');
+    overlay.appendChild(panel);
+    function close() { overlay.remove(); }
+    overlay.onclick = function (e) { if (e.target === overlay) close(); };
+    var h = document.createElement('h5');
+    h.innerText = 'Add a target';
+    panel.appendChild(h);
+
+    var tabs = document.createElement('div');
+    tabs.className = 'armyDialogTabs';
+    var mode = 'target';
+    var tabTarget = document.createElement('button');
+    var tabCustom = document.createElement('button');
+    [tabTarget, tabCustom].forEach(function (b, i) {
+        b.type = 'button';
+        b.className = 'armyDialogTab';
+        b.innerText = i ? 'Custom' : 'Target';
+        b.onclick = function () { mode = i ? 'custom' : 'target'; draw(); };
+        tabs.appendChild(b);
+    });
+    panel.appendChild(tabs);
+
+    var targetBox = document.createElement('div');
+    targetBox.className = 'armyDialogFields';
+    function field(label, el) {
+        var l = document.createElement('label');
+        l.className = 'armyDialogField';
+        var sp = document.createElement('span');
+        sp.innerText = label;
+        l.appendChild(sp);
+        l.appendChild(el);
+        targetBox.appendChild(l);
+        return el;
+    }
+    var groupSel = field('Type', document.createElement('select'));
+    ARMY_TARGET_GROUPS.forEach(function (g, i) {
+        var o = document.createElement('option');
+        o.value = String(i);
+        o.innerText = g.group + (g.element ? ' (' + g.element + ')' : '');
+        groupSel.appendChild(o);
+    });
+    var targetSel = field('Target', document.createElement('select'));
+    var levelSel = field('Level', document.createElement('select'));
+    function fillTargets() {
+        var g = ARMY_TARGET_GROUPS[parseInt(groupSel.value, 10) || 0];
+        targetSel.innerHTML = '';
+        g.targets.forEach(function (t, i) {
+            var o = document.createElement('option');
+            o.value = String(i);
+            o.innerText = t[0];
+            targetSel.appendChild(o);
+        });
+        fillLevels();
+    }
+    function fillLevels() {
+        var g = ARMY_TARGET_GROUPS[parseInt(groupSel.value, 10) || 0];
+        var t = g.targets[parseInt(targetSel.value, 10) || 0];
+        var keep = levelSel.value;
+        levelSel.innerHTML = '';
+        var any = document.createElement('option');
+        any.value = '';
+        any.innerText = 'Any level';
+        levelSel.appendChild(any);
+        var lo = t[1] || 1, hi = t[2] || 60;
+        for (var lv = hi; lv >= lo; lv--) {
+            var o = document.createElement('option');
+            o.value = String(lv);
+            o.innerText = 'Level ' + lv;
+            levelSel.appendChild(o);
+        }
+        if (keep && Number(keep) >= lo && Number(keep) <= hi) levelSel.value = keep;
+    }
+    groupSel.onchange = fillTargets;
+    targetSel.onchange = fillLevels;
+    fillTargets();
+    panel.appendChild(targetBox);
+
+    var customBox = document.createElement('div');
+    customBox.className = 'armyDialogFields';
+    var custom = document.createElement('input');
+    custom.type = 'text';
+    custom.maxLength = ARMY_TARGET_MAX_LEN;
+    custom.placeholder = 'e.g. KvK rally lead';
+    custom.setAttribute('aria-label', 'Custom tag');
+    custom.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+    customBox.appendChild(custom);
+    panel.appendChild(customBox);
+
+    var actions = document.createElement('div');
+    actions.className = 'armyDialogActions';
+    var cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'armyBarBtn';
+    cancel.innerText = 'Cancel';
+    cancel.onclick = close;
+    var ok = document.createElement('button');
+    ok.type = 'button';
+    ok.className = 'armyBarBtn armyDialogOk';
+    ok.innerText = 'Add';
+    function add() {
+        var text;
+        if (mode === 'custom') text = custom.value;
+        else {
+            var g = ARMY_TARGET_GROUPS[parseInt(groupSel.value, 10) || 0];
+            var t = g.targets[parseInt(targetSel.value, 10) || 0];
+            text = (levelSel.value ? levelSel.value + ' ' : '') + t[0];
+        }
+        text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, ARMY_TARGET_MAX_LEN);
+        if (!text) { if (mode === 'custom') custom.focus(); return; }
+        close();
+        onAdd(text);
+    }
+    ok.onclick = add;
+    actions.appendChild(cancel);
+    actions.appendChild(ok);
+    panel.appendChild(actions);
+
+    function draw() {
+        tabTarget.classList.toggle('active', mode === 'target');
+        tabCustom.classList.toggle('active', mode === 'custom');
+        tabTarget.setAttribute('aria-pressed', mode === 'target');
+        tabCustom.setAttribute('aria-pressed', mode === 'custom');
+        targetBox.style.display = mode === 'target' ? '' : 'none';
+        customBox.style.display = mode === 'custom' ? '' : 'none';
+        if (mode === 'custom') custom.focus();
+    }
+    document.body.appendChild(overlay);
+    draw();
 }
 function armyTargetTags(army) {
     return Array.isArray(army && army.tags) ? army.tags.filter(function (t) { return typeof t === 'string' && t.trim(); }) : [];
@@ -1047,6 +1223,10 @@ function buildArmyTargetChip(tag, onRemove) {
 function buildArmyTargetsEditor(template, army) {
     var box = document.createElement('div');
     box.className = 'armyTargets';
+    if (armyViewReadOnly()) {
+        armyTargetTags(army).forEach(function (t) { box.appendChild(buildArmyTargetChip(t, null)); });
+        return box;
+    }
     function save() {
         template.updatedAt = Date.now();
         saveArmyTemplates();
@@ -1062,26 +1242,20 @@ function buildArmyTargetsEditor(template, army) {
             }));
         });
         if (tags.length >= ARMY_TARGET_MAX) return;
-        var input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'armyTargetInput';
-        input.placeholder = tags.length ? '+ Target' : '+ Target (e.g. 38 Ice Fort)';
-        input.maxLength = ARMY_TARGET_MAX_LEN;
-        input.setAttribute('list', ensureArmyTargetDatalist());
-        input.setAttribute('aria-label', 'Add a target or tag for this army');
-        input.title = 'What this army is for: pick a preset or type your own tag';
-        function add() {
-            var v = input.value.replace(/\s+/g, ' ').trim().slice(0, ARMY_TARGET_MAX_LEN);
-            if (!v) return;
-            var cur = armyTargetTags(army);
-            if (cur.some(function (t) { return t.toLowerCase() === v.toLowerCase(); })) { input.value = ''; return; }
-            army.tags = cur.concat([v]);
-            save();
-            var next = box.querySelector('.armyTargetInput');
-            if (next) next.focus();
-        }
-        input.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } };
-        input.onchange = add;
+        var addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'armyTargetInput';
+        addBtn.innerText = '+ Target';
+        addBtn.title = 'What this army is for: a target from the game, or your own tag';
+        addBtn.onclick = function () {
+            openArmyTargetDialog(function (v) {
+                var cur = armyTargetTags(army);
+                if (cur.some(function (t) { return t.toLowerCase() === v.toLowerCase(); })) return;
+                army.tags = cur.concat([v]).slice(0, ARMY_TARGET_MAX);
+                save();
+            });
+        };
+        var input = addBtn;
         box.appendChild(input);
     }
     draw();
@@ -1144,6 +1318,7 @@ function buildTemplateBannerCell(template, army, level) {
 // Champion picker for template slots: same container and look as the
 // legacy picker, but the write goes through the template uniqueness rule.
 function openTemplateChampPicker(templateName, armyIdx, slot) {
+    if (armyViewReadOnly()) return;
     if (typeof hideChampPreview === 'function') hideChampPreview();
     var container = document.getElementById('champPickerContainer');
     if (!container) return;
@@ -1206,6 +1381,7 @@ function armyUnitPickerRows(troop) {
     });
 }
 function openTemplateUnitPicker(troop, onPick) {
+    if (armyViewReadOnly()) return;
     if (typeof hideChampPreview === 'function') hideChampPreview();
     var container = document.getElementById('champPickerContainer');
     if (!container) return;
@@ -1330,124 +1506,206 @@ function copySharedArmyToTemplate(srcArmy, ownerName, templateName) {
     saveArmyTemplates();
     return { ok: true, message: 'Added to "' + templateName + '"' + (dropped.length ? '. Left off ' + dropped.join(', ') + ', already used in that template.' : '.') };
 }
-// Army screen → Alliance: members' armies, read-only, each with "Copy
-// to template". Uses the same allianceArmies endpoint as the Alliance
-// Portal (alliancePortalController.js).
-function showAllianceArmiesBrowser() {
-    var old = document.getElementById('allianceArmiesBrowser');
-    if (old) old.remove();
-    var overlay = document.createElement('div');
-    overlay.id = 'allianceArmiesBrowser';
-    overlay.className = 'allianceArmiesOverlay';
-    var panel = document.createElement('div');
-    panel.className = 'allianceArmiesPanel';
-    overlay.appendChild(panel);
-    function close() { overlay.remove(); renderArmyTemplateBar(); renderArmyTemplateCards(); }
-    overlay.onclick = function (e) { if (e.target === overlay) close(); };
-    var head = document.createElement('div');
-    head.className = 'allianceArmiesHead';
-    var h = document.createElement('h4');
-    h.innerText = 'Alliance armies';
-    head.appendChild(h);
-    var x = document.createElement('button');
-    x.type = 'button';
-    x.className = 'armyBarBtn armyBarIcon';
-    x.innerHTML = '<i class="bi bi-x-lg"></i>';
-    x.title = 'Close';
-    x.setAttribute('aria-label', 'Close');
-    x.onclick = close;
-    head.appendChild(x);
-    panel.appendChild(head);
-    var body = document.createElement('div');
-    body.className = 'allianceArmiesBody';
-    panel.appendChild(body);
-    document.body.appendChild(overlay);
-
-    function note(text) {
-        body.innerHTML = '';
-        var d = document.createElement('div');
-        d.className = 'allianceArmiesNote';
-        d.innerText = text;
-        body.appendChild(d);
-    }
-    if (typeof allianceSignedIn !== 'function' || typeof ensureAllianceMine !== 'function') { note('The alliance feature is not available.'); return; }
-    if (!allianceSignedIn()) { note("Sign in under Tools → Account to see your alliance's armies."); return; }
-    note('Loading…');
+// ---------------------------------------------------------------------
+// Alliance view of the Army page: the same cards as your own armies,
+// read-only, for one alliance member's template at a time. The bar shows
+// a player picker (grouped by alliance, since you can be in several) and
+// that player's templates; each card can be copied into one of yours.
+// Uses the allianceArmies endpoint (alliancePortalController.js).
+// ---------------------------------------------------------------------
+var ArmyView = { mode: 'mine', status: null, groups: [], member: null, templates: null, templateIdx: 0, cache: {} };
+function armyViewReadOnly() { return ArmyView.mode === 'alliance'; }
+function allianceMemberKey(allianceId, handle) { return allianceId + '|' + handle; }
+function enterAllianceArmyView() {
+    ArmyView.mode = 'alliance';
+    ArmyView.status = 'Loading…';
+    if (typeof hideChampPicker === 'function') hideChampPicker();
+    renderArmyTemplateBar();
+    renderArmyTemplateCards();
+    if (typeof allianceSignedIn !== 'function' || typeof ensureAllianceMine !== 'function') return allianceArmyStatus('The alliance feature is not available.');
+    if (!allianceSignedIn()) return allianceArmyStatus("Sign in under Tools → Account to see your alliance's armies.");
     ensureAllianceMine().then(function (mine) {
         mine = mine || [];
-        if (!mine.length) { note('Join an alliance in the Alliance Portal to see its armies here.'); return; }
-        body.innerHTML = '';
-        var list = document.createElement('div');
-        if (mine.length > 1) {
-            var sel = document.createElement('select');
-            sel.className = 'allianceArmiesSelect';
-            mine.forEach(function (a) {
-                var o = document.createElement('option');
-                o.value = a.alliance_id;
-                o.innerText = a.name || ('Alliance ' + a.alliance_id);
-                sel.appendChild(o);
+        if (!mine.length) return allianceArmyStatus('Join an alliance in the Alliance Portal to see its armies here.');
+        return Promise.all(mine.map(function (a) {
+            return allianceFetchArmySummaries(a.alliance_id).then(function (sum) {
+                var members = sum && Array.isArray(sum.members) ? sum.members.filter(function (m) { return !m.owner_is_self; }) : [];
+                return { alliance_id: a.alliance_id, name: a.name || ('Alliance ' + a.alliance_id), failed: !sum, members: members.map(function (m) {
+                    var templates = m.templates || [];
+                    return { handle: m.member_handle, name: m.owner_display_name || 'Player', count: templates.reduce(function (n, t) { return n + (t.army_count || 0); }, 0) };
+                }) };
             });
-            sel.onchange = function (e) { loadAlliance(e.target.value); };
-            body.appendChild(sel);
-        }
-        body.appendChild(list);
-        function loadAlliance(id) {
-            list.innerHTML = '<div class="allianceArmiesNote">Loading…</div>';
-            allianceFetchArmySummaries(id).then(function (summary) {
-                list.innerHTML = '';
-                var members = summary && Array.isArray(summary.members) ? summary.members.filter(function (m) { return !m.owner_is_self; }) : null;
-                if (members === null) { list.innerHTML = '<div class="allianceArmiesNote">Could not load the alliance armies. Try again later.</div>'; return; }
-                if (!members.length) { list.innerHTML = '<div class="allianceArmiesNote">No other members yet.</div>'; return; }
-                members.forEach(function (m) { list.appendChild(buildAllianceMemberArmies(id, m)); });
-            });
-        }
-        loadAlliance(mine[0].alliance_id);
+        })).then(function (groups) {
+            if (ArmyView.mode !== 'alliance') return;
+            ArmyView.groups = groups;
+            var first = null;
+            groups.forEach(function (g) { g.members.forEach(function (m) { if (!first && m.count) first = { allianceId: g.alliance_id, handle: m.handle, name: m.name }; }); });
+            if (!first) {
+                var anyFailed = groups.some(function (g) { return g.failed; });
+                return allianceArmyStatus(anyFailed ? 'Could not load the alliance armies. Try again later.' : 'None of your alliance mates have synced any armies yet.');
+            }
+            selectAllianceArmyMember(first);
+        });
     });
 }
-function buildAllianceMemberArmies(allianceId, m) {
-    var owner = m.owner_display_name || 'Player';
-    var templates = m.templates || [];
-    var count = templates.reduce(function (n, t) { return n + (t.army_count || 0); }, 0);
+function exitAllianceArmyView() {
+    ArmyView.mode = 'mine';
+    ArmyView.status = null;
+    renderArmyTemplateBar();
+    renderArmyTemplateCards();
+}
+function allianceArmyStatus(text) {
+    ArmyView.status = text;
+    renderArmyTemplateBar();
+    renderArmyTemplateCards();
+}
+function selectAllianceArmyMember(member) {
+    ArmyView.member = member;
+    ArmyView.templateIdx = 0;
+    var key = allianceMemberKey(member.allianceId, member.handle);
+    if (ArmyView.cache[key]) {
+        ArmyView.templates = ArmyView.cache[key];
+        ArmyView.status = null;
+        renderArmyTemplateBar();
+        renderArmyTemplateCards();
+        return;
+    }
+    ArmyView.templates = null;
+    allianceArmyStatus('Loading ' + member.name + "'s armies…");
+    allianceFetchMemberArmies(member.allianceId, member.handle).then(function (list) {
+        if (ArmyView.mode !== 'alliance' || ArmyView.member !== member) return;
+        if (list === null) return allianceArmyStatus('Could not load ' + member.name + "'s armies. Pick them again to retry.");
+        ArmyView.cache[key] = list;
+        ArmyView.templates = list;
+        ArmyView.status = list.length ? null : member.name + ' has no armies synced yet.';
+        renderArmyTemplateBar();
+        renderArmyTemplateCards();
+    });
+}
+function renderAllianceArmyBar(bar) {
     var group = document.createElement('div');
-    group.className = 'allianceArmiesMember';
-    var header = document.createElement('button');
-    header.type = 'button';
-    header.className = 'allianceArmiesMemberHead';
-    var label = document.createElement('span');
-    label.innerText = owner + ' — ' + count + (count === 1 ? ' army' : ' armies');
-    header.appendChild(label);
-    var chev = document.createElement('span');
-    chev.innerText = '▸';
-    header.appendChild(chev);
-    group.appendChild(header);
-    var holder = document.createElement('div');
-    holder.style.display = 'none';
-    group.appendChild(holder);
-    var loaded = false;
-    if (!count) header.disabled = true;
-    header.onclick = function () {
-        var open = holder.style.display === 'none';
-        holder.style.display = open ? '' : 'none';
-        chev.innerText = open ? '▾' : '▸';
-        if (!open || loaded) return;
-        loaded = true;
-        holder.innerHTML = '<div class="allianceArmiesNote">Loading…</div>';
-        allianceFetchMemberArmies(allianceId, m.member_handle).then(function (list) {
-            holder.innerHTML = '';
-            if (list === null) { loaded = false; holder.innerHTML = '<div class="allianceArmiesNote">Could not load these armies. Close and reopen to retry.</div>'; return; }
-            list.forEach(function (t) {
-                var tbox = buildSharedArmyTemplate(t, owner, false);
-                // Per-army "Copy to template" under each army row.
-                var rows = tbox.querySelectorAll('.sharedArmy');
-                (t.armies || []).forEach(function (army, i) {
-                    if (rows[i]) rows[i].appendChild(buildCopyArmyControl(army, owner));
-                });
-                holder.appendChild(tbox);
-            });
-            if (!list.length) holder.innerHTML = '<div class="allianceArmiesNote">No armies synced yet</div>';
+    group.className = 'armyBarGroup armyBarTemplate armyBarAlliance';
+    var back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'armyBarBtn';
+    back.innerHTML = '<i class="bi bi-arrow-left"></i> Mine';
+    back.title = 'Back to my armies';
+    back.setAttribute('aria-label', back.title);
+    back.onclick = exitAllianceArmyView;
+    group.appendChild(back);
+
+    var player = document.createElement('select');
+    player.id = 'armyAlliancePlayerSelect';
+    player.title = 'Alliance member';
+    player.setAttribute('aria-label', 'Alliance member');
+    if (!ArmyView.groups.length) {
+        var o0 = document.createElement('option');
+        o0.innerText = ArmyView.status || 'Loading…';
+        player.appendChild(o0);
+        player.disabled = true;
+    }
+    ArmyView.groups.forEach(function (g) {
+        var og = document.createElement('optgroup');
+        og.label = g.name;
+        if (!g.members.length) {
+            var none = document.createElement('option');
+            none.disabled = true;
+            none.innerText = g.failed ? '(could not load)' : '(no other members)';
+            og.appendChild(none);
+        }
+        g.members.forEach(function (m) {
+            var o = document.createElement('option');
+            o.value = allianceMemberKey(g.alliance_id, m.handle);
+            o.innerText = m.name + ' (' + m.count + (m.count === 1 ? ' army)' : ' armies)');
+            o.disabled = !m.count;
+            og.appendChild(o);
+        });
+        player.appendChild(og);
+    });
+    if (ArmyView.member) player.value = allianceMemberKey(ArmyView.member.allianceId, ArmyView.member.handle);
+    player.onchange = function (e) {
+        var parts = String(e.target.value).split('|');
+        var gid = parts[0], handle = parts.slice(1).join('|');
+        ArmyView.groups.forEach(function (g) {
+            if (String(g.alliance_id) !== gid) return;
+            g.members.forEach(function (m) { if (m.handle === handle) selectAllianceArmyMember({ allianceId: g.alliance_id, handle: m.handle, name: m.name }); });
         });
     };
-    return group;
+    group.appendChild(player);
+    bar.appendChild(group);
+
+    var tgroup = document.createElement('div');
+    tgroup.className = 'armyBarGroup armyBarTemplate';
+    var tsel = document.createElement('select');
+    tsel.id = 'armyAllianceTemplateSelect';
+    tsel.title = "Member's template";
+    tsel.setAttribute('aria-label', "Member's template");
+    (ArmyView.templates || []).forEach(function (t, i) {
+        var o = document.createElement('option');
+        o.value = String(i);
+        o.innerText = (t.name || 'Template') + ' (' + (t.armies || []).length + ')';
+        tsel.appendChild(o);
+    });
+    tsel.disabled = !(ArmyView.templates && ArmyView.templates.length);
+    tsel.value = String(ArmyView.templateIdx);
+    tsel.onchange = function (e) {
+        ArmyView.templateIdx = parseInt(e.target.value, 10) || 0;
+        renderArmyTemplateCards();
+    };
+    tgroup.appendChild(tsel);
+    var t = ArmyView.templates && ArmyView.templates[ArmyView.templateIdx];
+    if (t && ArmyView.member) {
+        var copyAll = document.createElement('button');
+        copyAll.type = 'button';
+        copyAll.className = 'armyBarBtn';
+        copyAll.innerHTML = '<i class="bi bi-copy"></i> Copy all';
+        copyAll.title = 'Copy this whole template to my templates';
+        copyAll.setAttribute('aria-label', copyAll.title);
+        copyAll.onclick = function () {
+            var keepActive = ActiveArmyTemplate;
+            var name = copySharedArmyTemplate(t, ArmyView.member.name);
+            if (!name) return;
+            ActiveArmyTemplate = keepActive || name;
+            saveArmyTemplates();
+            copyAll.disabled = true;
+            copyAll.innerText = 'Copied';
+            copyAll.title = 'Saved as "' + name + '" in my templates';
+            document.querySelectorAll('.allianceArmiesCopy select').forEach(function (sl) { if (sl.kmFill) { var v = sl.value; sl.kmFill(); if (ArmyTemplates[v]) sl.value = v; } });
+        };
+        tgroup.appendChild(copyAll);
+    }
+    bar.appendChild(tgroup);
+}
+function renderAllianceArmyCards(holder) {
+    var t = ArmyView.templates && ArmyView.templates[ArmyView.templateIdx];
+    if (ArmyView.status || !t) {
+        var note = document.createElement('div');
+        note.className = 'col-12 text-center my-3 allianceArmiesNote';
+        note.innerText = ArmyView.status || 'Pick an alliance member above.';
+        holder.appendChild(note);
+        return;
+    }
+    var owner = ArmyView.member ? ArmyView.member.name : 'Ally';
+    var view = { name: '\u0000alliance', armies: (t.armies || []).map(function (a) {
+        var copy = sharedArmyToMine(a);
+        copy.commander = a.commander || null;
+        return copy;
+    }) };
+    if (!view.armies.length) {
+        var none = document.createElement('div');
+        none.className = 'col-12 text-center my-3 allianceArmiesNote';
+        none.innerText = 'This template has no armies.';
+        holder.appendChild(none);
+        return;
+    }
+    view.armies.forEach(function (army, i) {
+        var wrap = buildTemplateArmyCard(view, army, i);
+        var card = wrap.querySelector('.armyCard');
+        card.classList.add('armyCardReadOnly');
+        card.querySelectorAll('select, input, textarea').forEach(function (el) { el.disabled = true; });
+        card.appendChild(buildCopyArmyControl((t.armies || [])[i], owner));
+        holder.appendChild(wrap);
+    });
 }
 function buildCopyArmyControl(army, owner) {
     var row = document.createElement('div');
