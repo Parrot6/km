@@ -58,6 +58,28 @@ function check(name, ok, detail) {
 // ---------------------------------------------------------------------
 // Part 1 — pure logic
 // ---------------------------------------------------------------------
+console.log('Part 1b: legacy army ignored, duplicate copies found');
+{
+    const base = { Name: 'Arga', Tier: 'Legendary', Level: 10, Role: 'Captain', Gender: 'Female', InheretedTraits: { A: {} }, InnateTraits: {} };
+    const withArmy = Object.assign({}, base, { ArmyComposition: { Level: 10, Level25: { Unit: { Type: 'x' } } } });
+    check('1b: projection ignores a legacy ArmyComposition', Pure.nobleProjectionString(base) === Pure.nobleProjectionString(withArmy));
+    const sub = o => Pure.nobleSubstanceString(o);
+    const list = [
+        { uuid: 'u3', name: 'Arga (3)', substance: sub(base) },
+        { uuid: 'u1', name: 'Arga', substance: sub(base) },
+        { uuid: 'u2', name: 'Arga (2)', substance: sub(withArmy) },
+        { uuid: 'u4', name: 'Arga (4)', substance: sub(Object.assign({}, base, { Level: 11 })) },
+        { uuid: 'u5', name: 'Zulra', substance: sub(base) }
+    ];
+    const d = Pure.findDuplicateNobleCopies(list);
+    const removed = d.map(x => x.remove).sort().join(',');
+    check('1b: exact copies of the same name found', removed === 'u2,u3', removed);
+    check('1b: the plain-named noble is kept', d.every(x => x.keep === 'u1' && x.keepName === 'Arga'));
+    check('1b: a copy with different content is not touched', !d.some(x => x.remove === 'u4'));
+    check('1b: another name with the same content is not touched', !d.some(x => x.remove === 'u5'));
+    check('1b: base name strips (n) and device suffix', Pure.nobleBaseName('Arga (from this device, 9 Dec 2026) (2)') === 'Arga');
+}
+
 console.log('Part 1: pure sync logic');
 {
     const local = [
@@ -832,6 +854,90 @@ console.log('Part 2 H5: same-content upload conflict makes no copy');
     const marker = await getMarker(page);
     check('H5: no copy minted', Object.keys(nobles).length === 1, Object.keys(nobles).join(','));
     check('H5: marker adopts the cloud version', !!marker && (marker.nobleVersions || {})['uuid-same'] === 3);
+    await ctx.close();
+}
+
+// --- I1: a delta row written by an older build (it re-adds a default
+// ArmyComposition) arrives while this device's copy moved only because
+// the army was taken off on load. Same noble: no copy, no re-upload.
+console.log('Part 2 I1: older-build row with an army makes no copy (pull)');
+{
+    backend = freshBackend();
+    const local = noble('Arga', 'uuid-arga');
+    const oldBuild = noble('Arga', 'uuid-arga', { ArmyComposition: { Level: 10, Banner: 'x' } });
+    // The tag the older build computed (its projection counted the army).
+    const oldTag = sha256(Pure.stableStringify(Object.assign(Pure.nobleProjection(oldBuild), { army: oldBuild.ArmyComposition })));
+    backend.nobles.set('uuid-arga', { uuid: 'uuid-arga', version: 4, hash: oldTag, noble_json: JSON.stringify(oldBuild), deleted: false });
+    backend.deltaOnce = { nobles: [{ uuid: 'uuid-arga', version: 4, km_version: 55, hash: oldTag, noble_json: JSON.stringify(oldBuild), deleted: false }] };
+    const { ctx, page } = await newCasePage({
+        Nobles: { Arga: local },
+        km_sync: markerFor({ 'uuid-arga': 3 }, { 'uuid-arga': 'tag-before-army-strip' }),
+        km_sync_progress: null
+    });
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem('km_sync') || '{}').nobleVersions || {})['uuid-arga'] === 4, null, { timeout: 25000 }).catch(() => {});
+    await page.waitForFunction(() => window.kmSync._getState().mode === 'idle', null, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(1000);
+    const names = await page.evaluate(() => Object.keys(Nobles));
+    check('I1: no copy minted', names.length === 1 && names[0] === 'Arga', names.join(','));
+    check('I1: not re-uploaded', !backend.log.some(l => l.kind === 'noble' && l.uuid === 'uuid-arga'));
+    await ctx.close();
+}
+
+// --- I2: the same on the push side: the upload conflicts with a cloud
+// row that differs only by the legacy army. Adopt, never copy.
+console.log('Part 2 I2: older-build row with an army makes no copy (push)');
+{
+    backend = freshBackend();
+    const local = noble('Zulra', 'uuid-zulra');
+    const oldBuild = noble('Zulra', 'uuid-zulra', { ArmyComposition: { Level: 10, Banner: 'y' } });
+    backend.nobles.set('uuid-zulra', { uuid: 'uuid-zulra', version: 6, hash: 'older-build-tag', noble_json: JSON.stringify(oldBuild), deleted: false });
+    const { ctx, page } = await newCasePage({
+        Nobles: { Zulra: local },
+        km_sync: markerFor({ 'uuid-zulra': 2 }, { 'uuid-zulra': 'tag-before-army-strip' }),
+        km_sync_progress: null
+    });
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem('km_sync') || '{}').nobleVersions || {})['uuid-zulra'] === 6, null, { timeout: 25000 }).catch(() => {});
+    await page.waitForFunction(() => window.kmSync._getState().mode === 'idle', null, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(1000);
+    const names = await page.evaluate(() => Object.keys(Nobles));
+    check('I2: no copy minted', names.length === 1 && names[0] === 'Zulra', names.join(','));
+    check('I2: marker adopts the cloud version', ((await getMarker(page)).nobleVersions || {})['uuid-zulra'] === 6);
+    await ctx.close();
+}
+
+// --- I3: duplicates already made are cleaned up: exact copies go (to
+// Recently Deleted, via a tombstone), a copy with different content
+// stays, and an army commanded by a removed copy moves to the kept one.
+console.log('Part 2 I3: existing exact duplicates removed safely');
+{
+    backend = freshBackend();
+    const orig = noble('Arga', 'uuid-a1');
+    const dup = noble('Arga (2)', 'uuid-a2');
+    const edited = noble('Arga (3)', 'uuid-a3', { Level: 30 });
+    const tags = {};
+    for (const n of [orig, dup, edited]) {
+        tags[n.UUID] = await tagOf(n);
+        backend.nobles.set(n.UUID, { uuid: n.UUID, version: 1, hash: tags[n.UUID], noble_json: JSON.stringify(n), deleted: false });
+    }
+    const templates = { T: { name: 'T', armies: [{ name: 'Main', commander: 'Arga (2)', troops: [], champions: {}, banners: {} }] } };
+    const { ctx, page } = await newCasePage({
+        Nobles: { Arga: orig, 'Arga (2)': dup, 'Arga (3)': edited },
+        km_sync: markerFor({ 'uuid-a1': 1, 'uuid-a2': 1, 'uuid-a3': 1 }, tags),
+        km_sync_progress: null,
+        ArmyTemplates: templates,
+        ActiveArmyTemplate: 'T'
+    });
+    await page.waitForFunction(() => !JSON.parse(localStorage.getItem('Nobles') || '{}')['Arga (2)'], null, { timeout: 25000 }).catch(() => {});
+    await page.waitForFunction(() => window.kmSync._getState().mode === 'idle', null, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(4000);
+    const nobles = await getNobles(page);
+    const tpl = await page.evaluate(() => JSON.parse(localStorage.getItem('ArmyTemplates') || '{}'));
+    check('I3: exact copy removed', !nobles['Arga (2)'], Object.keys(nobles).join(','));
+    check('I3: original kept', !!nobles.Arga && nobles.Arga.UUID === 'uuid-a1');
+    check('I3: copy with different content kept', !!nobles['Arga (3)']);
+    check('I3: commander moved to the kept noble', tpl.T && tpl.T.armies[0].commander === 'Arga', JSON.stringify(tpl.T && tpl.T.armies[0]));
+    check('I3: removal tombstoned (restorable)', backend.nobles.get('uuid-a2').deleted === true);
+    check('I3: others still live', !backend.nobles.get('uuid-a1').deleted && !backend.nobles.get('uuid-a3').deleted);
     await ctx.close();
 }
 
