@@ -39,7 +39,7 @@
     <link rel="stylesheet" href="assets/research.css?v=2">
     <link rel="stylesheet" href="assets/buildingCosts.css?v=1">
     <link rel="stylesheet" href="assets/map.css?v=15">
-    <link rel="stylesheet" href="assets/resources.css?v=2">
+    <link rel="stylesheet" href="assets/resources.css?v=3">
     <link rel="stylesheet" href="assets/champions.css?v=6">
     <link rel="stylesheet" href="assets/army.css?v=19">
     <link rel="stylesheet" href="assets/contactMe.css">
@@ -1595,9 +1595,11 @@
             <div class="col-12 text-center">
                 <div id="resourceStockAsOf" class="mb-2"></div>
                 <div>
-                    <label class="resSaveBtn" for="resourceImportInput" style="cursor: pointer;">Import Resources Screenshots</label>
+                    <label class="btn btn-primary resImportBtn" for="resourceImportInput">Import Resources Screenshots</label>
                     <input type="file" id="resourceImportInput" accept="image/*" multiple style="display: none;">
                 </div>
+                <div class="resImportHint">Scroll the game's Resources screen and take a screenshot per section, with the
+                    section title (e.g. "Mined Resources") in view. Pick them all at once.</div>
                 <div id="resourceImportStatus" class="mt-2"></div>
                 <div id="resourceReviewContainer"></div>
                 <div id="resourceStockContainer" class="mt-2"></div>
@@ -2177,7 +2179,9 @@
 <script src="scripties/armyController.js?v=12"></script>
     <script src="scripties/armyTemplates.js?v=16"></script>
     <script src="scripties/armyImport.js?v=7"></script>
-    <script src="scripties/resourceImport.js?v=1"></script>
+    <script src="scripties/resourceCatalog.js?v=1"></script>
+    <script src="scripties/resourceAtlas.js?v=1"></script>
+    <script src="scripties/resourceImport.js?v=2"></script>
 <script src="scripties/discordWebHook.js"></script>
 <script src="scripties/upload.js?v=3"></script>
 <script src="scripties/toolsController.js?v=7"></script>

@@ -1,0 +1,277 @@
+{
+ "fixture": "fixtures/resources-mined-traits.jpg",
+ "note": "Values transcribed by eye from the screenshot. The two Materials tiles above the Mined header are not in the atlas and must come back unread.",
+ "unread": 2,
+ "entries": {
+  "Common Ruby": {
+   "qty": 34300,
+   "approx": true,
+   "shown": "34.3k"
+  },
+  "Uncommon Ruby": {
+   "qty": 1490000,
+   "approx": true,
+   "shown": "1.49m"
+  },
+  "Rare Ruby": {
+   "qty": 201,
+   "approx": false,
+   "shown": "201"
+  },
+  "Ruby Ore": {
+   "qty": 121200,
+   "approx": true,
+   "shown": "121.2k"
+  },
+  "Common Bronze": {
+   "qty": 99300,
+   "approx": true,
+   "shown": "99.3k"
+  },
+  "Uncommon Bronze": {
+   "qty": 20800,
+   "approx": true,
+   "shown": "20.8k"
+  },
+  "Rare Bronze": {
+   "qty": 365,
+   "approx": false,
+   "shown": "365"
+  },
+  "Bronze Ore": {
+   "qty": 120700,
+   "approx": true,
+   "shown": "120.7k"
+  },
+  "Common Salt": {
+   "qty": 87600,
+   "approx": true,
+   "shown": "87.6k"
+  },
+  "Uncommon Salt": {
+   "qty": 4419,
+   "approx": false,
+   "shown": "4419"
+  },
+  "Rare Salt": {
+   "qty": 557,
+   "approx": false,
+   "shown": "557"
+  },
+  "Salt Ore": {
+   "qty": 181300,
+   "approx": true,
+   "shown": "181.3k"
+  },
+  "Common Emerald": {
+   "qty": 4359,
+   "approx": false,
+   "shown": "4359"
+  },
+  "Uncommon Emerald": {
+   "qty": 81000,
+   "approx": true,
+   "shown": "81.0k"
+  },
+  "Rare Emerald": {
+   "qty": 163,
+   "approx": false,
+   "shown": "163"
+  },
+  "Emerald Ore": {
+   "qty": 7962,
+   "approx": false,
+   "shown": "7962"
+  },
+  "Common Iron": {
+   "qty": 7434,
+   "approx": false,
+   "shown": "7434"
+  },
+  "Uncommon Iron": {
+   "qty": 1935,
+   "approx": false,
+   "shown": "1935"
+  },
+  "Rare Iron": {
+   "qty": 48,
+   "approx": false,
+   "shown": "48"
+  },
+  "Iron Ore": {
+   "qty": 1548,
+   "approx": false,
+   "shown": "1548"
+  },
+  "Common Sulphur": {
+   "qty": 7451,
+   "approx": false,
+   "shown": "7451"
+  },
+  "Uncommon Sulphur": {
+   "qty": 2213,
+   "approx": false,
+   "shown": "2213"
+  },
+  "Rare Sulphur": {
+   "qty": 29,
+   "approx": false,
+   "shown": "29"
+  },
+  "Sulphur Ore": {
+   "qty": 8010,
+   "approx": false,
+   "shown": "8010"
+  },
+  "Common Sapphire": {
+   "qty": 2889,
+   "approx": false,
+   "shown": "2889"
+  },
+  "Uncommon Sapphire": {
+   "qty": 131,
+   "approx": false,
+   "shown": "131"
+  },
+  "Rare Sapphire": {
+   "qty": 580,
+   "approx": false,
+   "shown": "580"
+  },
+  "Sapphire Ore": {
+   "qty": 22740000,
+   "approx": true,
+   "shown": "22.74m"
+  },
+  "Common Steel": {
+   "qty": 24400,
+   "approx": true,
+   "shown": "24.4k"
+  },
+  "Uncommon Steel": {
+   "qty": 17300,
+   "approx": true,
+   "shown": "17.3k"
+  },
+  "Rare Steel": {
+   "qty": 305,
+   "approx": false,
+   "shown": "305"
+  },
+  "Steel Ore": {
+   "qty": 16300000,
+   "approx": true,
+   "shown": "16.30m"
+  },
+  "Common Mercury": {
+   "qty": 12800,
+   "approx": true,
+   "shown": "12.8k"
+  },
+  "Uncommon Mercury": {
+   "qty": 8779,
+   "approx": false,
+   "shown": "8779"
+  },
+  "Rare Mercury": {
+   "qty": 2904,
+   "approx": false,
+   "shown": "2904"
+  },
+  "Mercury Ore": {
+   "qty": 14190000,
+   "approx": true,
+   "shown": "14.19m"
+  },
+  "Mysterious Ore (Low-Grade, Impure)": {
+   "qty": 413600,
+   "approx": true,
+   "shown": "413.6k"
+  },
+  "Mysterious Ore (Mid-Grade, Impure)": {
+   "qty": 120,
+   "approx": false,
+   "shown": "120"
+  },
+  "Mysterious Ore (High-Grade, Impure)": {
+   "qty": 6823,
+   "approx": false,
+   "shown": "6823"
+  },
+  "Mysterious Ore (Low-Grade, Pure)": {
+   "qty": 2987,
+   "approx": false,
+   "shown": "2987"
+  },
+  "Mysterious Ore (Mid-Grade, Pure)": {
+   "qty": 1352,
+   "approx": false,
+   "shown": "1352"
+  },
+  "Mysterious Ore (High-Grade, Pure)": {
+   "qty": 47600,
+   "approx": true,
+   "shown": "47.6k"
+  },
+  "Orc Treasure": {
+   "qty": 33700,
+   "approx": true,
+   "shown": "33.7k"
+  },
+  "Unlisted Treasure": {
+   "qty": 757,
+   "approx": false,
+   "shown": "757"
+  },
+  "Undead Treasure": {
+   "qty": 99800,
+   "approx": true,
+   "shown": "99.8k"
+  },
+  "Dragon Treasure": {
+   "qty": 6490000,
+   "approx": true,
+   "shown": "6.49m"
+  },
+  "Noble Mark": {
+   "qty": 476,
+   "approx": false,
+   "shown": "476"
+  },
+  "Legendary Trait Tome": {
+   "qty": 0,
+   "approx": false,
+   "shown": "0"
+  },
+  "Mythical Trait Tome": {
+   "qty": 30,
+   "approx": false,
+   "shown": "30"
+  },
+  "Wise Mythical Token": {
+   "qty": 0,
+   "approx": false,
+   "shown": "0"
+  },
+  "Fanatical Mythical Token": {
+   "qty": 0,
+   "approx": false,
+   "shown": "0"
+  },
+  "Inspiring Mythical Token": {
+   "qty": 0,
+   "approx": false,
+   "shown": "0"
+  },
+  "Astute Mythical Token": {
+   "qty": 1,
+   "approx": false,
+   "shown": "1"
+  },
+  "Martial Mythical Token": {
+   "qty": 0,
+   "approx": false,
+   "shown": "0"
+  }
+ }
+}
