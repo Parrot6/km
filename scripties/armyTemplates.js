@@ -245,6 +245,19 @@ function emptyTemplateArmy(name) {
     };
 }
 
+// The banner list comes from the game data (screenshot-tests/gen-banners.mjs).
+// The old wiki list named the four Rare human Fist banners by terrain;
+// the game calls them Noble / Hammer / Regal / Iron Fist Banner.
+var BANNER_RENAMES = {
+    'Mud Fist Banner': 'Noble Fist Banner',
+    'Obsidian Fist Banner': 'Hammer Fist Banner',
+    'Sand Fist Banner': 'Regal Fist Banner',
+    'Ice Fist Banner': 'Iron Fist Banner'
+};
+function canonicalBannerName(name) {
+    return BANNER_RENAMES[name] || name;
+}
+
 function loadArmyTemplates() {
     // D6: the retired SavedArmyConfigs store is dropped wherever it is
     // still lying around (local saves and pre-removal cloud blobs).
@@ -267,6 +280,22 @@ function loadArmyTemplates() {
         }
         if (renamed) { try { localStorage['ArmyTemplates'] = JSON.stringify(ArmyTemplates); } catch (e) { /* ignore */ } }
     }
+    // Banners saved under a retired list name move to the in-game name.
+    var bannersRenamed = false;
+    for (var btn in ArmyTemplates) {
+        (ArmyTemplates[btn].armies || []).forEach(function (a) {
+            if (!a.banners) return;
+            ['Level45', 'Level100'].forEach(function (s) {
+                var b = a.banners[s];
+                if (b && b.Type && canonicalBannerName(b.Type) !== b.Type) {
+                    b.Type = canonicalBannerName(b.Type);
+                    if (typeof Banners !== 'undefined' && Banners[b.Type]) b.Tier = Banners[b.Type].Tier;
+                    bannersRenamed = true;
+                }
+            });
+        });
+    }
+    if (bannersRenamed) { try { localStorage['ArmyTemplates'] = JSON.stringify(ArmyTemplates); } catch (e) { /* ignore */ } }
     ActiveArmyTemplate = localStorage['ActiveArmyTemplate'] != undefined ? localStorage['ActiveArmyTemplate'] : null;
     if (ActiveArmyTemplate != null && ArmyTemplates[ActiveArmyTemplate] == undefined) ActiveArmyTemplate = null;
     if (ActiveArmyTemplate == null) {
@@ -1419,18 +1448,41 @@ function buildTemplateBannerCell(template, army, level) {
         none.innerText = 'Banner (Lv ' + lvl + ')';
         sel.appendChild(none);
         if (typeof Banners !== 'undefined') {
+            // Grouped by rarity, mining banners last (the list is in that
+            // order already).
+            var groups = {};
             for (var bkey in Banners) {
+                var b = Banners[bkey];
+                var gname = b.Group === 'Mining' ? 'Mining' : b.Tier;
+                if (!groups[gname]) {
+                    groups[gname] = document.createElement('optgroup');
+                    groups[gname].label = gname;
+                    sel.appendChild(groups[gname]);
+                }
                 var opt = document.createElement('option');
-                opt.className = Banners[bkey].Tier;
+                opt.className = b.Tier;
                 opt.value = bkey;
                 opt.innerText = bkey;
-                sel.appendChild(opt);
+                if (b.Desc) opt.title = b.Desc;
+                groups[gname].appendChild(opt);
             }
         }
-        sel.value = current ? current.Type : '';
+        // A saved banner the list no longer has stays selectable, so the
+        // card shows it instead of a blank slot.
+        var currentType = current && current.Type ? canonicalBannerName(current.Type) : '';
+        if (currentType && (typeof Banners === 'undefined' || !Banners[currentType])) {
+            var keep = document.createElement('option');
+            keep.className = current.Tier || 't0';
+            keep.value = currentType;
+            keep.innerText = currentType;
+            sel.appendChild(keep);
+        }
+        sel.value = currentType;
+        if (currentType && typeof Banners !== 'undefined' && Banners[currentType] && Banners[currentType].Desc) sel.title = currentType + ': ' + Banners[currentType].Desc;
         sel.onchange = function (e) {
             if (!army.banners) army.banners = { Level45: null, Level100: null };
-            army.banners[bslot] = e.target.value ? { Type: e.target.value, Tier: Banners[e.target.value].Tier } : null;
+            var picked = e.target.value;
+            army.banners[bslot] = picked ? { Type: picked, Tier: Banners[picked] ? Banners[picked].Tier : (current && current.Tier) || null } : null;
             template.updatedAt = Date.now();
             saveArmyTemplates();
             renderArmyTemplateCards();
