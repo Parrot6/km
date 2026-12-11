@@ -1017,6 +1017,7 @@ function initializeBaseScreen() {
     }
 
     canvas.addEventListener('pointermove', onMouseMove);
+    bdInstallDrag();
     canvas.addEventListener('mouseleave', onMouseLeave);
     canvas.addEventListener('click', onClick);
 
@@ -1049,10 +1050,7 @@ function initializeBaseScreen() {
     document.getElementById('popupClose')?.addEventListener('click', closePopup);
     document.getElementById('popupOverlay')?.addEventListener('click', closePopup);
     document.getElementById('popupLevel')?.addEventListener('input', autoSavePopup);
-    document.getElementById('popupUnits')?.addEventListener('change', () => {
-        autoSavePopup();
-        updateUnitPreview(document.getElementById('popupUnits').value);
-    });
+    document.getElementById('popupUnitBtn')?.addEventListener('click', bdOpenTroopPicker);
     document.getElementById('popupCount')?.addEventListener('input', autoSavePopup);
     document.getElementById('popupFillBtn')?.addEventListener('click', bdFillGarrison);
     document.getElementById('popupRotateBtn')?.addEventListener('click', () => {
@@ -1144,7 +1142,7 @@ function renderPalette() {
             hint.textContent = `Tap the map to place ${d.name} (${d.size.w}x${d.size.h}). Tap the chip again to stop.`;
             hint.classList.add('active');
         } else {
-            hint.textContent = 'Pick a building to place it, or tap a building on the map to edit it.';
+            hint.textContent = 'Pick a building to place it. Tap a building to edit it, or long-press and drag to move it.';
             hint.classList.remove('active');
         }
     }
@@ -1282,23 +1280,61 @@ function ensureDirectionalPads() {
 // Building popup
 // ───────────────────────────────────────────────
 
-function populateUnitDropdown(type) {
-    const select = document.getElementById('popupUnits');
-    if (!select) return;
-    select.innerHTML = '<option value="-">Empty</option>';
-    const allowed = bdUnitsFor(type);
-    const groups = {};
-    allowed.forEach(u => {
-        if (!groups[u.cls]) {
-            groups[u.cls] = document.createElement('optgroup');
-            groups[u.cls].label = BD_CLASS_LABEL[u.cls] || u.cls;
-            select.appendChild(groups[u.cls]);
-        }
-        const opt = document.createElement('option');
-        opt.value = u.name;
-        opt.textContent = `${u.name}${u.weight > 1 ? ` (weight ${u.weight})` : ''}`;
-        groups[u.cls].appendChild(opt);
-    });
+// Troop picker: the Army screen's unit picker (openTemplateUnitPicker in
+// armyTemplates.js), limited to the troop lines the building can hold.
+let bdPopupUnit = '-';
+const BD_CLASS_GLYPHS = {
+    infantry: ['glyph-heatershield', 'glyph-coin'],
+    ranged: ['glyph-triplearrows', 'glyph-arrows'],
+    mounted: ['glyph-shield'],
+};
+function bdGlyphOf(unitName) {
+    if (typeof ARMY_TROOP_TIER_NAMES === 'undefined') return null;
+    for (const [cls, names] of Object.entries(ARMY_TROOP_TIER_NAMES)) {
+        const i = names.indexOf(unitName);
+        if (i >= 0) return { unitClass: cls, tier: i + 1 };
+    }
+    return null;
+}
+function bdOpenTroopPicker() {
+    const b = currentEditingBuilding;
+    const def = b && BUILDING_TYPES[b.type];
+    if (!def || !def.garrison || typeof openTemplateUnitPicker !== 'function') return;
+    const container = document.getElementById('champPickerContainer');
+    if (!container) return;
+    // The picker lives on the Army sheet; lift it to the page so it shows
+    // here, above the building editor.
+    if (container.parentElement !== document.body) document.body.appendChild(container);
+    container.classList.add('bdPickerOnTop');
+    const classes = [];
+    bdUnitsFor(b.type).forEach(u => (BD_CLASS_GLYPHS[u.cls] || []).forEach(g => { if (!classes.includes(g)) classes.push(g); }));
+    const allowed = { classes, champ: def.name };
+    const current = bdGlyphOf(bdUnit(bdPopupUnit) ? bdUnit(bdPopupUnit).name : null);
+    // the Army screen blocks its picker while viewing an ally's armies
+    const prevMode = typeof ArmyView !== 'undefined' ? ArmyView.mode : null;
+    if (prevMode) ArmyView.mode = 'mine';
+    try {
+        openTemplateUnitPicker(current, (classId, tier) => {
+            container.classList.remove('bdPickerOnTop');
+            const name = classId ? (ARMY_TROOP_TIER_NAMES[classId] || [])[tier - 1] : null;
+            bdSetPopupUnit(name && bdUnit(name) ? name : '-');
+            const input = document.getElementById('popupCount');
+            if (bdPopupUnit !== '-' && input && !(parseInt(input.value, 10) > 0)) {
+                bdFillGarrison();
+                return;
+            }
+            autoSavePopup();
+        }, allowed);
+    } finally {
+        if (prevMode) ArmyView.mode = prevMode;
+    }
+}
+function bdSetPopupUnit(name) {
+    bdPopupUnit = name || '-';
+    const u = bdUnit(bdPopupUnit);
+    const label = document.getElementById('popupUnitName');
+    if (label) label.textContent = u ? u.name : 'Choose troops';
+    updateUnitPreview(bdPopupUnit);
 }
 
 function updateUnitPreview(unitName) {
@@ -1309,8 +1345,8 @@ function updateUnitPreview(unitName) {
         img.src = u.portrait;
         img.style.visibility = 'visible';
     } else {
-        img.removeAttribute('src');
-        img.style.visibility = 'hidden';
+        img.src = 'assets/Images/empty_battalion.png';
+        img.style.visibility = 'visible';
     }
 }
 
@@ -1363,18 +1399,14 @@ function renderPopupFor(building) {
     const hasGarrison = !!def.garrison;
     bdShowRow('bdPopGarrisonRow', hasGarrison);
     if (hasGarrison) {
-        populateUnitDropdown(building.type);
-        const select = document.getElementById('popupUnits');
         const input = document.getElementById('popupCount');
         const u = building.units && building.units[0];
         if (u && bdUnit(u.name)) {
-            select.value = bdUnit(u.name).name;
+            bdSetPopupUnit(bdUnit(u.name).name);
             if (input) input.value = u.count || 1;
-            updateUnitPreview(u.name);
         } else {
-            select.value = '-';
+            bdSetPopupUnit('-');
             if (input) input.value = '';
-            updateUnitPreview('-');
         }
         const accepts = document.getElementById('popupAccepts');
         if (accepts) {
@@ -1677,7 +1709,7 @@ function autoSavePopup() {
     }
 
     if (def.garrison) {
-        const unitName = document.getElementById('popupUnits').value;
+        const unitName = bdPopupUnit;
         const count = parseInt(document.getElementById('popupCount').value, 10) || 0;
         if (unitName && unitName !== '-' && count > 0) {
             currentEditingBuilding.units = [{ name: unitName, count }];
@@ -1695,7 +1727,7 @@ function autoSavePopup() {
 // Fill the garrison with as many of the chosen troop as fit.
 function bdFillGarrison() {
     if (!currentEditingBuilding) return;
-    const u = bdUnit(document.getElementById('popupUnits').value);
+    const u = bdUnit(bdPopupUnit);
     if (!u) return;
     const cap = bdGarrisonCapacity(currentEditingBuilding.type, currentEditingBuilding.level);
     document.getElementById('popupCount').value = Math.floor(cap / u.weight);
@@ -1822,7 +1854,112 @@ function onMouseLeave() {
     scheduleRedraw();
 }
 
+// ───────────────────────────────────────────────
+// Drag to move: long-press a building (touch) or press and drag it (mouse)
+// ───────────────────────────────────────────────
+let bdDrag = null;          // active drag
+let bdPress = null;         // pending long-press
+let bdSuppressClick = false;
+const BD_LONG_PRESS_MS = 400;
+
+function bdGridFromClient(cx, cy) {
+    const r = canvas.getBoundingClientRect();
+    return { gx: (cx - r.left) / scale / logicalGridSize, gy: (cy - r.top) / scale / logicalGridSize };
+}
+function bdBuildingAt(gx, gy) {
+    const x = Math.floor(gx), y = Math.floor(gy);
+    for (let i = baseState.buildings.length - 1; i >= 0; i--) {
+        const b = baseState.buildings[i];
+        if (b.type === 'wall') continue;
+        if (x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height) return b;
+    }
+    return null;
+}
+function bdFits(b, x, y) {
+    if (x < 0 || y < 0 || x + b.width > BD_CITY.width || y + b.height > BD_CITY.height) return false;
+    for (const o of baseState.buildings) {
+        if (o === b || o.type === 'wall') continue;
+        if (x < o.x + o.width && x + b.width > o.x && y < o.y + o.height && y + b.height > o.y) return false;
+    }
+    return true;
+}
+function bdStartDrag(b, g) {
+    bdDrag = { b, offX: g.gx - b.x, offY: g.gy - b.y, origX: b.x, origY: b.y, valid: true };
+    bdPress = null;
+    if (navigator.vibrate) { try { navigator.vibrate(15); } catch (e) { } }
+    renderBase();
+}
+function bdMoveDrag(cx, cy) {
+    if (!bdDrag) return;
+    const g = bdGridFromClient(cx, cy);
+    const b = bdDrag.b;
+    const nx = Math.max(0, Math.min(BD_CITY.width - b.width, Math.round(g.gx - bdDrag.offX)));
+    const ny = Math.max(0, Math.min(BD_CITY.height - b.height, Math.round(g.gy - bdDrag.offY)));
+    if (nx === b.x && ny === b.y) return;
+    b.x = nx; b.y = ny;
+    bdDrag.valid = bdFits(b, nx, ny);
+    wallCacheValid = false;
+    needsRedraw = true;
+    scheduleRedraw();
+}
+function bdEndDrag(cancel) {
+    if (!bdDrag) return;
+    const d = bdDrag;
+    bdDrag = null;
+    if (cancel || !d.valid) { d.b.x = d.origX; d.b.y = d.origY; }
+    bdSuppressClick = true;
+    setTimeout(() => { bdSuppressClick = false; }, 350);
+    wallCacheValid = false;
+    renderBase();
+    renderSummary();
+    if (d.b.x !== d.origX || d.b.y !== d.origY) autosaveState();
+}
+function bdInstallDrag() {
+    canvas.addEventListener('contextmenu', e => { if (bdPress || bdDrag) e.preventDefault(); });
+    // Touch: long-press, then drag. touchmove is non-passive so the page
+    // doesn't scroll while a building is being dragged.
+    canvas.addEventListener('touchstart', e => {
+        if (e.touches.length !== 1 || selectedBuildingType) { bdPress = null; return; }
+        const t = e.touches[0];
+        const g = bdGridFromClient(t.clientX, t.clientY);
+        const b = bdBuildingAt(g.gx, g.gy);
+        if (!b) return;
+        bdPress = { b, x: t.clientX, y: t.clientY, timer: setTimeout(() => { if (bdPress && bdPress.b === b) bdStartDrag(b, bdGridFromClient(bdPress.x, bdPress.y)); }, BD_LONG_PRESS_MS) };
+    }, { passive: true });
+    canvas.addEventListener('touchmove', e => {
+        const t = e.touches[0];
+        if (bdDrag) { e.preventDefault(); bdMoveDrag(t.clientX, t.clientY); return; }
+        if (bdPress && Math.hypot(t.clientX - bdPress.x, t.clientY - bdPress.y) > 8) { clearTimeout(bdPress.timer); bdPress = null; }
+    }, { passive: false });
+    const touchEnd = (cancel) => () => {
+        if (bdPress) { clearTimeout(bdPress.timer); bdPress = null; }
+        if (bdDrag) bdEndDrag(cancel);
+    };
+    canvas.addEventListener('touchend', touchEnd(false));
+    canvas.addEventListener('touchcancel', touchEnd(true));
+    // Mouse: press on a building and move to drag it.
+    canvas.addEventListener('mousedown', e => {
+        if (e.button !== 0 || selectedBuildingType) return;
+        if (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) return;
+        const g = bdGridFromClient(e.clientX, e.clientY);
+        const b = bdBuildingAt(g.gx, g.gy);
+        if (b) bdPress = { b, x: e.clientX, y: e.clientY, mouse: true };
+    });
+    window.addEventListener('mousemove', e => {
+        if (bdDrag) { bdMoveDrag(e.clientX, e.clientY); return; }
+        if (bdPress && bdPress.mouse && Math.hypot(e.clientX - bdPress.x, e.clientY - bdPress.y) > 4) {
+            bdStartDrag(bdPress.b, bdGridFromClient(bdPress.x, bdPress.y));
+            bdMoveDrag(e.clientX, e.clientY);
+        }
+    });
+    window.addEventListener('mouseup', () => {
+        if (bdPress && bdPress.mouse) bdPress = null;
+        if (bdDrag) bdEndDrag(false);
+    });
+}
+
 function onClick(e) {
+    if (bdSuppressClick) { bdSuppressClick = false; return; }
     // Use the tap/click position itself (touch screens may not send a
     // pointer move first).
     if (e && typeof e.clientX === 'number') {
@@ -2267,9 +2404,12 @@ function drawBuilding(b) {
     ctx.fill();
     ctx.fillStyle = grad;
     ctx.fill();
-    ctx.lineWidth = (over ? 3 : 1.5) / scale;
-    ctx.strokeStyle = over ? '#ff5a5a' : 'rgba(255,255,255,0.75)';
+    const dragging = bdDrag && bdDrag.b === b;
+    ctx.lineWidth = (dragging ? 3 : over ? 3 : 1.5) / scale;
+    ctx.strokeStyle = dragging ? (bdDrag.valid ? '#e8c468' : '#ff5a5a') : over ? '#ff5a5a' : 'rgba(255,255,255,0.75)';
+    if (dragging) { ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 12; }
     ctx.stroke();
+    ctx.shadowBlur = 0;
 
     // Troop portrait + count for garrisoned buildings
     const u = b.units && b.units[0];

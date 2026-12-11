@@ -9,6 +9,8 @@
 //   - old saves: Range 10x15 -> 10x14, old troop names, buildings outside
 //     the 125 x 125 city kept (area grows) and flagged
 //   - wall popup toggles a gate; wall reach 35 straight / 42 diagonal
+//   - troops are picked with the Army screen's unit picker, limited per
+//     building; buildings drag (mouse) and long-press drag (touch)
 //
 // Run:
 //   npm i --prefix /tmp/kmdeps jquery@3.5.1 underscore@1.13.6 backbone@1.5.0   # once
@@ -147,14 +149,24 @@ console.log('Garrison');
     ] };
     const { page, ctx, errors } = await openSheet(seed);
     await page.evaluate(() => openPopup(baseState.buildings[0]));
-    const opts = await page.evaluate(() => Array.from(document.querySelectorAll('#popupUnits option')).map(o => o.value));
-    check('tower troop list has no cavalry', !opts.some(n => n.includes('Cavalry')) && opts.includes('Royal Archers'), opts);
     const capTxt = await page.textContent('#popupGarrison');
     check('Watchtower 40 capacity is 1,113 weight', capTxt.includes('1,113'), capTxt);
-    await page.selectOption('#popupUnits', 'Elite Swordsmen');
+    const pickerRows = () => page.evaluate(() => {
+        const c = document.getElementById('champPickerContainer');
+        return { shown: getComputedStyle(c).display !== 'none', rows: Array.from(c.querySelectorAll('.armyUnitPickerLabel')).map(e => e.textContent) };
+    });
+    await page.click('#popupUnitBtn');
+    const tRows = await pickerRows();
+    check('troop button opens the Army unit picker', tRows.shown, tRows);
+    check('tower picker: infantry + ranged only (no cavalry, siege or titans)',
+        JSON.stringify(tRows.rows) === JSON.stringify(['Empty', 'Swordsmen', 'Axemen', 'Archers', 'Crossbowmen']), tRows.rows);
+    await page.click('#champPickerContainer .armyUnitPickerTile[aria-label="Elite Swordsmen"]');
+    const filled = await page.evaluate(() => ({ u: baseState.buildings[0].units[0], label: document.getElementById('popupUnitName').textContent }));
+    check('picking a troop fills the tower to 1,113', filled.u && filled.u.name === 'Elite Swordsmen' && filled.u.count === 1113 && filled.label === 'Elite Swordsmen', filled);
+    await page.fill('#popupCount', '10');
     await page.click('#popupFillBtn');
-    const filled = await page.evaluate(() => baseState.buildings[0].units[0]);
-    check('Fill puts 1,113 weight-1 troops in', filled && filled.count === 1113, filled);
+    const refill = await page.evaluate(() => baseState.buildings[0].units[0].count);
+    check('Fill tops the count back up to 1,113', refill === 1113, refill);
     await page.fill('#popupCount', '1200');
     const over = await page.evaluate(() => ({ note: document.getElementById('popupGarrisonNote').textContent, issues: bdIssues() }));
     check('over capacity is flagged in the popup and the summary', over.note.includes('Over capacity by 87') && over.issues.some(t => t.includes('capacity is 1,113')), over);
@@ -165,10 +177,11 @@ console.log('Garrison');
     await page.click('#popupClose');
 
     await page.evaluate(() => openPopup(baseState.buildings[1]));
-    const pOpts = await page.evaluate(() => Array.from(document.querySelectorAll('#popupUnits option')).map(o => o.value));
-    check('platform takes cavalry too', pOpts.includes('Elite Cavalry'), pOpts);
-    await page.selectOption('#popupUnits', 'Elite Cavalry');
-    await page.click('#popupFillBtn');
+    await page.click('#popupUnitBtn');
+    const pRows = await pickerRows();
+    check('platform picker adds cavalry, still no siege or titans',
+        JSON.stringify(pRows.rows) === JSON.stringify(['Empty', 'Cavalry', 'Swordsmen', 'Axemen', 'Archers', 'Crossbowmen']), pRows.rows);
+    await page.click('#champPickerContainer .armyUnitPickerTile[aria-label="Elite Cavalry"]');
     const cav = await page.evaluate(() => baseState.buildings[1].units[0]);
     check('Platform 1 holds 62 cavalry (186 weight / 3)', cav && cav.count === 62, cav);
     const lvlMax = await page.getAttribute('#popupLevel', 'max');
@@ -224,6 +237,61 @@ console.log('Walls');
     });
     check('straight wall spans a 35-cell gap but not 36', reach.straight35 === 1 && reach.straight36 === 0, reach);
     check('diagonal wall spans a 42-cell gap but not 43', reach.diag42 === 1 && reach.diag43 === 0, reach);
+    check('no page errors', errors.length === 0, errors);
+    await ctx.close();
+}
+
+// ---- 5. Drag to move -------------------------------------------------------
+console.log('Drag');
+{
+    const seed = { keepLevel: 40, wallOverrides: {}, buildings: [
+        { type: 'platform', x: 10, y: 10, width: 9, height: 9, rotation: 0, state: 0, level: 1, units: [] },
+        { type: 'housing', x: 40, y: 10, width: 9, height: 9, rotation: 0, state: 0, level: 1, units: [] },
+    ] };
+    const { page, ctx, errors } = await openSheet(seed, { width: 412, height: 900 });
+    await page.evaluate(() => { scale = 0.5; resizeCanvas(); });
+    const at = (gx, gy) => page.evaluate(([gx, gy]) => {
+        const box = document.getElementById('canvasContainer'); box.scrollLeft = 0; box.scrollTop = 0;
+        const r = canvas.getBoundingClientRect(); const s = scale * logicalGridSize;
+        return { x: r.left + gx * s, y: r.top + gy * s };
+    }, [gx, gy]);
+    // mouse: press on the platform, drag 6 cells right and 3 down
+    let p0 = await at(12.5, 12.5), p1 = await at(18.5, 15.5);
+    await page.mouse.move(p0.x, p0.y); await page.mouse.down();
+    await page.mouse.move(p1.x, p1.y, { steps: 6 }); await page.mouse.up();
+    let st = await page.evaluate(() => ({ b: baseState.buildings[0], popup: document.getElementById('buildingPopup').style.display }));
+    check('mouse drag moves the platform 6 right, 3 down', st.b.x === 16 && st.b.y === 13, st.b);
+    check('a drag does not open the editor', st.popup === 'none', st.popup);
+    // drop onto the housing -> snaps back
+    p0 = await at(18.5, 15.5); p1 = await at(42.5, 12.5);
+    await page.mouse.move(p0.x, p0.y); await page.mouse.down();
+    await page.mouse.move(p1.x, p1.y, { steps: 8 }); await page.mouse.up();
+    st = await page.evaluate(() => baseState.buildings[0]);
+    check('dropping on another building puts it back', st.x === 16 && st.y === 13, st);
+    // touch: long-press the housing, then drag it down 5 cells
+    const touch = await page.evaluate(async () => {
+        const r = canvas.getBoundingClientRect(), s = scale * logicalGridSize;
+        const pt = (gx, gy) => ({ clientX: r.left + gx * s, clientY: r.top + gy * s });
+        const fire = (type, p) => {
+            const t = new Touch(Object.assign({ identifier: 1, target: canvas }, p));
+            canvas.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true }));
+        };
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        fire('touchstart', pt(44, 14));
+        await wait(150);
+        fire('touchmove', pt(44, 16)); // too early: this is a scroll, not a drag
+        fire('touchend', pt(44, 16));
+        const early = { x: baseState.buildings[1].x, y: baseState.buildings[1].y };
+        fire('touchstart', pt(44, 14));
+        await wait(500);
+        fire('touchmove', pt(44, 17)); fire('touchmove', pt(44, 19));
+        fire('touchend', pt(44, 19));
+        return { early, after: { x: baseState.buildings[1].x, y: baseState.buildings[1].y } };
+    });
+    check('a quick swipe on a building does not move it', touch.early.x === 40 && touch.early.y === 10, touch);
+    check('long-press then drag moves it 5 down', touch.after.x === 40 && touch.after.y === 15, touch);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('baseDesignState:auto')).buildings[1].y);
+    check('the move is autosaved', saved === 15, saved);
     check('no page errors', errors.length === 0, errors);
     await ctx.close();
 }
