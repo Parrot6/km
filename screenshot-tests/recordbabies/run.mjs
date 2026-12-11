@@ -32,9 +32,10 @@
 //           record of the same parent; with no source anywhere, the
 //           status line names the missing parent.
 //   CONF    each headline rate carries its 95% Wilson ± (checked
-//           against an independent computation), and the breakdown's
-//           chart has one point per counted baby whose last point is
-//           the headline; the chart honours the pair filter.
+//           against an independent computation).
+//   STREAK  streaks and drift: rolling-window rate and chance band,
+//           earlier vs recent half, longest good / poor runs and a
+//           runs test, each checked against an independent computation.
 //   RECOVER re-snapshot recovery: damaged sides of the pair's records
 //           get the parents' current roster lists (usable lists and
 //           records whose parent is not on the roster are untouched),
@@ -467,7 +468,8 @@ console.log('SHEET: names on tiles, pair filter, expander');
         rows: document.querySelectorAll('.recordBabyBreakdownTable:not(.recordBabySharedTable) tr').length,
         // the core explanation (the optional shared-traits section is its own block)
         text: document.getElementById('recordBabyStatsBreakdownBody').textContent.length
-            - ((document.getElementById('recordBabySharedBreakdown') || {}).textContent || '').length }));
+            - ((document.getElementById('recordBabySharedBreakdown') || {}).textContent || '').length
+            - ((document.querySelector('.recordBabyChartWrap') || {}).textContent || '').length }));
     check('SHEET: expander opens with a 5-rarity + total table', open.shown && open.aria === 'true' && open.rows === 7, JSON.stringify(open));
     check('SHEET: breakdown text is short', open.text < 700, 'chars=' + open.text);
     if (process.env.RB_SHOT) await page.screenshot({ path: process.env.RB_SHOT, fullPage: true });
@@ -724,50 +726,67 @@ console.log('CONF: ± ranges and the chance-over-time chart');
     check('CONF: each rarity shows its ± range', lineText.includes('Normal ') && lineText.includes(wantN), wantN);
     check('CONF: Wilson stays inside 0..100% at a 0% rate', await page.evaluate(() => { const w = recordBabyWilson(0, 12); return w.lo === 0 && w.hi > 0 && w.hi < 1; }));
     await page.click('#recordBabyBreakdownToggle');
-    await page.waitForFunction(() => recordBabyChart && recordBabyChart.data && recordBabyChart.data.datasets.length === 8, null, { timeout: 10000 });
-    const chart = await page.evaluate(() => {
-        const d = recordBabyChart.data;
-        const avg = d.datasets.find(x => x.label === 'Average').data;
-        return { labels: d.labels.length, first: d.labels[0], last: avg[avg.length - 1], h: document.getElementById('recordBabyChartCanvas').clientHeight };
-    });
-    check('CONF: a short chart (7 babies) is shown whole', chart.labels === 7 && chart.first === 1, JSON.stringify(chart));
-    check('CONF: no skip note on a short chart', !(await page.$('#recordBabyChartAllBtn')));
-    check('CONF: settling-in skip is a third, at most 25, from 10 babies', await page.evaluate(() =>
-        recordBabyChartSkip(9) === 0 && recordBabyChartSkip(10) === 3 && recordBabyChartSkip(30) === 10 && recordBabyChartSkip(130) === 25));
-    check('CONF: last chart point is the headline average', Math.abs(chart.last - 100 * s.totalBabies / s.totalEntries) < 1e-9, chart.last);
-    check('CONF: chart has a real size', chart.h > 100, 'h=' + chart.h);
-    if (process.env.RB_SHOT) await page.screenshot({ path: process.env.RB_SHOT.replace(/\.png$/, '-chart.png'), fullPage: true });
-    await page.selectOption('#recordBabyPairFilter', 'Abdiel + Ailia Auriel');
-    await page.waitForFunction(() => recordBabyChart && recordBabyChart.data.labels.length === 6, null, { timeout: 10000 }).catch(() => {});
-    check('CONF: chart follows the pair filter', await page.evaluate(() => recordBabyChart && recordBabyChart.data.labels.length === 6));
+    const few = await page.textContent('.recordBabyChartWrap');
+    check('CONF: streaks and drift wait for 20 babies', /20 or more babies/.test(few) && !(await page.$('#recordBabyChartCanvas')), few);
     await ctx.close();
 }
 
+console.log('STREAK: streaks and drift');
 {
+    // 60 babies, each parent list A + B (9 countable traits). The first 30
+    // inherit 3 traits each, the last 30 inherit 0 or 1: a clear drift and
+    // one long good run then one long poor run.
     backend = freshBackend();
     const pa = { name: 'Abdiel', uuid: 'ua' }, pb = { name: 'Ailia Auriel', uuid: 'ub' };
-    const recs = [];
-    for (let i = 0; i < 30; i++) recs.push(rec({ sent: true, serverId: 300 + i, date: new Date(Date.UTC(2026, 11, 9, 12, i)).toISOString(),
+    const ks = [];
+    for (let i = 0; i < 60; i++) ks.push(i < 30 ? 3 : (i % 3 === 0 ? 1 : 0));
+    const recs = ks.map((k, i) => rec({ sent: true, serverId: 300 + i, date: new Date(Date.UTC(2026, 11, 9, 12, i)).toISOString(),
         breeder1: Object.assign({ traits: A.slice() }, pa), breeder2: Object.assign({ traits: B.slice() }, pb),
-        counts: { Normal: i % 2, Impressive: i % 3 === 0 ? 1 : 0, Exceptional: i % 5 === 0 ? 1 : 0, Legendary: i % 7 === 0 ? 1 : 0, Mythical: 0 } }));
+        counts: { Normal: Math.min(k, 1), Impressive: k > 1 ? 1 : 0, Exceptional: k > 2 ? 1 : 0, Legendary: 0, Mythical: 0 } }));
     const { ctx, page } = await newCasePage({ RecordedBabies: recs });
     await page.evaluate(() => { localStorage.setItem('RecordBabyPairFilter', ''); location.hash = '#recordBabies'; });
     await page.waitForSelector('#recordBabyBreakdownToggle', { timeout: 15000 });
+    check('STREAK: the expander is called "Stat breakdown and more"', (await page.textContent('#recordBabyBreakdownToggle')).trim() === 'Stat breakdown and more');
     await page.click('#recordBabyBreakdownToggle');
-    await page.waitForFunction(() => recordBabyChart && recordBabyChart.data.labels.length === 20, null, { timeout: 10000 }).catch(() => {});
-    const s = await page.evaluate(() => recordBabyInheritanceStats(''));
-    const c = await page.evaluate(() => { const d = recordBabyChart.data; const avg = d.datasets.find(x => x.label === 'Average').data;
-        return { n: d.labels.length, first: d.labels[0], last: avg[avg.length - 1], note: document.querySelector('.recordBabyChartWrap').textContent }; });
-    check('CHART: 30 babies start at baby 11 by default', c.n === 20 && c.first === 11, JSON.stringify(c));
-    check('CHART: skipped start is explained', /From baby 11/.test(c.note), c.note);
-    check('CHART: last point still equals the headline', Math.abs(c.last - 100 * s.totalBabies / s.totalEntries) < 1e-9);
-    if (process.env.RB_SHOT) await page.screenshot({ path: process.env.RB_SHOT.replace(/\.png$/, '-chart30.png'), fullPage: true });
-    await page.click('#recordBabyChartAllBtn');
-    await page.waitForFunction(() => recordBabyChart && recordBabyChart.data.labels.length === 30, null, { timeout: 10000 }).catch(() => {});
-    check('CHART: "Show all" brings back every baby', await page.evaluate(() => recordBabyChart.data.labels.length === 30 && recordBabyChart.data.labels[0] === 1));
-    await page.click('#recordBabyChartAllBtn');
-    await page.waitForFunction(() => recordBabyChart && recordBabyChart.data.labels.length === 20, null, { timeout: 10000 }).catch(() => {});
-    check('CHART: and hides them again', await page.evaluate(() => recordBabyChart.data.labels.length === 20));
+    await page.waitForFunction(() => recordBabyChart && recordBabyChart.data, null, { timeout: 10000 });
+    const d = await page.evaluate(() => recordBabyStreakDrift(''));
+    const n = await page.evaluate(() => recordBabyEntriesOfRecord(loadRecordedBabies()[0]));
+    const per = Object.values(n).reduce((x, y) => x + y, 0);
+    const K = ks.reduce((x, y) => x + y, 0), M = per * 60, p0 = K / M;
+    // Independent: rolling window 10 (60/6), last window rate.
+    const last10 = ks.slice(-10).reduce((x, y) => x + y, 0) / (10 * per);
+    check('STREAK: rolling window is N/6 clamped to 10..40', d.window === 10 && d.rolling.length === 51 && d.labels[0] === 10, JSON.stringify([d.window, d.rolling.length, d.labels[0]]));
+    check('STREAK: rolling rate matches an independent window sum', Math.abs(d.rolling[d.rolling.length - 1] - 100 * last10) < 1e-9);
+    const half = 1.959964 * Math.sqrt(p0 * (1 - p0) / (10 * per));
+    check('STREAK: band is chance around the overall rate', Math.abs(d.hi[0] - 100 * Math.min(1, p0 + half)) < 1e-9 && Math.abs(d.lo[0] - 100 * Math.max(0, p0 - half)) < 1e-9);
+    check('STREAK: the drift is caught (earlier vs recent half)', d.halves.early > d.halves.recent && d.halves.p < 0.001, JSON.stringify(d.halves));
+    const flags = ks.map(k => k > per * p0);
+    const longest = v => { let b = 0, c = 0; for (const f of flags) { c = f === v ? c + 1 : 0; b = Math.max(b, c); } return b; };
+    check('STREAK: longest good and poor runs', d.streaks.hot === longest(true) && d.streaks.cold === longest(false) && d.streaks.hot === 30, JSON.stringify(d.streaks));
+    let R = 1; for (let i = 1; i < 60; i++) if (flags[i] !== flags[i - 1]) R++;
+    const g = flags.filter(Boolean).length, q = 60 - g, mu = 2 * g * q / 60 + 1;
+    const z = (R - mu) / Math.sqrt(2 * g * q * (2 * g * q - 60) / (60 * 60 * 59));
+    check('STREAK: runs test matches an independent calculation', d.runs.R === R && Math.abs(d.runs.z - z) < 1e-9 && d.runs.p < 0.001, JSON.stringify(d.runs));
+    const text = await page.textContent('.recordBabyChartWrap');
+    check('STREAK: summary says streakier than chance and a real change', /Streakier than chance/.test(text) && /a real change/.test(text), text);
+    check('STREAK: chart has a real size', await page.evaluate(() => document.getElementById('recordBabyChartCanvas').clientHeight > 100));
+    if (process.env.RB_SHOT) await page.screenshot({ path: process.env.RB_SHOT.replace(/\.png$/, '-streak.png'), fullPage: true });
+    await ctx.close();
+}
+{
+    // Alternating babies: no drift, not streaky.
+    backend = freshBackend();
+    const pa = { name: 'Abdiel', uuid: 'ua' }, pb = { name: 'Ailia Auriel', uuid: 'ub' };
+    const recs = [];
+    for (let i = 0; i < 40; i++) recs.push(rec({ sent: true, serverId: 300 + i, date: new Date(Date.UTC(2026, 11, 9, 12, i)).toISOString(),
+        breeder1: Object.assign({ traits: A.slice() }, pa), breeder2: Object.assign({ traits: B.slice() }, pb),
+        counts: { Normal: [1, 0, 1, 1, 0][i % 5], Impressive: i % 4 === 1 ? 1 : 0, Exceptional: 0, Legendary: 0, Mythical: 0 } }));
+    const { ctx, page } = await newCasePage({ RecordedBabies: recs });
+    await page.evaluate(() => { localStorage.setItem('RecordBabyPairFilter', ''); location.hash = '#recordBabies'; });
+    await page.waitForSelector('#recordBabyBreakdownToggle', { timeout: 15000 });
+    const d = await page.evaluate(() => recordBabyStreakDrift(''));
+    check('STREAK: steady data shows no drift', d.halves.p > 0.05, JSON.stringify(d.halves));
+    check('STREAK: and no streaks beyond chance', !(d.runs.p < 0.05 && d.runs.z < 0), JSON.stringify(d.runs));
     await ctx.close();
 }
 
