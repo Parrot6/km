@@ -1,0 +1,216 @@
+// Breeding score inherit-chance model suite (Nobles Rank popup).
+//
+// Composes the REAL app (index.html in headless Chromium, real
+// noblesController.js + multiSimController.js); only the network is
+// stubbed. Checks, against independent arithmetic:
+//   CLASSIC  Compare All Breeding Score is unchanged: avg of the max
+//            roll and the flat-7.5% average roll.
+//   RECORDED Breeding Score = sum(trait score x inherit chance), the
+//            chance from the trait's rarity (TraitRecordedRates), a
+//            trait both parents carry rolled once per parent; Avg IT
+//            Baby = sum of chances.
+//   SUITOR   a suitor ranking uses the same Recorded expectation.
+//   MODEL    the popup select switches the model, it is saved
+//            (kmBreedingModel) and the Multi-Simulator shares it.
+//   OTHER    'Other' category entries (Inbred ...) never roll under
+//            Recorded.
+//
+// Run:
+//   npm i --prefix /tmp/rbdeps jquery@3.5.1 underscore@1.13.6 backbone@1.5.0 chart.js@2.9.4   # once
+//   RB_DEPS=/tmp/rbdeps/node_modules node screenshot-tests/breeding/run.mjs
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '..', '..');
+const PORT = 8953;
+const require = createRequire(import.meta.url);
+let chromium;
+try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('playwright-core')); }
+const DEPS = process.env.RB_DEPS || path.join(HERE, '..', 'node_modules');
+const LIBS = {
+    jquery: path.join(DEPS, 'jquery', 'dist/jquery.min.js'),
+    underscore: path.join(DEPS, 'underscore', 'underscore-umd-min.js'),
+    backbone: path.join(DEPS, 'backbone', 'backbone.js'),
+    chartjs: path.join(DEPS, 'chart.js', 'dist/Chart.js')
+};
+for (const [k, f] of Object.entries(LIBS)) {
+    if (!fs.existsSync(f)) { console.log('NOT RUN — missing ' + k + ' at ' + f + ' (set RB_DEPS)'); process.exit(2); }
+}
+
+let failures = 0, passes = 0;
+function check(name, ok, detail) {
+    if (ok) { passes++; console.log('  PASS', name); }
+    else { failures++; console.log('  FAIL', name, detail ? '— ' + detail : ''); }
+}
+const near = (a, b) => Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b));
+
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp' };
+const server = http.createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p === '/') p = '/index.html';
+    const file = path.join(ROOT, p);
+    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end('nf'); return; }
+    let data = fs.readFileSync(file);
+    if (p.endsWith('.html')) data = Buffer.from(data.toString('utf8').replace(/ integrity="[^"]*"/g, ''), 'utf8');
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+    res.end(data);
+});
+await new Promise(r => server.listen(PORT, r));
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+
+async function newPage(seeds) {
+    const ctx = await browser.newContext({ viewport: { width: 412, height: 900 }, serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    await page.route('**/*', async (route) => {
+        const url = route.request().url();
+        if (url.startsWith('http://localhost')) return route.continue();
+        if (url.includes('/jquery')) return route.fulfill({ path: LIBS.jquery, contentType: 'text/javascript' });
+        if (url.includes('underscore')) return route.fulfill({ path: LIBS.underscore, contentType: 'text/javascript' });
+        if (url.includes('backbone')) return route.fulfill({ path: LIBS.backbone, contentType: 'text/javascript' });
+        if (url.includes('Chart.js/2.9.4')) return route.fulfill({ path: LIBS.chartjs, contentType: 'text/javascript' });
+        if (url.includes('parrot6.com/KM/')) return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+        return route.fulfill({ status: 200, body: '', contentType: 'text/javascript' });
+    });
+    await page.addInitScript((s) => {
+        if (sessionStorage.getItem('bsSeeded')) return;
+        sessionStorage.setItem('bsSeeded', '1');
+        localStorage.setItem('playerNameInput', 'Tester');
+        for (const [k, v] of Object.entries(s)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+    }, seeds);
+    page.on('pageerror', e => { if (process.env.RB_DEBUG) console.log('  PAGEERROR:', String(e.stack).slice(0, 600)); });
+    await page.goto('http://localhost:' + PORT + '/index.html#nobles', { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof rankNobles === 'function' && typeof multiSimRecordedChance === 'function'
+        && typeof TraitList !== 'undefined', null, { timeout: 20000 });
+    return { ctx, page };
+}
+
+const mk = (name, gender, inh, inn) => ({ Name: name, UUID: 'u-' + name, Tier: 'Legendary', Level: 10, Role: 'Captain', Gender: gender, TalentRank: 1,
+    OnlineTags: { Online: false, Trade: false, Free: false, Showoff: true, Imported: false, Alliance: false },
+    InheretedTraits: Object.fromEntries(inh.map(t => [t, {}])), InnateTraits: Object.fromEntries((inn || []).map(t => [t, {}])) });
+
+// Pick real trait ids that score under Rank Combat: one Legendary,
+// one Normal (different lines so the pair has no accidental match).
+const probe = await newPage({});
+const picks = await probe.page.evaluate(() => {
+    const src = NobleFilterEfficiencies.Combat;
+    const scores = (t) => (t.TraitAbilityList || []).some(a => src[a.EffectType] > 0 && parseInt(a.EffectMultiplier) > 0);
+    const out = {};
+    for (const id in TraitList) {
+        const t = TraitList[id];
+        if (!t || (t.Catagory && t.Catagory.includes && t.Catagory.includes('Other'))) continue;
+        if (!scores(t)) continue;
+        if (t.Tier === TierQualityNumerical.Legendary && !out.leg) out.leg = id;
+    }
+    for (const id in TraitList) {
+        const t = TraitList[id];
+        if (!t || (t.Catagory && t.Catagory.includes && t.Catagory.includes('Other'))) continue;
+        if (!scores(t)) continue;
+        if (t.Tier === TierQualityNumerical.Normal && !out.norm && TraitList[out.leg].Name !== t.Name) out.norm = id;
+    }
+    const inbred = Object.keys(TraitList).find(id => /^Inbred/.test(id));
+    return Object.assign(out, { inbred, rates: TraitRecordedRates });
+});
+await probe.ctx.close();
+console.log('  traits:', picks.leg, picks.norm, picks.inbred);
+check('SETUP: found a Legendary and a Normal Combat trait', !!picks.leg && !!picks.norm);
+check('SETUP: baseline rates are the recorded baseline', picks.rates[0] === 0.093 && picks.rates[1] === 0.098 && picks.rates[2] === 0.076 && picks.rates[3] === 0.066 && picks.rates[4] === 0.067);
+
+// A (male): Leg.  B (female): Norm.  C (female): Leg.  D (female): Leg + Inbred.
+const roster = { A: mk('A', 'Male', [picks.leg]), B: mk('B', 'Female', [picks.norm]), C: mk('C', 'Female', [picks.leg]),
+    D: mk('D', 'Female', [picks.leg], picks.inbred ? [picks.inbred] : []) };
+
+async function compareAll(page, model) {
+    return page.evaluate((model) => {
+        setBreedingModelPref(model);
+        nobleView.rankCategory = 'Combat'; nobleView.compareAll = true; nobleView.rankMetric = 'Breeding Score';
+        SelectedSuitor = null;
+        drawNobles();
+        const out = {};
+        NoblesByRank.forEach(e => {
+            const k = [e.name, e.name2].sort().join('x');
+            out[k] = { score: parseFloat(e.score), total: parseFloat(e.breakdown['Score Total'].score), avgIt: parseFloat(e.breakdown['Avg IT Baby'].score),
+                uniq: e.breakdown['Unique Traits'].score };
+        });
+        out.summary = nobleRankSummaryText();
+        return out;
+    }, model);
+}
+
+console.log('CLASSIC / RECORDED: Compare All');
+{
+    const { ctx, page } = await newPage({ Nobles: roster });
+    const cl = await compareAll(page, 'classic');
+    const AB = cl.AxB, AC = cl.AxC;
+    check('CLASSIC: both pairs ranked', !!AB && !!AC, JSON.stringify(Object.keys(cl)));
+    const sLeg = AC.total;                // shared trait: halves on both sides = full once
+    const sNorm = AB.total - sLeg;
+    check('CLASSIC: score is avg of max roll and flat average roll', near(AB.score, (AB.total + AB.total / AB.uniq * AB.avgIt) / 2), AB.score);
+    const rec = await compareAll(page, 'recorded');
+    const r = picks.rates;
+    const expAB = sLeg * r[3] + sNorm * r[0];
+    const pShared = 1 - (1 - r[3]) * (1 - r[3]);
+    const expAC = sLeg * pShared;
+    check('RECORDED: A×B = Leg score×6.6% + Normal score×9.3%', near(rec.AxB.score, Number(expAB.toFixed(3))), rec.AxB.score + ' vs ' + expAB);
+    check('RECORDED: shared trait rolls once per parent (1-(1-p)^2)', near(rec.AxC.score, Number(expAC.toFixed(3))), rec.AxC.score + ' vs ' + expAC);
+    check('RECORDED: Avg IT Baby = sum of chances (A×B)', near(rec.AxB.avgIt, Number((r[3] + r[0]).toFixed(3))), rec.AxB.avgIt);
+    check('RECORDED: shared trait Avg IT Baby (A×C)', near(rec.AxC.avgIt, Number(pShared.toFixed(3))), rec.AxC.avgIt);
+    check('OTHER: Inbred adds nothing under Recorded (A×D = A×C)', near(rec.AxD.avgIt, rec.AxC.avgIt) && near(rec.AxD.score, rec.AxC.score), JSON.stringify(rec.AxD));
+    check('RECORDED: summary line names the model', /Recorded model/.test(rec.summary), rec.summary);
+    check('CLASSIC: summary line unchanged', /avg of max roll/.test(cl.summary), cl.summary);
+
+    console.log('SUITOR');
+    const su = await page.evaluate(() => {
+        setBreedingModelPref('recorded');
+        nobleView.compareAll = false; nobleView.rankCategory = 'Combat';
+        SelectedSuitor = Nobles['A'];
+        drawNobles();
+        const o = {};
+        NoblesByRank.forEach(e => { if (e.breakdown) o[e.name] = parseFloat(e.score); });
+        SelectedSuitor = null;
+        return o;
+    });
+    check('SUITOR: A + B uses the Recorded expectation', near(su.B, expAB), su.B + ' vs ' + expAB);
+    check('SUITOR: A + C uses the Recorded expectation', near(su.C, expAC), su.C + ' vs ' + expAC);
+
+    console.log('MODEL: popup select, saved, shared');
+    const ui = await page.evaluate(() => {
+        setBreedingModelPref('classic');
+        nobleView.rankCategory = 'Combat'; nobleView.compareAll = true;
+        drawNobles();
+        toggleNobleRankPop();
+        const block = document.getElementById('nobleRankModelBlock');
+        const sel = document.getElementById('nobleRankModelSelect');
+        const shownClassic = block.style.display !== 'none' && sel.value === 'classic';
+        const noteHiddenClassic = document.getElementById('nobleModelNote').style.display === 'none';
+        sel.value = 'recorded';
+        sel.onchange();
+        return { shownClassic, noteHiddenClassic, model: multiSimModel, saved: localStorage.getItem('kmBreedingModel'),
+            noteShown: document.getElementById('nobleModelNote').style.display !== 'none',
+            summary: document.querySelector('#NobleHolder .row').innerText };
+    });
+    check('MODEL: select shows under Compare All, Classic by default', ui.shownClassic && ui.noteHiddenClassic);
+    check('MODEL: choosing Recorded switches and saves it', ui.model === 'recorded' && ui.saved === 'recorded', JSON.stringify(ui));
+    check('MODEL: rates note shows under Recorded', ui.noteShown);
+    check('MODEL: ranked list redraws under Recorded', /Recorded model/.test(ui.summary), ui.summary);
+    const hidden = await page.evaluate(() => {
+        nobleView.compareAll = false; SelectedSuitor = null; renderNobleRankPop();
+        return document.getElementById('nobleRankModelBlock').style.display === 'none';
+    });
+    check('MODEL: hidden for a plain singles ranking', hidden);
+    await ctx.close();
+    const again = await newPage({ Nobles: roster, kmBreedingModel: 'recorded' });
+    const persisted = await again.page.evaluate(() => multiSimModel);
+    check('MODEL: saved choice is restored on load (Multi-Simulator shares it)', persisted === 'recorded', persisted);
+    const other = await again.page.evaluate(() => multiSimRecordedParent(Nobles['D']).map(e => e.id));
+    check('OTHER: multiSimRecordedParent skips Inbred', picks.inbred ? other.indexOf(picks.inbred) < 0 && other.length === 1 : true, JSON.stringify(other));
+    await again.ctx.close();
+}
+
+await browser.close();
+server.close();
+console.log((failures ? 'FAILED' : 'PASSED') + ' — ' + passes + ' passed, ' + failures + ' failed');
+process.exit(failures ? 1 : 0);

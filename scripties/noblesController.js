@@ -497,6 +497,20 @@ function renderNobleRankPop() {
     } else {
         metricBlock.style.display = 'none';
     }
+    // Inherit-chance model: only pair rankings (Compare All or a suitor)
+    // have a breeding score for it to change.
+    var modelBlock = document.getElementById('nobleRankModelBlock');
+    if (modelBlock) {
+        var showModel = nobleView.rankCategory != null && (nobleView.compareAll || !!SelectedSuitor);
+        modelBlock.style.display = showModel ? '' : 'none';
+        if (showModel) {
+            fillRankSelect(document.getElementById('nobleRankModelSelect'), [
+                { value: 'classic', label: 'Classic (every trait 7.5%)' },
+                { value: 'recorded', label: 'Recorded (chance by rarity)' }
+            ], breedingModelIsRecorded() ? 'recorded' : 'classic');
+            document.getElementById('nobleModelNote').style.display = breedingModelIsRecorded() ? '' : 'none';
+        }
+    }
     setResetBtnState('nobleRankResetBtn',
         nobleView.rankCategory == (SelectedSuitor ? "Combat" : null)
         && nobleView.rankSub == "None"
@@ -1006,6 +1020,14 @@ function rankNobles() {
                 score: (((2 * totalMatching * TraitInheretChance) + (uniq * TraitInheretChance)) / 100),
                 ratio: null
             }
+            if (breedingModelIsRecorded()) {
+                // Recorded: rank by the score a baby of this couple
+                // inherits on average (both nobles' traits, each weighed
+                // by its rarity-based inherit chance).
+                var rec = recordedPairExpectation(SelectedSuitor, otherNoble, function (t) { return getScoreFromTrait(t, false); });
+                scoreCatagories["Avg IT Baby"].score = rec.count.toFixed(3);
+                totalSoFar = rec.score;
+            }
             if (unsureGender) {
                 scoreCatagories["Gender"] = {
                     score: "???",
@@ -1282,10 +1304,22 @@ function rankNobles() {
                 }
 
                 // Scoring formula
-                // totalSoFar would be an exact perfect roll - top end
-                // totalSoFar/uniq * avgIt would be low end average
-                //totalSoFar = (totalSoFar) * (uniq/totalTraits) * avgIt;
-                totalSoFar = ((totalSoFar) + ((totalSoFar / uniq) * avgIt)) / 2;
+                if (breedingModelIsRecorded()) {
+                    // Recorded: each unique trait weighs its full score
+                    // by its own inherit chance (rarity rate, shared
+                    // traits rolled once per parent). The breeding
+                    // score is the score a baby inherits on average.
+                    var rec = recordedPairExpectation(noble1, otherNoble, function (t) { return getScoreFromTrait(t, false); });
+                    scoreCatagories["Avg IT Baby"].score = rec.count.toFixed(3);
+                    scoreCatagories["Avg Mythic"].score = rec.mythic.toFixed(3);
+                    totalSoFar = rec.score;
+                } else {
+                    // Classic:
+                    // totalSoFar would be an exact perfect roll - top end
+                    // totalSoFar/uniq * avgIt would be low end average
+                    //totalSoFar = (totalSoFar) * (uniq/totalTraits) * avgIt;
+                    totalSoFar = ((totalSoFar) + ((totalSoFar / uniq) * avgIt)) / 2;
+                }
                 var thisSet = {
                     name: index1,
                     name2: index2,
@@ -1620,6 +1654,67 @@ function rankNobles() {
 }
 
 
+// ---------------------------------------------------------------------------
+// Inherit-chance model for pair scoring (shared with the Multi-Simulator,
+// saved as kmBreedingModel — see setBreedingModelPref there).
+//   Classic:  every trait entry at the flat TraitInheretChance (7.5%);
+//             Breeding Score = avg of the max roll and the average roll.
+//   Recorded: every trait entry at its rarity's recorded rate
+//             (TraitRecordedRates); Breeding Score = the score a baby
+//             inherits on average, sum(trait score x inherit chance).
+function breedingModelIsRecorded() {
+    return typeof multiSimModel !== 'undefined' && multiSimModel == 'recorded';
+}
+function setBreedingModel(value) {
+    if (typeof setBreedingModelPref === 'function') setBreedingModelPref(value);
+    drawNobles();
+    renderNobleRankPop();
+}
+
+// Recorded expectation for a couple: each unique trait (by ID, 'Other'
+// category skipped) inherits with p = 1 - (1-pA)(1-pB), where pA/pB are
+// the carrying parents' per-entry rarity rates (0 if not carried).
+// scoreOf(trait) gives the trait's full score in the current ranking.
+// Returns { score: sum(score x p), count: sum(p), mythic: sum(p) over
+// Mythical traits }.
+function recordedPairExpectation(a, b, scoreOf) {
+    var byId = {};
+    var order = [];
+    [a, b].forEach(function (n) {
+        var seen = {};
+        [n.InheretedTraits, n.InnateTraits].forEach(function (list) {
+            for (var id in list) {
+                if (seen[id]) continue;
+                seen[id] = true;
+                var t = list[id];
+                if (!t || (t.Catagory && t.Catagory.includes && t.Catagory.includes('Other'))) continue;
+                var p = multiSimRecordedChance(t.Tier);
+                if (!byId[id]) { byId[id] = { trait: t, p: 0 }; order.push(id); }
+                byId[id].p = 1 - (1 - byId[id].p) * (1 - p);
+            }
+        });
+    });
+    var out = { score: 0, count: 0, mythic: 0 };
+    order.forEach(function (id) {
+        var e = byId[id];
+        out.score += scoreOf(e.trait) * e.p;
+        out.count += e.p;
+        if (e.trait.Tier == TierQualityNumerical.Mythical) out.mythic += e.p;
+    });
+    return out;
+}
+
+// The ranked-mode summary line (also shown atop the Multi-Simulator).
+function nobleRankSummaryText() {
+    var pairs = nobleView.compareAll || !!SelectedSuitor;
+    var how;
+    if (nobleView.rankMetric != "Breeding Score") how = " ranked - (Only top 10% of scored pairs considered)";
+    else if (pairs && breedingModelIsRecorded()) how = " [Recorded model: average score a baby inherits]";
+    else how = " [avg of max roll and avg min roll]";
+    return 'Showing (best "' + nobleView.rankCategory + '" partner) ' + nobleView.rankMetric + how
+        + (NoblesByRank.length > 49 ? " - showing 50 results of" : "") + " " + NoblesByRank.length + " matches";
+}
+
 function compareNobles(a, b) {
     switch (nobleView.rankMetric) {
         case "Breeding Score":
@@ -1678,7 +1773,7 @@ function drawNobles() {
         row.style.color = "greenyellow";
         row.style.justifyContent = "center";
         row.style.fontSize = "small";
-        row.innerHTML = 'Showing (best "' + nobleView.rankCategory + '" partner) ' + nobleView.rankMetric + (nobleView.rankMetric != "Breeding Score" ? " ranked - (Only top 10% of scored pairs considered)" : " [avg of max roll and avg min roll]") + (NoblesByRank.length > 49 ? " - showing 50 results of" : "") + " " + NoblesByRank.length + " matches";
+        row.innerText = nobleRankSummaryText();
         nobleHolder.append(row);
     }
     var count = 0;
