@@ -2315,6 +2315,131 @@ function recordBabyEntriesOfRecord(r) {
     return (p1 && p2) ? e : null;
 }
 
+// ---- shared vs one-parent traits ------------------------------------------
+// Is a trait BOTH parents have inherited more often than one only one
+// parent has? Counted per unique trait (a shared trait is one chance,
+// not two: a baby can't get the same trait twice). Records store only
+// how many traits of each rarity the baby got, not which ones, so a
+// rarity group can only be attributed when it is "pure": every trait
+// of that rarity in that record is shared, or every one is one-parent.
+// Mixed groups are counted separately and left out.
+function recordBabySharedStats(pairKey) {
+    var cells = {};
+    RecordedBabyRarities.forEach(function (r) { cells[r] = { sharedK: 0, sharedN: 0, singleK: 0, singleN: 0 }; });
+    var mixed = 0;
+    visibleRecordedBabies().forEach(function (r) {
+        if (pairKey && recordBabyPairKey(r) !== pairKey) return;
+        if (!recordBabyEntriesOfRecord(r)) return; // the headline's gate
+        var sets = [{}, {}];
+        [r.breeder1.traits, r.breeder2.traits].forEach(function (list, i) {
+            list.forEach(function (id) {
+                id = String(id);
+                if (RecordBabyNonInheritableTraits[recordBabyBaseNameOfTraitId(id)]) return;
+                if (recordBabyRarityOfTraitId(id)) sets[i][id] = true;
+            });
+        });
+        var counts = recordBabyCountsOf(r);
+        RecordedBabyRarities.forEach(function (rarity) {
+            var shared = 0, single = 0, seen = {};
+            Object.keys(sets[0]).concat(Object.keys(sets[1])).forEach(function (id) {
+                if (seen[id] || recordBabyRarityOfTraitId(id) !== rarity) return;
+                seen[id] = true;
+                if (sets[0][id] && sets[1][id]) shared++; else single++;
+            });
+            if (!shared && !single) return;
+            if (shared && single) { mixed++; return; }
+            var c = cells[rarity];
+            if (shared) { c.sharedK += counts[rarity]; c.sharedN += shared; }
+            else { c.singleK += counts[rarity]; c.singleN += single; }
+        });
+    });
+    var all = { sharedK: 0, sharedN: 0, singleK: 0, singleN: 0 };
+    RecordedBabyRarities.forEach(function (r) {
+        ['sharedK', 'sharedN', 'singleK', 'singleN'].forEach(function (k) { all[k] += cells[r][k]; });
+    });
+    // Like-for-like test: only rarities that have BOTH kinds, so a
+    // rarity difference can't pose as a sharing difference
+    // (Cochran-Mantel-Haenszel, one degree of freedom).
+    var num = 0, varSum = 0, strata = 0;
+    RecordedBabyRarities.forEach(function (r) {
+        var c = cells[r];
+        if (!c.sharedN || !c.singleN) return;
+        var n1 = c.sharedN, n2 = c.singleN, N = n1 + n2, m1 = Math.min(c.sharedK, n1) + Math.min(c.singleK, n2);
+        if (N < 2) return;
+        strata++;
+        num += Math.min(c.sharedK, n1) - n1 * m1 / N;
+        varSum += n1 * n2 * m1 * (N - m1) / (N * N * (N - 1));
+    });
+    var p = (strata && varSum > 0) ? 2 * (1 - recordBabyNormalCdf(Math.abs(num) / Math.sqrt(varSum))) : null;
+    return { cells: cells, all: all, mixed: mixed, strata: strata, p: p };
+}
+
+// Standard normal CDF (Abramowitz-Stegun 7.1.26 erf, |error| < 1.5e-7).
+function recordBabyNormalCdf(z) {
+    var x = Math.abs(z) / Math.SQRT2;
+    var t = 1 / (1 + 0.3275911 * x);
+    var erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+    return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
+}
+
+function renderRecordBabySharedBreakdown(parent, pairKey) {
+    var st = recordBabySharedStats(pairKey);
+    if (!st.all.sharedN && !st.all.singleN) return;
+    var body = document.createElement('div');
+    body.id = 'recordBabySharedBreakdown';
+    parent.appendChild(body);
+    var title = document.createElement('div');
+    title.className = 'recordBabyChartTitle';
+    title.textContent = 'Traits both parents have vs one parent';
+    body.appendChild(title);
+    var table = document.createElement('table');
+    table.className = 'recordBabyBreakdownTable recordBabySharedTable';
+    var head = document.createElement('tr');
+    ['Rarity', 'Both parents', 'One parent'].forEach(function (h) {
+        var th = document.createElement('th');
+        th.textContent = h;
+        head.appendChild(th);
+    });
+    table.appendChild(head);
+    function cell(k, n) {
+        if (!n) return '\u2014';
+        return recordBabyPct(k, n) + ' ' + recordBabyPlusMinus(k, n) + ' (' + k + '/' + n + ')';
+    }
+    function row(label, cls, c) {
+        var tr = document.createElement('tr');
+        [label, cell(c.sharedK, c.sharedN), cell(c.singleK, c.singleN)].forEach(function (text, i) {
+            var td = document.createElement('td');
+            if (i === 0 && cls) {
+                var span = document.createElement('span');
+                span.className = cls;
+                span.textContent = text;
+                td.appendChild(span);
+            } else td.textContent = text;
+            tr.appendChild(td);
+        });
+        table.appendChild(tr);
+        return tr;
+    }
+    ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'].forEach(function (r) {
+        var c = st.cells[r];
+        if (c.sharedN || c.singleN) row(r, 'recordBabyStat' + r, c);
+    });
+    row('All', null, st.all).className = 'recordBabyBreakdownTotal';
+    body.appendChild(table);
+    var note = document.createElement('div');
+    note.className = 'recordBabyBreakdownRules';
+    var text = 'Chance per trait; a trait both parents have counts once.';
+    if (st.p !== null) {
+        text += ' Same-rarity comparison: p = ' + (st.p < 0.001 ? '<0.001' : st.p.toFixed(3))
+            + (st.p < 0.05 ? ' (a real difference, not chance).' : ' (could still be chance).');
+    } else {
+        text += ' No rarity has both kinds yet, so sharing can\u2019t be told apart from rarity.';
+    }
+    if (st.mixed) text += ' ' + st.mixed + ' rarity group' + (st.mixed === 1 ? '' : 's') + ' mixing both kinds left out (records don\u2019t say which trait was inherited).';
+    note.textContent = text;
+    body.appendChild(note);
+}
+
 // ---- the chart -------------------------------------------------------------
 // "Chance over time": one line per rarity plus the average, each point
 // the running rate after that baby, with the average's 95% range as a
@@ -2632,6 +2757,7 @@ function renderRecordBabyStatsBreakdown(s) {
         + (s.totalExcluded ? ' Inbred/Bastard/Married traits skipped: ' + s.totalExcluded + '.' : '')
         + ' \u00b1 is a 95% range.';
     body.appendChild(notes);
+    renderRecordBabySharedBreakdown(body, recordBabyPairFilter());
     // The chart draws only while the expander is open (a canvas in a
     // hidden box has no size); opening the expander re-renders.
     var section = document.getElementById('recordBabyStatsBreakdown');
