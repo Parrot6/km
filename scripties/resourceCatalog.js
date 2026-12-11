@@ -148,7 +148,7 @@ var ResourceCatalog = { sections: [
   {"id":"mat.mysterious.e.raw","key":"Mysterious Ore (Mid-Grade, Pure)","colour":"purple","look":"steel_unrefined_128x128|purple","pos":true,"icon":"Icons/MysteriousorePure.png"},
   {"id":"mat.mysterious.f.raw","key":"Mysterious Ore (High-Grade, Pure)","colour":"purple","look":"steel_unrefined_128x128|purple","pos":true,"icon":"Icons/MysteriousorePure.png"},
   {"id":"mat.hoard.orc.raw","key":"Orc Treasure","colour":"purple","pos":true},
-  {"id":"live.hoard.goldnugget","key":"Unlisted Treasure","colour":"purple","pos":true},
+  {"id":"live.hoard.goldnugget","key":"Gold Nugget","colour":"purple","pos":true},
   {"id":"mat.hoard.undead.raw","key":"Undead Treasure","colour":"purple","pos":true},
   {"id":"mat.hoard.dragon.raw","key":"Dragon Treasure","colour":"purple","pos":true}
  ] },

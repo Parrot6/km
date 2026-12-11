@@ -49,7 +49,7 @@ const KEY_ALIASES = {
 // screenshot of 2026-12-11: a purple gold-nugget tile sits between
 // the Orc and Undead hoards.
 const LIVE_INSERTS = {
-    'mat.hoard.orc.raw': [{ id: 'live.hoard.goldnugget', key: 'Unlisted Treasure', bgSprite: 'crafting_bg_epic', sprite: 'live_gold_nugget' }],
+    'mat.hoard.orc.raw': [{ id: 'live.hoard.goldnugget', key: 'Gold Nugget', bgSprite: 'crafting_bg_epic', sprite: 'live_gold_nugget' }],
 };
 
 // Stock keys the calculators need that have no material record
