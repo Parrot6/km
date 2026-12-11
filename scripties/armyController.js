@@ -967,7 +967,8 @@ function applyChampPickerFilter() {
     var imgs = container.querySelectorAll('.champPickerImage');
     for (var i = 0; i < imgs.length; i++) {
         var r = imgs[i].getAttribute('data-role');
-        imgs[i].style.display = (role === 'ALL' || r === 'ALL' || r === role) ? '' : 'none';
+        var target = imgs[i].parentNode && imgs[i].parentNode.classList && imgs[i].parentNode.classList.contains('champPickerCell') ? imgs[i].parentNode : imgs[i];
+        target.style.display = (role === 'ALL' || r === 'ALL' || r === role) ? '' : 'none';
     }
 }
 function buildChampPickerFilter() {

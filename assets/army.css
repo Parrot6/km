@@ -1046,3 +1046,26 @@ button.armyTargetInput {
         flex: 1 1 100%;
     }
 }
+/* Champion picker: champions already slotted in this template. */
+.champPickerCell {
+    position: relative;
+    display: inline-block;
+}
+.champSlottedBadge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #e8792b;
+    border: 2px solid black;
+    color: white;
+    font-size: 13px;
+    line-height: 18px;
+    text-align: center;
+    pointer-events: none;
+}
+.champSlottedBadge.champSlottedHere {
+    background: rgb(0, 190, 210);
+}
