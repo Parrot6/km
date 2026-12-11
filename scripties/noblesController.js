@@ -3263,16 +3263,34 @@ function formatTalentStat(stat) {
 // TalentRank (see the inline note), which also keeps nobles saved
 // before TalentRanks existed reading exactly as the pre-v1.213 totals
 // read them.
+//
+// Progression floor: a noble can only be in a later band (or a
+// later rank of its band) by having completed everything before it, so
+// totals no longer depend on the planner having recorded each purchase.
+// Every talent of every band BEFORE the current one counts at rank 4
+// (the band's max: a level 120 noble carries every lower class maxed),
+// and every talent of the current band counts at least at the rank
+// below the current TalentRank (ranks already promoted through). The
+// recorded TalentRanks / current selection can only raise that floor.
+// Each rank's stats are the talent's cumulative effect (see above), so
+// the highest rank is counted once per talent, never summed per rank.
 function computeTalentStatTotals(noble) {
     const classKey = talentClassKeyFor(noble);
     const totals = new Map();
     if (noble && typeof TalentTiers !== 'undefined' && TalentTiers[noble.Role]
         && typeof TalentDesciptions !== 'undefined') {
-        for (const bandKey of Object.keys(TalentTiers[noble.Role])) {
+        const bandKeys = Object.keys(TalentTiers[noble.Role]);
+        const currentIdx = bandKeys.indexOf(classKey);
+        for (let bandIdx = 0; bandIdx < bandKeys.length; bandIdx++) {
+            const bandKey = bandKeys[bandIdx];
             const byClass = TalentDesciptions[bandKey];
             if (!byClass) continue;
+            let floor = 0;
+            if (currentIdx >= 0 && bandIdx < currentIdx) floor = 4;
+            else if (bandIdx === currentIdx) floor = Math.max(0, (noble.TalentRank || 1) - 1);
             for (const talentName of Object.keys(byClass)) {
                 let rank = noble.TalentRanks ? noble.TalentRanks[talentName] : undefined;
+                rank = Math.max(rank || 0, floor);
                 if (bandKey === classKey && noble.TalentsUpraded && noble.TalentsUpraded[talentName]) {
                     // A talent selected in the current band is in effect
                     // at the noble's current TalentRank: selections are
