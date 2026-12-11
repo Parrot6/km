@@ -1091,3 +1091,10 @@ button.armyTargetInput {
     font-size: 13px;
     margin: -4px 0 8px;
 }
+
+.armyBarBtn .armyBarIcon {
+    width: 1.25em;
+    height: 1.25em;
+    object-fit: contain;
+    vertical-align: -0.25em;
+}
