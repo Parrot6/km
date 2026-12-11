@@ -2315,7 +2315,8 @@ class Noble {
         modalContent.className = 'modal-content';
         modalContent.style.background = '#222';
         modalContent.style.margin = '5vh auto';
-        modalContent.style.padding = '24px';
+        // Narrow phones: less padding so the five Reset/Max buttons fit.
+        modalContent.style.padding = 'clamp(10px, 4vw, 24px)';
         modalContent.style.borderRadius = '16px';
         modalContent.style.maxWidth = '600px';
         modalContent.style.boxShadow = '0 4px 32px #0008';
@@ -2699,8 +2700,9 @@ class Noble {
         let resetBtnsContainer = document.createElement('div');
         resetBtnsContainer.style.display = 'flex';
         resetBtnsContainer.style.flexDirection = 'row';
-        resetBtnsContainer.style.justifyContent = 'flex-start';
-        resetBtnsContainer.style.gap = '12px';
+        resetBtnsContainer.style.justifyContent = 'center';
+        resetBtnsContainer.style.flexWrap = 'wrap';
+        resetBtnsContainer.style.gap = '8px';
         resetBtnsContainer.style.marginBottom = '8px';
 
         // Reset total cost button
@@ -2818,6 +2820,13 @@ class Noble {
         };
         resetBtnsContainer.appendChild(maxBtn);
 
+        // Share the row evenly and wrap instead of running off the
+        // right edge on a phone (Parrot6, 2026-12-11).
+        Array.prototype.forEach.call(resetBtnsContainer.children, (b) => {
+            b.style.flex = '1 1 64px';
+            b.style.minWidth = '0';
+            b.style.maxWidth = '140px';
+        });
         modalContent.appendChild(resetBtnsContainer);
 
         var info = document.createElement('div');
