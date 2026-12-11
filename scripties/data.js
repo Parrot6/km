@@ -4239,199 +4239,532 @@ var wikiBanners = [
     "Sand Boar Banner,Epic"
 ];
 var Banners = {
-    "Horn Banner": {
-        "Type": "Horn Banner",
-        "Tier": "Common"
-    },
-    "Beak Banner": {
-        "Type": "Beak Banner",
-        "Tier": "Common"
-    },
-    "Hammerhead Banner": {
-        "Type": "Hammerhead Banner",
-        "Tier": "Common"
-    },
-    "Fang Banner": {
-        "Type": "Fang Banner",
-        "Tier": "Common"
+    "Fist Banner": {
+        "Type": "Fist Banner",
+        "Tier": "Common",
+        "Id": "aeq.ban.hum.t01",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus humans."
     },
     "Skull Banner": {
         "Type": "Skull Banner",
-        "Tier": "Common"
+        "Tier": "Common",
+        "Id": "aeq.ban.orc.t01",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus orcs."
     },
-    "Fist Banner": {
-        "Type": "Fist Banner",
-        "Tier": "Common"
+    "Horn Banner": {
+        "Type": "Horn Banner",
+        "Tier": "Common",
+        "Id": "aeq.ban.t01.cre",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army."
     },
     "Mud Banner": {
         "Type": "Mud Banner",
-        "Tier": "Common"
+        "Tier": "Common",
+        "Id": "aeq.ban.t01.gras",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in grass and arid biomes"
     },
-    "Sand Banner": {
-        "Type": "Sand Banner",
-        "Tier": "Uncommon"
+    "Fang Banner": {
+        "Type": "Fang Banner",
+        "Tier": "Common",
+        "Id": "aeq.ban.t01.inf",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army."
     },
-    "Ice Banner": {
-        "Type": "Ice Banner",
-        "Tier": "Uncommon"
+    "Hammerhead Banner": {
+        "Type": "Hammerhead Banner",
+        "Tier": "Common",
+        "Id": "aeq.ban.t01.mac",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus walls, gates and keeps."
     },
-    "Obsidian Banner": {
-        "Type": "Obsidian Banner",
-        "Tier": "Uncommon"
+    "Beak Banner": {
+        "Type": "Beak Banner",
+        "Tier": "Common",
+        "Id": "aeq.ban.t01.mnt",
+        "Group": "Army",
+        "Desc": "This banner increases the health of all units in your army."
     },
     "Noble Lion": {
         "Type": "Noble Lion",
-        "Tier": "Uncommon"
-    },
-    "Regal Gryphon": {
-        "Type": "Regal Gryphon",
-        "Tier": "Uncommon"
+        "Tier": "Uncommon",
+        "Id": "aeq.ban.hum.t02.inf",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus humans. It also increases the damage of all units in your army."
     },
     "Iron Hammer": {
         "Type": "Iron Hammer",
-        "Tier": "Uncommon"
+        "Tier": "Uncommon",
+        "Id": "aeq.ban.hum.t02.mac",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus humans. It also increases the health of all units in your army."
     },
-    "Growling Wolf": {
-        "Type": "Growling Wolf",
-        "Tier": "Uncommon"
-    },
-    "Shrieking Hawk": {
-        "Type": "Shrieking Hawk",
-        "Tier": "Uncommon"
+    "Regal Gryphon": {
+        "Type": "Regal Gryphon",
+        "Tier": "Uncommon",
+        "Id": "aeq.ban.hum.t02.mnt",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus humans. It also increases the speed of all units in your army."
     },
     "Thundering Boar": {
         "Type": "Thundering Boar",
-        "Tier": "Uncommon"
+        "Tier": "Uncommon",
+        "Id": "aeq.ban.orc.t02.cre",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus orcs. It also increases the health of all units in your army."
     },
-    "Mud Fist Banner": {
-        "Type": "Mud Fist Banner",
-        "Tier": "Rare"
+    "Growling Wolf": {
+        "Type": "Growling Wolf",
+        "Tier": "Uncommon",
+        "Id": "aeq.ban.orc.t02.inf",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus orcs. It also increases the damage of all units in your army."
     },
-    "Sand Fist Banner": {
-        "Type": "Sand Fist Banner",
-        "Tier": "Rare"
+    "Shrieking Hawk": {
+        "Type": "Shrieking Hawk",
+        "Tier": "Uncommon",
+        "Id": "aeq.ban.orc.t02.mnt",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus orcs. It also increases the speed of all units in your army."
     },
-    "Ice Fist Banner": {
-        "Type": "Ice Fist Banner",
-        "Tier": "Rare"
+    "Obsidian Banner": {
+        "Type": "Obsidian Banner",
+        "Tier": "Uncommon",
+        "Id": "aeq.ban.t02.lava",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army. It also increases the speed of your units in volcanic biomes."
     },
-    "Obsidian Fist Banner": {
-        "Type": "Obsidian Fist Banner",
-        "Tier": "Rare"
+    "Sand Banner": {
+        "Type": "Sand Banner",
+        "Tier": "Uncommon",
+        "Id": "aeq.ban.t02.sand",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army. It also increases the speed of your units in coastal biomes."
+    },
+    "Ice Banner": {
+        "Type": "Ice Banner",
+        "Tier": "Uncommon",
+        "Id": "aeq.ban.t02.snow",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army. It also increases the speed of your units in tundra and frigid biomes."
+    },
+    "Noble Fist Banner": {
+        "Type": "Noble Fist Banner",
+        "Tier": "Rare",
+        "Id": "aeq.ban.hum.t03.gras",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus humans. It also increases the damage of all units in your army versus light tanks and grants units in your army bonus defense versus boulder damage."
+    },
+    "Regent's War Banner": {
+        "Type": "Regent's War Banner",
+        "Tier": "Rare",
+        "Id": "aeq.ban.hum.t03.kvk.gen1s2",
+        "Group": "Army",
+        "Desc": "Increases damage, health, and combat speed by 13% to 30%. Upgrade to Epic at Lvl 12."
+    },
+    "Warlord's Conquest Banner": {
+        "Type": "Warlord's Conquest Banner",
+        "Tier": "Rare",
+        "Id": "aeq.ban.hum.t03.kvk.gen2s4",
+        "Group": "Army",
+        "Desc": "Increases damage, health, and combat speed of all units between 19% and 34%. Increases PVP Offense and PVP Defense. Upgrade to Epic at Lvl 12."
+    },
+    "Hammer Fist Banner": {
+        "Type": "Hammer Fist Banner",
+        "Tier": "Rare",
+        "Id": "aeq.ban.hum.t03.lava",
+        "Group": "Army",
+        "Desc": "This banner increases the health of all units in your army. It also increases the damage of all units in your army versus humans and increases the damage of all units in your army versus walls, gates and keeps."
+    },
+    "Regal Fist Banner": {
+        "Type": "Regal Fist Banner",
+        "Tier": "Rare",
+        "Id": "aeq.ban.hum.t03.sand",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus humans. It also increases the damage of all units in your army versus medium tanks and grants units in your army bonus defense versus arrow damage."
+    },
+    "Iron Fist Banner": {
+        "Type": "Iron Fist Banner",
+        "Tier": "Rare",
+        "Id": "aeq.ban.hum.t03.snow",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus humans. It also increases the damage of all units in your army versus heavy tanks and grants units in your army bonus defense versus bolt damage."
     },
     "Mud Skull Banner": {
         "Type": "Mud Skull Banner",
-        "Tier": "Rare"
-    },
-    "Sand Skull Banner": {
-        "Type": "Sand Skull Banner",
-        "Tier": "Rare"
-    },
-    "Ice Skull Banner": {
-        "Type": "Ice Skull Banner",
-        "Tier": "Rare"
+        "Tier": "Rare",
+        "Id": "aeq.ban.orc.t03.gras",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus orcs. It also increases the damage of all units in your army versus light tanks and grants units in your army bonus defense versus boulder damage."
     },
     "Obsidian Skull Banner": {
         "Type": "Obsidian Skull Banner",
-        "Tier": "Rare"
+        "Tier": "Rare",
+        "Id": "aeq.ban.orc.t03.lava",
+        "Group": "Army",
+        "Desc": "This banner increases the health of all units in your army. It also increases the damage of all units in your army versus orcs and increases the damage of all units in your army versus walls, gates and keeps."
     },
-    "Obsidian Lion Banner": {
-        "Type": "Obsidian Lion Banner",
-        "Tier": "Epic"
+    "Sand Skull Banner": {
+        "Type": "Sand Skull Banner",
+        "Tier": "Rare",
+        "Id": "aeq.ban.orc.t03.sand",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus orcs. It also increases the damage of all units in your army versus medium tanks and grants units in your army bonus defense versus arrow damage."
     },
-    "Ice Lion Banner": {
-        "Type": "Ice Lion Banner",
-        "Tier": "Epic"
+    "Ice Skull Banner": {
+        "Type": "Ice Skull Banner",
+        "Tier": "Rare",
+        "Id": "aeq.ban.orc.t03.snow",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus orcs. It also increases the damage of all units in your army versus heavy tanks and grants units in your army bonus defense versus bolt damage."
+    },
+    "Manslayer's Banner": {
+        "Type": "Manslayer's Banner",
+        "Tier": "Rare",
+        "Id": "aeq.ban.orc.t03.xbwm.gras",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus humans. It also increases the damage of Crossbowmen in your army, and increases your armies defense against boulder damage."
+    },
+    "Rare Blood Dune Banner": {
+        "Type": "Rare Blood Dune Banner",
+        "Tier": "Rare",
+        "Id": "aeq.ban.titan.orc1.sf3.a",
+        "Group": "Army",
+        "Desc": "This rare banner increases damage vs Blood Dune Elves for all units in your army."
+    },
+    "Mud Chalice Banner": {
+        "Type": "Mud Chalice Banner",
+        "Tier": "Rare",
+        "Id": "aeq.ban.und.t03.rps.lb.gras",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus the undead."
+    },
+    "Emberflame Banner": {
+        "Type": "Emberflame Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.fire",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army. It also increases the damage of all units in your army versus heavy tanks, and grant bonus defense against Bolt and Fire damage."
     },
     "Mud Lion Banner": {
         "Type": "Mud Lion Banner",
-        "Tier": "Epic"
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.inf.gras",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in grassy and arid biomes. It also increases the damage of all units in your army versus light tanks, and increases defense to boulder damage. It also increases the damage of all units in your army versus humans."
+    },
+    "Obsidian Lion Banner": {
+        "Type": "Obsidian Lion Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.inf.lava",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in volcanic biomes. It also increases the damage of all units in your army versus light tanks, and increases defense to boulder damage. It also increases the damage of all units in your army versus humans."
     },
     "Sand Lion Banner": {
         "Type": "Sand Lion Banner",
-        "Tier": "Epic"
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.inf.sand",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in coastal biomes. It also increases the damage of all units in your army versus light tanks, and increases defense to boulder damage. It also increases the damage of all units in your army versus humans."
     },
-    "Obsidian Gryphon Banner": {
-        "Type": "Obsidian Gryphon Banner",
-        "Tier": "Epic"
+    "Ice Lion Banner": {
+        "Type": "Ice Lion Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.inf.snow",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in tundra and frigid biomes. It also increases the damage of all units in your army versus light tanks, and increases defense to boulder damage. It also increases the damage of all units in your army versus humans."
     },
-    "Ice Gryphon Banner": {
-        "Type": "Ice Gryphon Banner",
-        "Tier": "Epic"
+    "Monarch's War Banner": {
+        "Type": "Monarch's War Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.kvk.gen1s2",
+        "Group": "Army",
+        "Desc": "This banner increases the damage, health, and combat speed of all your units by 30-46%."
     },
-    "Mud Gryphon Banner": {
-        "Type": "Mud Gryphon Banner",
-        "Tier": "Epic"
-    },
-    "Sand Gryphon Banner": {
-        "Type": "Sand Gryphon Banner",
-        "Tier": "Epic"
-    },
-    "Obsidian Hammer Banner": {
-        "Type": "Obsidian Hammer Banner",
-        "Tier": "Epic"
-    },
-    "Ice Hammer Banner": {
-        "Type": "Ice Hammer Banner",
-        "Tier": "Epic"
+    "Overlord's Conquest Banner": {
+        "Type": "Overlord's Conquest Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.kvk.gen2s4",
+        "Group": "Army",
+        "Desc": "Increases damage, health, and combat speed of all units between 34% and 54%. Increases PVP Offense and PVP Defense."
     },
     "Mud Hammer Banner": {
         "Type": "Mud Hammer Banner",
-        "Tier": "Epic"
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.mac.gras",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in grassy and arid biomes. It also increases the damage of all units in your army versus heavy tanks, and increases defense to bolt damage. It also increases the damage of all units in your army versus humans."
+    },
+    "Obsidian Hammer Banner": {
+        "Type": "Obsidian Hammer Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.mac.lava",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in volcanic biomes. It also increases the damage of all units in your army versus heavy tanks, and increases defense to bolt damage. It also increases the damage of all units in your army versus humans."
     },
     "Sand Hammer Banner": {
         "Type": "Sand Hammer Banner",
-        "Tier": "Epic"
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.mac.sand",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in coastal biomes. It also increases the damage of all units in your army versus heavy tanks, and increases defense to bolt damage. It also increases the damage of all units in your army versus humans."
     },
-    "Obsidian Wolf Banner": {
-        "Type": "Obsidian Wolf Banner",
-        "Tier": "Epic"
+    "Ice Hammer Banner": {
+        "Type": "Ice Hammer Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.mac.snow",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in tundra and frigid biomes. It also increases the damage of all units in your army versus heavy tanks, and increases defense to bolt damage. It also increases the damage of all units in your army versus humans."
     },
-    "Ice Wolf Banner": {
-        "Type": "Ice Wolf Banner",
-        "Tier": "Epic"
+    "Mud Gryphon Banner": {
+        "Type": "Mud Gryphon Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.mnt.gras",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in grassy and arid biomes. It also increases the damage of all units in your army versus medium tanks, and increases defense to arrow damage. It also increases the damage of all units in your army versus humans."
     },
-    "Mud Wolf Banner": {
-        "Type": "Mud Wolf Banner",
-        "Tier": "Epic"
+    "Obsidian Gryphon Banner": {
+        "Type": "Obsidian Gryphon Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.mnt.lava",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in volcanic biomes. It also increases the damage of all units in your army versus medium tanks, and increases defense to arrow damage. It also increases the damage of all units in your army versus humans."
     },
-    "Sand Wolf Banner": {
-        "Type": "Sand Wolf Banner",
-        "Tier": "Epic"
+    "Sand Gryphon Banner": {
+        "Type": "Sand Gryphon Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.mnt.sand",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in coastal biomes. It also increases the damage of all units in your army versus medium tanks, and increases defense to arrow damage. It also increases the damage of all units in your army versus humans."
     },
-    "Obsidian Hawk Banner": {
-        "Type": "Obsidian Hawk Banner",
-        "Tier": "Epic"
+    "Ice Gryphon Banner": {
+        "Type": "Ice Gryphon Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.mnt.snow",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in tundra and frigid biomes. It also increases the damage of all units in your army versus medium tanks, and increases defense to arrow damage. It also increases the damage of all units in your army versus humans."
     },
-    "Ice Hawk Banner": {
-        "Type": "Ice Hawk Banner",
-        "Tier": "Epic"
-    },
-    "Mud Hawk Banner": {
-        "Type": "Mud Hawk Banner",
-        "Tier": "Epic"
-    },
-    "Sand Hawk Banner": {
-        "Type": "Sand Hawk Banner",
-        "Tier": "Epic"
-    },
-    "Obsidian Boar Banner": {
-        "Type": "Obsidian Boar Banner",
-        "Tier": "Epic"
-    },
-    "Ice Boar Banner": {
-        "Type": "Ice Boar Banner",
-        "Tier": "Epic"
+    "Steel Fist Banner": {
+        "Type": "Steel Fist Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.hum.t04.struct",
+        "Group": "Army",
+        "Desc": "This banner increases the health and speed of all units in your army. It also increases the damage of all units in your army versus humans and increases the damage of all units in your army versus walls, gates and keeps."
     },
     "Mud Boar Banner": {
         "Type": "Mud Boar Banner",
-        "Tier": "Epic"
+        "Tier": "Epic",
+        "Id": "aeq.ban.orc.t04.cre.gras",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in grassy and arid biomes. It also increases the damage of all units in your army versus heavy tanks, and increases defense to bolt damage. It also increases the damage of all units in your army versus orcs."
+    },
+    "Obsidian Boar Banner": {
+        "Type": "Obsidian Boar Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.orc.t04.cre.lava",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in volcanic biomes. It also increases the damage of all units in your army versus heavy tanks, and increases defense to bolt damage. It also increases the damage of all units in your army versus orcs."
     },
     "Sand Boar Banner": {
         "Type": "Sand Boar Banner",
-        "Tier": "Epic"
+        "Tier": "Epic",
+        "Id": "aeq.ban.orc.t04.cre.sand",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in coastal biomes. It also increases the damage of all units in your army versus heavy tanks, and increases defense to bolt damage. It also increases the damage of all units in your army versus orcs."
+    },
+    "Ice Boar Banner": {
+        "Type": "Ice Boar Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.orc.t04.cre.snow",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in tundra and frigid biomes. It also increases the damage of all units in your army versus heavy tanks, and increases defense to bolt damage. It also increases the damage of all units in your army versus orcs."
+    },
+    "Mud Wolf Banner": {
+        "Type": "Mud Wolf Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.orc.t04.inf.gras",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in grassy and arid biomes. It also increases the damage of all units in your army versus light tanks, and increases defense to boulder damage. It also increases the damage of all units in your army versus orcs."
+    },
+    "Obsidian Wolf Banner": {
+        "Type": "Obsidian Wolf Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.orc.t04.inf.lava",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in volcanic biomes. It also increases the damage of all units in your army versus light tanks, and increases defense to boulder damage. It also increases the damage of all units in your army versus orcs."
+    },
+    "Sand Wolf Banner": {
+        "Type": "Sand Wolf Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.orc.t04.inf.sand",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in coastal biomes. It also increases the damage of all units in your army versus light tanks, and increases defense to boulder damage. It also increases the damage of all units in your army versus orcs."
+    },
+    "Ice Wolf Banner": {
+        "Type": "Ice Wolf Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.orc.t04.inf.snow",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in tundra and frigid biomes. It also increases the damage of all units in your army versus light tanks, and increases defense to boulder damage. It also increases the damage of all units in your army versus orcs."
+    },
+    "Mud Hawk Banner": {
+        "Type": "Mud Hawk Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.orc.t04.mnt.gras",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in grassy and arid biomes. It also increases the damage of all units in your army versus medium tanks, and increases defense to arrow damage. It also increases the damage of all units in your army versus orcs."
+    },
+    "Obsidian Hawk Banner": {
+        "Type": "Obsidian Hawk Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.orc.t04.mnt.lava",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in volcanic biomes. It also increases the damage of all units in your army versus medium tanks, and increases defense to arrow damage. It also increases the damage of all units in your army versus orcs."
+    },
+    "Sand Hawk Banner": {
+        "Type": "Sand Hawk Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.orc.t04.mnt.sand",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in coastal biomes. It also increases the damage of all units in your army versus medium tanks, and increases defense to arrow damage. It also increases the damage of all units in your army versus orcs."
+    },
+    "Ice Hawk Banner": {
+        "Type": "Ice Hawk Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.orc.t04.mnt.snow",
+        "Group": "Army",
+        "Desc": "This banner increases the speed of all units in your army in tundra and frigid biomes. It also increases the damage of all units in your army versus medium tanks, and increases defense to arrow damage. It also increases the damage of all units in your army versus orcs."
+    },
+    "Night Thrall Banner": {
+        "Type": "Night Thrall Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.titan.elf1.sf2",
+        "Group": "Army",
+        "Desc": "This banner increases damage vs Night Thrall Undead for all units in your army."
+    },
+    "Epic Blood Dune Banner": {
+        "Type": "Epic Blood Dune Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.titan.orc1.sf3.b",
+        "Group": "Army",
+        "Desc": "This epic banner increases damage vs Blood Dune Elves for all units in your army."
+    },
+    "Doomfang Banner": {
+        "Type": "Doomfang Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.titan.und1",
+        "Group": "Army",
+        "Desc": "This banner increases damage vs Doomfang Orcs for all units in your army."
+    },
+    "Winterstorm Banner": {
+        "Type": "Winterstorm Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.und.t04.bp31",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus Frost units, and defense against boulder damage. It also increases the damage of Lightning units and speed of all units in your army."
+    },
+    "Mud Ghost Banner": {
+        "Type": "Mud Ghost Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.und.t04.rps.lb.gras",
+        "Group": "Army",
+        "Desc": "This banner increases the damage of all units in your army versus the undead."
+    },
+    "Winterguard Banner": {
+        "Type": "Winterguard Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.und.t04.xmas25",
+        "Group": "Army",
+        "Desc": "This banner increases the defense of all units in your army against DPS units, and damage to Light Tanks. It also increases the health of Lightning units and speed of all units in your army."
+    },
+    "Collier's Gem Banner": {
+        "Type": "Collier's Gem Banner",
+        "Tier": "Uncommon",
+        "Id": "aeq.ban.min.t02.gem",
+        "Group": "Mining",
+        "Desc": "This banner increases the rate at which you mine gem ores. Upgrade: Prospector's Banner"
+    },
+    "Collier's Metal Banner": {
+        "Type": "Collier's Metal Banner",
+        "Tier": "Uncommon",
+        "Id": "aeq.ban.min.t02.met",
+        "Group": "Mining",
+        "Desc": "This banner increases the rate at which you mine metal ores. Upgrade: Prospector's Banner"
+    },
+    "Collier's Mineral Banner": {
+        "Type": "Collier's Mineral Banner",
+        "Tier": "Uncommon",
+        "Id": "aeq.ban.min.t02.min",
+        "Group": "Mining",
+        "Desc": "This banner increases the rate at which you mine mineral ores. Upgrade: Prospector's Banner"
+    },
+    "Collier's Treasure Banner": {
+        "Type": "Collier's Treasure Banner",
+        "Tier": "Uncommon",
+        "Id": "aeq.ban.min.t02.spe",
+        "Group": "Mining",
+        "Desc": "This banner increases the rate at which you mine treasure hoards. Upgrade: Prospector's Banner"
+    },
+    "Prospector's Gem Banner": {
+        "Type": "Prospector's Gem Banner",
+        "Tier": "Rare",
+        "Id": "aeq.ban.min.t03.gem",
+        "Group": "Mining",
+        "Desc": "This banner increases the rate at which you mine gem ores. Upgrade: Surveyor's Banner"
+    },
+    "Prospector's Metal Banner": {
+        "Type": "Prospector's Metal Banner",
+        "Tier": "Rare",
+        "Id": "aeq.ban.min.t03.met",
+        "Group": "Mining",
+        "Desc": "This banner increases the rate at which you mine metal ores. Upgrade: Prospector's Banner"
+    },
+    "Prospector's Mineral Banner": {
+        "Type": "Prospector's Mineral Banner",
+        "Tier": "Rare",
+        "Id": "aeq.ban.min.t03.min",
+        "Group": "Mining",
+        "Desc": "This banner increases the rate at which you mine mineral ores. Upgrade: Surveyor's Banner"
+    },
+    "Prospector's Treasure Banner": {
+        "Type": "Prospector's Treasure Banner",
+        "Tier": "Rare",
+        "Id": "aeq.ban.min.t03.spe",
+        "Group": "Mining",
+        "Desc": "This banner increases the rate at which you mine treasure hoards. Upgrade: Surveyor's Banner"
+    },
+    "Surveyor's Gem Banner": {
+        "Type": "Surveyor's Gem Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.min.t04.gem",
+        "Group": "Mining",
+        "Desc": "This banner increases the rate at which you mine gem ores."
+    },
+    "Surveyor's Metal Banner": {
+        "Type": "Surveyor's Metal Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.min.t04.met",
+        "Group": "Mining",
+        "Desc": "This banner increases the rate at which you mine metal ores."
+    },
+    "Surveyor's Mineral Banner": {
+        "Type": "Surveyor's Mineral Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.min.t04.min",
+        "Group": "Mining",
+        "Desc": "This banner increases the rate at which you mine mineral ores."
+    },
+    "Surveyor's Treasure Banner": {
+        "Type": "Surveyor's Treasure Banner",
+        "Tier": "Epic",
+        "Id": "aeq.ban.min.t04.spe",
+        "Group": "Mining",
+        "Desc": "This banner increases the rate at which you mine treasure hoards."
     }
-}
+};
 function scrapeWikiBanners() {
     var csv_data = [];
     var catagories = ['effects', 'Common', 'Uncommon', 'Rare', 'Epic'];
