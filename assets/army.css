@@ -1069,3 +1069,25 @@ button.armyTargetInput {
 .champSlottedBadge.champSlottedHere {
     background: rgb(0, 190, 210);
 }
+/* A troop its slot can't take in game (champion restriction, or a titan
+   outside a titan champion's slot): kept, but flagged. */
+.armyTroopInvalid .armyCardBattalion,
+.armyTroopInvalid .armyCardBattalionInput {
+    border-color: #ff5a4f !important;
+    box-shadow: 0 0 0 2px rgba(255, 90, 79, 0.45);
+}
+.armyTroopWarn {
+    color: #ff8a80;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    padding: 2px 0 0;
+    overflow-wrap: anywhere;
+}
+.armyUnitPickerNote {
+    text-align: center;
+    color: #cfe;
+    font-size: 13px;
+    margin: -4px 0 8px;
+}

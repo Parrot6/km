@@ -171,6 +171,63 @@ function armyTroopLabel(troop) {
     var lbl = armyClassLabel(troop.unitClass);
     return troop.tier ? lbl + ' · Tier ' + ARMY_ROMAN[troop.tier - 1] : lbl;
 }
+// Which troops a battalion slot takes, from the game data (slot.army.*
+// filters checked against each unit line's codings and tags in the
+// 2026-12-02 extraction). Plain slots (slot.army.hum.any) take human
+// troops and machines only, so a titan needs a titan champion. A
+// champion's slot (Champions[name].Slots) decides the troop under it.
+var ARMY_HUMAN_CLASSES = ['glyph-shield', 'glyph-heatershield', 'glyph-coin', 'glyph-triplearrows', 'glyph-arrows', 'glyph-boulder', 'glyph-trebuchet', 'glyph-ram'];
+var ARMY_SLOT_UNIT_CLASSES = {
+    "slot.army.hum.arc": ["glyph-triplearrows"],
+    "slot.army.hum.axe": ["glyph-coin"],
+    "slot.army.hum.cat": ["glyph-boulder"],
+    "slot.army.hum.cav": ["glyph-shield"],
+    "slot.army.hum.dps": ["glyph-triplearrows", "glyph-arrows", "glyph-boulder"],
+    "slot.army.hum.dps.mac.old": ["glyph-triplearrows", "glyph-arrows", "glyph-boulder", "glyph-trebuchet", "glyph-ram"],
+    "slot.army.hum.dps.trp": ["glyph-shield", "glyph-heatershield", "glyph-coin", "glyph-triplearrows", "glyph-arrows", "glyph-boulder"],
+    "slot.army.hum.mnr": ["glyph-shield", "glyph-heatershield", "glyph-coin", "glyph-triplearrows", "glyph-arrows", "glyph-ram"],
+    "slot.army.hum.swd": ["glyph-heatershield"],
+    "slot.army.hum.tank": ["glyph-shield", "glyph-heatershield", "glyph-coin"],
+    "slot.army.hum.tank.mac.old": ["glyph-shield", "glyph-heatershield", "glyph-coin", "glyph-boulder", "glyph-trebuchet", "glyph-ram"],
+    "slot.army.hum.tank.trp": ["glyph-shield", "glyph-heatershield", "glyph-coin", "glyph-triplearrows", "glyph-arrows"],
+    "slot.army.hum.trb": ["glyph-trebuchet"],
+    "slot.army.hum.trp": ["glyph-shield", "glyph-heatershield", "glyph-coin", "glyph-triplearrows", "glyph-arrows"],
+    "slot.army.hum.xbw": ["glyph-arrows"],
+    "slot.army.titan.elf1.rng.arrow": ["glyph-triplearrows", "titan-duneriders"],
+    "slot.army.titan.elf1.tank.medium": ["glyph-heatershield", "titan-sparkgolems"],
+    "slot.army.titan.orc1.rng.bolt": ["glyph-arrows", "titan-gruknchuks"],
+    "slot.army.titan.orc1.tank.heavy": ["glyph-shield", "titan-forgeettins"],
+    "slot.army.titan.tank": ["glyph-shield", "glyph-heatershield", "glyph-coin", "titan-sparkgolems", "titan-forgeettins", "titan-nightstalkers"],
+    "slot.army.titan.und1.rng.bldr": ["glyph-boulder", "titan-frostgiants"],
+    "slot.army.titan.und1.tank.light": ["glyph-coin", "titan-nightstalkers"]
+};
+// { classes: [...] | null (no limit known), champ: name | null }
+function armyTroopAllowed(army, ti) {
+    if (ti < 3) return { classes: ARMY_HUMAN_CLASSES, champ: null };
+    var champ = army && army.champions ? army.champions[ARMY_CHAMP_SLOTS[ti - 3]] : null;
+    var c = champ && typeof Champions !== 'undefined' ? Champions[champ] : null;
+    if (!c) return { classes: ARMY_HUMAN_CLASSES, champ: null };
+    var slots = Array.isArray(c.Slots) ? c.Slots : [];
+    var out = [], known = false;
+    slots.forEach(function (sl) {
+        var list = ARMY_SLOT_UNIT_CLASSES[sl];
+        if (!list) return;
+        known = true;
+        list.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
+    });
+    return { classes: known ? out : null, champ: champ };
+}
+// Classes outside the game's list (legacy:/custom:) are never flagged.
+function armyTroopClassAllowed(allowed, classId) {
+    if (!classId || !allowed || !allowed.classes) return true;
+    var gameClass = ARMY_UNIT_CLASSES.some(function (c) { return c.id === classId; });
+    return !gameClass || allowed.classes.indexOf(classId) >= 0;
+}
+function armyAllowedLabel(allowed) {
+    if (!allowed || !allowed.classes) return '';
+    return allowed.classes.map(armyClassLabel).join(', ');
+}
+
 function emptyTemplateTroop() {
     return { unitClass: null, tier: null, count: 0, countApprox: false, weaponElement: 'Physical', armorElement: 'Physical' };
 }
@@ -838,7 +895,9 @@ function buildTemplateTroopSlot(template, army, troop, ti) {
     emptyOpt.innerText = 'Empty';
     emptyOpt.className = 't0';
     sel.appendChild(emptyOpt);
+    var allowed = armyTroopAllowed(army, ti);
     armyClassOptions(troop.unitClass).forEach(function (c) {
+        if (!armyTroopClassAllowed(allowed, c.id) && c.id !== troop.unitClass) return;
         var tiers = armyClassTiers(c.id).slice();
         if (troop.unitClass === c.id && troop.tier && tiers.indexOf(troop.tier) < 0) tiers.push(troop.tier);
         if (!tiers.length) tiers = [null];
@@ -868,7 +927,24 @@ function buildTemplateTroopSlot(template, army, troop, ti) {
         setTroopType(parts[0], parts[1] ? parseInt(parts[1], 10) : null);
     };
     outer.appendChild(sel);
-    img.onclick = function () { openTemplateUnitPicker(troop, setTroopType); };
+    // A troop the slot can't take in game (wrong type for its champion,
+    // or a titan without a titan champion) is kept but flagged.
+    var warn = document.createElement('div');
+    warn.className = 'col-12 armyTroopWarn';
+    function refreshAllowed() {
+        var bad = !armyTroopClassAllowed(allowed, troop.unitClass);
+        outer.classList.toggle('armyTroopInvalid', bad);
+        warn.style.display = bad ? '' : 'none';
+        var titan = bad && String(troop.unitClass).indexOf('titan-') === 0 && !allowed.classes.some(function (x) { return x.indexOf('titan-') === 0; });
+        warn.innerText = !bad ? '' : titan ? 'Titans need a titan champion in this slot'
+            : (allowed.champ ? allowed.champ + ' takes ' : 'This slot takes ') + armyAllowedLabel(allowed);
+        warn.title = warn.innerText;
+    }
+    outer.appendChild(warn);
+    refreshAllowed();
+    var baseSetTroopType = setTroopType;
+    setTroopType = function (classId, tier) { baseSetTroopType(classId, tier); refreshAllowed(); };
+    img.onclick = function () { openTemplateUnitPicker(troop, setTroopType, allowed); };
     img.onkeydown = function (e) {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); img.onclick(); }
     };
@@ -1440,7 +1516,7 @@ function armyUnitPickerRows(troop) {
         return { classId: c.id, label: c.label, tiers: tiers };
     });
 }
-function openTemplateUnitPicker(troop, onPick) {
+function openTemplateUnitPicker(troop, onPick, allowed) {
     if (armyViewReadOnly()) return;
     if (typeof hideChampPreview === 'function') hideChampPreview();
     var container = document.getElementById('champPickerContainer');
@@ -1460,6 +1536,12 @@ function openTemplateUnitPicker(troop, onPick) {
     title.style.color = 'white';
     title.innerText = 'Choose Unit Type';
     container.appendChild(title);
+    if (allowed && allowed.classes) {
+        var note = document.createElement('div');
+        note.className = 'armyUnitPickerNote';
+        note.innerText = (allowed.champ ? allowed.champ + ' takes ' : 'This slot takes ') + armyAllowedLabel(allowed) + '.';
+        container.appendChild(note);
+    }
 
     var list = document.createElement('div');
     list.className = 'armyUnitPickerList';
@@ -1506,6 +1588,7 @@ function openTemplateUnitPicker(troop, onPick) {
 
     row('Empty', [tile(null, null)]);
     armyUnitPickerRows(troop).forEach(function (r) {
+        if (!armyTroopClassAllowed(allowed, r.classId)) return;
         row(r.label, r.tiers.map(function (t) { return tile(r.classId, t); }));
     });
     container.appendChild(list);
