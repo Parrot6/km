@@ -1,0 +1,45 @@
+/* Craft Planner sheet. Cards, steppers and totals reuse the Building Cost
+   Calculator's bc* classes (buildingCosts.css) and the research planner's
+   rtTotalsBar; this file adds the category bar and search box. */
+#craftPlannerContainer .craftCats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    margin: 8px 8px 4px;
+}
+#craftPlannerContainer .craftCatBtn {
+    border: 1px solid #4a6a8a;
+    background: #1d2e40;
+    color: #dde;
+    border-radius: 14px;
+    padding: 3px 10px;
+    font-size: 13px;
+}
+#craftPlannerContainer .craftCatBtn.active {
+    background: #1e73be;
+    border-color: #6fb0ea;
+    color: white;
+}
+#craftPlannerContainer .craftCount {
+    opacity: 0.7;
+    font-size: 11px;
+}
+#craftPlannerContainer .craftSearch {
+    flex: 1 1 160px;
+    min-width: 140px;
+    max-width: 280px;
+    border-radius: 6px;
+    border: 1px solid #4a6a8a;
+    padding: 3px 8px;
+}
+#craftPlannerContainer .craftTier2 { color: #7fd07f; }
+#craftPlannerContainer .craftTier3 { color: #6fb0ea; }
+#craftPlannerContainer .craftTier4 { color: #c18cf0; }
+#craftPlannerContainer .craftTier5 { color: #f0b04a; }
+#craftPlannerSheet {
+    color: #fff;
+}
+#craftPlannerContainer {
+    padding: 0 6px 28px 6px;
+}

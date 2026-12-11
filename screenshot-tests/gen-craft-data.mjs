@@ -1,0 +1,132 @@
+// Generates scripties/craftData.js — the Craft Planner's data: every
+// craftable army banner (aeq.ban.*) and battalion equipment line (beq.*)
+// with its per-level crafting cost, power and stats, and the one-time
+// blueprint shard cost that unlocks the line.
+// NOT part of the app runtime: run manually when the extraction refreshes.
+//
+//   node screenshot-tests/gen-craft-data.mjs <gamedata-zip-root>
+//
+// <gamedata-zip-root> is the unzipped km-gamedata release (it has
+// joined/ and extracted/). Item records (power, stats, tier, element)
+// come from data/gamedata/battle-equipment.json and banners.json.
+//
+// Costs: recipe inputs are formula:ceil(rmod(source,'craftcost',N)) —
+// N is the base cost before research/event discounts, so totals are BASE
+// costs. Each line carries exactly one blueprint, at level 1; later
+// levels are recipe-only upgrades. Lines with soft-deleted records,
+// "(OLD)" names or internal names (bp…/test) are left out.
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const zipRoot = process.argv[2];
+if (!zipRoot) { console.error('usage: gen-craft-data.mjs <gamedata-zip-root>'); process.exit(1); }
+const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
+const asList = (d) => (Array.isArray(d) ? d : Object.values(d));
+
+const loc = readJson(path.join(zipRoot, 'extracted/loc-en-US/localization/kmdata.en-US.json'));
+const recipes = readJson(path.join(zipRoot, 'joined/crafting-recipes-resolved.json'));
+const blueprints = readJson(path.join(zipRoot, 'joined/blueprints-resolved.json'));
+const items = [
+    ...asList(readJson(path.join(repoRoot, 'data/gamedata/battle-equipment.json'))),
+    ...asList(readJson(path.join(repoRoot, 'data/gamedata/banners.json'))),
+];
+const itemById = Object.fromEntries(items.map((r) => [r.id, r]));
+
+const base = (v) => {
+    if (typeof v === 'number') return v;
+    const m = String(v).match(/,\s*(-?[\d.]+)\)\)?\s*$/) || String(v).match(/^formula:\s*(-?[\d.]+)$/);
+    if (!m) throw new Error('unreadable value ' + v);
+    return Number(m[1]);
+};
+const nameOf = (id) => {
+    const n = loc[id];
+    return n && !n.startsWith('$') ? n : null;
+};
+
+// Recipes grouped by item line (output id minus its .level suffix).
+const lines = new Map();
+for (const r of recipes) {
+    // A ".promo" recipe is a cheaper alternative level-1 craft offered by
+    // a research unlock; the planner uses the regular recipe.
+    if (/\.promo\.\d+$/.test(r.recipe_id)) continue;
+    for (const out of Object.keys(r.outputs || {})) {
+        if (!/^(aeq\.ban|beq)\./.test(out)) continue;
+        const line = out.replace(/\.\d+$/, '');
+        const lvl = Number(out.match(/\.(\d+)$/)[1]);
+        if (!lines.has(line)) lines.set(line, []);
+        lines.get(line).push({ lvl, r, item: itemById[out] });
+    }
+}
+const bpByUnlock = {};
+for (const b of blueprints) bpByUnlock[b.unlocks_id] = b;
+
+const CAT = [
+    [/^aeq\.ban\.min\./, 'Mining Banners'],
+    [/^aeq\.ban\./, 'Banners'],
+    [/^beq\.titan\./, 'Titan Gear'],
+    [/^beq\.(wpn|t01\.wpn)/, 'Weapons'],
+    [/^beq\.(arm|t01\.arm)/, 'Armor'],
+    [/^beq\.(amo|t01\.amo)/, 'Ammo'],
+    [/^beq\.shd/, 'Shields'],
+    [/^beq\.(frm|plt|spr|wgt)/, 'Machine Parts'],
+];
+const catOf = (line) => (CAT.find(([re]) => re.test(line)) || [null, 'Other'])[1];
+const ELEMENT = { normal: 'Physical', fire: 'Fire', frost: 'Ice', ice: 'Ice', light: 'Lightning', lightning: 'Lightning' };
+
+const mats = {};
+const statNames = {};
+const out = [];
+const skipped = [];
+for (const [line, levels] of lines) {
+    levels.sort((a, b) => a.lvl - b.lvl);
+    const first = levels[0].item;
+    const name = (first && first.locName) || nameOf(line) || nameOf(line + '.1');
+    if (!name || /\(OLD\)|^bp\d|test/i.test(name) || /test/.test(line)) { skipped.push(line + ' (name ' + name + ')'); continue; }
+    if (levels.some((l) => !l.item || l.item.del)) { skipped.push(line + ' (deleted or missing records)'); continue; }
+    if (levels[0].lvl !== 1 || levels.some((l, i) => l.lvl !== i + 1)) { skipped.push(line + ' (level gaps)'); continue; }
+    const bp = bpByUnlock[line + '.1'];
+    const entry = {
+        id: line, name, cat: catOf(line), tier: first.tier || null,
+        el: ELEMENT[first.elementalType] || null,
+        mc: first.maxCraft || 1,
+        bp: bp && bp.shards_required ? { s: bp.shard_id, n: bp.shards_required } : null,
+        lv: levels.map(({ r, item }) => {
+            const c = {};
+            for (const [k, v] of Object.entries(r.inputs || {})) {
+                c[k] = base(v);
+                if (!mats[k]) mats[k] = nameOf(k) || k.replace(/^mat\./, '');
+            }
+            const m = {};
+            for (const [k, v] of Object.entries(item.mods || {})) {
+                m[k] = v;
+                if (!statNames[k]) statNames[k] = nameOf(k) || k;
+            }
+            return { p: item.power || 0, c, m };
+        }),
+    };
+    if (entry.bp && !mats[entry.bp.s]) mats[entry.bp.s] = nameOf(entry.bp.s) ? nameOf(entry.bp.s) + (/shard/i.test(nameOf(entry.bp.s)) ? '' : ' Blueprint Shard') : name + ' Blueprint Shard';
+    out.push(entry);
+}
+const CAT_ORDER = ['Banners', 'Mining Banners', 'Weapons', 'Armor', 'Ammo', 'Shields', 'Machine Parts', 'Titan Gear', 'Other'];
+out.sort((a, b) => CAT_ORDER.indexOf(a.cat) - CAT_ORDER.indexOf(b.cat) || (a.tier || 0) - (b.tier || 0) || a.name.localeCompare(b.name));
+// Material display names the loc table spells as ids or not at all.
+mats.silver = 'Silver';
+
+const js = `/* GENERATED by screenshot-tests/gen-craft-data.mjs — do not hand-edit.
+   Craft Planner data from the game extraction. CraftItems[i] = { id, name,
+   cat, tier, el (element), mc (most copies you can craft), bp: { s: shard material id, n: shards } or null,
+   lv: [ { p: power, c: { materialId: baseCost }, m: { statId: value } } ] }
+   where lv[0] is the level-1 craft. Costs are base values (before
+   research/event discounts). CraftMaterialNames / CraftStatNames map ids
+   to in-game names. */
+var CraftItems = ${JSON.stringify(out)};
+var CraftMaterialNames = ${JSON.stringify(mats)};
+var CraftStatNames = ${JSON.stringify(statNames)};
+`;
+fs.writeFileSync(path.join(repoRoot, 'scripties/craftData.js'), js);
+const byCat = {};
+out.forEach((e) => { byCat[e.cat] = (byCat[e.cat] || 0) + 1; });
+console.log('wrote scripties/craftData.js:', out.length, 'lines', JSON.stringify(byCat), (js.length / 1024).toFixed(0) + ' KB');
+console.log('skipped', skipped.length + ':\n  ' + skipped.join('\n  '));
