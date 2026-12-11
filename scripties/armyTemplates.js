@@ -624,7 +624,7 @@ function renderArmyTemplateBar() {
     barButton(agroup, '<i class="bi bi-camera"></i> Import', 'Import armies from a game screenshot', function () {
         if (typeof showArmyImport === 'function') showArmyImport();
     });
-    barButton(agroup, '<i class="bi bi-people"></i> Alliance', "View your alliance members' armies", function () {
+    barButton(agroup, '<img class="armyBarIcon" src="assets/Icons/alliancePortal.png?v=4" alt=""> Alliance', "View your alliance members' armies", function () {
         enterAllianceArmyView();
     });
     bar.appendChild(agroup);
