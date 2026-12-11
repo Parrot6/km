@@ -8,7 +8,7 @@
 //     Fill, and the over-capacity warning
 //   - old saves: Range 10x15 -> 10x14, old troop names, buildings outside
 //     the 125 x 125 city kept (area grows) and flagged
-//   - wall popup toggles a gate
+//   - wall popup toggles a gate; wall reach 35 straight / 42 diagonal
 //
 // Run:
 //   npm i --prefix /tmp/kmdeps jquery@3.5.1 underscore@1.13.6 backbone@1.5.0   # once
@@ -212,6 +212,18 @@ console.log('Walls');
     await page.click('#popupToggleGate');
     const after = await page.evaluate(() => ({ title: document.getElementById('popupTitle').textContent, state: cachedWallBuildings[0].state, ov: Object.values(baseState.wallOverrides) }));
     check('toggle makes it a gate and saves it', after.title === 'Gate' && after.ov.includes(1), after);
+    // Wall range: straight walls reach the game's wallLength (35-cell gap),
+    // diagonal walls a 42-cell gap per axis.
+    const reach = await page.evaluate(() => {
+        const t = (x, y) => ({ type: 'tower', x, y, width: 4, height: 4, rotation: 0, state: 8, level: 1, units: [] });
+        const walls = (a, b) => { baseState.buildings = [a, b]; wallCacheValid = false; updateWallCache(); return cachedWallBuildings.length; };
+        return {
+            straight35: walls(t(10, 60), t(49, 60)), straight36: walls(t(10, 60), t(50, 60)),
+            diag42: walls(t(10, 10), t(56, 56)), diag43: walls(t(10, 10), t(57, 57)),
+        };
+    });
+    check('straight wall spans a 35-cell gap but not 36', reach.straight35 === 1 && reach.straight36 === 0, reach);
+    check('diagonal wall spans a 42-cell gap but not 43', reach.diag42 === 1 && reach.diag43 === 0, reach);
     check('no page errors', errors.length === 0, errors);
     await ctx.close();
 }
