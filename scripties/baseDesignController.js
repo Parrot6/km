@@ -88,8 +88,9 @@ const BUILDING_TYPES = (() => {
             doorPositions: BD_DOORS[key] || 0,
         };
     }
-    // Wall connection range between towers (edge-to-edge cells).
-    out.tower.connectionRange = 42;
+    // Straight wall range between towers (edge-to-edge cells): the game's
+    // city wallLength (35).
+    out.tower.connectionRange = BD_CITY.wallLength;
     out.wall = {
         id: 'wall', name: 'Wall', short: 'Wall',
         color: '#777777',
@@ -139,8 +140,10 @@ const PREVIEW_STYLE = {
     connLineWidth: 20,
     connGlow: 8
 };
-// Diagonal connection gap (edge-to-edge) in grid cells
-const TOWER_DIAG_GAP = 35;
+// Diagonal connection gap (edge-to-edge, per axis) in grid cells. The game
+// data only gives wallLength 35 (used for straight walls). 42 is the range
+// the sheet always had; it was meant for diagonals, not straight walls.
+const TOWER_DIAG_GAP = 42;
 
 // Helper: compute edge gaps between two buildings (grid cells)
 function getBuildingGaps(b1, b2) {
