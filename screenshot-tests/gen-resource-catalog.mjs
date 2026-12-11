@@ -30,8 +30,8 @@ const SECTIONS = [
     { name: 'Mined Resources', menu: 'mnu.rss.min', positional: true },
     { name: 'Noble Trait Resources', menu: 'mnu.rss.trait', positional: true },
     { name: 'Temporary Resources', menu: 'mnu.rss.season', positional: false },
-    { name: 'Quest Crafting Materials', menu: 'mnu.rss.qst', positional: false },
-    { name: 'Crafting Materials', menu: 'mnu.tree.cr.mat', positional: false },
+    { name: 'Quest Crafting Materials', menu: 'mnu.rss.qst', positional: true },
+    { name: 'Crafting Materials', menu: 'mnu.tree.cr.mat', positional: true },
 ];
 
 // The app's existing stock keys (data.js resourceToImage, the Building
@@ -49,7 +49,25 @@ const KEY_ALIASES = {
 // screenshot of 2026-12-11: a purple gold-nugget tile sits between
 // the Orc and Undead hoards.
 const LIVE_INSERTS = {
+    // The live Quest Crafting section still shows this (deleted in the
+    // data) as its last tile (screenshot of 2026-12-11).
+    'mat.evt.moltenrune': [{ id: 'mat.bp.quest.harvest', key: 'Harvest Feast Invitation', bgSprite: 'crafting_bg_epic', sprite: 'quest_128x128' }],
     'mat.hoard.orc.raw': [{ id: 'live.hoard.goldnugget', key: 'Gold Nugget', bgSprite: 'crafting_bg_epic', sprite: 'live_gold_nugget' }],
+};
+
+// Live order where the data's menuOrder ties: the game's tie order is
+// not in the data, so it is taken from the player's screenshots
+// (2026-12-11). Every listed item is then identified by position.
+const LIVE_ORDER = {
+    'mnu.rss.trait': ['mat.tok.noble.shopcoupon.1', 'mat.elite.trait.legend', 'mat.elite.trait.ultra',
+        'mat.etr.inn.cog.wise', 'mat.etr.inn.char.fanat', 'mat.etr.inn.char.inspi', 'mat.etr.inn.char.astut',
+        'mat.etr.inn.pys.marti', 'mat.etr.inn.pys.light', 'mat.etr.inn.cog.exact', 'mat.etr.inn.cog.cunni',
+        'mat.etr.inn.pys.tough', 'mat.etr.inn.char.thril', 'mat.etr.inn.cog.brill', 'mat.etr.inn.char.shrew',
+        'mat.etr.inn.char.persu', 'mat.etr.inn.char.perce', 'mat.etr.inn.char.obser', 'mat.etr.inn.char.intre',
+        'mat.etr.inn.char.staun', 'mat.etr.inn.cog.brigh', 'mat.etr.inn.cog.metic.gem', 'mat.etr.inn.cog.metic.met',
+        'mat.etr.inn.cog.metic.min', 'mat.etr.inn.cog.excav.gem', 'mat.etr.inn.cog.excav.met',
+        'mat.etr.inn.cog.excav.min', 'mat.etr.inn.pys.formi', 'mat.etr.inn.char.belli', 'mat.etr.inn.char.likea'],
+    'mnu.rss.qst': ['mat.qst.lustrous', 'mat.qst.malefic', 'mat.qst.wrathful', 'mat.evt.glacialrune', 'mat.evt.moltenrune'],
 };
 
 // Stock keys the calculators need that have no material record
@@ -102,8 +120,13 @@ for (const sec of SECTIONS) {
         if (icon) item.icon = icon;
         items.push(item);
     };
+    const live = LIVE_ORDER[sec.menu];
+    if (live) {
+        const rank = id => { const i = live.indexOf(id); return i < 0 ? live.length : i; };
+        rows.sort((a, b) => rank(a.id) - rank(b.id));
+    }
     for (const m of rows) {
-        push(m, { pos: orderCount[m.menuOrder ?? 0] === 1 });
+        push(m, { pos: live ? live.includes(m.id) : orderCount[m.menuOrder ?? 0] === 1 });
         (LIVE_INSERTS[m.id] || []).forEach(x => push(x, { pos: true }));
     }
     out.push({ name: sec.name, positional: sec.positional, items,

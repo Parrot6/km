@@ -50,7 +50,6 @@
 .resCellUnread {
     background: #3a2340;
     border-color: #ff8080;
-    flex-direction: column;
 }
 .resTile {
     flex: 0 0 34px;
@@ -95,6 +94,21 @@
     outline: 1px solid #2d5bb5;
     border-radius: 4px;
     background: #fff;
+}
+.resUnreadBody {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+.resNameSelect {
+    width: 100%;
+    min-width: 0;
+    font-size: 0.7em;
+    padding: 0;
+}
+.resCellUnread .resQtyInput {
+    color: #fff;
 }
 .resUnreadText {
     color: #ffb3b3;

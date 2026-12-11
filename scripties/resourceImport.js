@@ -488,9 +488,11 @@ function resourceWaitForCv() {
 function resourceMatchSection(text) {
     if (!text) return null;
     var lower = ' ' + text.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    // Longest full name found ("Quest Crafting Materials" also contains
+    // "Crafting Materials" and "Materials").
     var best = null;
     ResourceSections.forEach(function (name) {
-        if (!best && lower.indexOf(' ' + name.toLowerCase() + ' ') >= 0) best = name;
+        if (lower.indexOf(' ' + name.toLowerCase() + ' ') >= 0 && (!best || name.length > best.length)) best = name;
     });
     if (best) return best;
     // Partial reads: the distinctive word of each header. Order matters:
@@ -594,12 +596,16 @@ async function resourceParseScreenshot(img, refs, onProgress) {
                 key = posItem.key; how = 'position';
             }
             var thumb = resourceThumb(source, cell);
+            var count = await resourceReadCount(source, cell, grid);
             if (!key) {
+                // Kept for the review step, where the player can name it.
                 unread.push({ section: seg.name, reason: 'not identified', thumb: thumb,
+                    vec: resourceSample(source, cell.x, cell.y, cell.s, 16),
+                    colour: cell.colour,
+                    qty: count ? count.count : null, approx: count ? !!count.countApprox : false,
                     guess: (m && m.score > 0.6) ? m.key : (posItem ? posItem.key : null) });
                 continue;
             }
-            var count = await resourceReadCount(source, cell, grid);
             if (count) {
                 entries.push({ key: key, section: _resourceItemByKey[key] ? _resourceItemByKey[key].section : seg.name,
                     qty: count.count, approx: !!count.countApprox, how: how, thumb: thumb });
@@ -713,8 +719,17 @@ function resourceMergeParses(parses) {
         });
         parse.unread.forEach(function (ur) { unread.push(ur); });
     });
-    // A tile unread in one screenshot but read in another is not unread.
+    // A tile unread in one screenshot but read in another is not unread,
+    // and overlapping screenshots show the same unknown tile twice.
     unread = unread.filter(function (ur) { return !(ur.key && byKey[ur.key]); });
+    var kept = [];
+    unread.forEach(function (ur) {
+        var dup = ur.vec && kept.some(function (k) {
+            return k.vec && k.qty === ur.qty && resourceCorr(k.vec, ur.vec) > 0.95;
+        });
+        if (!dup) kept.push(ur);
+    });
+    unread = kept;
     var entries = Object.keys(byKey).map(function (k) { return byKey[k]; });
     entries.sort(function (a, b) { return resourceOrder(a.key) - resourceOrder(b.key); });
     return { entries: entries, unread: unread };
@@ -841,6 +856,30 @@ function resourcePanelHtml(title, cellsHtml) {
         '<div class="resGrid">' + cellsHtml + '</div></div>';
 }
 
+// Name picker for an unrecognised tile: the resources of its section
+// that this import didn't already read (matching rarity colour first),
+// then everything else.
+function resourceNameSelect(ur, idx, readKeys) {
+    resourceIndexCatalog();
+    var html = '<select class="resNameSelect" data-unread-key="' + idx + '"><option value="">Name…</option>';
+    var sections = (typeof ResourceCatalog !== 'undefined') ? ResourceCatalog.sections : [];
+    var own = sections.filter(function (s) { return s.name === ur.section; });
+    var rest = sections.filter(function (s) { return s.name !== ur.section; });
+    own.concat(rest).forEach(function (sec) {
+        var keys = sec.items.filter(function (it) { return !readKeys[it.key]; })
+            .sort(function (a, b) {
+                var ma = (a.colour === ur.colour) ? 0 : 1, mb = (b.colour === ur.colour) ? 0 : 1;
+                return ma - mb || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+            }).map(function (it) { return it.key; });
+        sec.manual.forEach(function (k) { if (!readKeys[k]) keys.push(k); });
+        if (!keys.length) return;
+        html += '<optgroup label="' + resourceEsc(sec.name) + '">' + keys.map(function (k) {
+            return '<option value="' + resourceEsc(k) + '"' + '>' + resourceEsc(k) + '</option>';
+        }).join('') + '</optgroup>';
+    });
+    return html + '</select>';
+}
+
 function resourceRenderReview() {
     var box = document.getElementById('resourceReviewContainer');
     if (!_resourceReview) { box.innerHTML = ''; return; }
@@ -863,13 +902,18 @@ function resourceRenderReview() {
         html += resourcePanelHtml(section, cellsHtml);
     });
     if (_resourceReview.unread.length) {
-        var cellsHtml = _resourceReview.unread.map(function (ur) {
-            return '<div class="resCell resCellUnread" title="' + resourceEsc(ur.section + ': ' + ur.reason +
-                (ur.guess ? ' (maybe ' + ur.guess + ')' : '')) + '">' +
+        var readKeys = {};
+        _resourceReview.entries.forEach(function (e) { readKeys[e.key] = true; });
+        var cellsHtml = _resourceReview.unread.map(function (ur, idx) {
+            if (!ur.thumb) return '';
+            return '<div class="resCell resCellUnread" title="' + resourceEsc(ur.section + ': ' + ur.reason) + '">' +
                 '<span class="resTile resTile-none"><img src="' + ur.thumb + '" alt=""></span>' +
-                '<div class="resUnreadText">' + resourceEsc(ur.key ? ur.key + ': count unread' : 'Unknown tile') + '</div></div>';
+                '<div class="resUnreadBody">' +
+                '<input type="text" inputmode="decimal" autocomplete="off" class="resQtyInput" data-unread-qty="' + idx + '" value="' +
+                (ur.qty != null ? resourceFmtShort(ur.qty) : '') + '" placeholder="?">' +
+                resourceNameSelect(ur, idx, readKeys) + '</div></div>';
         }).join('');
-        html += resourcePanelHtml('Not read (enter these by hand below)', cellsHtml);
+        html += resourcePanelHtml('Not recognised: pick a name to save it (remembered next time)', cellsHtml);
     }
     html += '<div class="text-center mt-2"><button class="resSaveBtn" onclick="resourceSaveReview()">Save stock</button> ' +
         '<button class="resCancelBtn" onclick="resourceCancelReview()">Discard</button></div>';
@@ -892,6 +936,18 @@ function resourceSaveReview() {
         store[key] = unchanged ? { qty: entry.qty, approx: entry.approx, updatedAt: now }
             : { qty: typed.qty, approx: typed.approx, updatedAt: now };
         if (entry.thumb) learned[key] = entry.thumb;
+    });
+    document.querySelectorAll('[data-unread-key]').forEach(function (sel) {
+        var key = sel.value;
+        if (!key) return;
+        var idx = Number(sel.getAttribute('data-unread-key'));
+        var ur = _resourceReview.unread[idx];
+        var qtyInput = document.querySelector('[data-unread-qty="' + idx + '"]');
+        var typed = resourceParseTyped(qtyInput ? qtyInput.value : '');
+        if (!ur || !typed) return;
+        var unchanged = ur.qty != null && qtyInput.value === resourceFmtShort(ur.qty);
+        store[key] = { qty: unchanged ? ur.qty : typed.qty, approx: unchanged ? ur.approx : typed.approx, updatedAt: now };
+        learned[key] = ur.thumb;
     });
     saveMyResources(store);
     try { localStorage['MyResourcesIcons'] = JSON.stringify(learned); } catch (e) { /* quota: pictures are optional */ }
