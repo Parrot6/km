@@ -12,7 +12,7 @@
 
 var cpPlan = {};
 var cpOpen = {};
-var cpFilter = { cat: 'Banners', q: '', plannedOnly: false };
+var cpFilter = { cat: 'Banners', q: '', plannedOnly: false, unit: '', el: '' };
 var cpById = null;
 var cpDataState = 'idle'; // idle | loading | ready | failed
 var CP_CATEGORIES = ['Banners', 'Mining Banners', 'Weapons', 'Armor', 'Ammo', 'Shields', 'Machine Parts', 'Titan Gear'];
@@ -26,7 +26,7 @@ function initializeCraftPlanner() {
     cpDataState = 'loading';
     host.innerHTML = '<div class="bcNote">Loading crafting data&hellip;</div>';
     var s = document.createElement('script');
-    s.src = 'scripties/craftData.js?v=1';
+    s.src = 'scripties/craftData.js?v=2';
     s.onload = function () {
         cpDataState = 'ready';
         cpById = {};
@@ -141,6 +141,7 @@ function cpRender() {
         var n = CraftItems.filter(function (it) { return it.cat === c; }).length;
         return '<button class="craftCatBtn' + (cpFilter.cat === c ? ' active' : '') + '" onclick="cpSetCat(\'' + c + '\')">' + c + ' <span class="craftCount">' + n + '</span></button>';
     }).join('') + '</div>';
+    html += cpSubFiltersHtml();
     html += '<div class="bcToolbar">' +
         '<input type="search" id="craftSearch" class="craftSearch" placeholder="Search all items" value="' + bcEsc(cpFilter.q) + '" oninput="cpSetQuery(this.value)">' +
         '<label class="bcToggle"><input type="checkbox"' + (cpFilter.plannedOnly ? ' checked' : '') +
@@ -154,13 +155,46 @@ function cpRender() {
     cpRenderCards();
     cpRefreshTotals();
 }
+// Second row under the categories: the unit classes that can use items in
+// this category (from the game's unit equipment slots), then elements.
+function cpSubFiltersHtml() {
+    var inCat = CraftItems.filter(function (it) { return it.cat === cpFilter.cat; });
+    var units = (typeof CraftUnitOrder !== 'undefined' ? CraftUnitOrder : []).filter(function (u) {
+        return inCat.some(function (it) { return (it.u || []).indexOf(u) >= 0; });
+    });
+    var els = ['Physical', 'Fire', 'Ice', 'Lightning'].filter(function (e) {
+        return inCat.some(function (it) { return it.el === e; });
+    });
+    var html = '';
+    function chip(kind, val, label, n) {
+        var on = cpFilter[kind] === val;
+        return '<button class="craftCatBtn craftSubBtn' + (on ? ' active' : '') + '" onclick="cpSetSub(\'' + kind + '\',\'' + bcEsc(val).replace(/'/g, "\\'") + '\')">' +
+            bcEsc(label) + (n != null ? ' <span class="craftCount">' + n + '</span>' : '') + '</button>';
+    }
+    if (units.length) {
+        html += '<div class="craftCats craftSubCats">' + chip('unit', '', 'All units') + units.map(function (u) {
+            var n = inCat.filter(function (it) { return (it.u || []).indexOf(u) >= 0; }).length;
+            return chip('unit', u, u, n);
+        }).join('') + '</div>';
+    }
+    if (els.length > 1) {
+        html += '<div class="craftCats craftSubCats">' + chip('el', '', 'All elements') + els.map(function (e) {
+            var n = inCat.filter(function (it) { return it.el === e; }).length;
+            return chip('el', e, e, n);
+        }).join('') + '</div>';
+    }
+    return html;
+}
 function cpVisibleItems() {
     var q = cpFilter.q.trim().toLowerCase();
     return CraftItems.filter(function (it) {
         var planned = cpPlan[it.id] && cpPlan[it.id].d > cpPlan[it.id].c;
         if (cpFilter.plannedOnly) return planned && (!q || it.name.toLowerCase().indexOf(q) >= 0);
         if (q) return it.name.toLowerCase().indexOf(q) >= 0;
-        return it.cat === cpFilter.cat;
+        if (it.cat !== cpFilter.cat) return false;
+        if (cpFilter.unit && (it.u || []).indexOf(cpFilter.unit) < 0) return false;
+        if (cpFilter.el && it.el !== cpFilter.el) return false;
+        return true;
     });
 }
 function cpRenderCards() {
@@ -325,6 +359,12 @@ function cpToggleDetails(id) {
 function cpSetCat(cat) {
     cpFilter.cat = cat;
     cpFilter.q = '';
+    cpFilter.unit = '';
+    cpFilter.el = '';
+    cpRender();
+}
+function cpSetSub(kind, val) {
+    cpFilter[kind] = val;
     cpRender();
 }
 function cpSetQuery(q) {

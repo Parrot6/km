@@ -43,3 +43,11 @@
 #craftPlannerContainer {
     padding: 0 6px 28px 6px;
 }
+#craftPlannerContainer .craftSubCats {
+    margin-top: 0;
+}
+#craftPlannerContainer .craftSubBtn {
+    font-size: 12px;
+    padding: 2px 9px;
+    background: #16222f;
+}
