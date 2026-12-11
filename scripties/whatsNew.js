@@ -35,8 +35,6 @@ var WhatsNewNotes = {
             { menu: "Base Design", icon: "assets/Icons/icon_lg_traits_wallhpbuff_mRes.png", text: "Rebuilt with real buildings, limits and the full map" },
             { menu: "Your Armies", icon: "assets/Images/army2.png", text: "Browse and copy your alliance's armies" },
             { menu: "Champion Inventory", icon: "assets/Icons/championInventory.png?v=3", text: "Abilities, passives and level bonuses" },
-            { menu: "Research Tree Planner", icon: "assets/Icons/researchPlanner.png?v=2", text: "Now its own page" },
-            { menu: "Building Cost Calculator", icon: "assets/Icons/Stoneicon.webp", text: "Now its own page" },
             { menu: "My Resources", text: "Import a screenshot of your Resources screen" },
             { menu: "Record Babies", icon: "assets/Icons/recordBabies.png?v=1", text: "Inheritance stats, streaks and drift" }
         ]
