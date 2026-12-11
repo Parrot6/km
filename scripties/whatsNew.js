@@ -10,6 +10,10 @@
 //         lines: ["First note.", "Second note."]
 //     },
 //
+// A line may also be an object { menu, icon, text }: it then shows the
+// menu item's icon (a blank slot if it has none), the menu item's name
+// in bold, and the text after it.
+//
 // An entry may also carry an optional "icon" (image path): the popup then
 // shows that icon on both sides of the entry title, inline on its row.
 //
@@ -28,11 +32,13 @@ var WhatsNewNotes = {
     "1.360": {
         title: "Base Design & Army Update",
         lines: [
-            "Base Design rebuilt: real building limits, the full map, drag to move",
-            "Pick the troops for each garrison",
-            "Copy alliance members' armies into your templates",
-            "Champions show who's slotted and which troops they can lead",
-            "My Resources reads a screenshot of your Resources screen"
+            { menu: "Base Design", icon: "assets/Icons/icon_lg_traits_wallhpbuff_mRes.png", text: "Rebuilt with real buildings, limits and the full map" },
+            { menu: "Your Armies", icon: "assets/Images/army2.png", text: "Browse and copy your alliance's armies" },
+            { menu: "Champion Inventory", icon: "assets/Icons/championInventory.png?v=3", text: "Abilities, passives and level bonuses" },
+            { menu: "Research Tree Planner", icon: "assets/Icons/researchPlanner.png?v=2", text: "Now its own page" },
+            { menu: "Building Cost Calculator", icon: "assets/Icons/Stoneicon.webp", text: "Now its own page" },
+            { menu: "My Resources", text: "Import a screenshot of your Resources screen" },
+            { menu: "Record Babies", icon: "assets/Icons/recordBabies.png?v=1", text: "Inheritance stats, streaks and drift" }
         ]
     },
     "1.303": {
@@ -187,19 +193,42 @@ function showWhatsNewPopup(version, entry) {
             li.style.borderRadius = '0';
             // Each line is bulleted with a small "NEW" badge tag instead of
             // a dot/dash, vertically centred with the line's text.
+            const isObj = line && typeof line === 'object';
+            if (isObj) {
+                // Icon slot (blank when the menu item has no icon) keeps
+                // every line's text aligned.
+                const img = document.createElement(line.icon ? 'img' : 'span');
+                img.className = 'whatsNewLineIcon';
+                if (line.icon) { img.src = line.icon; img.alt = ''; }
+                img.style.cssText = 'flex: none; width: 28px; height: 28px; object-fit: contain; margin: 0 8px 0 0;';
+                li.appendChild(img);
+                li.appendChild(whatsNewLineText(line));
+                list.appendChild(li);
+                return;
+            }
             const badge = document.createElement('span');
             badge.className = 'whatsNewBadge';
             badge.textContent = 'NEW';
             badge.style.cssText = 'flex: none; margin: 0 8px 0 0; padding: 2px 6px; font-size: 9px; font-weight: 800; letter-spacing: 0.6px; line-height: 1.2; color: #ffffff; background: linear-gradient(180deg, #e2574c, #c0392b); border: 1px solid #96281b; border-radius: 8px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);';
-            const text = document.createElement('span');
-            text.textContent = line;
             li.appendChild(badge);
-            li.appendChild(text);
+            li.appendChild(Object.assign(document.createElement('span'), { textContent: line }));
             list.appendChild(li);
         });
     }
     const popup = document.getElementById('whatsNewPopup');
     if (popup) popup.style.display = 'flex';
+}
+
+// "Menu item: text" for an object line, the menu name in bold.
+function whatsNewLineText(line) {
+    const span = document.createElement('span');
+    if (line.menu) {
+        const b = document.createElement('b');
+        b.textContent = line.menu + ': ';
+        span.appendChild(b);
+    }
+    span.appendChild(document.createTextNode(line.text || ''));
+    return span;
 }
 
 function hideWhatsNewPopup() {
