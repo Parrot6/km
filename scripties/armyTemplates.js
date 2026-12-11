@@ -1008,44 +1008,87 @@ function buildTemplateChampCell(template, armyIdx, army, slot, troopIdx) {
 // ---------------------------------------------------------------------
 var ARMY_TARGET_MAX = 6;
 var ARMY_TARGET_MAX_LEN = 40;
-// What an army can be aimed at, from the game data (city templates
-// "ct.*" and army compositions "army.*" in the 2026-12-02 extraction,
-// names from the en-US localization table, level ranges from the
-// records). Elements come from the records' tags: cinder = Fire,
-// frost = Ice, lightning = Lightning.
+// What an army can be aimed at, from the game data: city templates
+// (ct.*) and army compositions (army.*) in the 2026-12-02 extraction,
+// names from the en-US localization table. Each target lists the levels
+// that exist as records in that data (forts step 13/18/23/28/33/38, most
+// bosses 10/20/30/40 or 10..40 by 5), not a guessed range. Elements come
+// from the records' tags: cinder = Fire, frost = Ice, lightning = Lightning.
 var ARMY_TARGET_GROUPS = [
-    { group: 'Cinderbone', element: 'Fire', targets: [
-        ['Cinderbone Camp', 1, 38], ['Cinderbone Army', 1, 51], ['Cinderbone Fort', 8, 43],
-        ['Frenzied Cinderbone Fort', 13, 38], ['Cinderbone Lair', 8, 38], ['Cinderbone Raiders', 7, 40]] },
-    { group: 'Graveborn', element: 'Ice', targets: [
-        ['Graveborn Camp', 11, 38], ['Graveborn Army', 12, 51], ['Graveborn Fort', 13, 43],
-        ['Frenzied Graveborn Fort', 13, 43], ['Graveborn Invaders', 7, 42]] },
-    { group: "Ga'shari", element: 'Lightning', targets: [
-        ["Ga'shari Fortress", 13, 38], ["Frenzied Ga'shari Fortress", 13, 38]] },
-    { group: 'Frostraiders', targets: [
-        ['Expert Frostraiders', 7, 45], ['Nightmarish Frostraiders', 9, 45]] },
-    { group: 'Red Tusks', targets: [
-        ['Red Tusks Outpost', 8, 30], ['Red Tusks Fort', 8, 47], ['Red Tusk Army', 7, 42]] },
-    { group: 'Bosses', targets: [
-        ['Cinderbone Vanguard', 10, 40, 'Fire'], ['Immortal Cinderbone Enforcer', 10, 40, 'Fire'],
-        ['Immortal Cinderbone Raiders', 10, 40, 'Fire'], ['Graveborn Queen', 10, 40, 'Ice'],
-        ['Immortal Bleakfrost Council', 10, 40, 'Ice'], ['Immortal Bleakfrost Warden', 10, 40, 'Ice'],
-        ['Hill Giant', 10, 40], ['Immortal Hill Giant', 10, 40], ['Immortal Tarum', 10, 40], ['Tarum the Immortal', 25, 25]] },
-    { group: 'Event forts', targets: [
-        ['Hellspire Fort', 12, 40], ['Doomfang Fort', 21, 45], ['Night Thrall Fort', 21, 45],
-        ['Blood Dune Fort', 21, 48], ["Tarum's Bandit Fort", 15, 40], ['Frenzied Fort', 15, 40]] },
-    { group: 'Kingdom', targets: [
-        ['Marauder Camp', 1, 40], ['Ravager Camp', 1, 40], ['Separatist Army', 9, 40], ['Separatist City', 17, 40],
-        ['Royal Army', 15, 40], ['Royal City', 21, 40], ['Royal Stronghold', 25, 40],
-        ['Night Bringer Army', 13, 40], ['Night Bringer Citadel', 25, 40]] },
-    { group: 'PvP', targets: [['Player City'], ['Player Army'], ['Rally'], ['Defense']] }
+    { group: "Cinderbone", element: "Fire", targets: [
+        ["Cinderbone Camp", [1, 2, 4, 6, 8, 11, 13, 16, 18, 21, 23, 26, 28, 31, 33, 36, 38]],
+        ["Cinderbone Army", [1, 2, 4, 5, 7, 9, 12, 14, 17, 19, 22, 24, 27, 29, 32, 34, 35, 37, 39, 42, 44, 47, 49, 51]],
+        ["Cinderbone Fort", [8, 13, 18, 23, 28, 33, 36, 38, 43]],
+        ["Frenzied Cinderbone Fort", [13, 18, 23, 28, 33, 36, 38]],
+        ["Cinderbone Lair", [8, 13, 15, 18, 23, 25, 28, 33, 35, 38]],
+        ["Cinderbone Raiders", [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]]
+    ] },
+    { group: "Graveborn", element: "Ice", targets: [
+        ["Graveborn Camp", [11, 13, 16, 18, 21, 23, 26, 28, 31, 33, 36, 38]],
+        ["Graveborn Army", [12, 14, 17, 19, 22, 24, 27, 29, 32, 34, 35, 37, 39, 42, 44, 47, 49, 51]],
+        ["Graveborn Fort", [13, 18, 23, 28, 33, 36, 38, 43]],
+        ["Frenzied Graveborn Fort", [13, 18, 23, 28, 33, 36, 38, 43]],
+        ["Graveborn Invaders", [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]]
+    ] },
+    { group: "Ga'shari", element: "Lightning", targets: [
+        ["Ga'shari Fortress", [13, 18, 23, 28, 33, 36, 38]],
+        ["Frenzied Ga'shari Fortress", [13, 18, 23, 28, 33, 36, 38]]
+    ] },
+    { group: "Frostraiders", targets: [
+        ["Expert Frostraiders", [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45]],
+        ["Nightmarish Frostraiders", [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45]]
+    ] },
+    { group: "Red Tusks", targets: [
+        ["Red Tusks Outpost", [8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30]],
+        ["Red Tusks Fort", [8, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 45, 47]],
+        ["Red Tusk Army", [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]]
+    ] },
+    { group: "Bosses", targets: [
+        ["Cinderbone Vanguard", [10, 15, 20, 25, 30, 35, 40], "Fire"],
+        ["Immortal Cinderbone Enforcer", [10, 15, 20, 25, 30, 35, 40], "Fire"],
+        ["Immortal Cinderbone Raiders", [10, 15, 20, 25, 30, 35, 40], "Fire"],
+        ["Graveborn Queen", [10, 20, 30, 40], "Ice"],
+        ["Immortal Bleakfrost Council", [10, 15, 20, 25, 30, 35, 40], "Ice"],
+        ["Immortal Bleakfrost Warden", [10, 15, 20, 25, 30, 35, 40], "Ice"],
+        ["Cinderbone Boss", [10, 20, 30, 40], "Fire"],
+        ["Graveborn Boss", [10, 20, 30, 40], "Ice"],
+        ["Bandit Boss", [10, 20, 30, 40]],
+        ["Immortal Hill Giant", [10, 15, 20, 25, 30, 35, 40]],
+        ["Immortal Tarum", [10, 15, 20, 25, 30, 35, 40]],
+        ["Tarum the Immortal", [25]]
+    ] },
+    { group: "Event forts", targets: [
+        ["Hellspire Fort", [12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40]],
+        ["Doomfang Fort", [21, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 44, 45]],
+        ["Night Thrall Fort", [21, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 44, 45]],
+        ["Blood Dune Fort", [21, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 44, 45, 46, 47, 48]],
+        ["Tarum's Bandit Fort", [15, 20, 25, 30, 35, 40]],
+        ["Frenzied Fort", [15, 20, 25, 30, 35, 40]]
+    ] },
+    { group: "Kingdom", targets: [
+        ["Marauder Camp", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]],
+        ["Ravager Camp", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]],
+        ["Separatist Army", [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]],
+        ["Separatist City", [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]],
+        ["Royal Army", [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]],
+        ["Royal City", [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]],
+        ["Royal Stronghold", [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]],
+        ["Night Bringer Army", [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]],
+        ["Night Bringer Citadel", [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]]
+    ] },
+    { group: "PvP", targets: [
+        ["Player City", []],
+        ["Player Army", []],
+        ["Rally", []],
+        ["Defense", []]
+    ] }
 ];
 function armyTargetLookup(tag) {
     var t = String(tag || '').replace(/^\s*(Lv\.?\s*)?\d+\s+/i, '').trim().toLowerCase();
     for (var g = 0; g < ARMY_TARGET_GROUPS.length; g++) {
         var grp = ARMY_TARGET_GROUPS[g];
         for (var i = 0; i < grp.targets.length; i++) {
-            if (grp.targets[i][0].toLowerCase() === t) return { group: grp, target: grp.targets[i], element: grp.targets[i][3] || grp.element || null };
+            if (grp.targets[i][0].toLowerCase() === t) return { group: grp, target: grp.targets[i], element: grp.targets[i][2] || grp.element || null };
         }
     }
     return null;
@@ -1133,14 +1176,15 @@ function openArmyTargetDialog(onAdd) {
         any.value = '';
         any.innerText = 'Any level';
         levelSel.appendChild(any);
-        var lo = t[1] || 1, hi = t[2] || 60;
-        for (var lv = hi; lv >= lo; lv--) {
+        var levels = (t[1] || []).slice().sort(function (x, y) { return y - x; });
+        levels.forEach(function (lv) {
             var o = document.createElement('option');
             o.value = String(lv);
             o.innerText = 'Level ' + lv;
             levelSel.appendChild(o);
-        }
-        if (keep && Number(keep) >= lo && Number(keep) <= hi) levelSel.value = keep;
+        });
+        levelSel.disabled = !levels.length;
+        if (keep && levels.indexOf(Number(keep)) >= 0) levelSel.value = keep;
     }
     groupSel.onchange = fillTargets;
     targetSel.onchange = fillLevels;
