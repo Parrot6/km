@@ -1,4 +1,7 @@
-// baseDesignController.js - Dropdown generated from BUILDING_TYPES (external in Data.js)
+// baseDesignController.js - Base Design sheet (#base).
+// Game numbers (city size, per-Keep-level building caps, footprints, garrison
+// capacity, troop weights) come from scripties/baseDesignData.js, which is
+// GENERATED from data/gamedata by screenshot-tests/gen-base-design-data.mjs.
 
 let IsBaseDesignInitialized = false;
 
@@ -16,8 +19,113 @@ let cachedWallBuildings = [];
 // number of empty grid cells to leave between tower and wall at each end
 const WALL_END_GAP = 0; // set 0 so walls reach the connecting tower; increase to 1 to leave one-cell gap
 
-const WORLD_WIDTH = 6000; // 200 columns × logicalGridSize (30)
-const WORLD_HEIGHT = 6000; // 200 rows × logicalGridSize (30)
+// The player city is BD_CITY.width x BD_CITY.height cells (125 x 125). The
+// drawing area is the city, grown only if an older save has buildings
+// beyond it (the old sheet used a 200 x 200 area), so nothing is cut off.
+let WORLD_COLS = BD_CITY.width;
+let WORLD_ROWS = BD_CITY.height;
+let WORLD_WIDTH = WORLD_COLS * logicalGridSize;
+let WORLD_HEIGHT = WORLD_ROWS * logicalGridSize;
+function updateWorldSize() {
+    let cols = BD_CITY.width, rows = BD_CITY.height;
+    for (const b of baseState.buildings || []) {
+        cols = Math.max(cols, (b.x || 0) + (b.width || 0) + 2);
+        rows = Math.max(rows, (b.y || 0) + (b.height || 0) + 2);
+    }
+    WORLD_COLS = cols; WORLD_ROWS = rows;
+    WORLD_WIDTH = cols * logicalGridSize;
+    WORLD_HEIGHT = rows * logicalGridSize;
+}
+
+// Building definitions: footprint, caps and garrison from BD_LINES (game
+// data); door/rotation/wall behaviour is the sheet's own.
+const BD_STYLE = {
+    keep:           { short: 'Keep',     color: '#6d4bd8' },
+    tower:          { short: 'Tower',    color: '#8e5bc4' },
+    platform:       { short: 'Platform', color: '#6a3a9e' },
+    defenceOutpost: { short: 'Outpost',  color: '#3f5fa8' },
+    housing:        { short: 'Housing',  color: '#5d7a3a' },
+    barracks:       { short: 'Barracks', color: '#a8483f' },
+    range:          { short: 'Range',    color: '#a8483f' },
+    stable:         { short: 'Stables',  color: '#a8483f' },
+    seige:          { short: 'Siege',    color: '#b25c3a' },
+    lair:           { short: 'Lair',     color: '#9c2f2c' },
+    titan:          { short: 'Titans',   color: '#8a3b5c' },
+    academy:        { short: 'Academy',  color: '#3d6f8c' },
+    blacksmith:     { short: 'Smith',    color: '#56606b' },
+    tavern:         { short: 'Tavern',   color: '#7a5a34' },
+    temple:         { short: 'Temple',   color: '#a3862f' },
+    farm:           { short: 'Farm',     color: '#4f7d4a' },
+    fieldPlot:      { short: 'Plot',     color: '#6b8a3e' },
+    sawmill:        { short: 'Sawmill',  color: '#6b5236' },
+    stonemason:     { short: 'Mason',    color: '#6f6f6f' },
+};
+// Buildings the old sheet let you turn (4 door positions); towers have 9
+// states (8 door positions + 8 = no door).
+const BD_DOORS = { tower: 9, keep: 4, stable: 4, barracks: 4, range: 4, seige: 4, lair: 4 };
+const BUILDING_TYPES = (() => {
+    const out = {};
+    for (const [key, l] of Object.entries(BD_LINES)) {
+        const st = BD_STYLE[key] || { short: l.name, color: '#666' };
+        out[key] = {
+            id: l.name,
+            name: l.name,
+            short: st.short,
+            color: st.color,
+            category: l.category,
+            size: { w: l.w, h: l.h },
+            maxLevel: l.maxLevel,
+            // how many the chosen Keep level allows (game: ct.plc max table)
+            maxCount: (keepLevel) => {
+                const k = Math.max(1, Math.min(l.caps.length, Number(keepLevel) || l.caps.length));
+                return l.caps[k - 1];
+            },
+            unlockKeep: l.caps.findIndex(n => n > 0) + 1,
+            garrison: l.garrison || null,
+            garrisonClasses: l.garrisonClasses || [],
+            champion: !!l.champion,
+            canRotate: !!BD_DOORS[key],
+            doorPositions: BD_DOORS[key] || 0,
+        };
+    }
+    // Wall connection range between towers (edge-to-edge cells).
+    out.tower.connectionRange = 42;
+    out.wall = {
+        id: 'wall', name: 'Wall', short: 'Wall',
+        color: '#777777',
+        maxCount: () => Infinity,
+        canRotate: false,
+        doorPositions: 2 // 0 = open, 1 = gate closed
+    };
+    return out;
+})();
+
+function bdGarrisonCapacity(type, level) {
+    const def = BUILDING_TYPES[type];
+    if (!def || !def.garrison) return 0;
+    const l = Math.max(1, Math.min(def.garrison.length, Number(level) || 1));
+    return def.garrison[l - 1];
+}
+
+// Troops that may garrison a building type (game garrison filter).
+function bdUnitsFor(type) {
+    const def = BUILDING_TYPES[type];
+    if (!def || !def.garrison) return [];
+    const cls = def.garrisonClasses;
+    return BD_UNITS.filter(u => cls.includes('any') || cls.includes(u.cls));
+}
+
+// Troop names used by the old sheet (wiki list) -> current game names.
+const BD_OLD_UNIT_NAMES = {
+    'Swordsmen': 'Trained Swordsmen', 'Archers': 'Trained Archers', 'Cavalry': 'Trained Cavalry',
+    'Axemen': 'Trained Axemen', 'Crossbowmen': 'Trained Crossbowmen'
+};
+function bdUnit(name) {
+    const n = BD_OLD_UNIT_NAMES[name] || name;
+    return BD_UNITS.find(u => u.name === n) || null;
+}
+
+const BD_CLASS_LABEL = { infantry: 'Infantry', ranged: 'Ranged', mounted: 'Cavalry', any: 'Any troops' };
 
 // Preview drawing style constants (single source of truth)
 const PREVIEW_STYLE = {
@@ -48,6 +156,7 @@ function getBuildingGaps(b1, b2) {
 }
 
 let currentEditingBuilding = null;
+let currentEditingWall = null;
 var baseState = {
     keepLevel: 40,
     buildings: [],
@@ -75,6 +184,7 @@ function loadAutoStateIfPresent() {
         const parsed = JSON.parse(s);
         if (!parsed || !Array.isArray(parsed.buildings)) return false;
         baseState = parsed;
+        bdNormalizeState();
         // restore view settings
         if (parsed.view && parsed.view.scale) {
             scale = parsed.view.scale;
@@ -89,15 +199,42 @@ function loadAutoStateIfPresent() {
         return false;
     }
 }
-// Preload unit images (uses external Units from Data.js)
+// Bring any saved state (autosave or a named save, possibly from the old
+// sheet) up to date: Keep level, the Range's real 10x14 footprint, troop
+// names, and the drawing area.
+function bdNormalizeState() {
+    baseState.buildings = Array.isArray(baseState.buildings) ? baseState.buildings : [];
+    baseState.wallOverrides = baseState.wallOverrides || {};
+    for (const k of Object.keys(baseState.wallOverrides)) {
+        baseState.wallOverrides[k] = Number(baseState.wallOverrides[k]) || 0;
+    }
+    const keep = baseState.buildings.find(b => b.type === 'keep');
+    let kl = Number(baseState.keepLevel) || (keep && Number(keep.level)) || BD_CITY.maxKeepLevel;
+    baseState.keepLevel = Math.max(1, Math.min(BD_CITY.maxKeepLevel, kl));
+    for (const b of baseState.buildings) {
+        // old sheet drew the Range 10x15; the game footprint is 10x14
+        if (b.type === 'range') {
+            if (b.width === 10 && b.height === 15) b.height = 14;
+            else if (b.width === 15 && b.height === 10) b.width = 14;
+        }
+        if (Array.isArray(b.units)) {
+            b.units.forEach(u => { if (u && BD_OLD_UNIT_NAMES[u.name]) u.name = BD_OLD_UNIT_NAMES[u.name]; });
+        }
+    }
+    updateWorldSize();
+    wallCacheValid = false;
+}
+
+// Preload troop portraits (local art from assets/UnitPortraits)
 const unitImages = {};
 
 function preloadUnitImages() {
-    Object.keys(Units).forEach(unitName => {
+    BD_UNITS.forEach(u => {
+        if (!u.portrait) return;
         const img = new Image();
-        img.crossOrigin = "Anonymous";
-        img.src = Units[unitName].Url.split('/revision/')[0].split('?')[0];
-        unitImages[unitName] = img;
+        img.onload = () => { needsRedraw = true; scheduleRedraw(); };
+        img.src = u.portrait;
+        unitImages[u.name] = img;
     });
 }
 
@@ -606,8 +743,9 @@ function drawWall(b) {
 // each region has at least one gate on its surrounding walls. If no surrounding wall
 // has a gate, pick one and persist via baseState.wallOverrides (so it survives recompute).
 function ensureGatesForEnclosedRegions() {
-    const cols = Math.floor(WORLD_WIDTH / logicalGridSize);
-    const rows = Math.floor(WORLD_HEIGHT / logicalGridSize);
+    // Rotate within the city square (or the grown area for older saves)
+    const cols = WORLD_COLS;
+    const rows = WORLD_ROWS;
 
     // grid helpers
     const idx = (x, y) => `${x},${y}`;
@@ -848,7 +986,6 @@ function ensureGatesForEnclosedRegions() {
 // ───────────────────────────────────────────────
 
 function initializeBaseScreen() {
-    console.log("Initializing base design screen...");
     if (IsBaseDesignInitialized) return;
 
     canvas = document.getElementById('baseCanvas');
@@ -859,50 +996,32 @@ function initializeBaseScreen() {
 
     preloadUnitImages();
 
-    resizeCanvas();
+    // Load autosave if present (restore state after refresh)
+    let restored = false;
+    try { restored = loadAutoStateIfPresent(); } catch (e) { console.error('load autosave failed', e); }
+    if (!restored) bdNormalizeState();
 
-    new ResizeObserver(resizeCanvas).observe(document.getElementById('canvasContainer'));
-    window.addEventListener('resize', resizeCanvas);
-
-    canvas.addEventListener('mousemove', onMouseMove);
-    canvas.addEventListener('mouseleave', onMouseLeave);
-    canvas.addEventListener('click', onClick);
-
-    // Dynamically populate building dropdown from BUILDING_TYPES
-    const select = document.getElementById('buildingTypeSelect');
-    if (select) {
-        select.innerHTML = '<option value="">No Building Selected</option>';
-
-        Object.keys(BUILDING_TYPES).forEach(typeKey => {
-            if (typeKey === 'wall') return; // skip wall (special handling)
-            const def = BUILDING_TYPES[typeKey];
-            const option = document.createElement('option');
-            option.value = typeKey;
-            option.textContent = `${def.id.charAt(0).toUpperCase() + def.id.slice(1)} ${def.size.w}x${def.size.h}`;
-            select.appendChild(option);
-        });
-
-        select.addEventListener('change', (e) => {
-            selectedBuildingType = e.target.value || null;
-            document.getElementById('selectedTypeDisplay').textContent =
-                selectedBuildingType ? BUILDING_TYPES[selectedBuildingType].id.charAt(0).toUpperCase() + BUILDING_TYPES[selectedBuildingType].id.slice(1) : 'None';
-            needsRedraw = true;
-            scheduleRedraw();
-        });
+    // Keep level picker: drives every building cap on the sheet
+    const keepSel = document.getElementById('bdKeepLevel');
+    if (keepSel) {
+        keepSel.innerHTML = '';
+        for (let k = 1; k <= BD_CITY.maxKeepLevel; k++) {
+            const o = document.createElement('option');
+            o.value = k; o.textContent = 'Keep ' + k;
+            keepSel.appendChild(o);
+        }
+        keepSel.addEventListener('change', () => bdSetKeepLevel(parseInt(keepSel.value, 10)));
     }
 
-    // Modes removed: building deletion/rotation are handled in the building popup now.
+    canvas.addEventListener('pointermove', onMouseMove);
+    canvas.addEventListener('mouseleave', onMouseLeave);
+    canvas.addEventListener('click', onClick);
 
     // Zoom controls
     document.getElementById('zoomIn')?.addEventListener('click', () => zoom(1.25));
     document.getElementById('zoomOut')?.addEventListener('click', () => zoom(0.8));
-    document.getElementById('resetZoom')?.addEventListener('click', () => {
-        scale = 1;
-        document.getElementById('zoomLevel').textContent = '100%';
-        resizeCanvas();
-    });
+    document.getElementById('resetZoom')?.addEventListener('click', bdFitToView);
 
-    // Adjust All button opens popup
     document.getElementById('adjustAllBtn')?.addEventListener('click', openAdjustAllPopup);
 
     // Save / Load / Clear
@@ -912,39 +1031,204 @@ function initializeBaseScreen() {
     document.getElementById('clearBase')?.addEventListener('click', () => {
         if (confirm("Clear entire base?")) {
             baseState.buildings = [];
-            renderBase();
+            baseState.wallOverrides = {};
+            updateWorldSize();
+            wallCacheValid = false;
+            resizeCanvas();
+            bdAfterStateChange();
             autosaveState();
         }
     });
 
-    // Populate saved-bases popup list
     try { populateSavedBasesPopup(); } catch (e) { }
-
-    // Load autosave if present (restore state after refresh)
-    try { loadAutoStateIfPresent(); } catch (e) { console.error('load autosave failed', e); }
 
     // Popup controls
     document.getElementById('popupClose')?.addEventListener('click', closePopup);
     document.getElementById('popupOverlay')?.addEventListener('click', closePopup);
-
     document.getElementById('popupLevel')?.addEventListener('input', autoSavePopup);
     document.getElementById('popupUnits')?.addEventListener('change', () => {
         autoSavePopup();
         updateUnitPreview(document.getElementById('popupUnits').value);
     });
-    document.querySelector('.armyCardBattalionInput')?.addEventListener('input', autoSavePopup);
+    document.getElementById('popupCount')?.addEventListener('input', autoSavePopup);
+    document.getElementById('popupFillBtn')?.addEventListener('click', bdFillGarrison);
     document.getElementById('popupRotateBtn')?.addEventListener('click', () => {
         rotatePopupBuilding();
         autoSavePopup();
     });
+    document.getElementById('popupDelete')?.addEventListener('click', deleteCurrentBuilding);
 
-    // Ensure directional pads are consistent and sized to fit text
     try { ensureDirectionalPads(); } catch (e) { console.error('ensure pads failed', e); }
 
-    populateUnitDropdown();
-
-    renderBase();
+    bdAfterStateChange();
     IsBaseDesignInitialized = true;
+
+    // First visit (no saved zoom): fit the whole city on screen. Done after
+    // the sheet is shown so the container has its real width.
+    requestAnimationFrame(() => {
+        if (!(baseState.view && baseState.view.scale)) bdFitToView();
+        else resizeCanvas();
+    });
+}
+
+// Zoom so the whole city fits the canvas box.
+function bdFitToView() {
+    const container = document.getElementById('canvasContainer');
+    if (!container) return;
+    // the box shrinks to the canvas, so measure the sheet it sits in
+    const host = container.parentElement || container;
+    const cs = getComputedStyle(host);
+    const availW = Math.max(200, host.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4);
+    const availH = Math.max(200, Math.min(900, window.innerHeight * 0.72) - 4);
+    scale = Math.max(0.05, Math.min(availW / WORLD_WIDTH, availH / WORLD_HEIGHT));
+    document.getElementById('zoomLevel').textContent = Math.round(scale * 100) + '%';
+    resizeCanvas();
+    autosaveState();
+}
+
+function bdSetKeepLevel(level) {
+    baseState.keepLevel = Math.max(1, Math.min(BD_CITY.maxKeepLevel, Number(level) || 1));
+    const keep = baseState.buildings.find(b => b.type === 'keep');
+    if (keep) keep.level = baseState.keepLevel;
+    bdAfterStateChange();
+    renderBase();
+    autosaveState();
+}
+
+// Refresh everything outside the canvas that depends on the base: Keep
+// picker, building palette (count / cap badges) and the summary.
+function bdAfterStateChange() {
+    const keepSel = document.getElementById('bdKeepLevel');
+    if (keepSel) keepSel.value = String(baseState.keepLevel);
+    renderPalette();
+    renderSummary();
+}
+
+function bdCount(type) {
+    return baseState.buildings.filter(b => b.type === type).length;
+}
+
+function renderPalette() {
+    const pal = document.getElementById('bdPalette');
+    if (!pal) return;
+    pal.innerHTML = '';
+    const kl = baseState.keepLevel;
+    Object.keys(BUILDING_TYPES).forEach(type => {
+        if (type === 'wall') return;
+        const def = BUILDING_TYPES[type];
+        const cap = def.maxCount(kl);
+        const n = bdCount(type);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bdChip' + (selectedBuildingType === type ? ' selected' : '') +
+            (cap === 0 ? ' locked' : n >= cap ? ' full' : '');
+        btn.dataset.type = type;
+        btn.title = cap === 0
+            ? `${def.name} unlocks at Keep ${def.unlockKeep}`
+            : `${def.name} (${def.size.w}x${def.size.h}): ${n} of ${cap} placed at Keep ${kl}`;
+        const sw = document.createElement('span'); sw.className = 'bdChipSwatch'; sw.style.background = def.color;
+        const nm = document.createElement('span'); nm.className = 'bdChipName'; nm.textContent = def.name;
+        const ct = document.createElement('span'); ct.className = 'bdChipCount';
+        ct.textContent = cap === 0 ? 'Keep ' + def.unlockKeep : `${n}/${cap}`;
+        btn.append(sw, nm, ct);
+        btn.addEventListener('click', () => setSelectedType(selectedBuildingType === type ? null : type));
+        pal.appendChild(btn);
+    });
+    const hint = document.getElementById('bdPlaceHint');
+    if (hint) {
+        if (selectedBuildingType) {
+            const d = BUILDING_TYPES[selectedBuildingType];
+            hint.textContent = `Tap the map to place ${d.name} (${d.size.w}x${d.size.h}). Tap the chip again to stop.`;
+            hint.classList.add('active');
+        } else {
+            hint.textContent = 'Pick a building to place it, or tap a building on the map to edit it.';
+            hint.classList.remove('active');
+        }
+    }
+}
+
+function setSelectedType(type) {
+    selectedBuildingType = type || null;
+    renderPalette();
+    needsRedraw = true;
+    scheduleRedraw();
+}
+
+// Findings about the current base, checked against the game data.
+function bdIssues() {
+    const issues = [];
+    const kl = baseState.keepLevel;
+    Object.keys(BUILDING_TYPES).forEach(type => {
+        if (type === 'wall') return;
+        const def = BUILDING_TYPES[type];
+        const n = bdCount(type);
+        if (!n) return;
+        const cap = def.maxCount(kl);
+        if (cap === 0) issues.push(`${def.name} is not available until Keep ${def.unlockKeep}.`);
+        else if (n > cap) issues.push(`${n} ${def.name} placed, Keep ${kl} allows ${cap}.`);
+    });
+    const outside = baseState.buildings.filter(b => b.x < 0 || b.y < 0 ||
+        b.x + b.width > BD_CITY.width || b.y + b.height > BD_CITY.height).length;
+    if (outside) issues.push(`${outside} building${outside > 1 ? 's are' : ' is'} outside the ${BD_CITY.width}x${BD_CITY.height} city. Use Adjust all to shift the layout.`);
+    for (const b of baseState.buildings) {
+        const def = BUILDING_TYPES[b.type];
+        if (!def || !def.garrison || !b.units || !b.units.length) continue;
+        const cap = bdGarrisonCapacity(b.type, b.level);
+        const used = bdGarrisonUsed(b);
+        if (used > cap) issues.push(`${def.name} Lv ${b.level || 1} holds ${used.toLocaleString()} weight of troops, capacity is ${cap.toLocaleString()}.`);
+        const bad = b.units.filter(u => { const uu = bdUnit(u.name); return !uu || !bdUnitsFor(b.type).includes(uu); });
+        if (bad.length) issues.push(`${def.name} cannot garrison ${bad.map(u => u.name).join(', ')}.`);
+    }
+    return issues;
+}
+
+function bdGarrisonUsed(b) {
+    return (b.units || []).reduce((sum, u) => {
+        const uu = bdUnit(u.name);
+        return sum + (Number(u.count) || 0) * (uu ? uu.weight : 1);
+    }, 0);
+}
+
+function renderSummary() {
+    const el = document.getElementById('bdSummary');
+    if (!el) return;
+    let capTotal = 0, usedTotal = 0;
+    for (const b of baseState.buildings) {
+        const def = BUILDING_TYPES[b.type];
+        if (!def || !def.garrison) continue;
+        if (b.type === 'tower' && Number(b.state) === 8) continue; // no door, no troops
+        capTotal += bdGarrisonCapacity(b.type, b.level);
+        usedTotal += bdGarrisonUsed(b);
+    }
+    const towers = bdCount('tower');
+    const towerCap = BUILDING_TYPES.tower.maxCount(baseState.keepLevel);
+    const issues = bdIssues();
+    el.innerHTML = '';
+    const stats = document.createElement('div');
+    stats.className = 'bdStats';
+    const stat = (label, value) => {
+        const d = document.createElement('div'); d.className = 'bdStat';
+        const v = document.createElement('div'); v.className = 'bdStatValue'; v.textContent = value;
+        const l = document.createElement('div'); l.className = 'bdStatLabel'; l.textContent = label;
+        d.append(v, l); return d;
+    };
+    stats.append(
+        stat('Buildings', String(baseState.buildings.length)),
+        stat('Watchtowers', `${towers}/${towerCap}`),
+        stat('Walls', String(cachedWallBuildings.length)),
+        stat('Garrisoned', capTotal ? `${usedTotal.toLocaleString()} / ${capTotal.toLocaleString()}` : '0')
+    );
+    el.appendChild(stats);
+    const list = document.createElement('ul');
+    list.className = 'bdIssues' + (issues.length ? '' : ' ok');
+    if (!issues.length) {
+        const li = document.createElement('li');
+        li.textContent = `Everything fits the game's limits for Keep ${baseState.keepLevel}.`;
+        list.appendChild(li);
+    } else {
+        issues.forEach(t => { const li = document.createElement('li'); li.textContent = t; list.appendChild(li); });
+    }
+    el.appendChild(list);
 }
 
 // Create HTML for a directional pad. prefix is used to name the element ids (e.g. 'move' or 'adjust')
@@ -955,36 +1239,31 @@ function createDirectionalPadHTML(prefix, stepId) {
     const downId = prefix + 'DownBtn';
     const stepInputId = stepId || (prefix + 'Step');
     return `
-        <div style="display:inline-grid; grid-template-columns: 70px 70px 70px; gap:8px; align-items:center;">
-            <div></div>
-            <button id="${upId}" class="btn btn-sm btn-outline-light" style="min-width:64px;">Up</button>
-            <div></div>
-            <button id="${leftId}" class="btn btn-sm btn-outline-light" style="min-width:64px;">Left</button>
-            <input id="${stepInputId}" type="number" min="1" value="1" style="width:56px; text-align:center;" />
-            <button id="${rightId}" class="btn btn-sm btn-outline-light" style="min-width:64px;">Right</button>
-            <div></div>
-            <button id="${downId}" class="btn btn-sm btn-outline-light" style="min-width:64px;">Down</button>
-            <div></div>
+        <div class="bdPad">
+            <span></span>
+            <button id="${upId}" type="button" class="bdBtn" aria-label="Up"><i class="bi bi-arrow-up"></i></button>
+            <span></span>
+            <button id="${leftId}" type="button" class="bdBtn" aria-label="Left"><i class="bi bi-arrow-left"></i></button>
+            <input id="${stepInputId}" type="number" min="1" value="1" title="Cells per step" />
+            <button id="${rightId}" type="button" class="bdBtn" aria-label="Right"><i class="bi bi-arrow-right"></i></button>
+            <span></span>
+            <button id="${downId}" type="button" class="bdBtn" aria-label="Down"><i class="bi bi-arrow-down"></i></button>
+            <span></span>
         </div>
     `;
 }
 
 // Install directional pads for popup move and adjust-all popup and wire their events
 function ensureDirectionalPads() {
-    // Popup move pad: replace parent of existing moveUpBtn if present
     const mu = document.getElementById('moveUpBtn');
     if (mu && mu.parentNode) {
         const padContainer = mu.parentNode;
-        // Replace with standardized HTML
         padContainer.innerHTML = createDirectionalPadHTML('move', 'moveStep');
-        // Wire events
         document.getElementById('moveUpBtn').onclick = () => moveCurrentBuilding(0, -1);
         document.getElementById('moveDownBtn').onclick = () => moveCurrentBuilding(0, 1);
         document.getElementById('moveLeftBtn').onclick = () => moveCurrentBuilding(-1, 0);
         document.getElementById('moveRightBtn').onclick = () => moveCurrentBuilding(1, 0);
     }
-
-    // Adjust-all pad: find adjustUpBtn or its parent and replace
     const au = document.getElementById('adjustUpBtn');
     if (au && au.parentNode) {
         const padContainer = au.parentNode;
@@ -997,77 +1276,96 @@ function ensureDirectionalPads() {
 }
 
 // ───────────────────────────────────────────────
-// Popup & unit handling (unchanged)
+// Building popup
 // ───────────────────────────────────────────────
 
-function populateUnitDropdown() {
+function populateUnitDropdown(type) {
     const select = document.getElementById('popupUnits');
     if (!select) return;
-
     select.innerHTML = '<option value="-">Empty</option>';
-    Object.keys(Units).forEach(unitName => {
+    const allowed = bdUnitsFor(type);
+    const groups = {};
+    allowed.forEach(u => {
+        if (!groups[u.cls]) {
+            groups[u.cls] = document.createElement('optgroup');
+            groups[u.cls].label = BD_CLASS_LABEL[u.cls] || u.cls;
+            select.appendChild(groups[u.cls]);
+        }
         const opt = document.createElement('option');
-        opt.value = unitName;
-        opt.className = unitName.replace(/ /g, '') + 'Unit t' + (Units[unitName].Tier || '1');
-        opt.textContent = unitName;
-        select.appendChild(opt);
+        opt.value = u.name;
+        opt.textContent = `${u.name}${u.weight > 1 ? ` (weight ${u.weight})` : ''}`;
+        groups[u.cls].appendChild(opt);
     });
 }
 
 function updateUnitPreview(unitName) {
     const img = document.querySelector('.unitTypePreview');
     if (!img) return;
-
-    if (unitName !== '-' && Units[unitName]) {
-        let cleanUrl = Units[unitName].Url.split('/revision/')[0].split('?')[0];
-        img.src = cleanUrl;
-        img.style.display = 'block';
+    const u = bdUnit(unitName);
+    if (u && u.portrait) {
+        img.src = u.portrait;
+        img.style.visibility = 'visible';
     } else {
-        img.style.display = 'none';
+        img.removeAttribute('src');
+        img.style.visibility = 'hidden';
     }
+}
+
+function bdShowRow(id, visible) {
+    const el = document.getElementById(id);
+    if (el) el.style.display = visible ? '' : 'none';
+}
+
+function bdShowPopup(anchorBuilding) {
+    const pop = document.getElementById('buildingPopup');
+    const overlay = document.getElementById('popupOverlay');
+    if (pop) pop.style.display = 'block';
+    if (overlay) overlay.style.display = 'block';
+    try { positionBuildingPopup(anchorBuilding); } catch (e) { console.error('position popup failed', e); }
 }
 
 function openPopup(building) {
     currentEditingBuilding = building;
     renderPopupFor(building);
-
-    const pop = document.getElementById('buildingPopup');
-    const overlay = document.getElementById('popupOverlay');
-    if (pop) { pop.style.display = 'block'; pop.style.position = 'fixed'; pop.style.transform = 'none'; }
-    if (overlay) overlay.style.display = 'block';
-
-    // Wire popup buttons (assign to avoid stacking listeners)
-    const delBtn = document.getElementById('popupDelete'); if (delBtn) delBtn.onclick = deleteCurrentBuilding;
-    const closeBtn = document.getElementById('popupClose'); if (closeBtn) closeBtn.onclick = closePopup;
-    const up = document.getElementById('moveUpBtn'); if (up) up.onclick = () => moveCurrentBuilding(0, -1);
-    const down = document.getElementById('moveDownBtn'); if (down) down.onclick = () => moveCurrentBuilding(0, 1);
-    const leftBtn = document.getElementById('moveLeftBtn'); if (leftBtn) leftBtn.onclick = () => moveCurrentBuilding(-1, 0);
-    const rightBtn = document.getElementById('moveRightBtn'); if (rightBtn) rightBtn.onclick = () => moveCurrentBuilding(1, 0);
-
-    // Position popup near the building (below when possible)
-    try { positionBuildingPopup(building); } catch (e) { console.error('position popup failed', e); }
+    bdShowPopup(building);
 }
 
-// Build popup contents dynamically based on building type
 function renderPopupFor(building) {
     if (!building) return;
     const def = BUILDING_TYPES[building.type] || {};
+    const pop = document.getElementById('buildingPopup');
+    if (pop) pop.dataset.mode = 'building';
 
-    // Basic fields
     const titleEl = document.getElementById('popupTitle');
-    if (titleEl) titleEl.textContent = `Edit ${def.id ? def.id.toUpperCase() : building.type} (Lv ${building.level || 1})`;
-    const stateEl = document.getElementById('popupState'); if (stateEl) stateEl.textContent = building.state || 0;
-    const levelEl = document.getElementById('popupLevel'); if (levelEl) { levelEl.value = building.level || 1; }
+    if (titleEl) titleEl.textContent = def.name || building.type;
+    const sub = document.getElementById('popupSubtitle');
+    if (sub) sub.textContent = def.size ? `${def.size.w}x${def.size.h} cells` : '';
 
-    // Populate units dropdown if present
-    const select = document.getElementById('popupUnits');
-    const input = document.querySelector('.armyCardBattalionInput');
-    if (select) {
-        // ensure options exist
-        if (!select.children || select.children.length === 0) populateUnitDropdown();
-        if (building.units && building.units.length > 0) {
-            const u = building.units[0];
-            select.value = u.name;
+    const levelEl = document.getElementById('popupLevel');
+    if (levelEl) {
+        levelEl.max = def.maxLevel || 40;
+        levelEl.value = building.level || 1;
+    }
+    const levelMax = document.getElementById('popupLevelMax');
+    if (levelMax) levelMax.textContent = `of ${def.maxLevel || 40}`;
+
+    bdShowRow('bdPopLevelRow', building.type !== 'wall');
+    bdShowRow('bdPopDoorRow', !!def.canRotate);
+    bdShowRow('bdPopGateRow', false);
+    bdShowRow('bdPopMoveRow', true);
+    bdShowRow('popupDelete', true);
+    const stateEl = document.getElementById('popupState');
+    if (stateEl) stateEl.textContent = bdDoorLabel(building);
+
+    const hasGarrison = !!def.garrison;
+    bdShowRow('bdPopGarrisonRow', hasGarrison);
+    if (hasGarrison) {
+        populateUnitDropdown(building.type);
+        const select = document.getElementById('popupUnits');
+        const input = document.getElementById('popupCount');
+        const u = building.units && building.units[0];
+        if (u && bdUnit(u.name)) {
+            select.value = bdUnit(u.name).name;
             if (input) input.value = u.count || 1;
             updateUnitPreview(u.name);
         } else {
@@ -1075,126 +1373,45 @@ function renderPopupFor(building) {
             if (input) input.value = '';
             updateUnitPreview('-');
         }
+        const accepts = document.getElementById('popupAccepts');
+        if (accepts) {
+            const cls = def.garrisonClasses.map(c => BD_CLASS_LABEL[c] || c).join(', ');
+            accepts.textContent = `Accepts: ${cls}${def.champion ? ' + 1 champion' : ''}`;
+        }
     }
-
-    // Helper: find the top-level child under #buildingPopup that contains the element
-    function topPopupContainerFor(el) {
-        if (!el) return null;
-        const popup = document.getElementById('buildingPopup');
-        if (!popup) return el;
-        let top = el;
-        while (top && top.parentNode && top.parentNode !== popup) top = top.parentNode;
-        if (top && top.parentNode === popup) return top;
-        return el;
-    }
-
-    // Helper: show/hide a section by id or by class name (pass class name without dot)
-    function showSectionById(idOrClass, visible) {
-        let el = document.getElementById(idOrClass);
-        if (!el) el = document.querySelector('.' + idOrClass);
-        if (!el) return;
-        const sec = topPopupContainerFor(el);
-        if (sec) sec.style.display = visible ? '' : 'none';
-        else el.style.display = visible ? '' : 'none';
-    }
-
-    // Start by hiding known sections (level, units, garrison, move, rotate, delete)
-    showSectionById('popupLevel', false);
-    showSectionById('armyCardBattalionHolder', false);
-    showSectionById('popupUnits', false);
-    showSectionById('popupGarrison', false);
-    showSectionById('popupGarrisonWarning', false);
-    // move buttons container: derive from an existing move button
-    let moveContainer = null;
-    const _mu = document.getElementById('moveUpBtn');
-    if (_mu) moveContainer = topPopupContainerFor(_mu);
-    if (moveContainer) moveContainer.style.display = 'none';
-    showSectionById('popupRotateBtn', false);
-    showSectionById('popupDelete', false);
-
-    // Per-type layout rules (operate on whole rows/containers for consistency)
-    switch (building.type) {
-        case 'tower':
-            // towers: show level, move, rotate, delete. Garrison/unit shown only if tower has a door
-            showSectionById('popupLevel', true);
-            // by default hide garrison warning
-            showSectionById('popupGarrisonWarning', false);
-            // if tower has door (not state 8) show garrison and units
-            if (Number(building.state) !== 8) {
-                showSectionById('armyCardBattalionHolder', true);
-                showSectionById('popupUnits', true);
-                showSectionById('popupGarrison', true);
-            } else {
-                // tower without door: hide unit/garrison selectors and show warning
-                showSectionById('armyCardBattalionHolder', false);
-                showSectionById('popupUnits', false);
-                showSectionById('popupGarrison', false);
-                showSectionById('popupGarrisonWarning', true);
-            }
-            if (moveContainer) {
-                moveContainer.style.display = '';
-                // ensure individual move buttons are visible
-                ['moveUpBtn','moveDownBtn','moveLeftBtn','moveRightBtn'].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display='inline-block'; });
-            }
-            // rotate only if building def supports it
-            if (def.canRotate) showSectionById('popupRotateBtn', true);
-            showSectionById('popupDelete', true);
-            break;
-        case 'keep':
-            // keeps: level and delete
-            showSectionById('popupLevel', true);
-            showSectionById('popupDelete', true);
-            if (def.canRotate) showSectionById('popupRotateBtn', true);
-            break;
-        case 'platform':
-            // platforms: show delete (garrison shown if baseGarrison > 0)
-            showSectionById('popupDelete', true);
-            break;
-        case 'wall':
-            // walls use openWallPopup elsewhere; keep default minimal
-            break;
-        default:
-            // generic: show delete and rotate if available
-            showSectionById('popupDelete', true);
-            if (def.canRotate) showSectionById('popupRotateBtn', true);
-            break;
-    }
-
-    // If building type has garrison capacity, show garrison/unit rows
-    if (def && def.baseGarrison && def.baseGarrison > 0) {
-        showSectionById('armyCardBattalionHolder', true);
-        showSectionById('popupUnits', true);
-        showSectionById('popupGarrison', true);
-    }
-
-    // Refresh any dynamic section content (garrison preview, unit list, etc.)
     updatePopupGarrison();
+}
+
+function bdDoorLabel(b) {
+    const def = BUILDING_TYPES[b.type] || {};
+    if (!def.canRotate) return '';
+    const s = Number(b.state) || 0;
+    if (b.type === 'tower') return s === 8 ? 'No door' : `Position ${s + 1} of 8`;
+    return `Position ${s + 1} of ${def.doorPositions}`;
 }
 
 function positionBuildingPopup(building) {
     const pop = document.getElementById('buildingPopup');
-    if (!pop || !canvas || !building) return;
-    const canvasRect = canvas.getBoundingClientRect();
-    const px = canvasRect.left + (building.x * logicalGridSize) * scale;
-    const py = canvasRect.top + (building.y * logicalGridSize + building.height * logicalGridSize) * scale + 8;
-
+    if (!pop) return;
     pop.style.transform = 'none';
-    pop.style.position = 'fixed';
-    pop.style.left = px + 'px';
-    pop.style.top = py + 'px';
-
-    // Measure and clamp to viewport
-    const pr = pop.getBoundingClientRect();
-    let left = px;
-    let top = py;
-    const pad = 8;
-    if (left + pr.width > window.innerWidth - pad) left = Math.max(pad, window.innerWidth - pr.width - pad);
-    if (left < pad) left = pad;
-    if (top + pr.height > window.innerHeight - pad) {
-        // try position above the building
-        const alt = canvasRect.top + (building.y * logicalGridSize) * scale - pr.height - 8;
-        if (alt >= pad) top = alt; else top = Math.max(pad, window.innerHeight - pr.height - pad);
+    // Phones: a bottom sheet (CSS) is easier to use than a floating box.
+    if (window.innerWidth < 600 || !canvas || !building) {
+        pop.classList.add('bdSheet');
+        pop.style.left = ''; pop.style.top = '';
+        return;
     }
+    pop.classList.remove('bdSheet');
+    const canvasRect = canvas.getBoundingClientRect();
+    const bx = canvasRect.left + ((building.x || 0) + (building.width || 0)) * logicalGridSize * scale + 12;
+    const by = canvasRect.top + (building.y || 0) * logicalGridSize * scale;
+    const pr = pop.getBoundingClientRect();
+    const pad = 8;
+    let left = bx, top = by;
+    if (left + pr.width > window.innerWidth - pad) {
+        left = canvasRect.left + (building.x || 0) * logicalGridSize * scale - pr.width - 12;
+    }
+    left = Math.max(pad, Math.min(left, window.innerWidth - pr.width - pad));
+    top = Math.max(pad, Math.min(top, window.innerHeight - pr.height - pad));
     pop.style.left = left + 'px';
     pop.style.top = top + 'px';
 }
@@ -1259,6 +1476,7 @@ function showShareBaseDiscord() {
 
 function closePopup() {
     currentEditingBuilding = null;
+    currentEditingWall = null;
     document.getElementById('buildingPopup').style.display = 'none';
     document.getElementById('popupOverlay').style.display = 'none';
 }
@@ -1270,6 +1488,7 @@ function deleteCurrentBuilding() {
     if (idx >= 0) baseState.buildings.splice(idx, 1);
     wallCacheValid = false;
     renderBase();
+    bdAfterStateChange();
     autosaveState();
     closePopup();
 }
@@ -1281,8 +1500,8 @@ function moveCurrentBuilding(dx, dy) {
     const nx = currentEditingBuilding.x + dx * step;
     const ny = currentEditingBuilding.y + dy * step;
 
-    const maxCols = Math.floor(WORLD_WIDTH / logicalGridSize);
-    const maxRows = Math.floor(WORLD_HEIGHT / logicalGridSize);
+    const maxCols = WORLD_COLS;
+    const maxRows = WORLD_ROWS;
 
     // Bounds check
     if (nx < 0 || ny < 0 || nx + currentEditingBuilding.width > maxCols || ny + currentEditingBuilding.height > maxRows) {
@@ -1308,6 +1527,7 @@ function moveCurrentBuilding(dx, dy) {
     currentEditingBuilding.y = ny;
     wallCacheValid = false;
     renderBase();
+    renderSummary();
     autosaveState();
     // Keep popup in the same screen position when moving via popup controls
 }
@@ -1319,8 +1539,8 @@ function shiftAllBuildings(dx, dy) {
     const shiftX = dx * step;
     const shiftY = dy * step;
 
-    const maxCols = Math.floor(WORLD_WIDTH / logicalGridSize);
-    const maxRows = Math.floor(WORLD_HEIGHT / logicalGridSize);
+    const maxCols = WORLD_COLS;
+    const maxRows = WORLD_ROWS;
 
     // Validate bounds for all buildings
     for (const b of baseState.buildings) {
@@ -1339,6 +1559,7 @@ function shiftAllBuildings(dx, dy) {
     }
     wallCacheValid = false;
     renderBase();
+    renderSummary();
     autosaveState();
 }
 
@@ -1432,100 +1653,111 @@ function rotateAllBuildings() {
     }
     wallCacheValid = false;
     renderBase();
+    renderSummary();
     autosaveState();
     closeAdjustAllPopup();
-    alert('Rotated all buildings 90° clockwise');
 }
 
 function autoSavePopup() {
     if (!currentEditingBuilding) return;
+    const def = BUILDING_TYPES[currentEditingBuilding.type] || {};
 
-    const level = parseInt(document.getElementById('popupLevel').value) || 1;
-    currentEditingBuilding.level = Math.max(1, Math.min(50, level));
+    const levelEl = document.getElementById('popupLevel');
+    const level = parseInt(levelEl.value, 10);
+    if (!isNaN(level)) {
+        currentEditingBuilding.level = Math.max(1, Math.min(def.maxLevel || 40, level));
+        // The Keep's level is the base's Keep level (drives every cap)
+        if (currentEditingBuilding.type === 'keep' && currentEditingBuilding.level !== baseState.keepLevel) {
+            baseState.keepLevel = Math.min(BD_CITY.maxKeepLevel, currentEditingBuilding.level);
+            bdAfterStateChange();
+        }
+    }
 
-    const unitName = document.getElementById('popupUnits').value;
-    const count = parseInt(document.querySelector('.armyCardBattalionInput').value) || 0;
-
-    if (unitName && unitName !== '-' && count > 0) {
-        currentEditingBuilding.units = [{ name: unitName, count }];
-    } else {
-        currentEditingBuilding.units = [];
+    if (def.garrison) {
+        const unitName = document.getElementById('popupUnits').value;
+        const count = parseInt(document.getElementById('popupCount').value, 10) || 0;
+        if (unitName && unitName !== '-' && count > 0) {
+            currentEditingBuilding.units = [{ name: unitName, count }];
+        } else {
+            currentEditingBuilding.units = [];
+        }
     }
 
     updatePopupGarrison();
     renderBase();
+    renderSummary();
     autosaveState();
+}
+
+// Fill the garrison with as many of the chosen troop as fit.
+function bdFillGarrison() {
+    if (!currentEditingBuilding) return;
+    const u = bdUnit(document.getElementById('popupUnits').value);
+    if (!u) return;
+    const cap = bdGarrisonCapacity(currentEditingBuilding.type, currentEditingBuilding.level);
+    document.getElementById('popupCount').value = Math.floor(cap / u.weight);
+    autoSavePopup();
 }
 
 function rotatePopupBuilding() {
     if (!currentEditingBuilding) return;
-
     const def = BUILDING_TYPES[currentEditingBuilding.type];
     if (!def.canRotate) return;
-
-    currentEditingBuilding.state = ((currentEditingBuilding.state || 0) + 1) % def.doorPositions;
-    document.getElementById('popupState').textContent = currentEditingBuilding.state;
+    currentEditingBuilding.state = ((Number(currentEditingBuilding.state) || 0) + 1) % def.doorPositions;
+    document.getElementById('popupState').textContent = bdDoorLabel(currentEditingBuilding);
     // rotating a tower can change door-facing cells — invalidate wall cache
     wallCacheValid = false;
+    // a tower's door decides whether it can hold troops
+    renderPopupFor(currentEditingBuilding);
     renderBase();
     autosaveState();
 }
 
 function updatePopupGarrison() {
-    if (!currentEditingBuilding) return;
-
-    const def = BUILDING_TYPES[currentEditingBuilding.type];
-    const level = parseInt(document.getElementById('popupLevel').value) || 1;
-    // If tower is in doorless state (8), it cannot hold troops: hide selectors and show warning
-    const isDoorlessTower = (currentEditingBuilding.type === 'tower' && Number(currentEditingBuilding.state) === 8);
-
-    // Toggle armyCardBattalionHolder row(s)
-    try {
-        const holders = document.querySelectorAll('.armyCardBattalionHolder');
-        holders.forEach(h => { h.style.display = isDoorlessTower ? 'none' : ''; });
-    } catch (e) { /* ignore */ }
-
-    // Toggle popupUnits and garrison display
-    const popupUnitsEl = document.getElementById('popupUnits');
-    const popupGarrisonEl = document.getElementById('popupGarrison');
-    const popupWarning = document.getElementById('popupGarrisonWarning');
-    if (isDoorlessTower) {
-        if (popupGarrisonEl) popupGarrisonEl.textContent = 'N/A';
-        if (popupUnitsEl) { popupUnitsEl.value = '-'; popupUnitsEl.style.display = 'none'; }
-        const input = document.querySelector('.armyCardBattalionInput'); if (input) { input.value = ''; input.style.display = 'none'; }
-        if (popupWarning) popupWarning.style.display = 'block';
-        updateUnitPreview('-');
-        return;
-    } else {
-        if (popupUnitsEl) popupUnitsEl.style.display = '';
-        const input = document.querySelector('.armyCardBattalionInput'); if (input) input.style.display = '';
-        if (popupWarning) popupWarning.style.display = 'none';
+    const b = currentEditingBuilding;
+    if (!b) return;
+    const def = BUILDING_TYPES[b.type] || {};
+    if (!def.garrison) return;
+    const doorless = b.type === 'tower' && Number(b.state) === 8;
+    bdShowRow('popupGarrisonWarning', doorless);
+    bdShowRow('bdPopTroops', !doorless);
+    const cap = bdGarrisonCapacity(b.type, b.level);
+    const used = doorless ? 0 : bdGarrisonUsed(b);
+    const capEl = document.getElementById('popupGarrison');
+    if (capEl) capEl.textContent = doorless ? 'No door, no troops' : `${used.toLocaleString()} / ${cap.toLocaleString()} weight`;
+    const bar = document.getElementById('popupGarrisonBar');
+    if (bar) {
+        const pct = cap ? Math.min(100, used / cap * 100) : 0;
+        bar.style.width = pct + '%';
+        bar.classList.toggle('over', used > cap);
     }
-
-    let capacity = def.baseGarrison + def.garrisonPerLevel * level;
-
-    const unitName = document.getElementById('popupUnits').value;
-    const count = parseInt(document.querySelector('.armyCardBattalionInput').value) || 0;
-    if (unitName !== '-' && count > 0 && Units[unitName]) {
-        const weight = parseInt(Units[unitName].Weight) || 0;
-        capacity -= count * weight;
+    const note = document.getElementById('popupGarrisonNote');
+    if (note) {
+        const u = bdUnit(b.units && b.units[0] && b.units[0].name);
+        note.textContent = used > cap
+            ? `Over capacity by ${(used - cap).toLocaleString()}.`
+            : u ? `Room for ${Math.floor((cap - used) / u.weight).toLocaleString()} more ${u.name}.` : `Base capacity at level ${b.level || 1}, before research bonuses.`;
+        note.classList.toggle('over', used > cap);
     }
-
-    document.getElementById('popupGarrison').textContent = Math.max(0, capacity);
 }
 
 // ───────────────────────────────────────────────
 // Drawing & logic
 // ───────────────────────────────────────────────
 
+let canvasDpr = 1;
 function resizeCanvas() {
     const container = document.getElementById('canvasContainer');
     if (!container) return;
 
-    canvas.width = WORLD_WIDTH * scale;
-    canvas.height = WORLD_HEIGHT * scale;
-    canvas.style.width = (WORLD_WIDTH * scale) + 'px';
-    canvas.style.height = (WORLD_HEIGHT * scale) + 'px';
+    // Back the canvas at the screen's pixel ratio so text and lines stay
+    // sharp on phones, capped so a deep zoom never makes a giant canvas.
+    const cssW = WORLD_WIDTH * scale, cssH = WORLD_HEIGHT * scale;
+    canvasDpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 8192 / Math.max(cssW, cssH)));
+    canvas.width = Math.round(cssW * canvasDpr);
+    canvas.height = Math.round(cssH * canvasDpr);
+    canvas.style.width = cssW + 'px';
+    canvas.style.height = cssH + 'px';
 
     renderBase();
 }
@@ -1538,12 +1770,14 @@ function zoom(factor) {
     try {
         const container = document.getElementById('canvasContainer');
         if (container) {
-            minScale = Math.min(1, container.clientWidth / WORLD_WIDTH);
+            const host = container.parentElement || container;
+            minScale = Math.min(1, (host.clientWidth - 24) / WORLD_WIDTH, (Math.min(900, window.innerHeight * 0.72) - 4) / WORLD_HEIGHT);
         }
     } catch (e) { /* ignore */ }
-    scale = Math.max(minScale, Math.min(scale, 10));
+    scale = Math.max(minScale, Math.min(scale, 4));
     document.getElementById('zoomLevel').textContent = Math.round(scale * 100) + '%';
     resizeCanvas();
+    autosaveState();
 }
 
 function scheduleRedraw() {
@@ -1585,14 +1819,25 @@ function onMouseLeave() {
     scheduleRedraw();
 }
 
-function onClick() {
-    // Mode-based click actions removed — use popup to delete/rotate buildings.
+function onClick(e) {
+    // Use the tap/click position itself (touch screens may not send a
+    // pointer move first).
+    if (e && typeof e.clientX === 'number') {
+        const rect = canvas.getBoundingClientRect();
+        mouseGridX = Math.floor((e.clientX - rect.left) / scale / logicalGridSize);
+        mouseGridY = Math.floor((e.clientY - rect.top) / scale / logicalGridSize);
+    }
 
     if (selectedBuildingType) {
         const canPlace = canPlaceBuilding(mouseGridX, mouseGridY, selectedBuildingType);
         if (canPlace) {
-            placeBuilding(selectedBuildingType, mouseGridX, mouseGridY, 0, 0, 1);
+            const lvl = selectedBuildingType === 'keep' ? baseState.keepLevel : 1;
+            placeBuilding(selectedBuildingType, mouseGridX, mouseGridY, 0, 0, lvl);
+            // Stop placing once the cap for this Keep level is reached
+            const d = BUILDING_TYPES[selectedBuildingType];
+            if (bdCount(selectedBuildingType) >= d.maxCount(baseState.keepLevel)) selectedBuildingType = null;
             renderBase();
+            bdAfterStateChange();
             return;
         }
 
@@ -1602,11 +1847,7 @@ function onClick() {
             if (mouseGridX >= b.x && mouseGridX < b.x + b.width &&
                 mouseGridY >= b.y && mouseGridY < b.y + b.height) {
                 // Deselect the building tool
-                selectedBuildingType = null;
-                const buildingTypeSelect = document.getElementById('buildingTypeSelect');
-                if (buildingTypeSelect) buildingTypeSelect.value = '';
-                const disp = document.getElementById('selectedTypeDisplay');
-                if (disp) disp.textContent = 'None';
+                setSelectedType(null);
                 // Perform normal click action on the building
                 if (b.type === 'wall') {
                     b.state = (b.state === 1) ? 0 : 1;
@@ -1622,13 +1863,7 @@ function onClick() {
         }
 
         // Otherwise, simply cancel selection and ignore the click
-        selectedBuildingType = null;
-        const buildingTypeSelect = document.getElementById('buildingTypeSelect');
-        if (buildingTypeSelect) buildingTypeSelect.value = '';
-        const disp2 = document.getElementById('selectedTypeDisplay');
-        if (disp2) disp2.textContent = 'None';
-        needsRedraw = true;
-        scheduleRedraw();
+        setSelectedType(null);
         return;
     }
 
@@ -1674,211 +1909,96 @@ function onClick() {
     }
 }
 
-// Open a minimal popup for a cached wall allowing toggle of gate state
+// Popup for a wall between two towers: switch it between wall and gate.
 function openWallPopup(wall) {
     if (!wall) return;
+    currentEditingBuilding = null;
+    currentEditingWall = wall;
     const pop = document.getElementById('buildingPopup');
-    const overlay = document.getElementById('popupOverlay');
     if (!pop) return;
-
-    // Save current children display states
-    const children = Array.from(pop.children);
-    const saved = children.map(el => ({ el, display: el.style.display || '' }));
-
-    // Ensure title/state elements exist (create temporary if missing)
-    const created = [];
-    let titleEl = document.getElementById('popupTitle');
-    if (!titleEl) {
-        titleEl = document.createElement('div');
-        titleEl.id = 'popupTitle';
-        pop.appendChild(titleEl);
-        created.push(titleEl);
-    }
-    titleEl.textContent = 'Wall';
-
-    let stateEl = document.getElementById('popupState');
-    if (!stateEl) {
-        stateEl = document.createElement('div');
-        stateEl.id = 'popupState';
-        pop.appendChild(stateEl);
-        created.push(stateEl);
-    }
-    stateEl.textContent = wall.state || 0;
-
-    // Keep only the close button, title, state and a single toggle control; create them if missing
-    const keepIds = new Set(['popupClose', 'popupTitle', 'popupState', 'popupToggleGate']);
-    // create missing keep elements
-    let closeBtn = document.getElementById('popupClose');
-    if (!closeBtn) {
-        closeBtn = document.createElement('button');
-        closeBtn.id = 'popupClose';
-        closeBtn.textContent = 'Close';
-        pop.appendChild(closeBtn);
-        created.push(closeBtn);
-    }
-    // Use a dedicated toggle button id so we don't clash with the rotate button used in other popups
-    let toggleBtn = document.getElementById('popupToggleGate');
-    if (!toggleBtn) {
-        toggleBtn = document.createElement('button');
-        toggleBtn.id = 'popupToggleGate';
-        pop.appendChild(toggleBtn);
-        created.push(toggleBtn);
-    }
-
-    // Hide all top-level children except those that contain our keep elements
-    // First, compute the set of top-level child nodes to keep (ancestors of keep elements)
-    const keepTopChildren = new Set();
-    for (const id of keepIds) {
-        const el = document.getElementById(id);
-        if (!el) continue;
-        let top = el;
-        while (top && top.parentNode && top.parentNode !== pop) top = top.parentNode;
-        if (top && top.parentNode === pop) keepTopChildren.add(top);
-    }
-
-    // Ensure move controls and delete are hidden for wall popup even if they share the same
-    // top-level container as the close button.
-    const moveIds = ['moveUpBtn','moveDownBtn','moveLeftBtn','moveRightBtn','moveStep'];
-    for (const id of moveIds) {
-        const el = document.getElementById(id);
-        if (!el) continue;
-        let top = el;
-        while (top && top.parentNode && top.parentNode !== pop) top = top.parentNode;
-        if (top && top.parentNode === pop) {
-            // hide the whole top-level move container
-            top.style.display = 'none';
-            // ensure it's not in the keep set
-            keepTopChildren.delete(top);
+    pop.dataset.mode = 'wall';
+    ['bdPopLevelRow', 'bdPopDoorRow', 'bdPopGarrisonRow', 'bdPopMoveRow', 'popupDelete'].forEach(id => bdShowRow(id, false));
+    bdShowRow('bdPopGateRow', true);
+    const sub = document.getElementById('popupSubtitle');
+    if (sub) sub.textContent = 'Between two watchtowers';
+    const paint = () => {
+        document.getElementById('popupTitle').textContent = wall.state === 1 ? 'Gate' : 'Wall';
+        const btn = document.getElementById('popupToggleGate');
+        if (btn) btn.textContent = wall.state === 1 ? 'Make it a wall' : 'Make it a gate';
+    };
+    paint();
+    const btn = document.getElementById('popupToggleGate');
+    if (btn) btn.onclick = () => {
+        wall.state = (wall.state === 1) ? 0 : 1;
+        // cached walls persist through wallOverrides; placed walls update baseState
+        if (wall.cacheKey) {
+            baseState.wallOverrides = baseState.wallOverrides || {};
+            baseState.wallOverrides[wall.cacheKey] = wall.state;
         } else {
-            el.style.display = 'none';
-        }
-    }
-    const delBtn = document.getElementById('popupDelete');
-    if (delBtn) {
-        let top = delBtn;
-        while (top && top.parentNode && top.parentNode !== pop) top = top.parentNode;
-        if (top && top.parentNode === pop) { top.style.display = 'none'; keepTopChildren.delete(top); }
-        else delBtn.style.display = 'none';
-    }
-
-    // Ensure rotate control is hidden for wall popup (never allow rotate on walls)
-    const rotateEl = document.getElementById('popupRotateBtn');
-    if (rotateEl) {
-        let topR = rotateEl;
-        while (topR && topR.parentNode && topR.parentNode !== pop) topR = topR.parentNode;
-        if (topR && topR.parentNode === pop) { topR.style.display = 'none'; keepTopChildren.delete(topR); }
-        else rotateEl.style.display = 'none';
-    }
-
-    for (const c of children) {
-        if (!keepTopChildren.has(c)) c.style.display = 'none';
-    }
-
-    // Configure toggle button
-    const prevToggleText = toggleBtn ? toggleBtn.textContent : null;
-    const prevToggleHandler = toggleBtn ? toggleBtn.onclick : null;
-    if (toggleBtn) {
-        toggleBtn.style.display = 'inline-block';
-        toggleBtn.textContent = 'Toggle Gate';
-        toggleBtn.onclick = () => {
-            wall.state = (wall.state === 1) ? 0 : 1;
-            if (stateEl) stateEl.textContent = wall.state || 0;
-            // Persist toggle: cached walls use wall.cacheKey -> wallOverrides; real walls update baseState
-            if (wall.cacheKey) {
-                baseState.wallOverrides = baseState.wallOverrides || {};
-                baseState.wallOverrides[wall.cacheKey] = wall.state;
-                autosaveState();
-            } else {
-                // attempt to find a matching real wall in baseState.buildings by geometry
-                for (let i = 0; i < baseState.buildings.length; i++) {
-                    const bw = baseState.buildings[i];
-                    if (!bw || bw.type !== 'wall') continue;
-                    if (bw.orient === 'diagonal' && Array.isArray(bw.cells) && Array.isArray(wall.cells)) {
-                        const sigA = (bw.cells || []).map(c => `${c.x},${c.y}`).sort().join('|');
-                        const sigB = (wall.cells || []).map(c => `${c.x},${c.y}`).sort().join('|');
-                        if (sigA === sigB) { bw.state = wall.state; autosaveState(); break; }
-                    } else {
-                        if (bw.x === wall.x && bw.y === wall.y && bw.width === wall.width && bw.height === wall.height) { bw.state = wall.state; autosaveState(); break; }
-                    }
+            for (const bw of baseState.buildings) {
+                if (!bw || bw.type !== 'wall') continue;
+                if (bw.orient === 'diagonal' && Array.isArray(bw.cells) && Array.isArray(wall.cells)) {
+                    const sigA = bw.cells.map(c => `${c.x},${c.y}`).sort().join('|');
+                    const sigB = wall.cells.map(c => `${c.x},${c.y}`).sort().join('|');
+                    if (sigA === sigB) { bw.state = wall.state; break; }
+                } else if (bw.x === wall.x && bw.y === wall.y && bw.width === wall.width && bw.height === wall.height) {
+                    bw.state = wall.state; break;
                 }
             }
-            try { ensureGatesForEnclosedRegions(); } catch (e) { console.error('ensure after popup toggle failed', e); }
-            renderBase();
-        };
-    }
-
-    pop.style.display = 'block'; pop.style.position = 'fixed'; pop.style.transform = 'none';
-    if (overlay) overlay.style.display = 'block';
-
-    // restore function
-    const restore = () => {
-        for (const s of saved) s.el.style.display = s.display;
-        if (toggleBtn) { toggleBtn.textContent = prevToggleText || ''; toggleBtn.onclick = prevToggleHandler; }
-        if (overlay) overlay.style.display = 'none';
-        pop.style.display = 'none';
-        // remove any temporary elements we created
-        if (Array.isArray(created)) {
-            for (const el of created) {
-                if (el && el.parentNode) el.parentNode.removeChild(el);
-            }
         }
+        autosaveState();
+        try { ensureGatesForEnclosedRegions(); } catch (e) { console.error('ensure after popup toggle failed', e); }
+        paint();
+        renderBase();
     };
-
-    // Wire close to restore
-    closeBtn = document.getElementById('popupClose');
-    if (closeBtn) {
-        const prevClose = closeBtn.onclick;
-        closeBtn.onclick = () => { if (typeof prevClose === 'function') prevClose(); restore(); };
-    }
-    if (overlay) {
-        const onOverlay = (e) => { overlay.removeEventListener('click', onOverlay); restore(); };
-        overlay.addEventListener('click', onOverlay);
-    }
+    const anchor = wall.orient === 'diagonal' && wall.cells && wall.cells.length
+        ? { x: wall.cells[0].x, y: wall.cells[0].y, width: 1, height: 1 }
+        : wall;
+    bdShowPopup(anchor);
 }
 
 function renderBase() {
     if (!ctx) return;
 
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
-    ctx.scale(scale, scale);
+    ctx.scale(scale * canvasDpr, scale * canvasDpr);
 
-    const visibleW = canvas.width / scale;
-    const visibleH = canvas.height / scale;
+    const visibleW = WORLD_WIDTH;
+    const visibleH = WORLD_HEIGHT;
+    const cityW = BD_CITY.width * logicalGridSize;
+    const cityH = BD_CITY.height * logicalGridSize;
 
-    ctx.fillStyle = "#0a1f0a";
+    // Outside the city (only older saves that spill over have any)
+    ctx.fillStyle = '#0b0f0b';
     ctx.fillRect(0, 0, visibleW, visibleH);
+    // City ground
+    ctx.fillStyle = '#1a2a1c';
+    ctx.fillRect(0, 0, cityW, cityH);
 
-    ctx.strokeStyle = "#ff8800";
+    // Grid: faint cell lines (only when cells are big enough to see), a
+    // stronger line every 5 cells, and the city edge.
+    const cellPx = logicalGridSize * scale;
+    const drawLines = (step, color, width) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width / scale;
+        ctx.beginPath();
+        for (let x = 0; x <= visibleW; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, visibleH); }
+        for (let y = 0; y <= visibleH; y += step) { ctx.moveTo(0, y); ctx.lineTo(visibleW, y); }
+        ctx.stroke();
+    };
+    if (cellPx >= 6) drawLines(logicalGridSize, 'rgba(255,255,255,0.06)', 1);
+    drawLines(logicalGridSize * 5, 'rgba(255,255,255,0.13)', 1);
+    ctx.strokeStyle = 'rgba(232,196,104,0.9)';
     ctx.lineWidth = 2 / scale;
-    for (let x = 0; x < visibleW; x += logicalGridSize) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, visibleH);
-        ctx.stroke();
-    }
-    for (let y = 0; y < visibleH; y += logicalGridSize) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(visibleW, y);
-        ctx.stroke();
-    }
+    ctx.strokeRect(0, 0, cityW, cityH);
 
-    if (mouseGridX >= -100 && mouseGridY >= -100) {
+    if (selectedBuildingType && mouseGridX >= -100 && mouseGridY >= -100) {
         const hx = mouseGridX * logicalGridSize;
         const hy = mouseGridY * logicalGridSize;
-
-        let fillColor = "rgba(100, 180, 255, 0.25)";
-        let borderColor = "rgba(100, 180, 255, 0.7)";
-
-        // Simplified hover style (modes removed)
-
-        ctx.fillStyle = fillColor;
+        ctx.fillStyle = "rgba(100, 180, 255, 0.25)";
         ctx.fillRect(hx, hy, logicalGridSize, logicalGridSize);
-
-        ctx.strokeStyle = borderColor;
-        ctx.lineWidth = 3 / scale;
-        ctx.strokeRect(hx, hy, logicalGridSize, logicalGridSize);
     }
 
     // Draw all non-wall buildings
@@ -1889,6 +2009,7 @@ function renderBase() {
     // Draw walls from cache
     if (!wallCacheValid) {
         updateWallCache();
+        try { renderSummary(); } catch (e) { }
     }
     cachedWallBuildings.forEach(b => drawWall(b));
 
@@ -1909,11 +2030,12 @@ function renderBase() {
         ctx.lineWidth = 3 / scale;
         ctx.strokeRect(px, py, w, h);
 
-        ctx.fillStyle = 'white';
-        ctx.font = `${16 / scale}px Arial`;
-        ctx.fillText(def.id.toUpperCase(), px + 8, py + 28);
-
         ctx.globalAlpha = 1.0;
+        ctx.fillStyle = 'white';
+        ctx.font = `600 ${12 / scale}px system-ui, sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(valid ? def.name : (bdCount(selectedBuildingType) >= def.maxCount(baseState.keepLevel) ? `${def.name}: limit reached` : `${def.name}: no room here`), px, py + h + 4 / scale);
     }
 
     // Preview connection walls when placing a tower
@@ -2109,8 +2231,18 @@ function renderBase() {
     ctx.restore();
 }
 
+function bdRoundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+}
+
 function drawBuilding(b) {
-    if (b.type === 'wall') return; // drawn in drawTowerConnections
+    if (b.type === 'wall') return; // walls are drawn from the wall cache
 
     const def = BUILDING_TYPES[b.type];
     if (!def) return;
@@ -2119,57 +2251,66 @@ function drawBuilding(b) {
     const py = b.y * logicalGridSize;
     const w = b.width * logicalGridSize;
     const h = b.height * logicalGridSize;
+    const garrisonCap = def.garrison ? bdGarrisonCapacity(b.type, b.level) : 0;
+    const over = def.garrison && bdGarrisonUsed(b) > garrisonCap;
 
     ctx.save();
-
+    const r = Math.min(w, h) * 0.08;
+    bdRoundRect(px + 1, py + 1, w - 2, h - 2, r);
+    const grad = ctx.createLinearGradient(px, py, px, py + h);
+    grad.addColorStop(0, def.color);
+    grad.addColorStop(1, 'rgba(0,0,0,0.35)');
     ctx.fillStyle = def.color;
-    ctx.fillRect(px, py, w, h);
+    ctx.fill();
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.lineWidth = (over ? 3 : 1.5) / scale;
+    ctx.strokeStyle = over ? '#ff5a5a' : 'rgba(255,255,255,0.75)';
+    ctx.stroke();
 
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 4 / scale;
-    ctx.strokeRect(px, py, w, h);
+    // Troop portrait + count for garrisoned buildings
+    const u = b.units && b.units[0];
+    const img = u && unitImages[(bdUnit(u.name) || {}).name];
+    const screenW = w * scale;
+    if (u && img && img.complete && img.naturalWidth > 0) {
+        const tiny = b.type === 'tower' || b.type === 'defenceOutpost';
+        const iconSize = Math.min(w, h) * (tiny ? 0.78 : 0.55);
+        ctx.save();
+        bdRoundRect(px + (w - iconSize) / 2, py + (h - iconSize) / 2, iconSize, iconSize, iconSize * 0.12);
+        ctx.clip();
+        ctx.drawImage(img, px + (w - iconSize) / 2, py + (h - iconSize) / 2, iconSize, iconSize);
+        ctx.restore();
+    }
 
-    // Row heights (logical)
-    const topRowHeight = h * 0.15;
-    const centerRowHeight = h * 0.70;
-    const bottomRowHeight = h * 0.15;
-
-    // Top row: name + level
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(px, py, w, topRowHeight);
-    ctx.fillStyle = 'white';
-    ctx.font = `${Math.min(14 / scale, topRowHeight * 0.8)}px Arial`;
+    // Labels: drawn at a fixed screen size, and only when they fit.
+    ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`${def.id.toUpperCase()} Lv${b.level || 1}`, px + w / 2, py + topRowHeight / 2);
-
-    // Center row: unit icon (centered)
-    if (b.units && b.units.length > 0) {
-        const u = b.units[0];
-        const img = unitImages[u.name];
-        if (img && img.complete) {
-            const iconSize = Math.min(w, h) * 0.70;
-            const iconX = px + (w - iconSize) / 2;
-            const iconY = py + topRowHeight + (centerRowHeight - iconSize) / 2;
-
-            ctx.drawImage(img, iconX, iconY, iconSize, iconSize);
+    ctx.shadowColor = 'rgba(0,0,0,0.85)';
+    ctx.shadowBlur = 3;
+    const screenH = h * scale;
+    const fontPx = Math.max(9, Math.min(13, screenW / 6));
+    const fpx = (n) => n / scale; // screen px -> logical units
+    ctx.font = `600 ${fpx(fontPx)}px system-ui, sans-serif`;
+    const label = ctx.measureText(def.name).width < w * 0.92 ? def.name : def.short;
+    const fits = ctx.measureText(label).width < w * 0.95;
+    const small = b.type === 'tower' || b.type === 'defenceOutpost';
+    if (u) {
+        // garrisoned: portrait (above), troop count at the bottom, and the
+        // name on top only when the building is tall enough on screen
+        if (!small && fits && screenH >= 80) ctx.fillText(`${label} ${b.level || 1}`, px + w / 2, py + fpx(fontPx * 0.9));
+        if (!small && screenW >= 30) {
+            ctx.font = `700 ${fpx(fontPx)}px system-ui, sans-serif`;
+            ctx.fillText(`x${Number(u.count || 0).toLocaleString()}`, px + w / 2, py + h - fpx(fontPx * 0.9));
         }
+    } else if (small) {
+        if (screenW >= 18) ctx.fillText(`${b.level || 1}`, px + w / 2, py + h / 2);
+    } else if (fits && screenW >= 22) {
+        ctx.fillText(label, px + w / 2, py + h / 2 - fpx(fontPx * 0.6));
+        ctx.font = `${fpx(fontPx - 1)}px system-ui, sans-serif`;
+        ctx.fillText(`Lv ${b.level || 1}`, px + w / 2, py + h / 2 + fpx(fontPx * 0.7));
     }
-
-    // Bottom row: unit count
-    if (b.units && b.units.length > 0) {
-        const u = b.units[0];
-        const bottomY = py + h - bottomRowHeight;
-
-        ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        ctx.fillRect(px, bottomY, w, bottomRowHeight);
-
-        ctx.fillStyle = 'white';
-        ctx.font = `${Math.min(14 / scale, bottomRowHeight * 0.8)}px Arial`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(`x${u.count || 1}`, px + w / 2, bottomY + bottomRowHeight / 2);
-    }
+    ctx.shadowBlur = 0;
 
     drawDoor(ctx, b.x, b.y, b.type, b.state || 0);
 
@@ -2184,8 +2325,8 @@ function drawDoor(ctx, gx, gy, type, state) {
     const w = BUILDING_TYPES[type].size.w * logicalGridSize;
     const h = BUILDING_TYPES[type].size.h * logicalGridSize;
 
-    const doorSize = logicalGridSize * 0.7;
-    ctx.fillStyle = '#ff4444';
+    const doorSize = logicalGridSize * 0.8;
+    ctx.fillStyle = '#ffb347';
 
     let dx = 0, dy = 0;
 
@@ -2200,7 +2341,7 @@ function drawDoor(ctx, gx, gy, type, state) {
         else if (state === 5) { dx = w / 2; dy = h; }
         else if (state === 6) { dx = 0; dy = h; }
         else if (state === 7) { dx = 0; dy = h / 2; }
-        else if (state === 8) { dx = w / 2; dy = h / 2; ctx.fillStyle = '#545454' }
+        else if (state === 8) return; // no door
     } else if (type === 'keep') {
         const side = state % 4;
         if (side === 0) { dx = w / 2; dy = 0; }
@@ -2424,6 +2565,9 @@ function canPlaceBuilding(gx, gy, type, customW = null, customH = null) {
     const w = customW ?? def.size?.w ?? 1;
     const h = customH ?? def.size?.h ?? 1;
 
+    // New buildings must sit inside the city
+    if (type !== 'wall' && (gx < 0 || gy < 0 || gx + w > BD_CITY.width || gy + h > BD_CITY.height)) return false;
+
     // Collision with existing buildings
     // For wall placement between two towers, allow overlap with those towers
     if (type === 'wall' && canPlaceBuilding._ignoreTowers) {
@@ -2521,14 +2665,9 @@ function loadBase() {
         if (!saved) { alert('Save not found: ' + selectedName); return; }
 
         baseState = JSON.parse(saved);
-        // Ensure wallOverrides exists after loading (backwards compatibility)
-        baseState.wallOverrides = baseState.wallOverrides || {};
-        // Normalize override values to numeric 0/1
-        for (const k of Object.keys(baseState.wallOverrides)) {
-            baseState.wallOverrides[k] = Number(baseState.wallOverrides[k]) || 0;
-        }
-        wallCacheValid = false;
-        renderBase();
+        bdNormalizeState();
+        bdAfterStateChange();
+        resizeCanvas();
         alert('Loaded ' + selectedName);
     } catch (e) {
         console.error('loadBase error', e);
@@ -2565,13 +2704,9 @@ function populateSavedBasesPopup() {
             const saved = localStorage.getItem(key);
             if (!saved) { alert('Save not found: ' + name); populateSavedBasesPopup(); return; }
             baseState = JSON.parse(saved);
-            // Ensure wallOverrides exists after loading (backwards compatibility)
-            baseState.wallOverrides = baseState.wallOverrides || {};
-            for (const k of Object.keys(baseState.wallOverrides)) {
-                baseState.wallOverrides[k] = Number(baseState.wallOverrides[k]) || 0;
-            }
-            wallCacheValid = false;
-            renderBase();
+            bdNormalizeState();
+            bdAfterStateChange();
+            resizeCanvas();
             closeSavedBasesPopup();
             alert('Loaded ' + name);
         });

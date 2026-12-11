@@ -7,7 +7,7 @@
 // keepLevel = Keep level the game requires for that upgrade (the record's
 // bld.kp req), or the building's own level where no Keep prerequisite is listed.
 // count (Housing/Platform/WatchTower) is not a cost: buildings of that type
-// allowed at that Keep level, from data.js BUILDING_TYPES maxCount tables.
+// allowed at that Keep level, from the game's player city caps (player-city.json).
 // time = base build seconds (before speed-ups); power = building power AT
 // that level; req = prerequisites besides the Keep (display strings).
 const buildingInfo = {
@@ -313,8 +313,8 @@ const buildingData = {
     { keepLevel: 4, stone: 510, count: 4, time: 240, power: 21 },
     { keepLevel: 5, stone: 790, count: 4, time: 300, power: 52 },
     { keepLevel: 6, stone: 1200, count: 4, time: 300, power: 130 },
-    { keepLevel: 7, stone: 1700, count: 4, time: 780, power: 320 },
-    { keepLevel: 8, stone: 2400, count: 4, time: 1380, power: 470 },
+    { keepLevel: 7, stone: 1700, count: 5, time: 780, power: 320 },
+    { keepLevel: 8, stone: 2400, count: 5, time: 1380, power: 470 },
     { keepLevel: 9, stone: 3400, count: 5, time: 1860, power: 710 },
     { keepLevel: 10, stone: 4800, count: 5, time: 2460, power: 1070 },
     { keepLevel: 11, stone: 5300, count: 6, time: 3000, power: 1600 },
