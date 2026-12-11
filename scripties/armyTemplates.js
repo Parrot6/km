@@ -280,6 +280,12 @@ function loadArmyTemplates() {
 // save writes the reloaded copy, dropping that edit (a commander pick
 // that "doesn't switch").
 function refreshArmyTemplatesFromStorage() {
+    // A pull that brings back what is already loaded (often the echo of
+    // our own push) changes nothing: skip the redraw, which would swap
+    // the cards out from under an open commander list.
+    var storedActive = localStorage['ActiveArmyTemplate'];
+    if (localStorage['ArmyTemplates'] === JSON.stringify(ArmyTemplates)
+        && (storedActive == null || storedActive === ActiveArmyTemplate)) return;
     loadArmyTemplates();
     var sheet = document.getElementById('armySheet');
     if (sheet && sheet.offsetParent !== null) {
@@ -774,9 +780,21 @@ function buildTemplateArmyCard(template, army, armyIdx) {
         }
     }
     cmdSelect.value = army.commander || '';
+    var templateName = null;
+    for (var tk in ArmyTemplates) { if (ArmyTemplates[tk] === template) { templateName = tk; break; } }
     cmdSelect.onchange = function (e) {
-        army.commander = e.target.value || null;
-        template.updatedAt = Date.now();
+        // A sync pull can reload the templates while the list is open
+        // (phones keep the native picker up a while). This card then
+        // holds the old objects, and the pick would be saved onto them
+        // and lost. Write to the army that is loaded now instead.
+        var liveTemplate = template, liveArmy = army;
+        if (templateName && ArmyTemplates[templateName] && ArmyTemplates[templateName] !== template) {
+            liveTemplate = ArmyTemplates[templateName];
+            liveArmy = (liveTemplate.armies || [])[armyIdx] || null;
+        }
+        if (!liveArmy) { renderArmyTemplateCards(); return; }
+        liveArmy.commander = e.target.value || null;
+        liveTemplate.updatedAt = Date.now();
         saveArmyTemplates();
         renderArmyTemplateCards();
     };
