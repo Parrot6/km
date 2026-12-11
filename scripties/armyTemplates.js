@@ -53,11 +53,10 @@ var ARMY_CLASS_TIERS = {
     'glyph-arrows': [2, 3, 4, 5, 6, 7],
     'glyph-boulder': [2, 3, 4, 5, 6],
     'glyph-trebuchet': [3, 5, 7],
-    // Rockbreakers: II/IV/VI are the tiers supplied; whether I/III/V/VII
-    // exist was not stated, so this is the KNOWN set — an imported tier
-    // outside it is still kept (the UI keeps out-of-set tiers selectable).
+    // Rockbreakers exist only at II/IV/VI and Axemen only at II-VI: the
+    // game data (units.json) has no other player-buildable tiers. An
+    // imported tier outside the set is still kept selectable.
     'glyph-ram': [2, 4, 6],
-    // Axemen: II–VI supplied; I and VII existence unstated — known set.
     'glyph-coin': [2, 3, 4, 5, 6],
     // Titans exist only at III (base) and IV (Elite).
     'titan-frostgiants': [3, 4],
@@ -163,6 +162,31 @@ function armyClassOptions(selected) {
     return ids.map(function (id) {
         return { id: id, label: armyClassLabel(id) };
     });
+}
+// Base game stats for a troop pick (unitStatsData.js), or null.
+function armyTroopStats(troop) {
+    if (!troop || troop.unitClass == null || typeof ARMY_UNIT_STATS === 'undefined') return null;
+    var byTier = ARMY_UNIT_STATS[troop.unitClass];
+    return (byTier && byTier[troop.tier]) || null;
+}
+function armyFmtStat(n) {
+    if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M';
+    if (n >= 1e4) return Math.round(n / 1e3) + 'k';
+    if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
+    return String(Math.round(n * 10) / 10);
+}
+// One-line summary used in tooltips: "Power 480 · HP 600 · DPS 8 · ...".
+function armyTroopStatsText(troop) {
+    var s = armyTroopStats(troop);
+    if (!s) return '';
+    var parts = ['Power ' + s.power.toLocaleString(), 'HP ' + s.hp.toLocaleString(), 'DPS ' + s.dps];
+    parts.push(s.range ? 'Range ' + s.range : 'Melee');
+    parts.push('Speed ' + s.speed, 'Weight ' + s.weight);
+    return parts.join(' · ');
+}
+function armyTroopTitle(troop) {
+    var st = armyTroopStatsText(troop);
+    return armyTroopLabel(troop) + (st ? '\n' + st + ' (base, per unit)' : '');
 }
 function armyTroopLabel(troop) {
     if (!troop || troop.unitClass == null) return 'Empty';
@@ -902,7 +926,7 @@ function buildTemplateTroopSlot(template, army, troop, ti) {
     function tierClass() { return troop.tier ? ' t' + Math.min(troop.tier, 4) : ' t0'; }
     function refreshIcon() {
         img.src = armyTroopIconUrl(troop);
-        img.title = armyTroopLabel(troop);
+        img.title = armyTroopTitle(troop);
         img.alt = armyTroopLabel(troop);
         badge.innerText = troop.tier ? ARMY_ROMAN[troop.tier - 1] : '';
         badge.style.display = troop.tier ? '' : 'none';
@@ -1613,6 +1637,12 @@ function openTemplateUnitPicker(troop, onPick, allowed) {
         container.appendChild(note);
     }
 
+    if (typeof ARMY_UNIT_STATS !== 'undefined') {
+        var statNote = document.createElement('div');
+        statNote.className = 'armyUnitPickerNote';
+        statNote.innerText = '\u2665 health and \u2694 damage per second of one unit, before bonuses.';
+        container.appendChild(statNote);
+    }
     var list = document.createElement('div');
     list.className = 'armyUnitPickerList';
 
@@ -1624,7 +1654,7 @@ function openTemplateUnitPicker(troop, onPick, allowed) {
             ? (troop && troop.unitClass === classId && troop.tier === tier)
             : !(troop && troop.unitClass);
         b.className = 'armyUnitPickerTile t' + (tier ? Math.min(tier, 4) : 0) + (isCurrent ? ' armyUnitPickerCurrent' : '');
-        b.title = classId ? armyTroopLabel(t) : 'Empty';
+        b.title = classId ? armyTroopTitle(t) : 'Empty';
         b.setAttribute('aria-label', b.title);
         var im = document.createElement('img');
         im.src = classId ? armyTroopIconUrl(t) : 'assets/Images/empty_battalion.png';
@@ -1640,7 +1670,18 @@ function openTemplateUnitPicker(troop, onPick, allowed) {
             hideChampPicker();
             onPick(classId || null, tier || null);
         };
-        return b;
+        // Base health and damage under each troop, from the game data.
+        var cell = document.createElement('div');
+        cell.className = 'armyUnitPickerCell';
+        cell.appendChild(b);
+        var st = classId ? armyTroopStats(t) : null;
+        if (st) {
+            var cap = document.createElement('div');
+            cap.className = 'armyUnitPickerStats';
+            cap.innerHTML = '<span title="Health">\u2665 ' + armyFmtStat(st.hp) + '</span><span title="Damage per second">\u2694 ' + armyFmtStat(st.dps) + '</span>';
+            cell.appendChild(cap);
+        }
+        return cell;
     }
     function row(label, tiles) {
         var r = document.createElement('div');

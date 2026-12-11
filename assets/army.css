@@ -596,6 +596,22 @@ select.armyCardBattalion.t4 {
 .armyUnitPickerTile:hover {
     filter: brightness(1.25);
 }
+.armyUnitPickerCell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 48px;
+}
+.armyUnitPickerStats {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: #dde;
+    font-size: 10px;
+    line-height: 1.15;
+    margin-top: 2px;
+    white-space: nowrap;
+}
 .armyUnitPickerCurrent {
     box-shadow: 0 0 0 3px greenyellow;
 }
