@@ -42,6 +42,7 @@ and descriptions resolved from the en-US localization table:
 | `icon-name-maps.json` | Captured icon filename → game icon mapping |
 | `icon-names-ordered.json` | Icon names in capture order |
 | `research-tree.json` | Research tree dataset (296 nodes / 1,835 levels) |
+| `player-city.json` | Player city records `ct.plc.1`–`40` (from the release zip's `prototypes/ct.jsonl`): 125x125 grid, wall length limits, and per-Keep-level building caps (`max`) |
 
 ## In the release zip (`km-gamedata-2026-12-10.zip`)
 

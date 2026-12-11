@@ -43,12 +43,10 @@
 // game lists no Keep prerequisite. (The calculator never reads keepLevel; it
 // is carried for parity with the old hand-maintained data.)
 //
-// count (Housing / Platform / WatchTower only) is NOT a cost and has no
-// source in the extraction; it is the number of buildings of that type
-// allowed at that Keep level, reproduced from the app's own maxCount tables
-// (data.js BUILDING_TYPES tower/platform; the housing table reproduces the
-// pre-generator hand data, which data.js caps at a flat 8). The calculator
-// skips count when totalling.
+// count (Housing / Platform / WatchTower only) is NOT a cost; it is the
+// number of buildings of that type allowed at that Keep level, from the
+// player city records (<extractedDir>/player-city.json, ct.plc.N `max`).
+// The calculator skips count when totalling.
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -94,11 +92,14 @@ const LINE_MAP = [
     ['DefenseOutpost', 'bld.wt.night'],
 ];
 const METAL = { a: 'bronze', b: 'iron', c: 'steel' };
-// count tables, keyed by keepLevel (see header note)
+// count tables, keyed by keepLevel (see header note): the player city's
+// per-Keep-level caps (player-city.json, ct.plc.N `max`)
+const CITY = load('player-city.json');
+const capAt = (line) => (kl) => (CITY.find(c => c.level === kl) || CITY[CITY.length - 1]).max[line];
 const COUNT_FN = {
-    Housing: (kl) => kl >= 21 ? 8 : kl >= 19 ? 7 : kl >= 11 ? 6 : kl >= 9 ? 5 : 4,
-    Platform: (kl) => kl >= 11 ? 6 : kl >= 6 ? 4 : 2,
-    WatchTower: (kl) => kl >= 38 ? 21 : kl >= 35 ? 20 : kl >= 32 ? 19 : kl >= 29 ? 18 : kl >= 26 ? 17 : kl >= 14 ? 16 : kl >= 12 ? 14 : kl >= 10 ? 12 : kl >= 9 ? 10 : kl >= 7 ? 8 : kl >= 4 ? 6 : 4,
+    Housing: capAt('bld.hou'),
+    Platform: capAt('bld.plt'),
+    WatchTower: capAt('bld.wt'),
 };
 const FIELD_ORDER = ['keepLevel', 'stone', 'common', 'metalType', 'uncommon', 'brick', 'block', 'slab', 'dragonEgg', 'enchantedMaterials', 'dungeonKey', 'count', 'time', 'power', 'req'];
 const COST_KEYS = ['stone', 'common', 'uncommon', 'metalType', 'brick', 'block', 'slab', 'dragonEgg', 'enchantedMaterials', 'dungeonKey'];
@@ -233,7 +234,7 @@ const linesOut = [
     '// keepLevel = Keep level the game requires for that upgrade (the record\'s',
     '// bld.kp req), or the building\'s own level where no Keep prerequisite is listed.',
     '// count (Housing/Platform/WatchTower) is not a cost: buildings of that type',
-    '// allowed at that Keep level, from data.js BUILDING_TYPES maxCount tables.',
+    '// allowed at that Keep level, from the game\'s player city caps (player-city.json).',
     '// time = base build seconds (before speed-ups); power = building power AT',
     '// that level; req = prerequisites besides the Keep (display strings).',
     'const buildingInfo = {',

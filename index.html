@@ -42,6 +42,7 @@
     <link rel="stylesheet" href="assets/resources.css?v=4">
     <link rel="stylesheet" href="assets/champions.css?v=6">
     <link rel="stylesheet" href="assets/army.css?v=22">
+    <link rel="stylesheet" href="assets/baseDesign.css?v=1">
     <link rel="stylesheet" href="assets/contactMe.css">
     <link rel="stylesheet" href="assets/alliance.css">
     <link rel="stylesheet" href="assets/navigation.css?v=46">
@@ -269,155 +270,131 @@
         </div>
     </div>
     <div class="sheet container-fluid" id="baseSheet">
-        <!-- Popup for building edit -->
-        <div id="buildingPopup"
-            style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#333; color:white; padding:20px; border:2px solid #fff; z-index:1000; min-width:450px; box-shadow:0 0 20px rgba(0,0,0,0.8);">
-            <h3 id="popupTitle">Edit Building</h3>
-
-            <div class="row armyCardBattalionHolder mb-2 px-1 px-sm-2">
-                <div class="col-auto px-0">
-                    <img class="unitTypePreview" data-id="" src="" style="width:64px; height:64px; display:none;">
-                </div>
-                <input class="col armyCardBattalionInput px-0 text-center t2" type="number" min="0" value=""
-                    placeholder="Count">
-                <select class="col-12 mx-auto armyCardBattalion mx-auto justify-content-center t2" id="popupUnits">
-                    <option class="t0" value="-">Empty</option>
-                    <!-- Populated dynamically -->
-                </select>
+        <!-- Base Design. Game numbers: scripties/baseDesignData.js (generated). -->
+        <div class="bdHeader">
+            <div class="bdTitle">
+                <h2>Base Design</h2>
+                <span class="bdSub">125 x 125 city, limits from game data</span>
             </div>
-
-            <div style="margin:10px 0;">
-                <label>Level: <input type="number" id="popupLevel" min="1" max="50" value="1"></label>
-            </div>
-
-            <div style="margin:10px 0;">
-                <button id="popupRotateBtn">Rotate Door (state: <span id="popupState">0</span>)</button>
-            </div>
-
-            <div style="margin-top:10px;">
-                Garrison Capacity: <strong id="popupGarrison">0</strong>
-            </div>
-            <div id="popupGarrisonWarning" style="margin-top:8px; color:#ffd966; display:none;">Towers without doors cannot hold troops</div>
-
-            <div style="margin-top:12px; display:flex; gap:12px; align-items:flex-end; vertical-align: bottom;">
-                <div style="flex:1;">
-                    <div style="font-weight:600; margin-bottom:6px;">Move Building</div>
-                    <div style="display:inline-grid; grid-template-columns: 40px 40px 40px; gap:6px;">
-                        <div></div>
-                        <button id="moveUpBtn" class="btn btn-sm btn-outline-light">Up</button>
-                        <div></div>
-                        <button id="moveLeftBtn" class="btn btn-sm btn-outline-light">Left</button>
-                        <input id="moveStep" type="number" min="1" value="1" style="width:40px; text-align:center;" />
-                        <button id="moveRightBtn" class="btn btn-sm btn-outline-light">Right</button>
-                        <div></div>
-                        <button id="moveDownBtn" class="btn btn-sm btn-outline-light">Down</button>
-                        <div></div>
-                    </div>
-                </div>
-                <div style="text-align:right; min-width:120px;">
-                    <button id="popupDelete" class="btn btn-outline-danger">Delete</button>
-                    <button id="popupClose">Close</button>
-                </div>
-            </div>
+            <label class="bdKeepPick">
+                <span>Keep level</span>
+                <select id="bdKeepLevel" aria-label="Keep level"></select>
+            </label>
         </div>
 
-        <!-- Overlay -->
-        <div id="popupOverlay"
-            style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.1); z-index:999; cursor:all-scroll">
-        </div>
+        <div id="bdPalette" class="bdPalette" aria-label="Buildings"></div>
+        <div id="bdPlaceHint" class="bdHint"></div>
 
         <!-- Canvas container -->
-        <div id="canvasContainer" style="overflow: auto; max-height: 80vh; border: 2px solid #444; background: #000;">
+        <div id="canvasContainer" class="bdCanvasBox">
             <canvas id="baseCanvas"></canvas>
         </div>
 
         <!-- Toolbar -->
-        <div id="toolbar"
-            style="margin: 16px 0; padding: 12px; background: #222; color: white; gap: 12px; flex-wrap: wrap; align-items: center; border-radius: 8px;">
-            <div class="row">
-                <!-- Left: Pointer + Building dropdown -->
-                <div class="col-auto" style="min-width: 220px;">
-                    <label for="buildingTypeSelect">Add Building:</label>
-                    <select id="buildingTypeSelect">
-                        <option value="">No Building Selected</option>
-                    </select>
-                </div>
-                <!-- Middle: Modes + Zoom -->
-                <div class="col btn-group">
-                    <span class="align-self-center">
-                        <!-- Modes removed; use building popup to delete or rotate -->
-                        Mode: <strong id="selectedTypeDisplay">Select</strong>
-                    </span>
-                </div>
+        <div id="toolbar" class="bdToolbar">
+            <div class="bdGroup">
+                <button id="zoomOut" type="button" class="bdBtn" aria-label="Zoom out"><i class="bi bi-dash-lg"></i></button>
+                <span class="bdZoom" id="zoomLevel">100%</span>
+                <button id="zoomIn" type="button" class="bdBtn" aria-label="Zoom in"><i class="bi bi-plus-lg"></i></button>
+                <button id="resetZoom" type="button" class="bdBtn" title="Fit the city on screen"><i class="bi bi-arrows-fullscreen"></i> Fit</button>
             </div>
-            <div class="row mt-3">
-
-                <div class="col-auto btn-group">
-                    <button id="zoomOut" class="btn btn-outline-light ms-1"><i class="bi bi-dash-lg"></i></button>
-                    <span class="btn btn-outline-secondary" style="color: white">Zoom: <strong
-                            id="zoomLevel">100%</strong></span>
-                    <button id="zoomIn" class="btn btn-outline-light me-1"><i class="bi bi-plus-lg"></i></button>
-                    <button id="resetZoom" class="ms-2 btn btn-outline-light"><i
-                            class="bi bi-arrow-counterclockwise"></i>
-                        Reset</button>
-
-                </div>
-                <div class="col text-center">
-                    <button id="adjustAllBtn" class="btn btn-outline-light" style="margin-left:12px;">Adjust all
-                        buildings</button>
-                </div>
-                <!-- Right: Save/Load/Clear + status -->
-                <div class="col-auto btn-group ms-auto align-items-center">
-                    <button id="saveBase" class="btn btn-outline-success"><i class="bi bi-floppy"></i> Save</button>
-                    <button id="loadBase" class="btn btn-outline-info mx-2"><i class="bi bi-download"></i> Load</button>
-                    <button id="clearBase" class="btn btn-outline-danger me-2"><i class="bi bi-trash3"></i>
-                        Clear</button>
-                    <button id="shareBaseBtn" class="btn btn-outline-primary mx-2" onclick="showShareBaseDiscord()"><i
-                            class="bi bi-send"></i> Share</button>
-                    <button id="savedBasesBtn" class="btn btn-outline-secondary" style="color: white"
-                        title="Manage saved bases" style="margin-left:8px; margin-right:8px;"><i
-                            class="bi bi-gear"></i></button>
-                </div>
+            <div class="bdGroup">
+                <button id="adjustAllBtn" type="button" class="bdBtn"><i class="bi bi-arrows-move"></i> Adjust all</button>
+                <button id="saveBase" type="button" class="bdBtn"><i class="bi bi-floppy"></i> Save</button>
+                <button id="loadBase" type="button" class="bdBtn"><i class="bi bi-folder2-open"></i> Load</button>
+                <button id="shareBaseBtn" type="button" class="bdBtn" onclick="showShareBaseDiscord()"><i class="bi bi-send"></i> Share</button>
+                <button id="clearBase" type="button" class="bdBtn danger"><i class="bi bi-trash3"></i> Clear</button>
+                <button id="savedBasesBtn" type="button" class="bdBtn" title="Manage saved bases" aria-label="Manage saved bases"><i class="bi bi-gear"></i></button>
             </div>
         </div>
+
+        <div id="bdSummary" class="bdSummary"></div>
+
+        <!-- Popup for building / wall edit -->
+        <div id="buildingPopup" class="bdPopup" style="display:none;">
+            <div class="bdPopHead">
+                <div>
+                    <h3 id="popupTitle">Building</h3>
+                    <div id="popupSubtitle" class="bdPopSub"></div>
+                </div>
+                <button id="popupClose" type="button" class="bdIconBtn" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+            </div>
+
+            <div id="bdPopLevelRow" class="bdPopRow">
+                <label for="popupLevel">Level</label>
+                <div class="bdInline">
+                    <input type="number" id="popupLevel" min="1" max="40" value="1">
+                    <span id="popupLevelMax" class="bdMuted"></span>
+                </div>
+            </div>
+
+            <div id="bdPopDoorRow" class="bdPopRow">
+                <label>Door</label>
+                <div class="bdInline">
+                    <span id="popupState" class="bdMuted"></span>
+                    <button id="popupRotateBtn" type="button" class="bdBtn"><i class="bi bi-arrow-clockwise"></i> Move door</button>
+                </div>
+            </div>
+
+            <div id="bdPopGateRow" class="bdPopRow" style="display:none;">
+                <button id="popupToggleGate" type="button" class="bdBtn primary">Make it a gate</button>
+            </div>
+
+            <div id="bdPopGarrisonRow" class="bdPopBlock">
+                <div class="bdPopLabel">Garrison <span id="popupAccepts" class="bdMuted"></span></div>
+                <div id="popupGarrisonWarning" class="bdWarn" style="display:none;">Towers without a door cannot hold troops. Use Move door to add one.</div>
+                <div id="bdPopTroops" class="bdTroops">
+                    <img class="unitTypePreview" alt="" style="visibility:hidden;">
+                    <select id="popupUnits" aria-label="Troop"></select>
+                    <input id="popupCount" type="number" min="0" value="" placeholder="Count" aria-label="Troop count">
+                    <button id="popupFillBtn" type="button" class="bdBtn" title="Fill to capacity">Fill</button>
+                </div>
+                <div class="bdBar"><div id="popupGarrisonBar"></div></div>
+                <div class="bdGarrisonLine"><strong id="popupGarrison">0</strong> <span id="popupGarrisonNote" class="bdMuted"></span></div>
+            </div>
+
+            <div id="bdPopMoveRow" class="bdPopRow bdPopMove">
+                <label>Move</label>
+                <div>
+                    <button id="moveUpBtn" type="button">Up</button>
+                </div>
+            </div>
+
+            <div class="bdPopFoot">
+                <button id="popupDelete" type="button" class="bdBtn danger"><i class="bi bi-trash3"></i> Delete</button>
+            </div>
+        </div>
+
+        <!-- Overlay -->
+        <div id="popupOverlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.25); z-index:999;"></div>
     </div>
     <!-- Saved bases popup -->
-    <div id="savedBasesPopup"
-        style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#222; color:white; padding:16px; border:2px solid #fff; z-index:1200; min-width:360px; max-height:70vh; overflow:auto; box-shadow:0 0 20px rgba(0,0,0,0.8);">
-        <h3>Saved Bases</h3>
-        <div id="savedBasesList" style="margin-top:8px;"></div>
-        <div style="margin-top:12px; text-align:right;">
-            <button id="savedBasesClose" class="btn btn-outline-light">Close</button>
+    <div id="savedBasesPopup" class="bdPopup bdCenter" style="display:none;">
+        <div class="bdPopHead"><h3>Saved bases</h3></div>
+        <div id="savedBasesList"></div>
+        <div class="bdPopFoot">
+            <button id="savedBasesClose" type="button" class="bdBtn">Close</button>
         </div>
     </div>
     <div id="savedBasesOverlay"
         style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:1199;"></div>
     <!-- Adjust All popup -->
-    <div id="adjustAllPopup"
-        style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#222; color:white; padding:16px; border:2px solid #fff; z-index:1201; min-width:320px; max-height:70vh; overflow:auto; box-shadow:0 0 20px rgba(0,0,0,0.8);">
-        <h3>Adjust All Buildings</h3>
-        <div style="margin-top:8px; display:flex; gap:12px; align-items:flex-start;">
-            <div style="flex:1;">
-                <div style="font-weight:600; margin-bottom:6px;">Shift All</div>
-                <div style="display:inline-grid; grid-template-columns: 40px 40px 40px; gap:6px; align-items:center;">
-                    <div></div>
-                    <button id="adjustUpBtn" class="btn btn-sm btn-outline-light">↑</button>
-                    <div></div>
-                    <button id="adjustLeftBtn" class="btn btn-sm btn-outline-light">←</button>
-                    <input id="adjustStep" type="number" min="1" value="1" style="width:40px; text-align:center;" />
-                    <button id="adjustRightBtn" class="btn btn-sm btn-outline-light">→</button>
-                    <div></div>
-                    <button id="adjustDownBtn" class="btn btn-sm btn-outline-light">↓</button>
-                    <div></div>
+    <div id="adjustAllPopup" class="bdPopup bdCenter" style="display:none; z-index:1201;">
+        <div class="bdPopHead"><h3>Adjust all buildings</h3></div>
+        <div class="bdAdjust">
+            <div>
+                <div class="bdPopLabel">Shift everything</div>
+                <div>
+                    <button id="adjustUpBtn" type="button">Up</button>
                 </div>
             </div>
-            <div style="min-width:120px; text-align:right;">
-                <div style="font-weight:600; margin-bottom:6px;">Rotate Grid</div>
-                <button id="rotateAllBtn" class="btn btn-outline-light">Rotate 90° CW</button>
+            <div>
+                <div class="bdPopLabel">Rotate</div>
+                <button id="rotateAllBtn" type="button" class="bdBtn"><i class="bi bi-arrow-clockwise"></i> 90° clockwise</button>
             </div>
         </div>
-        <div style="margin-top:12px; text-align:right;">
-            <button id="adjustAllClose" class="btn btn-outline-light">Close</button>
+        <div class="bdPopFoot">
+            <button id="adjustAllClose" type="button" class="bdBtn">Close</button>
         </div>
     </div>
     <div id="adjustAllOverlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:1200;">
@@ -2161,9 +2138,9 @@
     integrity="sha512-mMtcMTZ8CHm4nQuxOXKf63ODaSoiIJr4ZztH4Hf4S5wcpuBIoyYzi4r6tHgYNgdyd0lrlD8/0bUwG9a5wXGU+Q=="
     crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
-<script src="scripties/data.js?v=62"></script>
+<script src="scripties/data.js?v=63"></script>
 <script src="scripties/talentStatsData.js?v=1"></script>
-<script src="scripties/buildingData.js?v=2"></script>
+<script src="scripties/buildingData.js?v=3"></script>
 <script src="scripties/buildingCostsController.js?v=1"></script>
 <script src="scripties/kmUpdate.js?v=2"></script>
 <script src="scripties/mainController.js?v=320"></script>
@@ -2175,7 +2152,8 @@
 <script src="scripties/allianceController.js"></script>
 <script src="scripties/nurseryController.js?v=80"></script>
 <script src="scripties/recordBabiesController.js?v=29"></script>
-<script src="scripties/baseDesignController.js"></script>
+<script src="scripties/baseDesignData.js?v=1"></script>
+<script src="scripties/baseDesignController.js?v=2"></script>
 <script src="scripties/armyController.js?v=13"></script>
     <script src="scripties/armyTemplates.js?v=20"></script>
     <script src="scripties/armyImport.js?v=7"></script>
