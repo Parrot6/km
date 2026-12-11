@@ -184,6 +184,58 @@
         return stableStringify(p);
     }
 
+    // Field-by-field three-way merge of one noble edited in two places.
+    // base: the projection both sides last agreed on (this device's copy
+    // of what the cloud held at its last confirmed sync), or null when
+    // unknown. A field changed on one side only takes that side's value;
+    // a field both sides changed to different values is a conflict and
+    // keeps the cloud value in `merged` (the caller keeps the local
+    // version as a copy). Map fields (tags, talents) merge per key.
+    // No base: every differing field is a conflict (the old behaviour).
+    // Returns {merged: record, conflicts: [field], tookLocal: [field]}.
+    var MERGE_FIELDS = {
+        name: 'Name', tier: 'Tier', level: 'Level', role: 'Role', gender: 'Gender',
+        talentRank: 'TalentRank', talentsUpgraded: 'TalentsUpraded', talentRanks: 'TalentRanks',
+        inherited: 'InheretedTraits', innate: 'InnateTraits', tags: 'OnlineTags'
+    };
+    var MERGE_MAP_FIELDS = { talentsUpgraded: true, talentRanks: true, tags: true };
+    function mergeNobleRecords(base, localRec, cloudRec) {
+        function eq(x, y) { return stableStringify(x === undefined ? null : x) === stableStringify(y === undefined ? null : y); }
+        function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+        function plain(o) { return o && typeof o === 'object' && !Array.isArray(o); }
+        var L = nobleProjection(localRec), C = nobleProjection(cloudRec);
+        var merged = clone(cloudRec) || {};
+        var conflicts = [], tookLocal = [];
+        Object.keys(MERGE_FIELDS).forEach(function (k) {
+            var raw = MERGE_FIELDS[k];
+            var l = L[k], c = C[k];
+            if (eq(l, c)) return;
+            if (!base || !Object.prototype.hasOwnProperty.call(base, k)) { conflicts.push(k); return; }
+            var b = base[k];
+            if (eq(c, b)) { merged[raw] = clone(localRec[raw]); tookLocal.push(k); return; }
+            if (eq(l, b)) return;
+            if (MERGE_MAP_FIELDS[k] && plain(l) && plain(c) && plain(b)) {
+                var out = plain(merged[raw]) ? merged[raw] : {};
+                var keys = {};
+                [l, c, b].forEach(function (o) { Object.keys(o).forEach(function (sk) { keys[sk] = true; }); });
+                Object.keys(keys).forEach(function (sk) {
+                    if (eq(l[sk], c[sk])) return;
+                    if (eq(c[sk], b[sk])) {
+                        if (l[sk] === undefined) delete out[sk]; else out[sk] = clone(l[sk]);
+                        tookLocal.push(k + '.' + sk);
+                        return;
+                    }
+                    if (eq(l[sk], b[sk])) return;
+                    conflicts.push(k + '.' + sk);
+                });
+                merged[raw] = out;
+                return;
+            }
+            conflicts.push(k);
+        });
+        return { merged: merged, conflicts: conflicts, tookLocal: tookLocal };
+    }
+
     // "Arga (3)" -> "Arga"; also drops any "(from this device, ...)".
     function nobleBaseName(name) {
         if (typeof name !== 'string') return name;
@@ -513,6 +565,7 @@
         nobleSubstanceString: nobleSubstanceString,
         nobleBaseName: nobleBaseName,
         findDuplicateNobleCopies: findDuplicateNobleCopies,
+        mergeNobleRecords: mergeNobleRecords,
         isEmptyBlobDoc: isEmptyBlobDoc,
         classifyNobles: classifyNobles,
         classifyBlobs: classifyBlobs,
@@ -619,6 +672,29 @@
     }
     function storageRemove(key) {
         try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
+    }
+
+    // uuid -> projection string of the noble as the cloud last held it
+    // when this device confirmed it: the common ancestor for a
+    // field-by-field merge (mergeNobleRecords). Local only; old builds
+    // never read it, so it changes nothing on the server.
+    var BASE_KEY = 'km_noble_base';
+    var nobleBases = null;
+    function baseOf(uuid) {
+        nobleBases = nobleBases || storageGet(BASE_KEY) || {};
+        var s = nobleBases[uuid];
+        if (!s) return null;
+        try { return JSON.parse(s); } catch (e) { return null; }
+    }
+    function setBase(uuid, rec) {
+        if (!uuid) return;
+        nobleBases = nobleBases || storageGet(BASE_KEY) || {};
+        if (rec && typeof rec === 'object') nobleBases[uuid] = Pure.nobleProjectionString(rec);
+        else delete nobleBases[uuid];
+        storageSet(BASE_KEY, nobleBases);
+    }
+    function setBaseJson(uuid, json) {
+        try { setBase(uuid, JSON.parse(json)); } catch (e) { /* unparseable: leave the base */ }
     }
 
     function loadMarker() { marker = storageGet(MARKER_KEY); }
@@ -2018,6 +2094,7 @@
                         if (localHash === row.hash || (localLegacy !== undefined && localLegacy === row.hash)) {
                             marker.nobleVersions[row.uuid] = row.version || marker.nobleVersions[row.uuid] || 1;
                             marker.nobleHashes[row.uuid] = row.hash;
+                            setBaseJson(row.uuid, row.noble_json);
                             return Promise.resolve();
                         }
                         var cloudObj = null;
@@ -2042,32 +2119,51 @@
                                 if (installCloudNoble(row.noble_json, row.uuid)) applied.nobles++;
                                 marker.nobleVersions[row.uuid] = row.version || 1;
                                 marker.nobleHashes[row.uuid] = localHash;
+                                setBase(row.uuid, cloudObj);
                                 return;
                             }
                             if (locallyDirty) {
-                                // Both sides moved: cloud keeps the uuid, local
-                                // version is kept as a plain-named copy
-                                // (section 4.3; no device suffix any more).
+                                // Both sides moved: merge field by field
+                                // against the last agreed version. Only a
+                                // field changed on BOTH sides keeps the
+                                // local version as a plain-named copy
+                                // (the uuid takes the merge, which uses
+                                // the cloud value for that field).
                                 var localName = null;
                                 Object.keys(Nobles).forEach(function (k) { if (Nobles[k].UUID === row.uuid) localName = k; });
                                 if (localName) {
-                                    var copyObj = JSON.parse(JSON.stringify(Nobles[localName]));
-                                    var copyName = Pure.stripDeviceSuffix(localName);
-                                    var taken = {};
-                                    Object.keys(Nobles).forEach(function (k) { taken[k] = true; });
-                                    if (cloudObj && cloudObj.Name) taken[Pure.stripDeviceSuffix(cloudObj.Name)] = true;
-                                    var finalName = copyName, i = 2;
-                                    while (taken[finalName]) { finalName = copyName + ' (' + i + ')'; i++; }
-                                    copyObj.Name = finalName;
-                                    copyObj.UUID = newUuid();
-                                    var copyNoble = rehydrate(JSON.stringify(copyObj));
-                                    if (copyNoble) Nobles[finalName] = copyNoble;
+                                    var localRec = JSON.parse(JSON.stringify(Nobles[localName]));
+                                    var m = Pure.mergeNobleRecords(baseOf(row.uuid), localRec, cloudObj);
+                                    if (m.conflicts.length) {
+                                        var copyObj = localRec;
+                                        var copyName = Pure.stripDeviceSuffix(localName);
+                                        var taken = {};
+                                        Object.keys(Nobles).forEach(function (k) { taken[k] = true; });
+                                        if (cloudObj && cloudObj.Name) taken[Pure.stripDeviceSuffix(cloudObj.Name)] = true;
+                                        if (m.merged.Name) taken[Pure.stripDeviceSuffix(m.merged.Name)] = true;
+                                        var finalName = copyName, i = 2;
+                                        while (taken[finalName]) { finalName = copyName + ' (' + i + ')'; i++; }
+                                        copyObj.Name = finalName;
+                                        copyObj.UUID = newUuid();
+                                        var copyNoble = rehydrate(JSON.stringify(copyObj));
+                                        if (copyNoble) Nobles[finalName] = copyNoble;
+                                        setSyncNote('A noble edited in two places was kept as a copy (' + m.conflicts.join(', ') + ' changed on both): ' + finalName);
+                                    }
                                     delete Nobles[localName];
+                                    if (installCloudNoble(JSON.stringify(m.merged), row.uuid)) applied.nobles++;
+                                    // The marker confirms the CLOUD row; the
+                                    // merge (when it kept local edits) differs
+                                    // from it and uploads in this flush's push.
+                                    marker.nobleVersions[row.uuid] = row.version || 1;
+                                    marker.nobleHashes[row.uuid] = cloudTag;
+                                    setBase(row.uuid, cloudObj);
+                                    return;
                                 }
                             }
                             if (installCloudNoble(row.noble_json, row.uuid)) applied.nobles++;
                             marker.nobleVersions[row.uuid] = row.version || 1;
                             marker.nobleHashes[row.uuid] = row.hash;
+                            setBase(row.uuid, cloudObj);
                         });
                     }
                 });
@@ -2115,6 +2211,11 @@
                 // tracks (settled another way, or never synced) are dropped.
                 var liveJournal = journal.filter(function (uuid) { return marker.nobleVersions[uuid] !== undefined; });
                 if (liveJournal.length !== journal.length) saveDeletes(liveJournal);
+                // Seed merge bases: a noble whose content is exactly what the
+                // cloud confirmed is its own common ancestor.
+                local.nobles.forEach(function (n) {
+                    if (marker.nobleHashes[n.uuid] === n.hash && !baseOf(n.uuid)) setBaseJson(n.uuid, n.json);
+                });
                 var dirty = local.nobles.filter(function (n) {
                     return marker.nobleHashes[n.uuid] !== n.hash;
                 }).map(function (n) {
@@ -2155,6 +2256,7 @@
                                 if (action === 'accepted') {
                                     marker.nobleVersions[item.uuid] = r.version || (item.baseVersion + 1);
                                     marker.nobleHashes[item.uuid] = item.hash;
+                                    setBaseJson(item.uuid, item.json);
                                 } else if (action === 'remint') {
                                     remints.push(item);
                                 } else if (action === 'conflict' && r.current && (r.current.deleted || r.current.deleted_at)) {
@@ -2181,28 +2283,42 @@
                                     // record. Never a copy.
                                     marker.nobleVersions[item.uuid] = r.version || r.current.version || 1;
                                     marker.nobleHashes[item.uuid] = item.hash;
+                                    setBaseJson(item.uuid, item.json);
                                 } else if (action === 'conflict' && r.current && r.current.noble_json) {
-                                    // Cloud keeps the uuid; local becomes a
-                                    // plain-named copy (no device suffix).
-                                    var copyObj = JSON.parse(item.json);
-                                    var copyName = Pure.stripDeviceSuffix(item.name);
-                                    var taken = {};
-                                    Object.keys(Nobles).forEach(function (k) { taken[k] = true; });
-                                    try {
-                                        var cloudCurName = JSON.parse(r.current.noble_json).Name;
-                                        if (cloudCurName) taken[Pure.stripDeviceSuffix(cloudCurName)] = true;
-                                    } catch (e) { /* cloud name unparseable: roster keys still guard */ }
-                                    var finalName = copyName, i = 2;
-                                    while (taken[finalName]) { finalName = copyName + ' (' + i + ')'; i++; }
-                                    copyObj.Name = finalName;
-                                    copyObj.UUID = newUuid();
-                                    var copyNoble = rehydrate(JSON.stringify(copyObj));
-                                    if (copyNoble) Nobles[finalName] = copyNoble;
+                                    // Edited here and in the cloud: merge
+                                    // field by field against the last agreed
+                                    // version. A field changed on both sides
+                                    // keeps the local version as a plain-named
+                                    // copy; the uuid takes the merge.
+                                    var cur = null;
+                                    try { cur = JSON.parse(r.current.noble_json); } catch (e) { cur = null; }
+                                    var localRec = JSON.parse(item.json);
+                                    var m = cur ? Pure.mergeNobleRecords(baseOf(item.uuid), localRec, cur)
+                                        : { merged: null, conflicts: ['all'], tookLocal: [] };
+                                    if (m.conflicts.length) {
+                                        var copyObj = JSON.parse(item.json);
+                                        var copyName = Pure.stripDeviceSuffix(item.name);
+                                        var taken = {};
+                                        Object.keys(Nobles).forEach(function (k) { taken[k] = true; });
+                                        if (cur && cur.Name) taken[Pure.stripDeviceSuffix(cur.Name)] = true;
+                                        if (m.merged && m.merged.Name) taken[Pure.stripDeviceSuffix(m.merged.Name)] = true;
+                                        var finalName = copyName, i = 2;
+                                        while (taken[finalName]) { finalName = copyName + ' (' + i + ')'; i++; }
+                                        copyObj.Name = finalName;
+                                        copyObj.UUID = newUuid();
+                                        var copyNoble = rehydrate(JSON.stringify(copyObj));
+                                        if (copyNoble) Nobles[finalName] = copyNoble;
+                                        setSyncNote('A noble edited in two places was kept as a copy (' + m.conflicts.join(', ') + ' changed on both): ' + finalName);
+                                    }
                                     delete Nobles[item.name];
-                                    installCloudNoble(r.current.noble_json, item.uuid);
+                                    installCloudNoble(m.merged ? JSON.stringify(m.merged) : r.current.noble_json, item.uuid);
                                     marker.nobleVersions[item.uuid] = r.version || r.current.version || 1;
-                                    marker.nobleHashes[item.uuid] = r.current.hash || item.hash;
-                                    setSyncNote('A noble edited in two places was kept as a copy: ' + finalName);
+                                    // Confirm the cloud row; a merge that kept
+                                    // local edits differs from it and goes up
+                                    // on the next flush.
+                                    marker.nobleHashes[item.uuid] = cloudTags[item.uuid] || r.current.hash || item.hash;
+                                    if (cur) setBase(item.uuid, cur);
+                                    if (m.tookLocal.length) flushQueued = true;
                                 }
                                 // rejected: stays dirty, retried next flush.
                             });
@@ -2571,6 +2687,7 @@
                     installed.push(n.Name);
                     marker.nobleVersions[row.uuid] = row.version || 1;
                     if (row.hash) marker.nobleHashes[row.uuid] = row.hash;
+                    setBaseJson(row.uuid, row.noble_json);
                 });
                 if (!installed.length) return 0;
                 saveMarker();
