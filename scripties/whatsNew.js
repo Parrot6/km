@@ -25,6 +25,21 @@
 // silent marker write on a device's first-ever run, so a fresh install
 // never gets an "upgrade" popup.)
 var WhatsNewNotes = {
+    "1.360": {
+        title: "Base Design & Army Update",
+        lines: [
+            "Base Design is rebuilt: every building with its real Keep-level limit, the full 125×125 map, longer walls, and drag to move buildings.",
+            "Fill each garrison with troops from a unit picker that knows how many that building holds.",
+            "Browse your alliance members' armies and copy one into your own templates.",
+            "Give each army targets and tags, using only levels that exist in the game.",
+            "The champion picker shows who's already slotted and only offers troops that champion can lead.",
+            "Champion Inventory shows every champion's ability, passives and level bonuses.",
+            "My Resources can read a screenshot of the game's Resources screen.",
+            "Research Tree Planner and Building Cost Calculator now have their own pages in the menu.",
+            "Record Babies is back under Other, with inheritance stats, streaks and drift.",
+            "Nobles sync more reliably between your devices."
+        ]
+    },
     "1.303": {
         title: "The World Map is here!!",
         lines: [
