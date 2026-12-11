@@ -5,11 +5,13 @@
 // stubbed. Checks, against independent arithmetic:
 //   CLASSIC  Compare All Breeding Score is unchanged: avg of the max
 //            roll and the flat-7.5% average roll.
-//   RECORDED Breeding Score = sum(trait score x inherit chance), the
+//   RECORDED same formula (avg of max roll and average roll), the
+//            average roll = sum(trait score x inherit chance), the
 //            chance from the trait's rarity (TraitRecordedRates), a
 //            trait both parents carry rolled once per parent; Avg IT
 //            Baby = sum of chances.
-//   SUITOR   a suitor ranking uses the same Recorded expectation.
+//   SUITOR   a suitor's score has no chance term, so it is the same in
+//            both models; its Avg IT Baby uses the Recorded chances.
 //   MODEL    the popup select switches the model, it is saved
 //            (kmBreedingModel) and the Multi-Simulator shares it.
 //   OTHER    'Other' category entries (Inbred ...) never roll under
@@ -47,6 +49,7 @@ function check(name, ok, detail) {
     else { failures++; console.log('  FAIL', name, detail ? '— ' + detail : ''); }
 }
 const near = (a, b) => Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b));
+const near3 = (a, b) => Math.abs(a - b) <= 0.0006; // values shown with toFixed(3)
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp' };
 const server = http.createServer((req, res) => {
@@ -154,27 +157,30 @@ console.log('CLASSIC / RECORDED: Compare All');
     const expAB = sLeg * r[3] + sNorm * r[0];
     const pShared = 1 - (1 - r[3]) * (1 - r[3]);
     const expAC = sLeg * pShared;
-    check('RECORDED: A×B = Leg score×6.6% + Normal score×9.3%', near(rec.AxB.score, Number(expAB.toFixed(3))), rec.AxB.score + ' vs ' + expAB);
-    check('RECORDED: shared trait rolls once per parent (1-(1-p)^2)', near(rec.AxC.score, Number(expAC.toFixed(3))), rec.AxC.score + ' vs ' + expAC);
+    const scAB = (AB.total + expAB) / 2, scAC = (AC.total + expAC) / 2;
+    check('RECORDED: A×B = (max roll + Leg×6.6% + Normal×9.3%) / 2', near3(rec.AxB.score, scAB), rec.AxB.score + ' vs ' + scAB);
+    check('RECORDED: shared trait rolls once per parent (1-(1-p)^2)', near3(rec.AxC.score, scAC), rec.AxC.score + ' vs ' + scAC);
+    check('RECORDED: same scale as Classic (within 10%)', Math.abs(rec.AxB.score / AB.score - 1) < 0.1, rec.AxB.score + ' vs ' + AB.score);
     check('RECORDED: Avg IT Baby = sum of chances (A×B)', near(rec.AxB.avgIt, Number((r[3] + r[0]).toFixed(3))), rec.AxB.avgIt);
     check('RECORDED: shared trait Avg IT Baby (A×C)', near(rec.AxC.avgIt, Number(pShared.toFixed(3))), rec.AxC.avgIt);
-    check('OTHER: Inbred adds nothing under Recorded (A×D = A×C)', near(rec.AxD.avgIt, rec.AxC.avgIt) && near(rec.AxD.score, rec.AxC.score), JSON.stringify(rec.AxD));
-    check('RECORDED: summary line names the model', /Recorded model/.test(rec.summary), rec.summary);
+    check('OTHER: Inbred never rolls under Recorded (A×D average roll = A×C)', near(rec.AxD.avgIt, rec.AxC.avgIt) && near3(rec.AxD.score, (rec.AxD.total + expAC) / 2), JSON.stringify(rec.AxD));
+    check('RECORDED: summary line names the model', /Recorded chances/.test(rec.summary), rec.summary);
     check('CLASSIC: summary line unchanged', /avg of max roll/.test(cl.summary), cl.summary);
 
     console.log('SUITOR');
-    const su = await page.evaluate(() => {
-        setBreedingModelPref('recorded');
+    const suFor = (model) => page.evaluate((model) => {
+        setBreedingModelPref(model);
         nobleView.compareAll = false; nobleView.rankCategory = 'Combat';
         SelectedSuitor = Nobles['A'];
         drawNobles();
         const o = {};
-        NoblesByRank.forEach(e => { if (e.breakdown) o[e.name] = parseFloat(e.score); });
+        NoblesByRank.forEach(e => { if (e.breakdown) o[e.name] = { score: parseFloat(e.score), avgIt: parseFloat(e.breakdown['Avg IT Baby'].score) }; });
         SelectedSuitor = null;
         return o;
-    });
-    check('SUITOR: A + B uses the Recorded expectation', near(su.B, expAB), su.B + ' vs ' + expAB);
-    check('SUITOR: A + C uses the Recorded expectation', near(su.C, expAC), su.C + ' vs ' + expAC);
+    }, model);
+    const suC = await suFor('classic'), suR = await suFor('recorded');
+    check('SUITOR: score is the same in both models', near(suC.B.score, suR.B.score) && near(suC.C.score, suR.C.score), JSON.stringify([suC, suR]));
+    check('SUITOR: Avg IT Baby uses Recorded chances', near3(suR.B.avgIt, r[3] + r[0]) && near3(suR.C.avgIt, pShared), JSON.stringify(suR));
 
     console.log('MODEL: popup select, saved, shared');
     const ui = await page.evaluate(() => {
@@ -195,7 +201,7 @@ console.log('CLASSIC / RECORDED: Compare All');
     check('MODEL: select shows under Compare All, Classic by default', ui.shownClassic && ui.noteHiddenClassic);
     check('MODEL: choosing Recorded switches and saves it', ui.model === 'recorded' && ui.saved === 'recorded', JSON.stringify(ui));
     check('MODEL: rates note shows under Recorded', ui.noteShown);
-    check('MODEL: ranked list redraws under Recorded', /Recorded model/.test(ui.summary), ui.summary);
+    check('MODEL: ranked list redraws under Recorded', /Recorded chances/.test(ui.summary), ui.summary);
     const hidden = await page.evaluate(() => {
         nobleView.compareAll = false; SelectedSuitor = null; renderNobleRankPop();
         return document.getElementById('nobleRankModelBlock').style.display === 'none';

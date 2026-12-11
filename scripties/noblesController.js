@@ -1021,12 +1021,12 @@ function rankNobles() {
                 ratio: null
             }
             if (breedingModelIsRecorded()) {
-                // Recorded: rank by the score a baby of this couple
-                // inherits on average (both nobles' traits, each weighed
-                // by its rarity-based inherit chance).
+                // Recorded: Avg IT Baby uses the rarity chances. The
+                // suitor score itself has no chance term (it is the
+                // candidate's trait score total), so it is the same in
+                // both models.
                 var rec = recordedPairExpectation(SelectedSuitor, otherNoble, function (t) { return getScoreFromTrait(t, false); });
                 scoreCatagories["Avg IT Baby"].score = rec.count.toFixed(3);
-                totalSoFar = rec.score;
             }
             if (unsureGender) {
                 scoreCatagories["Gender"] = {
@@ -1303,23 +1303,25 @@ function rankNobles() {
                     }
                 }
 
-                // Scoring formula
+                // Scoring formula: the average of the max roll (every
+                // trait inherited, totalSoFar) and the average roll.
+                //   Classic average roll:  (totalSoFar / uniq) * avgIt —
+                //     the mean trait score times the flat-7.5% expected
+                //     trait count.
+                //   Recorded average roll: sum(trait score x its own
+                //     inherit chance) — the same quantity, but each trait
+                //     weighed by its rarity's recorded rate (shared
+                //     traits rolled once per parent).
+                var avgRoll;
                 if (breedingModelIsRecorded()) {
-                    // Recorded: each unique trait weighs its full score
-                    // by its own inherit chance (rarity rate, shared
-                    // traits rolled once per parent). The breeding
-                    // score is the score a baby inherits on average.
                     var rec = recordedPairExpectation(noble1, otherNoble, function (t) { return getScoreFromTrait(t, false); });
                     scoreCatagories["Avg IT Baby"].score = rec.count.toFixed(3);
                     scoreCatagories["Avg Mythic"].score = rec.mythic.toFixed(3);
-                    totalSoFar = rec.score;
+                    avgRoll = rec.score;
                 } else {
-                    // Classic:
-                    // totalSoFar would be an exact perfect roll - top end
-                    // totalSoFar/uniq * avgIt would be low end average
-                    //totalSoFar = (totalSoFar) * (uniq/totalTraits) * avgIt;
-                    totalSoFar = ((totalSoFar) + ((totalSoFar / uniq) * avgIt)) / 2;
+                    avgRoll = (totalSoFar / uniq) * avgIt;
                 }
+                totalSoFar = (totalSoFar + avgRoll) / 2;
                 var thisSet = {
                     name: index1,
                     name2: index2,
@@ -1660,8 +1662,8 @@ function rankNobles() {
 //   Classic:  every trait entry at the flat TraitInheretChance (7.5%);
 //             Breeding Score = avg of the max roll and the average roll.
 //   Recorded: every trait entry at its rarity's recorded rate
-//             (TraitRecordedRates); Breeding Score = the score a baby
-//             inherits on average, sum(trait score x inherit chance).
+//             (TraitRecordedRates); same Breeding Score formula, with
+//             the average roll = sum(trait score x inherit chance).
 function breedingModelIsRecorded() {
     return typeof multiSimModel !== 'undefined' && multiSimModel == 'recorded';
 }
@@ -1706,10 +1708,9 @@ function recordedPairExpectation(a, b, scoreOf) {
 
 // The ranked-mode summary line (also shown atop the Multi-Simulator).
 function nobleRankSummaryText() {
-    var pairs = nobleView.compareAll || !!SelectedSuitor;
-    var how;
+        var how;
     if (nobleView.rankMetric != "Breeding Score") how = " ranked - (Only top 10% of scored pairs considered)";
-    else if (pairs && breedingModelIsRecorded()) how = " [Recorded model: average score a baby inherits]";
+    else if (nobleView.compareAll && breedingModelIsRecorded()) how = " [avg of max roll and avg roll, Recorded chances by rarity]";
     else how = " [avg of max roll and avg min roll]";
     return 'Showing (best "' + nobleView.rankCategory + '" partner) ' + nobleView.rankMetric + how
         + (NoblesByRank.length > 49 ? " - showing 50 results of" : "") + " " + NoblesByRank.length + " matches";
