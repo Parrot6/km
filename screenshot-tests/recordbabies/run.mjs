@@ -504,6 +504,33 @@ console.log('NAMES: naming fetched rows when the roster lacks an exact match');
     check('NAMES: a poor match is left as ? instead of guessed', /^\? \+ Ailia Auriel$|^Ailia Auriel \+ \?$/.test(h[0]), JSON.stringify(h));
 }
 
+// --- COLUMNS ---------------------------------------------------------
+console.log('COLUMNS: per-parent counts follow the noble, not the slot');
+{
+    backend = freshBackend();
+    const pa = { name: 'Abdiel', uuid: 'ua' }, pb = { name: 'Ailia Auriel', uuid: 'ub' };
+    const Bn = ['InspiringLegendary', 'StaunchExceptional', 'FanaticalImpressive', 'BastardNormal']; // no countable Normal
+    const recs = [
+        rec({ sent: true, serverId: 1, breeder1: Object.assign({ traits: A.slice() }, pa), breeder2: Object.assign({ traits: Bn.slice() }, pb) }),
+        rec({ sent: true, serverId: 2, breeder1: Object.assign({ traits: A.slice() }, pa), breeder2: Object.assign({ traits: Bn.slice() }, pb) }),
+        rec({ sent: true, serverId: 3, breeder1: Object.assign({ traits: Bn.slice() }, pb), breeder2: Object.assign({ traits: A.slice() }, pa) })
+    ];
+    const { ctx, page } = await newCasePage({ RecordedBabies: recs });
+    await page.evaluate(() => { localStorage.setItem('RecordBabyPairFilter', 'Abdiel + Ailia Auriel'); location.hash = '#recordBabies'; });
+    await page.waitForSelector('#recordBabyBreakdownToggle', { timeout: 15000 });
+    const s2 = await page.evaluate(() => recordBabyInheritanceStats('Abdiel + Ailia Auriel'));
+    check('COLUMNS: swapped slots still count one Normal per record, all on Abdiel', s2.entriesParent1.Normal === 3 && s2.entriesParent2.Normal === 0, JSON.stringify([s2.entriesParent1, s2.entriesParent2]));
+    check('COLUMNS: Bastard and Inbred are skipped', s2.entries.Normal === 3 && s2.totalExcluded === 6, 'normal=' + s2.entries.Normal + ' skipped=' + s2.totalExcluded);
+    await page.click('#recordBabyBreakdownToggle');
+    let head = await page.$$eval('.recordBabyBreakdownTable th', els => els.map(e => e.textContent));
+    check('COLUMNS: one pair shows the parents by name', head[2] === 'Abdiel + Ailia Auriel', JSON.stringify(head));
+    await page.selectOption('#recordBabyPairFilter', '');
+    head = await page.$$eval('.recordBabyBreakdownTable th', els => els.map(e => e.textContent));
+    const normalRow = await page.$$eval('.recordBabyBreakdownTable tr', els => els.map(e => Array.from(e.children).map(c => c.textContent)).find(t => t[0] === 'Normal'));
+    check('COLUMNS: every pair shows one combined column', head[2] === 'Both parents' && normalRow[2] === '3', JSON.stringify([head, normalRow]));
+    await ctx.close();
+}
+
 // --- IDS -------------------------------------------------------------
 console.log('IDS: parents stored by noble uuid + name');
 {

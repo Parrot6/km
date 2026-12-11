@@ -2145,6 +2145,7 @@ function recordBabyInheritanceStats(pairKey) {
     var entriesParent2 = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
     var excluded = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
     var usable = 0;
+    var pairNames = null;
     // ONE pass over ONE record set, with the numerator and the
     // denominator accumulated together inside a single per-record
     // gate — structurally, not by two filters that can drift
@@ -2168,7 +2169,16 @@ function recordBabyInheritanceStats(pairKey) {
         var recEntriesParent1 = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
         var recEntriesParent2 = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
         var recExcluded = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
-        [[r.breeder1.traits, recEntriesParent1], [r.breeder2.traits, recEntriesParent2]].forEach(function (side) {
+        // Parent 1 / Parent 2 follow the pair's name order (the order
+        // of the pair key), not the Breeder 1 / Breeder 2 slot: the same
+        // pair is recorded in both slot orders, and splitting by slot
+        // mixed both nobles into each column (one parent's single Normal
+        // trait read as "182 + 161").
+        var names = recordBabyPairNames(r);
+        var swapped = names[0].localeCompare(names[1]) > 0;
+        if (!pairNames && pairKey) pairNames = swapped ? [names[1], names[0]] : names.slice();
+        [[swapped ? r.breeder2.traits : r.breeder1.traits, recEntriesParent1],
+         [swapped ? r.breeder1.traits : r.breeder2.traits, recEntriesParent2]].forEach(function (side) {
             side[0].forEach(function (id) {
                 id = String(id);
                 var rarity = recordBabyRarityOfTraitId(id);
@@ -2211,7 +2221,8 @@ function recordBabyInheritanceStats(pairKey) {
         usable: usable, considered: considered, entries: entries, babies: babies,
         entriesParent1: entriesParent1, entriesParent2: entriesParent2,
         excluded: excluded, totalExcluded: totalExcluded,
-        totalEntries: totalEntries, totalBabies: totalBabies
+        totalEntries: totalEntries, totalBabies: totalBabies,
+        pairNames: pairNames
     };
 }
 
@@ -2575,7 +2586,12 @@ function renderRecordBabyStatsBreakdown(s) {
     var table = document.createElement('table');
     table.className = 'recordBabyBreakdownTable';
     var head = document.createElement('tr');
-    ['Rarity', 'Inherited', 'Parent 1 + Parent 2', 'Chance'].forEach(function (h) {
+    // One pair: a column per noble, by name. Every pair: the parents
+    // differ from record to record, so only the combined count means
+    // anything.
+    var named = !!(s.pairNames && s.pairNames.length === 2);
+    var parentHead = named ? s.pairNames[0] + ' + ' + s.pairNames[1] : 'Both parents';
+    ['Rarity', 'Inherited', parentHead, 'Chance'].forEach(function (h) {
         var th = document.createElement('th');
         th.textContent = h;
         head.appendChild(th);
@@ -2583,7 +2599,7 @@ function renderRecordBabyStatsBreakdown(s) {
     table.appendChild(head);
     function addRow(label, cls, inherited, p1, p2, pct) {
         var tr = document.createElement('tr');
-        var cells = [label, String(inherited), p1 + ' + ' + p2 + ' = ' + (p1 + p2), pct];
+        var cells = [label, String(inherited), named ? p1 + ' + ' + p2 + ' = ' + (p1 + p2) : String(p1 + p2), pct];
         cells.forEach(function (text, i) {
             var td = document.createElement('td');
             if (i === 0 && cls) {
