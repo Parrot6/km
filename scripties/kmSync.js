@@ -165,8 +165,73 @@
             inherited: traits(noble.InheretedTraits),
             innate: traits(noble.InnateTraits),
             tags: noble.OnlineTags || {},
-            army: noble.ArmyComposition == null ? null : noble.ArmyComposition
+            // Nobles keep no army data since 2026-12-10 (army templates
+            // reference their commander instead). The key stays, always
+            // null, so tags of nobles that already had no army do not
+            // move. Builds from before that change still upload records
+            // carrying an ArmyComposition (and re-add a default one on
+            // load); counting it made the same noble look edited on both
+            // sides, and every such sync kept a duplicate copy.
+            army: null
         };
+    }
+
+    // A noble's content without its name: two roster entries with equal
+    // substance strings are the same noble, whatever they are called.
+    function nobleSubstanceString(noble) {
+        var p = nobleProjection(noble);
+        p.name = null;
+        return stableStringify(p);
+    }
+
+    // "Arga (3)" -> "Arga"; also drops any "(from this device, ...)".
+    function nobleBaseName(name) {
+        if (typeof name !== 'string') return name;
+        var out = name;
+        var prev = null;
+        while (prev !== out) {
+            prev = out;
+            out = stripDeviceSuffix(out.replace(/\s*\(\d+\)\s*$/, ''));
+        }
+        out = out.trim();
+        return out === '' ? name : out;
+    }
+
+    // Exact duplicates left by the sync conflict-copy path: entries that
+    // share a base name ("Arga", "Arga (2)", ...) AND identical content.
+    // A copy whose content differs in any way (edited traits, level,
+    // tags...) is a real version and is never returned. In each group the
+    // plain-named entry (else the lowest "(n)") is kept.
+    // list: [{uuid, name, substance}]. Returns [{remove, removeName, keep, keepName}].
+    function findDuplicateNobleCopies(list) {
+        var groups = {};
+        (list || []).forEach(function (n) {
+            if (!n || !n.uuid || typeof n.name !== 'string' || typeof n.substance !== 'string') return;
+            var key = nobleBaseName(n.name) + '\x00' + n.substance;
+            (groups[key] = groups[key] || []).push(n);
+        });
+        function rank(n) {
+            var base = nobleBaseName(n.name);
+            if (n.name === base) return 0;
+            var m = /\((\d+)\)\s*$/.exec(n.name);
+            return m ? Number(m[1]) : 1e9;
+        }
+        var out = [];
+        Object.keys(groups).forEach(function (key) {
+            var g = groups[key];
+            if (g.length < 2) return;
+            var seen = {};
+            g = g.filter(function (n) { if (seen[n.uuid]) return false; seen[n.uuid] = true; return true; });
+            g.sort(function (a, b) {
+                var d = rank(a) - rank(b);
+                if (d) return d;
+                return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+            });
+            for (var i = 1; i < g.length; i++) {
+                out.push({ remove: g[i].uuid, removeName: g[i].name, keep: g[0].uuid, keepName: g[0].name });
+            }
+        });
+        return out;
     }
 
     // The canonical string a noble's content tag is computed over: the
@@ -445,6 +510,9 @@
         nobleJsonEqual: nobleJsonEqual,
         nobleProjection: nobleProjection,
         nobleProjectionString: nobleProjectionString,
+        nobleSubstanceString: nobleSubstanceString,
+        nobleBaseName: nobleBaseName,
+        findDuplicateNobleCopies: findDuplicateNobleCopies,
         isEmptyBlobDoc: isEmptyBlobDoc,
         classifyNobles: classifyNobles,
         classifyBlobs: classifyBlobs,
@@ -1966,9 +2034,14 @@
                                 // display state differs between the two
                                 // records. Take the cloud record so both
                                 // sides converge; never a conflict copy.
+                                // The marker takes THIS build's tag: a row
+                                // uploaded by an older build carries a tag
+                                // that still counts the legacy army, and
+                                // confirming that one made this device
+                                // re-upload the same noble every pull.
                                 if (installCloudNoble(row.noble_json, row.uuid)) applied.nobles++;
                                 marker.nobleVersions[row.uuid] = row.version || 1;
-                                marker.nobleHashes[row.uuid] = row.hash;
+                                marker.nobleHashes[row.uuid] = localHash;
                                 return;
                             }
                             if (locallyDirty) {
@@ -2061,6 +2134,20 @@
                         return postNobleChunk(chunk).then(function (results) {
                             if (!results) throw new Error('upload failed');
                             pushLanded = true;
+                            // Content tags of conflicting cloud rows, as
+                            // THIS build computes them: the row's stored
+                            // tag may come from an older build whose
+                            // projection differs (the legacy army), so
+                            // tag inequality alone must not mint a copy.
+                            var cloudTags = {};
+                            return Promise.all(chunk.map(function (item) {
+                                var r = results[item.uuid];
+                                if (Pure.resolveUploadResult(r) !== 'conflict' || !r.current || !r.current.noble_json) return null;
+                                var obj = null;
+                                try { obj = JSON.parse(r.current.noble_json); } catch (e) { obj = null; }
+                                if (!obj) return null;
+                                return sha256Hex(Pure.nobleProjectionString(obj)).then(function (t) { cloudTags[item.uuid] = t; });
+                            })).then(function () {
                             var remints = [];
                             chunk.forEach(function (item) {
                                 var r = results[item.uuid];
@@ -2084,6 +2171,14 @@
                                     // Same content, only the version moved
                                     // (a restore, a bookkeeping bump): adopt
                                     // the cloud version. Never a copy.
+                                    marker.nobleVersions[item.uuid] = r.version || r.current.version || 1;
+                                    marker.nobleHashes[item.uuid] = item.hash;
+                                } else if (action === 'conflict' && r.current && r.current.noble_json
+                                    && cloudTags[item.uuid] && cloudTags[item.uuid] === item.hash) {
+                                    // Same noble in substance (only the
+                                    // legacy army or runtime state differs):
+                                    // adopt the cloud version, keep the local
+                                    // record. Never a copy.
                                     marker.nobleVersions[item.uuid] = r.version || r.current.version || 1;
                                     marker.nobleHashes[item.uuid] = item.hash;
                                 } else if (action === 'conflict' && r.current && r.current.noble_json) {
@@ -2119,6 +2214,7 @@
                                 persistLocal();
                             }
                             if (remints.length) setSyncNote('Some imported nobles were re-minted fresh ids for your account.');
+                            });
                         });
                     });
                 });
@@ -2208,6 +2304,7 @@
                 invalidateDeletedPanel();
                 maybeFetchDeletedNobles();
             }
+            dedupeNobleCopies();
             maybeHealMissingNobles();
         }).catch(function (err) {
             if ((err && err.message === 'cloud-off') || mode === 'cloud-off') {
@@ -2489,6 +2586,68 @@
                 return installed.length;
             });
         }).then(function (n) { healing = false; return n; }, function () { healing = false; lastHealAt = 0; return 0; });
+    }
+
+    // Clean up exact duplicates the conflict-copy path left behind
+    // (Parrot6, 2026-12-10: builds before and after the army change
+    // disagreed about every noble's content, so each sync kept a copy).
+    // Only entries with the same base name AND identical content go;
+    // each removal is journaled like a manual delete, so it lands in
+    // Recently Deleted Nobles and can be restored from there. Army
+    // commanders and breeding picks pointing at a removed copy move to
+    // the noble that is kept. Listed (online) nobles are left alone.
+    function dedupeNobleCopies() {
+        if (!syncAllowed() || !rosterReady()) return 0;
+        if (typeof Nobles === 'undefined' || !Nobles) return 0;
+        var list = [];
+        Object.keys(Nobles).forEach(function (k) {
+            var n = Nobles[k];
+            if (!n || !n.UUID || n.Name !== k) return;
+            if (n.OnlineTags && n.OnlineTags.Online === true) return;
+            list.push({ uuid: n.UUID, name: k, substance: Pure.nobleSubstanceString(n) });
+        });
+        var dups = Pure.findDuplicateNobleCopies(list);
+        if (!dups.length) return 0;
+        var renames = {};
+        var removed = [];
+        dups.forEach(function (d) {
+            var n = Nobles[d.removeName];
+            if (!n || n.UUID !== d.remove || !Nobles[d.keepName]) return;
+            noteLocalDeletion(d.remove);
+            if (typeof SelectedXX !== 'undefined' && SelectedXX === n) SelectedXX = Nobles[d.keepName];
+            if (typeof SelectedXY !== 'undefined' && SelectedXY === n) SelectedXY = Nobles[d.keepName];
+            delete Nobles[d.removeName];
+            renames[d.removeName] = d.keepName;
+            removed.push(d.removeName);
+        });
+        if (!removed.length) return 0;
+        try {
+            var raw = localStorage.getItem('ArmyTemplates');
+            var templates = raw ? JSON.parse(raw) : null;
+            var moved = false;
+            if (templates && typeof templates === 'object') {
+                Object.keys(templates).forEach(function (tn) {
+                    ((templates[tn] && templates[tn].armies) || []).forEach(function (a) {
+                        if (a && a.commander && renames[a.commander]) { a.commander = renames[a.commander]; moved = true; }
+                    });
+                });
+            }
+            if (moved) {
+                localStorage.setItem('ArmyTemplates', JSON.stringify(templates));
+                if (typeof refreshArmyTemplatesFromStorage === 'function') {
+                    try { refreshArmyTemplatesFromStorage(); } catch (e) { /* sheet not built yet */ }
+                }
+            }
+        } catch (e) { /* templates unreadable: leave them */ }
+        persistLocal();
+        setSyncNote('Removed ' + removed.length + ' duplicate ' + (removed.length === 1 ? 'noble' : 'nobles')
+            + ' (exact copies made by sync): ' + removed.join(', ')
+            + '. Restore any of them from Recently Deleted Nobles if needed.');
+        saveMarker();
+        renderPanel();
+        // The deletions (and any moved commanders) go up on the next flush.
+        flushQueued = true;
+        return removed.length;
     }
 
     function localNobleUuidSet() {
