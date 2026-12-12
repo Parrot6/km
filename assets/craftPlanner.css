@@ -172,3 +172,241 @@
     line-height: 1;
     padding: 0 4px;
 }
+
+/* Item card, styled like the game's item popup: light-blue title bar,
+   blue body, rarity / level strip, stat rows with icons and green
+   values, and resource cost tiles. */
+#craftPlannerContainer .craftPop {
+    padding: 0;
+    overflow: hidden;
+    border: 2px solid #5fb6dd;
+    border-radius: 6px;
+    background: linear-gradient(#2160b0, #1a4f98 40%, #1a4890);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+#craftPlannerContainer .craftPopTitle {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 6px 40px;
+    background: linear-gradient(#7fd0ec, #4fa7d2 55%, #3d93c4);
+    border-bottom: 3px solid #2b6ea6;
+}
+#craftPlannerContainer .craftPopName {
+    font-size: 21px;
+    font-weight: 900;
+    line-height: 1.1;
+    text-align: center;
+    color: #fff;
+    -webkit-text-stroke: 1px #123a63;
+    paint-order: stroke fill;
+    text-shadow: 0 2px 0 #123a63;
+}
+#craftPlannerContainer .craftPop .craftClose {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #fff;
+    font-size: 32px;
+    font-weight: 700;
+    text-shadow: 0 1px 2px #123a63;
+}
+#craftPlannerContainer .craftPopBody { padding: 10px 10px 12px; }
+#craftPlannerContainer .craftPopTop {
+    display: flex;
+    gap: 0;
+    align-items: stretch;
+    background: #1b3f7c;
+}
+#craftPlannerContainer .craftPopArt {
+    position: relative;
+    flex: 0 0 96px;
+    width: 96px;
+    min-height: 96px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 8px 6px;
+    background: radial-gradient(circle at 50% 45%, #e9e4c9, #c9c2a0);
+    border: 2px solid #6fb4dc;
+}
+#craftPlannerContainer .craftPopArt .craftIcon {
+    width: 100%;
+    height: auto;
+    flex: none;
+}
+#craftPlannerContainer .craftPopArt.craftTileT2 { background: radial-gradient(circle at 50% 45%, #9fd3a8, #5f9e6c); }
+#craftPlannerContainer .craftPopArt.craftTileT3 { background: radial-gradient(circle at 50% 45%, #9cc7ee, #4d82b8); }
+#craftPlannerContainer .craftPopArt.craftTileT4 { background: radial-gradient(circle at 50% 45%, #c9a6f0, #7b4fb5); }
+#craftPlannerContainer .craftPopArt.craftTileT5 { background: radial-gradient(circle at 50% 45%, #f3d08a, #c08a2a); }
+#craftPlannerContainer .craftPopCount {
+    position: absolute;
+    top: -2px;
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 40px;
+    padding: 0 10px;
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 20px;
+    text-align: center;
+    color: #fff;
+    background: #232a33;
+    clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+}
+#craftPlannerContainer .craftPopInfo {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+#craftPlannerContainer .craftPopStrip {
+    display: flex;
+    align-items: stretch;
+    min-height: 30px;
+}
+#craftPlannerContainer .craftPopRarity {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    padding: 2px 10px;
+    font-size: 17px;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 1px 0 #10304f;
+    background: linear-gradient(90deg, #8a8f98, #b7bcc4);
+}
+#craftPlannerContainer .craftPopRarity.craftRarityT2 { background: linear-gradient(90deg, #3d8f4e, #6cbf6f); }
+#craftPlannerContainer .craftPopRarity.craftRarityT3 { background: linear-gradient(90deg, #2f74b8, #6fb3de); }
+#craftPlannerContainer .craftPopRarity.craftRarityT4 { background: linear-gradient(90deg, #6a3fa6, #a77ad9); }
+#craftPlannerContainer .craftPopRarity.craftRarityT5 { background: linear-gradient(90deg, #b4741c, #e9b24c); }
+#craftPlannerContainer .craftPopLvl {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    margin-left: -12px;
+    padding: 2px 10px 2px 20px;
+    font-size: 16px;
+    font-weight: 800;
+    white-space: nowrap;
+    color: #fff;
+    background: linear-gradient(#3c66ad, #2c4f8f);
+    clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%);
+}
+#craftPlannerContainer .craftPopDesc {
+    padding: 6px 10px 4px;
+    font-size: 13px;
+    line-height: 1.4;
+    letter-spacing: 0.2px;
+    color: #f2f6ff;
+}
+#craftPlannerContainer .craftPopDesc b { color: #ffe27a; }
+#craftPlannerContainer .craftPopUnits {
+    padding: 0 10px 6px;
+    font-size: 12px;
+    color: #b9d1f2;
+}
+#craftPlannerContainer .craftPopStats {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+    padding: 10px;
+    background: #183a74;
+    border-top: 3px solid #102b58;
+    border-bottom: 3px solid #4e7fbf;
+}
+#craftPlannerContainer .craftStatRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 50px;
+    padding: 4px 12px 4px 8px;
+    border-radius: 4px;
+    background: #22508f;
+}
+#craftPlannerContainer .craftStatIcon {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+}
+#craftPlannerContainer .craftStatName {
+    flex: 1 1 auto;
+    font-size: 15px;
+    line-height: 1.25;
+    letter-spacing: 0.4px;
+    color: #fff;
+}
+#craftPlannerContainer .craftStatVal {
+    flex: 0 0 auto;
+    font-size: 17px;
+    font-weight: 600;
+    color: #8fe14a;
+    white-space: nowrap;
+    text-align: right;
+}
+#craftPlannerContainer .craftStatFrom {
+    font-size: 13px;
+    color: #b7d99a;
+}
+#craftPlannerContainer .craftPopPlan {
+    margin-top: 10px;
+    padding: 4px 4px 2px;
+    border-radius: 4px;
+    background: #183a74;
+}
+#craftPlannerContainer .craftPop .bcSummary { margin-top: 10px; }
+#craftPlannerContainer .craftCostHead {
+    margin: 0 2px 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #cfe0ff;
+}
+#craftPlannerContainer .craftCostTiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+    gap: 8px;
+}
+#craftPlannerContainer .craftCostTile {
+    display: flex;
+    align-items: center;
+    height: 46px;
+    border-radius: 5px;
+    background: #183262;
+    overflow: hidden;
+}
+#craftPlannerContainer .craftCostIcon {
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px;
+    border: 2px solid #7fb24f;
+    border-radius: 5px;
+    background: linear-gradient(#a9cf7f, #6a9a45);
+}
+#craftPlannerContainer .craftCostShard .craftCostIcon {
+    border-color: #6fb4dc;
+    background: linear-gradient(#9cc7ee, #4d82b8);
+}
+#craftPlannerContainer .craftCostIcon img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+#craftPlannerContainer .craftCostNoIcon { font-weight: 700; color: #fff; }
+#craftPlannerContainer .craftCostNum {
+    flex: 1 1 auto;
+    text-align: center;
+    font-size: 19px;
+    font-weight: 800;
+    color: #fff;
+}
+#craftPlannerContainer .craftCostHint { margin-top: 6px; font-size: 12px; }
+#craftPlannerContainer .craftPop .bcMeta { margin-top: 6px; }

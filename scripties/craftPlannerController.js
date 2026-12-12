@@ -27,7 +27,7 @@ function initializeCraftPlanner() {
     cpDataState = 'loading';
     host.innerHTML = '<div class="bcNote">Loading crafting data&hellip;</div>';
     var s = document.createElement('script');
-    s.src = 'scripties/craftData.js?v=2';
+    s.src = 'scripties/craftData.js?v=3';
     s.onload = function () {
         // Icons are optional: render once they load, or without them if they fail.
         var ic = document.createElement('script');
@@ -131,13 +131,6 @@ function cpStatsHtml(mods) {
         var num = Math.abs(v) <= 3 ? Math.round(v * 1000) / 10 + '%' : bcNum(v);
         return bcEsc(name) + ' ' + (v >= 0 ? '+' : '') + num;
     }).join(', ');
-}
-function cpItemMeta(it) {
-    var bits = [];
-    if (it.tier && CP_TIER_NAMES[it.tier]) bits.push(CP_TIER_NAMES[it.tier]);
-    if (it.el && it.el !== 'Physical') bits.push(it.el);
-    bits.push('max Lv ' + it.lv.length);
-    return bits.join(' &middot; ');
 }
 
 // ---------------------------------------------------------------------------
@@ -278,13 +271,29 @@ function cpIconHtml(it) {
     return '<img class="craftIcon" src="assets/ItemIcons/' + icon + '.webp" alt="" loading="lazy" width="48" height="48">';
 }
 
+// The tapped item's card, styled like the game's item popup: title bar
+// with a close X, the item art with a count badge, a rarity / level strip
+// and the in-game description, stat rows with their game icons, then the
+// planner controls and the cost as resource tiles.
 function cpCardHtml(it) {
     var k = cpKey(it.id);
-    var html = '<div class="bcCard craftCard" id="cp-card-' + k + '">' +
-        '<div class="bcCardHead">' + cpIconHtml(it) + '<span class="bcCardName craftTier' + (it.tier || 0) + '">' + bcEsc(it.name) + '</span>' +
-        '<span class="bcMax">' + cpItemMeta(it) + '</span>' +
+    var tier = it.tier || 0;
+    var html = '<div class="bcCard craftCard craftPop" id="cp-card-' + k + '">' +
+        '<div class="craftPopTitle"><span class="craftPopName">' + bcEsc(it.name) + '</span>' +
         '<button type="button" class="craftClose" onclick="cpSelect(\'' + it.id + '\')" aria-label="Close">&times;</button></div>' +
-        '<div class="bcSteppers">' +
+        '<div class="craftPopBody">' +
+        '<div class="craftPopTop">' +
+        '<div class="craftPopArt craftTileT' + tier + '">' + cpIconHtml(it) +
+        (CP_EL_BADGE[it.el] ? '<span class="craftTileEl craftEl' + it.el + '">' + CP_EL_BADGE[it.el] + '</span>' : '') +
+        '<span class="craftPopCount" id="cp-' + k + '-count"></span></div>' +
+        '<div class="craftPopInfo">' +
+        '<div class="craftPopStrip"><span class="craftPopRarity craftRarityT' + tier + '">' + (CP_TIER_NAMES[tier] || 'Item') + '</span>' +
+        '<span class="craftPopLvl" id="cp-' + k + '-lvl"></span></div>' +
+        (it.ds ? '<div class="craftPopDesc">' + cpDescHtml(it.ds) + '</div>' : '') +
+        (it.u && it.u.length ? '<div class="craftPopUnits">Fits: ' + it.u.map(bcEsc).join(', ') + '</div>' : '') +
+        '</div></div>' +
+        '<div class="craftPopStats" id="cp-' + k + '-stats"></div>' +
+        '<div class="craftPopPlan"><div class="bcSteppers">' +
         cpStepper(it, 'c', 'Current') +
         '<div class="bcArrow">&rarr;</div>' +
         cpStepper(it, 'd', 'Target') +
@@ -294,11 +303,80 @@ function cpCardHtml(it) {
         html += '<div class="bcSteppers bcCountRow">' + cpStepper(it, 'n', 'How many') +
             '<div class="bcAllowed">you can craft up to ' + it.mc + '</div></div>';
     }
-    html += '<div class="bcSummary" id="cp-' + k + '-summary"></div>' +
+    html += '</div>' +
+        '<div class="bcSummary" id="cp-' + k + '-summary"></div>' +
         '<button class="bcDetailsBtn" id="cp-' + k + '-detailsBtn" onclick="cpToggleDetails(\'' + it.id + '\')"></button>' +
         '<div class="bcDetails" id="cp-' + k + '-details"></div>' +
-        '</div>';
+        '</div></div>';
     return html;
+}
+// Description from the game: escape it, then let its <b> tags through.
+function cpDescHtml(ds) {
+    return bcEsc(ds).replace(/&lt;(\/?)b&gt;/g, '<$1b>');
+}
+// Short numbers like the game's cost tiles: 950, 1.5k, 56.5k, 1.2m.
+function cpShort(n) {
+    n = Math.round(n);
+    if (n < 1000) return String(n);
+    if (n < 1e6) return (Math.round(n / 100) / 10).toFixed(1) + 'k';
+    if (n < 1e9) return (Math.round(n / 1e5) / 10).toFixed(1) + 'm';
+    return (Math.round(n / 1e8) / 10).toFixed(1) + 'b';
+}
+function cpStatValue(v) {
+    var num = Math.abs(v) <= 3 ? Math.round(v * 1000) / 10 + '%' : bcNum(v);
+    return (v >= 0 ? '+' : '&minus;') + num.replace(/^-/, '');
+}
+// Stat icon: the game's sprite for the stat, else damage / health by its id.
+function cpStatIcon(k) {
+    var f = typeof CraftStatIcons !== 'undefined' && CraftStatIcons[k];
+    if (!f) {
+        if (/dmg|off|splash/.test(k)) f = 'PassiveIcons/staticon_damage';
+        else if (/hp|def|prot/.test(k)) f = 'PassiveIcons/staticon_health';
+        else if (/spd|speed/.test(k)) f = 'PassiveIcons/staticon_speed';
+        else f = 'PassiveIcons/staticon_damage';
+    }
+    return '<img class="craftStatIcon" src="assets/' + f + '.webp" alt="" loading="lazy">';
+}
+// Stat rows at level `to`; with `from` (a lower level) each row shows the step.
+function cpStatRowsHtml(it, from, to) {
+    var mods = it.lv[to - 1].m || {};
+    var prev = from ? it.lv[from - 1].m || {} : null;
+    var keys = Object.keys(mods);
+    if (!keys.length) return '<div class="craftStatRow"><span class="craftStatName bcMuted">No stats</span></div>';
+    return keys.map(function (k) {
+        var name = (typeof CraftStatNames !== 'undefined' && CraftStatNames[k]) || k;
+        var val = cpStatValue(mods[k]);
+        if (prev && prev[k] != null && prev[k] !== mods[k]) val = '<span class="craftStatFrom">' + cpStatValue(prev[k]) + ' &rarr;</span> ' + val;
+        return '<div class="craftStatRow">' + cpStatIcon(k) +
+            '<span class="craftStatName">' + bcEsc(name) + '</span>' +
+            '<span class="craftStatVal">' + val + '</span></div>';
+    }).join('');
+}
+// Material icon: the game's resource icon, or the item art for a
+// blueprint shard (mat.bp.<item line>).
+function cpMatIcon(id) {
+    var f = typeof CraftMaterialIcons !== 'undefined' && CraftMaterialIcons[id];
+    if (f) return '<img src="assets/ResourceIcons/' + f + '.webp" alt="" loading="lazy">';
+    var line = id.indexOf('mat.bp.') === 0 ? id.slice(7) : null;
+    var icon = line && typeof CraftIcons !== 'undefined' && CraftIcons[line];
+    if (icon) return '<img src="assets/ItemIcons/' + icon + '.webp" alt="" loading="lazy">';
+    return '<span class="craftCostNoIcon">?</span>';
+}
+function cpCostTile(id, n, extraClass) {
+    var name = cpMatName(id);
+    return '<div class="craftCostTile' + (extraClass ? ' ' + extraClass : '') + '" title="' + bcEsc(name) + ': ' + bcNum(n) + '">' +
+        '<span class="craftCostIcon">' + cpMatIcon(id) + '</span>' +
+        '<span class="craftCostNum">' + cpShort(n) + '</span></div>';
+}
+function cpCostTilesHtml(costs, shards) {
+    var keys = Object.keys(costs).sort(function (a, b) {
+        if (a === 'silver') return 1;
+        if (b === 'silver') return -1;
+        return cpMatName(a).localeCompare(cpMatName(b));
+    });
+    var html = keys.map(function (k) { return cpCostTile(k, costs[k]); }).join('');
+    if (shards) html += cpCostTile(shards.id, shards.n, 'craftCostShard');
+    return html ? '<div class="craftCostTiles">' + html + '</div>' : '<div class="bcMuted">Free</div>';
 }
 function cpRefreshCard(id) {
     var it = cpById[id];
@@ -308,26 +386,37 @@ function cpRefreshCard(id) {
     var p = cpGet(id);
     var r = cpPlanned(id);
     var planned = p.d > p.c;
+    var max = it.lv.length;
     card.classList.toggle('bcPlanned', planned);
     var tile = document.getElementById('cp-tile-' + k);
     if (tile) tile.classList.toggle('planned', planned);
     var badge = document.getElementById('cp-' + k + '-badge');
     if (badge) badge.innerHTML = cpBadge(it);
+    document.getElementById('cp-' + k + '-count').textContent = p.n;
+
+    // Level strip and stats: the planned step, else the current level
+    // (level 1 when nothing is owned yet).
+    var shown = planned ? p.d : (p.c || 1);
+    document.getElementById('cp-' + k + '-lvl').innerHTML = 'Lvl. ' +
+        (planned && p.c ? p.c + ' &rarr; ' : '') + shown + ' / ' + max;
+    document.getElementById('cp-' + k + '-stats').innerHTML = cpStatRowsHtml(it, planned ? p.c : 0, shown);
+
     var s = '';
     if (planned) {
-        s += '<div class="bcSumCosts">' + cpCostsHtml(r.costs) + '</div>';
+        s += '<div class="craftCostHead">Cost for Lv ' + p.c + ' &rarr; ' + p.d + (p.n > 1 ? ' &times; ' + p.n : '') + '</div>';
+        s += cpCostTilesHtml(r.costs, r.shards);
         var meta = [r.levels + ' craft' + (r.levels === 1 ? '' : 's')];
         if (r.power) meta.push('&#9876; +' + bcNum(r.power) + ' power');
         s += '<div class="bcMeta">' + meta.join(' &middot; ') + '</div>';
-        if (r.shards) s += '<div class="bcNeeds">First craft needs ' + bcNum(r.shards.n) + ' &times; ' + bcEsc(cpMatName(r.shards.id)) + '</div>';
-        var stats = cpStatsHtml(it.lv[p.d - 1].m);
-        if (stats) s += '<div class="bcMeta">Lv ' + p.d + ': ' + stats + '</div>';
     } else if (p.d && p.d <= p.c) {
         s += '<div class="bcMuted">Target is not above current level.</div>';
+    } else if (p.c >= max) {
+        s += '<div class="bcMuted">Already at max level.</div>';
     } else {
-        var top = cpStatsHtml(it.lv[it.lv.length - 1].m);
-        var bp = it.bp ? 'Blueprint: ' + bcNum(it.bp.n) + ' shards. ' : 'No blueprint needed. ';
-        s += '<div class="bcMuted">' + bp + (top ? 'Max level: ' + top : '') + '</div>';
+        var next = cpRange(it, p.c, p.c + 1, 1);
+        s += '<div class="craftCostHead">' + (p.c ? 'Next craft (Lv ' + (p.c + 1) + ')' : 'First craft') + '</div>';
+        s += cpCostTilesHtml(next.costs, next.shards);
+        s += '<div class="bcMuted craftCostHint">Set a target level to plan more.</div>';
     }
     document.getElementById('cp-' + k + '-summary').innerHTML = s;
     var btn = document.getElementById('cp-' + k + '-detailsBtn');
