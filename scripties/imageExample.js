@@ -11,7 +11,7 @@
 // in a controller.
 var ImageExamples = {
     noble: {
-        title: 'Noble screenshot',
+        title: 'Upload noble screenshot',
         src: 'assets/Images/screenshotPlaceholder.jpg?v=1',
         hint: "Open the noble in the game and screenshot its main page, with the name and every trait icon in view.",
         choose: function () {
@@ -25,7 +25,7 @@ var ImageExamples = {
         }
     },
     army: {
-        title: 'Armies screenshot',
+        title: 'Upload armies screenshot',
         src: 'assets/Images/Examples/armyExample.jpg?v=1',
         hint: "Open the game's Armies list and screenshot it. Every army card fully in view is imported.",
         choose: function () {
@@ -33,7 +33,7 @@ var ImageExamples = {
         }
     },
     resources: {
-        title: 'Resources screenshots',
+        title: 'Upload resources screenshots',
         src: 'assets/Images/Examples/resourcesExample.jpg?v=1',
         hint: "Scroll the game's Resources screen and take a screenshot per section, with the section title (e.g. “Materials”) in view. Pick them all at once.",
         choose: function () {
@@ -91,7 +91,6 @@ function imageExampleEnsurePopup() {
         '<div id="imageExamplePanel" role="dialog" aria-modal="true" aria-labelledby="imageExampleTitle">'
         + '<button type="button" id="imageExampleClose" aria-label="Close">&times;</button>'
         + '<div id="imageExampleTitle"></div>'
-        + '<div style="font-size:.8rem;opacity:.7;margin-bottom:6px;">Example</div>'
         + '<img id="imageExampleImg" alt="">'
         + '<div id="imageExampleHint"></div>'
         + '<button type="button" id="imageExampleChoose" class="btn btn-primary">Choose Screenshot</button>'
