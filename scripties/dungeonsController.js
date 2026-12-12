@@ -20,7 +20,7 @@ function initializeDungeons() {
     dgnDataState = 'loading';
     host.innerHTML = '<div class="bcNote">Loading dungeon data&hellip;</div>';
     var s = document.createElement('script');
-    s.src = 'scripties/dungeonData.js?v=1';
+    s.src = 'scripties/dungeonData.js?v=2';
     s.onload = function () { dgnDataState = 'ready'; dgnRender(); };
     s.onerror = function () {
         dgnDataState = 'failed';
@@ -138,7 +138,7 @@ function dgnFinderHtml(list, item) {
     var html = '<div class="rtTotalsBar dgnFinder"><span class="rtTotalsTitle">' + bcResIcon(dgnItemName(item)) + bcEsc(dgnItemName(item)) + ':</span></div>' +
         '<table class="bcLevelTable dgnFinderTable"><thead><tr><th>Dungeon</th><th>Lv</th><th>Per room</th><th>Open rooms</th><th>All 20 rooms</th></tr></thead><tbody>';
     rows.forEach(function (r) {
-        html += '<tr><td>' + bcEsc(dgnName(r.d)) + '</td><td>' + r.d.lvl[0] + '+</td><td>' + dgnAmt(r.perRoom) + '</td><td>' + dgnAmt(r.base) + '</td><td>' + dgnAmt(r.full) + '</td></tr>';
+        html += '<tr><td>' + (r.d.icon ? '<img class="dgnIcon dgnIconSm" src="' + BaseUrl('assets/' + r.d.icon) + '" alt="">' : '') + bcEsc(dgnName(r.d)) + '</td><td>' + r.d.lvl[0] + '+</td><td>' + dgnAmt(r.perRoom) + '</td><td>' + dgnAmt(r.base) + '</td><td>' + dgnAmt(r.full) + '</td></tr>';
     });
     return html + '</tbody></table>';
 }
@@ -147,10 +147,13 @@ function dgnCardHtml(d) {
     var meta = ['Noble level ' + d.lvl[0] + '+',
         d.nobles[0] === d.nobles[1] ? d.nobles[0] + ' noble' + (d.nobles[0] > 1 ? 's' : '') : d.nobles[0] + '–' + d.nobles[1] + ' nobles'];
     var html = '<div class="bcCard dgnCard">' +
-        '<div class="bcCardHead"><span class="bcCardName">' + bcEsc(dgnName(d)) + '</span><span class="bcMax">' + bcEsc(d.kindName) + '</span></div>' +
+        '<div class="bcCardHead">' + (d.icon ? '<img class="dgnIcon" src="' + BaseUrl('assets/' + d.icon) + '" alt="">' : '') +
+        '<span class="bcCardName">' + bcEsc(dgnName(d)) + '</span><span class="bcMax">' + bcEsc(d.kindName) + '</span></div>' +
         '<div class="bcMeta">' + meta.join(' &middot; ') + '</div>';
     if (d.entryReq) html += '<div class="bcNeeds">Every noble needs ' + bcEsc(d.entryReq) + ' to enter.</div>';
-    if (d.cooldown) html += '<div class="bcMeta">Leaves <b>' + bcEsc(d.cooldown.name) + '</b> on each noble for ' + bcTime(d.cooldown.secs) + '.</div>';
+    if (d.cooldown) html += '<div class="bcMeta dgnCooldown">Leaves ' +
+        (d.cooldown.icon ? GetResourceIconHTML(d.cooldown.icon, d.cooldown.name) : '') +
+        '<b>' + bcEsc(d.cooldown.name) + '</b> on each noble for ' + bcTime(d.cooldown.secs) + '.</div>';
 
     html += '<table class="bcLevelTable dgnRooms"><thead><tr><th>Rooms</th><th>Opens with</th><th>Time / room</th><th>XP / room</th></tr></thead><tbody>';
     var first = JSON.stringify(d.rooms[0].loot);

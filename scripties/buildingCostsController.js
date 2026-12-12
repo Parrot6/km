@@ -133,9 +133,10 @@ function bcEsc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 function bcResIcon(res) {
-    if (typeof resourceToImage !== 'undefined' && resourceToImage[res] && typeof GetResourceIconHTML === 'function') {
-        return GetResourceIconHTML(resourceToImage[res], res);
-    }
+    // resourceToImage first, then any game material icon by its in-game name.
+    var path = (typeof resourceToImage !== 'undefined' && resourceToImage[res])
+        || (typeof ResourceIconsByName !== 'undefined' && ResourceIconsByName[res]);
+    if (path && typeof GetResourceIconHTML === 'function') return GetResourceIconHTML(path, res);
     return '<span class="bcResName">' + bcEsc(res) + '</span> ';
 }
 function bcCostsHtml(costs) {

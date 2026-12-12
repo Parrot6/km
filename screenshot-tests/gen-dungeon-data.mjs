@@ -86,6 +86,11 @@ for (const c of proto('ct')) {
 
 const KIND = { beq: 'Battleground', neq: 'Dungeon', ruin: 'Ruins', mon: 'Monument' };
 const KIND_ORDER = ['neq', 'beq', 'ruin', 'mon'];
+// The game's map-building sprites (ui bundle, building.dungeon.*), saved
+// as assets/DungeonIcons/building_dungeon_<x>.webp.
+const DUN_ICON = (kind, tier) => 'DungeonIcons/building_dungeon_' +
+    (kind === 'mon' ? 'monument1' : kind === 'ruin' ? 'ruins1' : kind + Math.min(tier, 4)) + '.webp';
+const assetExists = (p) => fs.existsSync(path.join(repoRoot, 'assets', p));
 const out = [];
 for (const [cfgId, g] of Object.entries(byConfig)) {
     const names = g.main.size ? g.main : g.ab;
@@ -118,7 +123,11 @@ for (const [cfgId, g] of Object.entries(byConfig)) {
         nobles: [d.minElites, d.maxElites],
         roomsNeeded: d.roomsNeeded,
         entryReq,
-        cooldown: tr ? { name: loc[tr.id] || tr.id, secs: lastNum(tr.time) } : null,
+        icon: assetExists(DUN_ICON(kind, d.level)) ? DUN_ICON(kind, d.level) : '',
+        cooldown: tr ? {
+            name: loc[tr.id] || tr.id, secs: lastNum(tr.time),
+            icon: tr.sprite && assetExists('ResourceIcons/' + tr.sprite + '.webp') ? 'ResourceIcons/' + tr.sprite + '.webp' : '',
+        } : null,
         rooms,
     });
 }

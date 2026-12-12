@@ -58,3 +58,24 @@
     border-color: #6fb0ea;
     color: white;
 }
+#dungeonsContainer .dgnCard .bcCardHead {
+    align-items: center;
+}
+#dungeonsContainer .dgnIcon {
+    width: 52px;
+    height: 52px;
+    object-fit: contain;
+    flex: 0 0 auto;
+    margin-right: 8px;
+}
+#dungeonsContainer .dgnIconSm {
+    width: 28px;
+    height: 28px;
+    margin-right: 6px;
+    vertical-align: middle;
+}
+#dungeonsContainer .dgnCooldown .resourceIcon {
+    vertical-align: -6px;
+    margin-right: 2px;
+}
+#dungeonsContainer .dgnCard .bcCardName { flex: 1 1 auto; }
