@@ -58,6 +58,22 @@ function check(name, ok, detail) {
 // ---------------------------------------------------------------------
 // Part 1 — pure logic
 // ---------------------------------------------------------------------
+console.log('Part 1g: noble gear (Level Up > Gear)');
+{
+    const base = { Name: 'Gearo', Tier: 'Mythical', Level: 45, Role: 'Knight', Gender: 'Male', InheretedTraits: { A: {} }, InnateTraits: {} };
+    const emptyGear = Object.assign({}, base, { Gear: {} });
+    const geared = Object.assign({}, base, { Gear: { head: { id: 'ee.hd.t04.knight01', lv: 8 } } });
+    check('1g: empty gear keeps the old content tag', Pure.nobleProjectionString(base) === Pure.nobleProjectionString(emptyGear));
+    check('1g: equipped gear changes the content tag', Pure.nobleProjectionString(base) !== Pure.nobleProjectionString(geared));
+    // Base from before any gear: gear added locally, cloud unchanged -> take local, no conflict.
+    const r = Pure.mergeNobleRecords(Pure.nobleProjection(base), geared, base);
+    check('1g: local gear merges over an old base', r.conflicts.length === 0 && r.merged.Gear && r.merged.Gear.head && r.merged.Gear.head.lv === 8, JSON.stringify(r));
+    // Different slots edited on each side merge per slot.
+    const cloud = Object.assign({}, base, { Gear: { body: { id: 'ee.bd.t04.knight01', lv: 3 } } });
+    const r2 = Pure.mergeNobleRecords(Pure.nobleProjection(base), geared, cloud);
+    check('1g: gear slots merge per slot', r2.conflicts.length === 0 && r2.merged.Gear.head && r2.merged.Gear.body, JSON.stringify(r2));
+}
+
 console.log('Part 1b: legacy army ignored, duplicate copies found');
 {
     const base = { Name: 'Arga', Tier: 'Legendary', Level: 10, Role: 'Captain', Gender: 'Female', InheretedTraits: { A: {} }, InnateTraits: {} };

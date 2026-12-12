@@ -940,7 +940,17 @@ function rehydrateNobleJson(thisNoble) {
         stashLegacyNobleArmy(thisNoble);
         NobleArmiesStripped++;
     }
-    return new Noble(thisNoble.Name, thisNoble.Tier, thisNoble.InheretedTraits, thisNoble.InnateTraits, thisNoble.Role ?? Roles.Captain, thisNoble.Level ?? 1, false, thisNoble.UUID, thisNoble.OnlineTags, thisNoble.ArmyComposition ?? null, thisNoble.Gender ?? null);
+    var noble = new Noble(thisNoble.Name, thisNoble.Tier, thisNoble.InheretedTraits, thisNoble.InnateTraits, thisNoble.Role ?? Roles.Captain, thisNoble.Level ?? 1, false, thisNoble.UUID, thisNoble.OnlineTags, thisNoble.ArmyComposition ?? null, thisNoble.Gender ?? null);
+    // The Level Up planner's saved state (talent rank / selections /
+    // in-effect ranks, and the planned gear) rides on the stored record;
+    // the constructor doesn't take it, so put it back here. Before this
+    // a reload (or a cloud install) dropped it back to rank 1, no talents.
+    var plain = function (o) { return o && typeof o === 'object' && !Array.isArray(o); };
+    if (thisNoble.TalentRank != null && !isNaN(parseInt(thisNoble.TalentRank, 10))) noble.TalentRank = parseInt(thisNoble.TalentRank, 10);
+    if (plain(thisNoble.TalentsUpraded)) noble.TalentsUpraded = thisNoble.TalentsUpraded;
+    if (plain(thisNoble.TalentRanks)) noble.TalentRanks = thisNoble.TalentRanks;
+    if (plain(thisNoble.Gear)) noble.Gear = thisNoble.Gear;
+    return noble;
 }
 // True once loadState has read the stored roster into Nobles. Cloud sync
 // installs nothing into the roster before this (kmSync rosterReady), and
