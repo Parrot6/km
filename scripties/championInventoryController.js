@@ -65,6 +65,8 @@ function loadChampionDetailsData() {
     function championDetailsLoaded() {
         championDetailsLoading = false;
         if (typeof ChampionDetails !== 'undefined' && champInvPreviewId) champInvOpenPreview(champInvPreviewId);
+        // A search typed before the details arrived can now match ability text.
+        if (typeof ChampionDetails !== 'undefined' && champInvSearchText.trim()) renderChampCatalog();
     }
     document.head.appendChild(s);
 }
@@ -306,7 +308,7 @@ function renderChampionInventory() {
     html += '</div>';
 
     html += '<h5 class="ciSectionTitle">Catalog</h5>'
-        + '<input id="champInvSearchInput" class="ciSearch" type="text" placeholder="Search champions…" value="'
+        + '<input id="champInvSearchInput" class="ciSearch" type="text" placeholder="Search names, abilities, passives…" value="'
         + champInvSearchText.replace(/"/g, '&quot;') + '" oninput="champInvSearch(this)">'
         + '<div id="champInvCatalog"></div>';
 
@@ -314,12 +316,53 @@ function renderChampionInventory() {
     renderChampCatalog();
 }
 
+// Catalog search matches everything the champion's details show:
+// name, rarity/class/role/race, unit slots, description, the active
+// ability's name, text and stat lines, each passive's name and text and the
+// level bonuses. Every space-separated word must match somewhere. The
+// ability/passive text arrives with championDetails.js; until then only
+// the base fields are searched, and the cache is rebuilt once it loads.
+var champInvHaystackCache = {};
+var champInvHaystackHasDetails = false;
+function champInvPlainText(v) {
+    if (v == null) return '';
+    if (Array.isArray(v)) return v.map(champInvPlainText).join(' ');
+    return String(v).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+}
+function champInvSearchHaystack(id) {
+    var hasDetails = typeof ChampionDetails !== 'undefined';
+    if (hasDetails !== champInvHaystackHasDetails) { champInvHaystackCache = {}; champInvHaystackHasDetails = hasDetails; }
+    if (champInvHaystackCache[id]) return champInvHaystackCache[id];
+    var d = ChampionCosts[id] || {};
+    var parts = [d.name, d.rarity, d.cls, d.role, champRaceName(d), d.slots, d.desc];
+    var det = hasDetails && ChampionDetails[id];
+    if (det) {
+        if (det.ability) {
+            var seen = {};
+            var statLines = [].concat.apply([], det.ability.stats || []).filter(function (l) {
+                return seen[l] ? false : (seen[l] = true);
+            });
+            parts.push('active ability', det.ability.name, det.ability.intro, statLines);
+        }
+        (det.passives || []).forEach(function (p) { parts.push('passive', p.name, p.desc); });
+        (det.levels || []).forEach(function (b) { parts.push(b.name, b.desc); });
+    }
+    var hay = champInvPlainText(parts).replace(/\s+/g, ' ').toLowerCase();
+    champInvHaystackCache[id] = hay;
+    return hay;
+}
+
 function renderChampCatalog() {
     var holder = document.getElementById('champInvCatalog');
     if (!holder || typeof ChampionCosts === 'undefined') return;
-    var q = champInvSearchText.trim().toLowerCase();
+    var terms = champInvSearchText.trim().toLowerCase().split(/\s+/).filter(Boolean);
     var ids = Object.keys(ChampionCosts)
-        .filter(id => !q || ChampionCosts[id].name.toLowerCase().includes(q))
+        .filter(function (id) {
+            if (!terms.length) return true;
+            var hay = champInvSearchHaystack(id);
+            return terms.every(function (t) { return hay.indexOf(t) !== -1; });
+        })
         .sort((a, b) => (champInvTierOf(ChampionCosts[b]) - champInvTierOf(ChampionCosts[a]))
             || ChampionCosts[a].name.localeCompare(ChampionCosts[b].name));
     var html = '<div class="ciCatalogGrid">';
