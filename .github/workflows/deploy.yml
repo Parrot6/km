@@ -8,6 +8,19 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      full:
+        description: "Full mirror (re-upload everything and delete strays) instead of only the files changed since the last deploy"
+        type: boolean
+        default: false
+
+# One deploy at a time. Two uploads racing into the same folder were the
+# slowest runs (they shared the FTP link) and could interleave files. A
+# queued run that gets superseded is fine to drop: each deploy diffs from
+# whatever commit the server says it has, so the next one covers it.
+concurrency:
+  group: kmtest-deploy
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -82,7 +95,88 @@ jobs:
           printf '{"build":"%s"}\n' "$BUILD" > version.json
           echo "Build $BUILD"
 
-      - name: Upload to kmtest over FTPS
+      - name: Find what the server already has
+        # kmtest keeps the full commit id of its last good deploy in
+        # .deploy-sha (written last, so a deploy that died midway leaves
+        # the older id and the next run re-sends its files too). If it is
+        # missing, unreadable, or the commit can't be fetched, or a full
+        # mirror was asked for, fall back to the full mirror.
+        id: base
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FULL: ${{ inputs.full }}
+        run: |
+          FTP_SERVER="${FTP_SERVER:-23.239.211.131}"
+          mode=full
+          if [ "$FULL" != "true" ]; then
+            lftp -e "
+              set ftp:ssl-force true;
+              set ssl:verify-certificate no;
+              set ftp:passive-mode true;
+              set net:timeout 30;
+              set net:max-retries 2;
+              open -u $FTP_USERNAME,$FTP_PASSWORD $FTP_SERVER;
+              get $REMOTE_DIR/.deploy-sha -o /tmp/deploy-sha;
+              bye" || true
+            old=$(tr -dc '0-9a-f' < /tmp/deploy-sha 2>/dev/null || true)
+            if [ ${#old} -eq 40 ] && { git cat-file -e "$old^{commit}" 2>/dev/null || git fetch -q --depth=1 origin "$old"; } && git cat-file -e "$old^{commit}"; then
+              mode=incremental
+              echo "old=$old" >> "$GITHUB_OUTPUT"
+              echo "Server has $old"
+            else
+              echo "No usable .deploy-sha on the server; doing a full mirror"
+            fi
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+      - name: Upload changed files to kmtest over FTPS
+        # Same order as the full mirror below, for the same reason: every
+        # other file first, then sw.js, then index.html, then version.json,
+        # so an open app only learns of the build once everything it needs
+        # is in place. Deletions go last of all, after index.html stops
+        # naming the old files. The working tree is what gets uploaded, so
+        # the credential injection above still applies to changed files.
+        if: steps.base.outputs.mode == 'incremental'
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          OLD: ${{ steps.base.outputs.old }}
+        run: |
+          FTP_SERVER="${FTP_SERVER:-23.239.211.131}"
+          # Paths the full mirror never uploads.
+          skip='^(\.github/|\.git/|screenshot-tests/|tools/|research/|data/|sw\.js$|index\.html$|version\.json$)'
+          git diff --no-renames --name-only --diff-filter=ACMRT -z "$OLD" HEAD | tr '\0' '\n' | grep -Ev "$skip" > /tmp/up.txt || true
+          git diff --no-renames --name-only --diff-filter=D -z "$OLD" HEAD | tr '\0' '\n' | grep -Ev "$skip" > /tmp/del.txt || true
+          if grep -q '"' /tmp/up.txt /tmp/del.txt; then echo "::error::A path contains a double quote"; exit 1; fi
+          echo "$(wc -l < /tmp/up.txt) changed, $(wc -l < /tmp/del.txt) deleted since $OLD"
+          {
+            echo 'set cmd:fail-exit yes'
+            echo 'set ftp:ssl-force true'
+            echo 'set ssl:verify-certificate no'
+            echo 'set ftp:passive-mode true'
+            echo 'set net:timeout 30'
+            echo 'set net:max-retries 2'
+            echo "open -u $FTP_USERNAME,$FTP_PASSWORD $FTP_SERVER"
+            while IFS= read -r f; do
+              d=$(dirname "$f")
+              [ "$d" != "." ] && echo "mkdir -p -f \"$REMOTE_DIR/$d\""
+              echo "put \"$f\" -o \"$REMOTE_DIR/$f\""
+            done < /tmp/up.txt
+            echo "put sw.js -o $REMOTE_DIR/sw.js"
+            echo "put index.html -o $REMOTE_DIR/index.html"
+            echo "put version.json -o $REMOTE_DIR/version.json"
+            while IFS= read -r f; do
+              echo "rm -f \"$REMOTE_DIR/$f\""
+            done < /tmp/del.txt
+            echo 'bye'
+          } > /tmp/deploy.lftp
+          sed '/^open /d' /tmp/deploy.lftp | grep -E '^(put|rm) '
+          lftp -f /tmp/deploy.lftp
+
+      - name: Upload to kmtest over FTPS (full mirror)
         # Order matters. index.html names every file by its ?v= tag, and the
         # service worker keeps a tagged file forever once fetched. If
         # index.html went up first (mirror uploads alphabetically, so it
@@ -91,6 +185,9 @@ jobs:
         # bytes under the new tag for good. So: every other file first,
         # then sw.js, then index.html, and version.json last — an open app
         # only learns of the build once everything it needs is in place.
+        # Only used when the server's last deploy is unknown or a full
+        # mirror was asked for; normally the step above sends just the diff.
+        if: steps.base.outputs.mode == 'full'
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
@@ -110,4 +207,25 @@ jobs:
             put index.html -o $REMOTE_DIR/index.html;
             put version.json -o $REMOTE_DIR/version.json;
             chmod 755 $REMOTE_DIR;
+            bye"
+
+      - name: Record the deployed commit
+        # Last, and only after an upload step succeeded: the next deploy
+        # diffs from this commit.
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          FTP_SERVER="${FTP_SERVER:-23.239.211.131}"
+          echo "$GITHUB_SHA" > /tmp/deploy-sha
+          lftp -e "
+            set cmd:fail-exit yes;
+            set ftp:ssl-force true;
+            set ssl:verify-certificate no;
+            set ftp:passive-mode true;
+            set net:timeout 30;
+            set net:max-retries 2;
+            open -u $FTP_USERNAME,$FTP_PASSWORD $FTP_SERVER;
+            put /tmp/deploy-sha -o $REMOTE_DIR/.deploy-sha;
             bye"

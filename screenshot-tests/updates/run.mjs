@@ -342,10 +342,20 @@ console.log('Part 3: deploy workflows (kmtest deploy + live promote)');
 {
     for (const wf of ['deploy.yml', 'promote.yml']) {
         const y = fs.readFileSync(path.join(ROOT, '.github', 'workflows', wf), 'utf8');
-        const iMirror = y.indexOf('mirror -R'), iSw = y.indexOf('put sw.js'), iIdx = y.indexOf('put index.html'), iVer = y.indexOf('put version.json');
+        // Searched from the mirror on: deploy.yml's incremental step (below)
+        // has its own puts earlier in the file.
+        const iMirror = y.indexOf('mirror -R'), iSw = y.indexOf('put sw.js', iMirror), iIdx = y.indexOf('put index.html', iMirror), iVer = y.indexOf('put version.json', iMirror);
         const mirrorLine = y.slice(iMirror, y.indexOf('\n', iMirror));
         check('D1 ' + wf + ': mirror excludes the three late files', /--exclude-glob sw\.js/.test(mirrorLine) && /--exclude-glob index\.html/.test(mirrorLine) && /--exclude-glob version\.json/.test(mirrorLine));
         check('D1 ' + wf + ': order: mirror, sw.js, index.html, version.json', iMirror > 0 && iMirror < iSw && iSw < iIdx && iIdx < iVer);
+        if (wf === 'deploy.yml') {
+            // Incremental upload (changed files only): same order, deletions last.
+            const a = y.indexOf('Upload changed files'), b = y.indexOf('mirror -R');
+            const inc = a > 0 && b > a ? y.slice(a, b) : '';
+            const jFiles = inc.indexOf('done < /tmp/up.txt'), jSw = inc.indexOf('put sw.js'), jIdx = inc.indexOf('put index.html'), jVer = inc.indexOf('put version.json'), jRm = inc.indexOf('rm -f');
+            check('D1 deploy.yml incremental: excludes the three late files from the diff', /sw\\\.js\$\|index\\\.html\$\|version\\\.json\$/.test(inc));
+            check('D1 deploy.yml incremental: order: changed files, sw.js, index.html, version.json, deletions', jFiles > 0 && jFiles < jSw && jSw < jIdx && jIdx < jVer && jVer < jRm);
+        }
         check('D1 ' + wf + ': build stamp written to index.html and version.json', /km-build" content="'"\$BUILD"'"/.test(y) && /> version\.json/.test(y));
     }
 }
