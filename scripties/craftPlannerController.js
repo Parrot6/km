@@ -1,5 +1,5 @@
-// Blacksmith Planner — its own sheet (#craftPlanner). Plan banners and
-// battalion equipment: pick an item, set current and target level (and
+// Blacksmith Planner — its own sheet (#craftPlanner). Plan army banners,
+// battalion equipment and noble gear: pick an item, set current and target level (and
 // how many copies), and see the materials it takes, plus the one-time
 // blueprint shards when you craft a line for the first time.
 // Data: scripties/craftData.js (CraftItems, CraftMaterialNames,
@@ -9,14 +9,28 @@
 // Plan persistence: localStorage['CraftPlan'] =
 //   { itemId: { c: currentLevel, d: targetLevel, n: copies } }
 // Local to this device, like the Building Cost Calculator's plan.
+// The open group (Army Banners / Battalion / Noble) is remembered in
+// localStorage['CraftPlanGroup'].
 
 var cpPlan = {};
 var cpOpen = {};
 var cpSel = null; // item whose card is open in the grid
-var cpFilter = { cat: 'Banners', q: '', plannedOnly: false, unit: '', el: '' };
+var cpFilter = { group: 'army', cat: 'Banners', q: '', plannedOnly: false, unit: '', el: '' };
 var cpById = null;
 var cpDataState = 'idle'; // idle | loading | ready | failed
-var CP_CATEGORIES = ['Banners', 'Mining Banners', 'Weapons', 'Armor', 'Ammo', 'Shields', 'Machine Parts', 'Titan Gear'];
+// Top-level groups, each with its own category pills. Noble gear comes
+// from the same blacksmith; its categories drop the "Noble " prefix on
+// the pills.
+var CP_GROUPS = [
+    { key: 'army', label: 'Army Banners', cats: ['Banners', 'Mining Banners'] },
+    { key: 'battalion', label: 'Battalion', cats: ['Weapons', 'Armor', 'Ammo', 'Shields', 'Machine Parts', 'Titan Gear'] },
+    { key: 'noble', label: 'Noble', cats: ['Noble Helmets', 'Noble Weapons', 'Noble Armor'] }
+];
+var cpLastCat = {}; // group key -> category last open in it
+function cpGroup(key) {
+    return CP_GROUPS.find(function (g) { return g.key === key; }) || CP_GROUPS[0];
+}
+function cpCatLabel(cat) { return cat.replace(/^Noble /, ''); }
 var CP_TIER_NAMES = { 1: 'Common', 2: 'Uncommon', 3: 'Rare', 4: 'Epic', 5: 'Legendary', 6: 'Mythical' };
 
 function initializeCraftPlanner() {
@@ -27,11 +41,11 @@ function initializeCraftPlanner() {
     cpDataState = 'loading';
     host.innerHTML = '<div class="bcNote">Loading crafting data&hellip;</div>';
     var s = document.createElement('script');
-    s.src = 'scripties/craftData.js?v=4';
+    s.src = 'scripties/craftData.js?v=5';
     s.onload = function () {
         // Icons are optional: render once they load, or without them if they fail.
         var ic = document.createElement('script');
-        ic.src = 'scripties/craftIcons.js?v=2';
+        ic.src = 'scripties/craftIcons.js?v=3';
         ic.onload = ic.onerror = cpDataLoaded;
         document.head.appendChild(ic);
     };
@@ -40,6 +54,9 @@ function initializeCraftPlanner() {
         cpById = {};
         CraftItems.forEach(function (it) { cpById[it.id] = it; });
         cpLoadPlan();
+        var g = cpGroup(localStorage['CraftPlanGroup']);
+        cpFilter.group = g.key;
+        cpFilter.cat = g.cats[0];
         cpRender();
     }
     s.onerror = function () {
@@ -122,14 +139,23 @@ function cpCostsHtml(costs) {
         return '<span class="bcCost">' + bcResIcon(cpMatName(k)) + bcNum(costs[k]) + '</span>';
     }).join(' ');
 }
+// Percent or flat: noble stats say which (CraftStatPct); banner and
+// battalion stats under 3 are fractions shown as percents.
+function cpStatIsPct(k, v) {
+    if (typeof CraftStatPct !== 'undefined' && k in CraftStatPct) return !!CraftStatPct[k];
+    return Math.abs(v) <= 3;
+}
+function cpStatNum(k, v) {
+    if (cpStatIsPct(k, v)) return Math.round(v * 1000) / 10 + '%';
+    return Math.abs(v) < 100 && v !== Math.round(v) ? String(Math.round(v * 100) / 100) : bcNum(v);
+}
 function cpStatsHtml(mods) {
     var keys = Object.keys(mods || {});
     if (!keys.length) return '';
     return keys.map(function (k) {
         var v = mods[k];
         var name = (typeof CraftStatNames !== 'undefined' && CraftStatNames[k]) || k;
-        var num = Math.abs(v) <= 3 ? Math.round(v * 1000) / 10 + '%' : bcNum(v);
-        return bcEsc(name) + ' ' + (v >= 0 ? '+' : '') + num;
+        return bcEsc(name) + ' ' + (v >= 0 ? '+' : '') + cpStatNum(k, v);
     }).join(', ');
 }
 
@@ -138,9 +164,14 @@ function cpStatsHtml(mods) {
 // ---------------------------------------------------------------------------
 function cpRender() {
     var html = '<div id="cpTotals"></div>';
-    html += '<div class="craftCats">' + CP_CATEGORIES.map(function (c) {
+    var group = cpGroup(cpFilter.group);
+    html += '<div class="craftGroupTabs" role="tablist">' + CP_GROUPS.map(function (g) {
+        var on = g.key === group.key;
+        return '<button type="button" role="tab" aria-selected="' + on + '" class="craftGroupTab' + (on ? ' active' : '') + '" onclick="cpSetGroup(\'' + g.key + '\')">' + g.label + '</button>';
+    }).join('') + '</div>';
+    html += '<div class="craftCats">' + group.cats.map(function (c) {
         var n = CraftItems.filter(function (it) { return it.cat === c; }).length;
-        return '<button class="craftCatBtn' + (cpFilter.cat === c ? ' active' : '') + '" onclick="cpSetCat(\'' + c + '\')">' + c + ' <span class="craftCount">' + n + '</span></button>';
+        return '<button class="craftCatBtn' + (cpFilter.cat === c ? ' active' : '') + '" onclick="cpSetCat(\'' + c + '\')">' + cpCatLabel(c) + ' <span class="craftCount">' + n + '</span></button>';
     }).join('') + '</div>';
     html += cpSubFiltersHtml();
     html += '<div class="bcToolbar">' +
@@ -150,7 +181,8 @@ function cpRender() {
         '<button class="rtBtn rtBtnDanger" onclick="cpResetAll()">Reset All</button>' +
         '</div>';
     html += '<div class="bcNote">Base crafting costs from the game data, before research and event discounts. ' +
-        'Crafting a line for the first time also needs its blueprint shards (once, not per copy).</div>';
+        (group.key === 'noble' ? 'Noble gear needs no blueprint shards.' :
+            'Crafting a line for the first time also needs its blueprint shards (once, not per copy).') + '</div>';
     html += '<div class="bcCards" id="cpCards"></div>';
     document.getElementById('craftPlannerContainer').innerHTML = html;
     cpRenderCards();
@@ -175,7 +207,7 @@ function cpSubFiltersHtml() {
             }).join('') + '</select>';
     }
     var parts = [];
-    if (units.length) parts.push(select('unit', 'All units', units, function (u) {
+    if (units.length) parts.push(select('unit', cpFilter.group === 'noble' ? 'All roles' : 'All units', units, function (u) {
         return inCat.filter(function (it) { return (it.u || []).indexOf(u) >= 0; }).length;
     }));
     if (els.length > 1) parts.push(select('el', 'All elements', els, function (e) {
@@ -290,7 +322,8 @@ function cpCardHtml(it) {
         '<div class="craftPopStrip"><span class="craftPopRarity craftRarityT' + tier + '">' + (CP_TIER_NAMES[tier] || 'Item') + '</span>' +
         '<span class="craftPopLvl" id="cp-' + k + '-lvl"></span></div>' +
         (it.ds ? '<div class="craftPopDesc">' + cpDescHtml(it.ds) + '</div>' : '') +
-        (it.u && it.u.length ? '<div class="craftPopUnits">Fits: ' + it.u.map(bcEsc).join(', ') + '</div>' : '') +
+        (it.u && it.u.length ? '<div class="craftPopUnits">' + (/^Noble /.test(it.cat) ? 'For: ' : 'Fits: ') + it.u.map(bcEsc).join(', ') + '</div>' : '') +
+        (it.q ? '<div class="craftPopUnits">Level 1 comes from a quest; only its upgrades are crafted.</div>' : '') +
         '</div></div>' +
         '<div class="craftPopStats" id="cp-' + k + '-stats"></div>' +
         '<div class="craftPopPlan"><div class="bcSteppers">' +
@@ -322,9 +355,8 @@ function cpShort(n) {
     if (n < 1e9) return (Math.round(n / 1e5) / 10).toFixed(1) + 'm';
     return (Math.round(n / 1e8) / 10).toFixed(1) + 'b';
 }
-function cpStatValue(v) {
-    var num = Math.abs(v) <= 3 ? Math.round(v * 1000) / 10 + '%' : bcNum(v);
-    return (v >= 0 ? '+' : '&minus;') + num.replace(/^-/, '');
+function cpStatValue(v, k) {
+    return (v >= 0 ? '+' : '&minus;') + cpStatNum(k, v).replace(/^-/, '');
 }
 // Stat icon: the game's sprite for the stat, else damage / health by its id.
 function cpStatIcon(k) {
@@ -345,8 +377,8 @@ function cpStatRowsHtml(it, from, to) {
     if (!keys.length) return '<div class="craftStatRow"><span class="craftStatName bcMuted">No stats</span></div>';
     return keys.map(function (k) {
         var name = (typeof CraftStatNames !== 'undefined' && CraftStatNames[k]) || k;
-        var val = cpStatValue(mods[k]);
-        if (prev && prev[k] != null && prev[k] !== mods[k]) val = '<span class="craftStatFrom">' + cpStatValue(prev[k]) + ' &rarr;</span> ' + val;
+        var val = cpStatValue(mods[k], k);
+        if (prev && prev[k] != null && prev[k] !== mods[k]) val = '<span class="craftStatFrom">' + cpStatValue(prev[k], k) + ' &rarr;</span> ' + val;
         return '<div class="craftStatRow">' + cpStatIcon(k) +
             '<span class="craftStatName">' + bcEsc(name) + '</span>' +
             '<span class="craftStatVal">' + val + '</span></div>';
@@ -414,7 +446,7 @@ function cpRefreshCard(id) {
         s += '<div class="bcMuted">Already at max level.</div>';
     } else {
         var next = cpRange(it, p.c, p.c + 1, 1);
-        s += '<div class="craftCostHead">' + (p.c ? 'Next craft (Lv ' + (p.c + 1) + ')' : 'First craft') + '</div>';
+        s += '<div class="craftCostHead">' + (p.c ? 'Next craft (Lv ' + (p.c + 1) + ')' : it.q ? 'Level 1 (quest reward)' : 'First craft') + '</div>';
         s += cpCostTilesHtml(next.costs, next.shards);
         s += '<div class="bcMuted craftCostHint">Set a target level to plan more.</div>';
     }
@@ -507,6 +539,13 @@ function cpSetMax(id) {
 function cpToggleDetails(id) {
     cpOpen[id] = !cpOpen[id];
     cpRefreshCard(id);
+}
+function cpSetGroup(key) {
+    var g = cpGroup(key);
+    cpLastCat[cpFilter.group] = cpFilter.cat;
+    cpFilter.group = g.key;
+    localStorage['CraftPlanGroup'] = g.key;
+    cpSetCat(cpLastCat[g.key] || g.cats[0]);
 }
 function cpSetCat(cat) {
     cpFilter.cat = cat;

@@ -410,3 +410,29 @@
 }
 #craftPlannerContainer .craftCostHint { margin-top: 6px; font-size: 12px; }
 #craftPlannerContainer .craftPop .bcMeta { margin-top: 6px; }
+
+/* Top-level groups: Army Banners / Battalion / Noble. Same look as the
+   noble Level Up window's Talents / Gear tabs (army.css .nobleLevelTab). */
+#craftPlannerContainer .craftGroupTabs {
+    display: flex;
+    gap: 6px;
+    max-width: 560px;
+    margin: 8px auto 2px;
+    padding: 0 8px;
+}
+#craftPlannerContainer .craftGroupTab {
+    flex: 1 1 0;
+    padding: 4px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 6px 6px 0 0;
+    background: rgb(18, 40, 97);
+    color: #cfd6ff;
+    font-weight: 700;
+    font-size: 15px;
+    white-space: nowrap;
+}
+#craftPlannerContainer .craftGroupTab.active {
+    background: rgb(65, 134, 199);
+    color: white;
+    border-color: gold;
+}
