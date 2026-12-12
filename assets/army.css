@@ -1114,3 +1114,13 @@ button.armyTargetInput {
     object-fit: contain;
     vertical-align: -0.25em;
 }
+/* Chosen banner's game icon above its name in the picker. */
+.bannerCardSelect.bannerCardSelectIcon {
+    background-repeat: no-repeat;
+    background-position: center 3px;
+    background-size: auto 34px;
+    padding-top: 36px !important;
+    padding-bottom: 2px !important;
+    font-size: 11px;
+    line-height: 1.05;
+}

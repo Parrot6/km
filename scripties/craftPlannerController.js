@@ -30,7 +30,7 @@ function initializeCraftPlanner() {
     s.onload = function () {
         // Icons are optional: render once they load, or without them if they fail.
         var ic = document.createElement('script');
-        ic.src = 'scripties/craftIcons.js?v=1';
+        ic.src = 'scripties/craftIcons.js?v=2';
         ic.onload = ic.onerror = cpDataLoaded;
         document.head.appendChild(ic);
     };
