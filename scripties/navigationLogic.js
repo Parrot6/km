@@ -16,6 +16,7 @@ var TabRouter = Backbone.Router.extend({
         "buildingCosts": "buildingCosts",
         "craftPlanner": "craftPlanner",
         "dungeons": "dungeons",
+        "enemies": "enemies",
         "army": "army",
         "champions": "champions",
         "base": "base",
@@ -155,6 +156,14 @@ var TabRouter = Backbone.Router.extend({
         document.getElementById('dungeonsSheet').style.display = "block";
         document.getElementById('dungeonsSheet').classList.add("active");
         if (typeof initializeDungeons === 'function') initializeDungeons();
+    },
+    enemies: function(){
+        resetButtons();
+        var btn = document.getElementById('enemies');
+        if (btn) btn.classList.add("active");
+        document.getElementById('enemiesSheet').style.display = "block";
+        document.getElementById('enemiesSheet').classList.add("active");
+        if (typeof initializeEnemies === 'function') initializeEnemies();
     },
     tools: function (tool) {
         // Record Babies was promoted to a standalone sheet (v1.328);

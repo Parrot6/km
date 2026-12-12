@@ -40,6 +40,7 @@
     <link rel="stylesheet" href="assets/buildingCosts.css?v=1">
     <link rel="stylesheet" href="assets/craftPlanner.css?v=7">
     <link rel="stylesheet" href="assets/dungeons.css?v=4">
+    <link rel="stylesheet" href="assets/enemies.css?v=1">
     <link rel="stylesheet" href="assets/map.css?v=15">
     <link rel="stylesheet" href="assets/resources.css?v=4">
     <link rel="stylesheet" href="assets/champions.css?v=8">
@@ -138,6 +139,11 @@
                 <img id="championInventoryIcon" src="assets/Icons/championInventory.png?v=3">
                 Champion Inventory
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#champions" />
+            </a></li>
+        <li><a class="fullscreenMenuItem" href="#enemies">
+                <img id="enemiesIcon" src="assets/Icons/horde-orc.png?v=2">
+                Enemies
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#enemies" />
             </a></li>
         <h6 class="hrAbove">Materials</h6>
         <li><a class="fullscreenMenuItem" href="#trading">
@@ -263,6 +269,10 @@
             <div id="dungeons" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#dungeons"
                     title="Dungeons" aria-label="Dungeons"><img
                         id="dungeonsIcon" src="assets/Icons/icon_lg_traits_lgdungeoncooldown_mRes.png"></a>
+            </div>
+            <div id="enemies" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#enemies"
+                    title="Enemies" aria-label="Enemies"><img
+                        id="enemiesIcon" src="assets/Icons/horde-orc.png?v=2"></a>
             </div>
             <div id="researchTree" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#researchTree"
                     title="Research Tree Planner" aria-label="Research Tree Planner"><img
@@ -1731,6 +1741,12 @@
         <h1 class="text-center mb-1 pb-1 toolTitleRow">Blacksmith Planner</h1>
         <div id="craftPlannerContainer"></div>
     </div>
+    <!-- Enemies: searchable guide to every NPC enemy unit.
+         Rendered by scripties/enemiesController.js. -->
+    <div class="sheet container-fluid g-0" id="enemiesSheet">
+        <h1 class="text-center mb-1 pb-1 toolTitleRow">Enemies</h1>
+        <div id="enemiesContainer"></div>
+    </div>
     <!-- Dungeons: county dungeon reference and reward finder.
          Rendered by scripties/dungeonsController.js. -->
     <div class="sheet container-fluid g-0" id="dungeonsSheet">
@@ -2192,6 +2208,7 @@
 <script src="scripties/buildingCostsController.js?v=2"></script>
 <script src="scripties/craftPlannerController.js?v=9"></script>
 <script src="scripties/dungeonsController.js?v=4"></script>
+<script src="scripties/enemiesController.js?v=1"></script>
 <script src="scripties/kmUpdate.js?v=2"></script>
 <script src="scripties/mainController.js?v=322"></script>
 <script src="scripties/whatsNew.js?v=12"></script>
@@ -2220,7 +2237,7 @@
 <script src="scripties/championInventoryController.js?v=11"></script>
 <script src="scripties/kmAuth.js?v=45"></script>
 <script src="scripties/kmSync.js?v=103"></script>
-<script src="scripties/navigationLogic.js?v=11"></script>
+<script src="scripties/navigationLogic.js?v=12"></script>
 <script src="scripties/countyNotes.js?v=13"></script>
 <script src="scripties/mapBiomes.js?v=1"></script>
 <script src="scripties/mapController.js?v=64"></script>
