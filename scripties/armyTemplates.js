@@ -680,9 +680,8 @@ function renderArmyTemplateBar() {
         saveArmyTemplates();
         renderArmyTemplateCards();
     }, !hasActive);
-    barButton(agroup, '<i class="bi bi-camera"></i> Import', 'Import armies from a game screenshot', function () {
-        if (typeof showArmyImport === 'function') showArmyImport();
-    });
+    // The screenshot-example button next to it opens the same import, so
+    // the separate "Import" button is gone (Parrot6, 2026-12-12).
     if (typeof imageExampleButton === 'function') agroup.appendChild(imageExampleButton('army'));
     barButton(agroup, '<img class="armyBarIcon" src="assets/Icons/alliancePortal.png?v=4" alt=""> Alliance', "View your alliance members' armies", function () {
         enterAllianceArmyView();
@@ -771,26 +770,25 @@ function buildTemplateArmyCard(template, army, armyIdx) {
         template.updatedAt = Date.now();
         saveArmyTemplates();
     };
+    // Stats button (top left, Parrot6 2026-12-12): the commander's
+    // noble bonuses combined, then this army's champion and banner buffs.
+    var cmdNoble = army.commander && !readOnly && typeof Nobles !== 'undefined' ? Nobles[army.commander] : null;
+    if (cmdNoble && typeof showNobleDetailsStats === 'function') {
+        var statsBtn = document.createElement('button');
+        statsBtn.type = 'button';
+        statsBtn.className = 'col-auto my-auto ms-2 armyCardStatsBtn';
+        statsBtn.title = 'Stats: ' + army.commander + ' with this army\'s champion and banner buffs';
+        statsBtn.setAttribute('aria-label', 'Stats');
+        statsBtn.innerHTML = '<img src="assets/Icons/stats.png?v=2" alt="" width="16" height="16">';
+        statsBtn.onclick = function () { showNobleDetailsStats(cmdNoble, army); };
+        titleRow.appendChild(statsBtn);
+    }
     titleRow.appendChild(nameInput);
     if (army.commander && !readOnly) {
         var lvl = document.createElement('span');
         lvl.className = 'col-auto my-auto pe-1';
         lvl.innerText = '- Lvl ' + level;
         titleRow.appendChild(lvl);
-        // Open the commander's Details window (Level Up / Gear / Rolls,
-        // plus the Stats panel with this army's champion and banner buffs).
-        var cmdNoble = typeof Nobles !== 'undefined' ? Nobles[army.commander] : null;
-        if (cmdNoble && typeof cmdNoble.levelUpNoble === 'function') {
-            var upBtn = document.createElement('button');
-            upBtn.type = 'button';
-            upBtn.className = 'col-auto my-auto me-2 armyLevelUpBtn armyDetailsBtn';
-            upBtn.innerHTML = '<i class="bi bi-person-badge"></i> Details';
-            upBtn.title = army.commander + ': level up, gear, rolls and stats';
-            upBtn.onclick = function () {
-                cmdNoble.levelUpNoble(function () { renderArmyTemplateCards(); }, null, army);
-            };
-            titleRow.appendChild(upBtn);
-        }
     }
     if (army.power) {
         var power = document.createElement('span');
@@ -815,11 +813,6 @@ function buildTemplateArmyCard(template, army, armyIdx) {
     // Commander row
     var cmdRow = document.createElement('div');
     cmdRow.className = 'row px-2 pb-1';
-    var cmdLabel = document.createElement('span');
-    cmdLabel.className = 'col-auto my-auto';
-    cmdLabel.style.color = 'white';
-    cmdLabel.innerText = 'Commander:';
-    cmdRow.appendChild(cmdLabel);
     var cmdSelect = document.createElement('select');
     cmdSelect.className = 'col';
     var noneOpt = document.createElement('option');
@@ -860,6 +853,18 @@ function buildTemplateArmyCard(template, army, armyIdx) {
         cmdName.innerText = army.commander || '(none)';
         cmdRow.appendChild(cmdName);
     } else cmdRow.appendChild(cmdSelect);
+    // Details (Level Up / Gear / Rolls) sits right of the commander box.
+    if (cmdNoble && typeof cmdNoble.levelUpNoble === 'function') {
+        var upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.className = 'col-auto my-auto ms-2 armyLevelUpBtn armyDetailsBtn';
+        upBtn.innerHTML = '<i class="bi bi-person-badge"></i> Details';
+        upBtn.title = army.commander + ': level up, gear and rolls';
+        upBtn.onclick = function () {
+            cmdNoble.levelUpNoble(function () { renderArmyTemplateCards(); }, null, army);
+        };
+        cmdRow.appendChild(upBtn);
+    }
     card.appendChild(cmdRow);
 
     function emptyCell() { return inCol4(getEmptyCard().Holder); }

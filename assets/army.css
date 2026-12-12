@@ -1751,12 +1751,13 @@ button.armyTargetInput {
     opacity: 0.85;
     padding: 8px 0;
 }
-.nobleDetailsStatsBtn {
-    position: absolute;
-    top: 12px;
-    left: 14px;
-    width: 32px;
-    height: 32px;
+.nobleLevelUpOnlyHidden {
+    display: none !important;
+}
+.armyCardStatsBtn {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
     padding: 0;
     display: flex;
     align-items: center;
@@ -1765,14 +1766,13 @@ button.armyTargetInput {
     border: 1px solid rgba(255, 255, 255, 0.45);
     background: rgb(18, 40, 97);
     cursor: pointer;
-    z-index: 1;
 }
-.nobleDetailsStatsBtn:hover {
+.armyCardStatsBtn:hover {
     background: rgb(65, 134, 199);
 }
-.nobleDetailsStatsBtn img {
-    width: 18px;
-    height: 18px;
+.armyCardStatsBtn img {
+    width: 16px;
+    height: 16px;
     display: block;
 }
 .nobleDetailsStatsOverlay {

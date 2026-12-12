@@ -2457,18 +2457,6 @@ class Noble {
         closeBtn.onclick = closeModal;
         modalContent.appendChild(closeBtn);
 
-        // Stats button (top left): every bonus in one panel — the noble's
-        // talent, level and gear stats combined, then its army's champion
-        // and banner buffs.
-        let statsBtn = document.createElement('button');
-        statsBtn.type = 'button';
-        statsBtn.className = 'nobleDetailsStatsBtn';
-        statsBtn.title = 'Stats';
-        statsBtn.setAttribute('aria-label', 'Stats');
-        statsBtn.innerHTML = '<img src="assets/Icons/stats.png?v=2" alt="" width="18" height="18">';
-        statsBtn.onclick = () => { showNobleDetailsStats(this, army); };
-        modalContent.appendChild(statsBtn);
-
         // Noble HTML at the bottom
         let nobleHtmlHolder = document.createElement('div');
         nobleHtmlHolder.style.marginTop = '16px';
@@ -2499,6 +2487,9 @@ class Noble {
         rollsTab.className = 'nobleLevelRollsTab';
         let rollsBuilt = false;
         const tabButtons = {};
+        // Shown only on the Level Up tab: the total cost and the
+        // Reset / Max buttons (Parrot6, 2026-12-12).
+        const levelUpOnly = [];
         const showTab = (key) => {
             if (key === 'talents') key = 'levelup';
             if (!tabButtons[key]) key = 'levelup';
@@ -2506,6 +2497,7 @@ class Noble {
             talentsTab.style.display = key === 'levelup' ? '' : 'none';
             gearTab.style.display = key === 'gear' ? '' : 'none';
             rollsTab.style.display = key === 'rolls' ? '' : 'none';
+            levelUpOnly.forEach(el => el.classList.toggle('nobleLevelUpOnlyHidden', key !== 'levelup'));
             if (key === 'rolls' && !rollsBuilt) {
                 rollsBuilt = true;
                 buildNobleRollPoolInto(rollsTab, this);
@@ -2733,7 +2725,6 @@ class Noble {
         // Talent Icons
         // Done in UpdateModal
         talentsTab.appendChild(iconsRow);
-        showTab(startTab || levelUpNobleTab);
 
         // Noble level input
         let levelRow = document.createElement('div');
@@ -3009,6 +3000,8 @@ class Noble {
             b.style.maxWidth = '140px';
         });
         modalContent.appendChild(resetBtnsContainer);
+        levelUpOnly.push(runningTotalHolder, resetBtnsContainer);
+        showTab(startTab || levelUpNobleTab);
 
         var info = document.createElement('div');
         info.innerHTML = "Closing the window will save your current level/talents.";
