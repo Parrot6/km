@@ -66,6 +66,7 @@ function imageExampleEnsureStyles() {
         + 'margin:0 4px;vertical-align:middle;border-radius:8px;border:1px solid #8a8fb5;'
         + 'background:linear-gradient(#ffffff,#d6d9f0);box-shadow:0 1px 3px rgba(0,0,0,.4);cursor:pointer;flex:0 0 auto;}'
         + '.imageExampleBtn img{width:22px;height:22px;pointer-events:none;}'
+        + '.imageExampleBtn.imageExampleBtnText{width:auto;gap:6px;padding:0 14px 0 8px;font-weight:600;color:#10203a;white-space:nowrap;}'
         + '.imageExampleBtn:hover{background:linear-gradient(#ffffff,#bfe9ff);}'
         + '#imageExamplePopup{display:none;position:fixed;inset:0;z-index:2100;background:rgba(0,0,0,.65);'
         + 'align-items:center;justify-content:center;}'
