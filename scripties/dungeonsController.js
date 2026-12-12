@@ -85,15 +85,18 @@ function dgnCanEnter(d, lvl) { return !lvl || (lvl >= d.lvl[0] && lvl <= d.lvl[1
 function dgnRender() {
     var host = document.getElementById('dungeonsContainer');
     if (!host) return;
-    var html = '<div class="craftCats">' + DGN_KINDS.map(function (k) {
-        return '<button class="craftCatBtn' + (dgnFilter.kind === k[0] ? ' active' : '') + '" onclick="dgnSetKind(\'' + k[0] + '\')">' + k[1] + '</button>';
-    }).join('') + '</div>';
+    var html = '';
 
     var items = {};
     DungeonData.forEach(function (d) { d.rooms.forEach(function (r) { r.loot.forEach(function (l) { items[l[0]] = 1; }); }); });
     var itemIds = Object.keys(items).sort(function (a, b) { return dgnItemName(a).localeCompare(dgnItemName(b)); });
 
     html += '<div class="bcToolbar">' +
+        '<select class="dgnKindSelect' + (dgnFilter.kind !== 'all' ? ' active' : '') + '" aria-label="Dungeon type" onchange="dgnSetKind(this.value)">' +
+        DGN_KINDS.map(function (k) {
+            var n = k[0] === 'all' ? DungeonData.length : DungeonData.filter(function (d) { return d.kind === k[0]; }).length;
+            return '<option value="' + k[0] + '"' + (dgnFilter.kind === k[0] ? ' selected' : '') + '>' + (k[0] === 'all' ? 'All dungeons' : k[1]) + ' (' + n + ')</option>';
+        }).join('') + '</select>' +
         '<label class="dgnField">Noble level <input type="number" inputmode="numeric" min="1" max="120" class="bcLevelInput" id="dgnLevel" value="' + bcEsc(dgnFilter.level) + '" oninput="dgnSetLevel(this.value)"></label>' +
         '<label class="dgnField">Find a reward <select id="dgnItem" class="craftSearch" onchange="dgnSetItem(this.value)"><option value="">Any</option>' +
         itemIds.map(function (id) { return '<option value="' + bcEsc(id) + '"' + (dgnFilter.item === id ? ' selected' : '') + '>' + bcEsc(dgnItemName(id)) + '</option>'; }).join('') +
