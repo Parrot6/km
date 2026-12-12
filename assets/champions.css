@@ -287,3 +287,11 @@
 .ciCardLocked { background: #e6e2d8; color: #555; }
 .ciCardLocked .ciCardTitle { color: #444; }
 .ciCardNote { margin-top: 10px; font-size: 13px; color: #bcd6f2; }
+/* Active ability's game icon, top right of its card. */
+.ciCardIcon {
+    float: right;
+    width: 56px;
+    height: 56px;
+    margin: 0 0 6px 10px;
+    border-radius: 8px;
+}
