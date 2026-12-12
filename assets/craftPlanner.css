@@ -60,3 +60,13 @@
     border-color: #6fb0ea;
     color: white;
 }
+
+/* Item icon from the game, left of the item name. */
+#craftPlannerContainer .craftCard .bcCardHead { align-items: center; gap: 8px; }
+#craftPlannerContainer .craftIcon {
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    object-fit: contain;
+}
+#craftPlannerContainer .craftCard .bcCardName { flex: 1 1 auto; }

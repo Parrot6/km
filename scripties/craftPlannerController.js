@@ -28,12 +28,19 @@ function initializeCraftPlanner() {
     var s = document.createElement('script');
     s.src = 'scripties/craftData.js?v=2';
     s.onload = function () {
+        // Icons are optional: render once they load, or without them if they fail.
+        var ic = document.createElement('script');
+        ic.src = 'scripties/craftIcons.js?v=1';
+        ic.onload = ic.onerror = cpDataLoaded;
+        document.head.appendChild(ic);
+    };
+    function cpDataLoaded() {
         cpDataState = 'ready';
         cpById = {};
         CraftItems.forEach(function (it) { cpById[it.id] = it; });
         cpLoadPlan();
         cpRender();
-    };
+    }
     s.onerror = function () {
         cpDataState = 'failed';
         host.innerHTML = '<div class="bcNote">Could not load the crafting data. Check your connection and open the planner again.</div>';
@@ -217,10 +224,16 @@ function cpStepper(it, field, label) {
         ' onchange="cpInput(\'' + it.id + '\',\'' + field + '\',this,true)">' +
         '<button class="bcStepBtn" onclick="cpStep(\'' + it.id + '\',\'' + field + '\',1)" aria-label="' + label + ' up">+</button></div>';
 }
+function cpIconHtml(it) {
+    var icon = typeof CraftIcons !== 'undefined' && CraftIcons[it.id];
+    if (!icon) return '';
+    return '<img class="craftIcon" src="assets/ItemIcons/' + icon + '.webp" alt="" loading="lazy" width="48" height="48">';
+}
+
 function cpCardHtml(it) {
     var k = cpKey(it.id);
     var html = '<div class="bcCard craftCard" id="cp-card-' + k + '">' +
-        '<div class="bcCardHead"><span class="bcCardName craftTier' + (it.tier || 0) + '">' + bcEsc(it.name) + '</span>' +
+        '<div class="bcCardHead">' + cpIconHtml(it) + '<span class="bcCardName craftTier' + (it.tier || 0) + '">' + bcEsc(it.name) + '</span>' +
         '<span class="bcMax">' + cpItemMeta(it) + '</span></div>' +
         '<div class="bcSteppers">' +
         cpStepper(it, 'c', 'Current') +
