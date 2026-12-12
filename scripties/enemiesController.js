@@ -252,7 +252,8 @@ function enmVsText(v) {
     if (weak.length) out.push('Hits weakly: ' + weak.map(fmt).join(', '));
     return out;
 }
-function enmPlaceText(a) { return a[0] + (a[2] == null ? '' : ' (Lv ' + a[2] + (a[3] !== a[2] ? '-' + a[3] : '') + ')'); }
+// One plain line: the in-game chat drops line breaks and shows Markdown
+// as-is, so parts are joined with " | " and nothing is bold.
 function enmCardText(e) {
     var race = enmLookup(ENM_RACES, e.race) || [e.race, e.race];
     var el = enmLookup(ENM_ELEMENTS, e.el) || [e.el, e.el];
@@ -262,22 +263,18 @@ function enmCardText(e) {
     tags.push(el[1]);
     if (e.lrg) tags.push('Large unit');
     if (e.imm) tags.push('Immortal');
-    var lines = ['**' + e.n + '**', tags.join(' · ')];
+    var parts = [e.n + ': ' + tags.join(', ')];
     e.v.forEach(function (v) {
-        if (v.h) lines.push('', '__' + v.h + '__');
         var r0 = v.rows[0], rN = v.rows[v.rows.length - 1];
         var span = v.rows.length > 1 ? r0[0] + '-' + rN[0].replace(/^Lv /, '') : r0[0];
         var top = v.rows.reduce(function (m, r) { return r[2] > m ? r[2] : m; }, 0);
-        var meta = [span + ' · up to ' + enmShort(top) + ' power'];
+        var meta = [span + ' up to ' + enmShort(top) + ' power'];
         if (r0[5] != null) meta.push('Speed ' + (Math.round(r0[5] * 100) / 100));
         meta.push(r0[6] != null ? 'Range ' + r0[6] : 'Melee');
-        lines.push(meta.join(' · '));
-        lines = lines.concat(enmVsText(v));
-        var map = (v.at || []).filter(function (a) { return !a[1]; }), quest = (v.at || []).filter(function (a) { return a[1]; });
-        if (map.length) lines.push('On the map: ' + map.map(enmPlaceText).join(', '));
-        if (quest.length) lines.push('Story quests: ' + quest.map(enmPlaceText).join(', '));
+        parts.push((v.h ? v.h + ': ' : '') + meta.join(', '));
+        parts = parts.concat(enmVsText(v));
     });
-    return lines.join('\n');
+    return parts.join(' | ');
 }
 function enmCopy(idx, btn) {
     var e = EnemyData[idx];
