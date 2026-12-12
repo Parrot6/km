@@ -406,7 +406,7 @@ function wikiLoadSection(def) {
             ? 'scripties/wikiData/breeding.js?v=7'
             : def.custom === 'breeding'
                 ? 'scripties/wikiData/breeding.js?v=7'
-                : 'scripties/wikiData/' + def.id + '.js?v=13';
+                : 'scripties/wikiData/' + def.id + '.js?v=14';
     s.onload = function () {
         st.loading = false;
         // A fired load event is NOT proof the dataset arrived: the host's
