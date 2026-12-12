@@ -38,8 +38,8 @@
     <link rel="stylesheet" href="assets/wiki.css?v=8">
     <link rel="stylesheet" href="assets/research.css?v=2">
     <link rel="stylesheet" href="assets/buildingCosts.css?v=1">
-    <link rel="stylesheet" href="assets/craftPlanner.css?v=3">
-    <link rel="stylesheet" href="assets/dungeons.css?v=1">
+    <link rel="stylesheet" href="assets/craftPlanner.css?v=4">
+    <link rel="stylesheet" href="assets/dungeons.css?v=2">
     <link rel="stylesheet" href="assets/map.css?v=15">
     <link rel="stylesheet" href="assets/resources.css?v=4">
     <link rel="stylesheet" href="assets/champions.css?v=6">
@@ -151,8 +151,8 @@
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#buildingCosts" />
             </a></li>
         <li><a class="fullscreenMenuItem" href="#craftPlanner">
-                <img id="craftPlannerIcon" src="assets/Icons/icon_lg_traits_upgrade_mRes.png">
-                Craft Planner
+                <img id="craftPlannerIcon" src="assets/Icons/blacksmith.png">
+                Blacksmith Planner
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#craftPlanner" />
             </a></li>
         <li><a class="fullscreenMenuItem" href="#dungeons">
@@ -257,8 +257,8 @@
                         id="buildingCostsIcon" src="assets/Icons/Stoneicon.webp"></a>
             </div>
             <div id="craftPlanner" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#craftPlanner"
-                    title="Craft Planner" aria-label="Craft Planner"><img
-                        id="craftPlannerIcon" src="assets/Icons/icon_lg_traits_upgrade_mRes.png"></a>
+                    title="Blacksmith Planner" aria-label="Blacksmith Planner"><img
+                        id="craftPlannerIcon" src="assets/Icons/blacksmith.png"></a>
             </div>
             <div id="dungeons" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#dungeons"
                     title="Dungeons" aria-label="Dungeons"><img
@@ -1721,10 +1721,10 @@
         <h1 class="text-center mb-1 pb-1 toolTitleRow">Building Cost Calculator</h1>
         <div id="buildingCostsContainer"></div>
     </div>
-    <!-- Craft Planner: banners and battalion equipment.
+    <!-- Blacksmith Planner: banners and battalion equipment.
          Rendered by scripties/craftPlannerController.js. -->
     <div class="sheet container-fluid g-0" id="craftPlannerSheet">
-        <h1 class="text-center mb-1 pb-1 toolTitleRow">Craft Planner</h1>
+        <h1 class="text-center mb-1 pb-1 toolTitleRow">Blacksmith Planner</h1>
         <div id="craftPlannerContainer"></div>
     </div>
     <!-- Dungeons: county dungeon reference and reward finder.
@@ -2185,7 +2185,7 @@
 <script src="scripties/nobleCostData.js?v=1"></script>
 <script src="scripties/buildingData.js?v=3"></script>
 <script src="scripties/buildingCostsController.js?v=1"></script>
-<script src="scripties/craftPlannerController.js?v=3"></script>
+<script src="scripties/craftPlannerController.js?v=4"></script>
 <script src="scripties/dungeonsController.js?v=1"></script>
 <script src="scripties/kmUpdate.js?v=2"></script>
 <script src="scripties/mainController.js?v=321"></script>

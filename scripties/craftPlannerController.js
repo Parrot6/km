@@ -1,4 +1,4 @@
-// Craft Planner — its own sheet (#craftPlanner). Plan banners and
+// Blacksmith Planner — its own sheet (#craftPlanner). Plan banners and
 // battalion equipment: pick an item, set current and target level (and
 // how many copies), and see the materials it takes, plus the one-time
 // blueprint shards when you craft a line for the first time.
@@ -373,7 +373,7 @@ function cpSetPlannedOnly(on) {
     cpRenderCards();
 }
 function cpResetAll() {
-    if (!confirm('Clear every current and target level in the Craft Planner?')) return;
+    if (!confirm('Clear every current and target level in the Blacksmith Planner?')) return;
     cpPlan = {};
     cpSavePlan();
     cpRender();
