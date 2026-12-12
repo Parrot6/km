@@ -934,6 +934,8 @@ function GetTradeResourcePrefix(resourceKey) {
     return iconPath ? GetResourceIconHTML(iconPath, resourceKey) : "";
 }
 function GetResourceIconHTML(path, resourceTooltip) {
+    // Prefer the game's own icon for a known resource name (scripties/resourceIcons.js).
+    if (typeof ResourceIconsByName !== 'undefined' && ResourceIconsByName[resourceTooltip]) path = ResourceIconsByName[resourceTooltip];
     return '<img class="resourceIcon" title="' + resourceTooltip + '" src="' + BaseUrl('assets/' + path) + '"> ';
 }
 
@@ -1152,12 +1154,12 @@ var WMTradeCatagories = {
 // dataset generator (screenshot-tests/gen-trade-data.mjs) treats the
 // same set as icon-bearing when it derives each trade's iconResource.
 var tradeResourceImage = {
-    'Food': 'Icons/Foodicon.webp',
-    'Wood': 'Icons/Woodicon.webp',
-    'Protected Food': 'Icons/Foodicon.webp',
-    'Protected Wood': 'Icons/Woodicon.webp',
-    'Protected Stone': 'Icons/Stoneicon.webp',
-    'Protected Silver': 'Icons/Silver.webp'
+    'Food': 'ResourceIcons/food.webp',
+    'Wood': 'ResourceIcons/wood.webp',
+    'Protected Food': 'ResourceIcons/food.webp',
+    'Protected Wood': 'ResourceIcons/wood.webp',
+    'Protected Stone': 'ResourceIcons/stone.webp',
+    'Protected Silver': 'ResourceIcons/silver.webp'
 };
 function tradeResourceIconPath(resourceKey) {
     return resourceToImage[resourceKey] || tradeResourceImage[resourceKey] || null;
