@@ -1,5 +1,6 @@
 // Generates scripties/craftData.js — the Craft Planner's data: every
-// craftable army banner (aeq.ban.*) and battalion equipment line (beq.*)
+// craftable army banner (aeq.ban.*), battalion equipment line (beq.*)
+// and noble gear line (ee.*, helmet / weapon / armor)
 // with its per-level crafting cost, power and stats, and the one-time
 // blueprint shard cost that unlocks the line.
 // NOT part of the app runtime: run manually when the extraction refreshes.
@@ -174,7 +175,81 @@ for (const [line, levels] of lines) {
     if (entry.bp && !mats[entry.bp.s]) mats[entry.bp.s] = nameOf(entry.bp.s) ? nameOf(entry.bp.s) + (/shard/i.test(nameOf(entry.bp.s)) ? '' : ' Blueprint Shard') : name + ' Blueprint Shard';
     out.push(entry);
 }
-const CAT_ORDER = ['Banners', 'Mining Banners', 'Weapons', 'Armor', 'Ammo', 'Shields', 'Machine Parts', 'Titan Gear', 'Other'];
+// ---- Noble gear (helmet / weapon / armor) ----
+// The same blacksmith crafts noble equipment (prototypes/ee.jsonl, the
+// lines the Level Up Gear tab lists: head / hand / body slots). Recipe
+// outputs are <line>.<level>. Lines with no recipe at all (event or quest
+// drops only) are left out. A few quest items are handed out at level 1
+// and only their upgrades are crafted: those keep level 1 with no cost
+// and carry q: 1. Roles (what the item is "for") fill `u`, so the unit
+// dropdown becomes a role dropdown for noble gear. Noble items show no
+// power (their records carry noble points, not army power).
+const NOBLE_CAT = { head: 'Noble Helmets', hand: 'Noble Weapons', body: 'Noble Armor' };
+const NOBLE_ROLE_TAGS = ['knight', 'paladin', 'sentinel', 'captain', 'marshal', 'justicar',
+    'subjugator', 'rogue', 'conqueror', 'executioner', 'vanquisher', 'explorer', 'ranger',
+    'merchant', 'agent', 'magnate', 'collier', 'prospector', 'surveyor'];
+const NOBLE_ROLE_FIX = { sentinal: 'sentinel', surveryor: 'surveyor' };
+const roleName = (t) => nameOf('erol.' + t) || t[0].toUpperCase() + t.slice(1);
+const modInfo = Object.fromEntries(readJson(path.join(repoRoot, 'data/gamedata/modifiers.json')).map((m) => [m.id, m]));
+const statPct = {};
+const eeRecipe = {};
+for (const r of recipes) {
+    if (/\.promo\.\d+$/.test(r.recipe_id)) continue;
+    for (const o of Object.keys(r.outputs || {})) if (o.startsWith('ee.')) eeRecipe[o] = r;
+}
+const eeLines = new Map();
+for (const r of readProto('ee')) {
+    if (r.del) continue;
+    const slot = ['head', 'hand', 'body'].find((s) => (r.slotTags || []).includes(s));
+    if (!slot) continue;
+    if (!eeLines.has(r.name)) eeLines.set(r.name, { slot, recs: [] });
+    eeLines.get(r.name).recs.push(r);
+}
+const nobleRoleSet = new Set();
+for (const [line, { slot, recs }] of eeLines) {
+    recs.sort((a, b) => a.level - b.level);
+    if (!recs.some((r) => r.mods && Object.keys(r.mods).length)) continue;
+    if (recs.some((r, i) => r.level !== i + 1)) { skipped.push(line + ' (level gaps)'); continue; }
+    const rec = recs.map((r) => eeRecipe[line + '.' + r.level]);
+    if (!rec.some(Boolean)) continue; // not crafted at all
+    if (rec.slice(1).some((r) => !r)) { skipped.push(line + ' (missing upgrade recipes)'); continue; }
+    const name = nameOf(line);
+    if (!name) { skipped.push(line + ' (no name)'); continue; }
+    const roles = new Set();
+    for (const r of recs) for (const t of r.tags || []) {
+        const tt = NOBLE_ROLE_FIX[t] || t;
+        if (NOBLE_ROLE_TAGS.includes(tt)) roles.add(tt);
+    }
+    if (!roles.size) for (const t of [...NOBLE_ROLE_TAGS, ...Object.keys(NOBLE_ROLE_FIX)]) if (line.includes('.' + t)) roles.add(NOBLE_ROLE_FIX[t] || t);
+    const u = [...new Set(NOBLE_ROLE_TAGS.filter((t) => roles.has(t)).map(roleName))];
+    u.forEach((n) => nobleRoleSet.add(n));
+    const entry = {
+        id: line, name, ds: descOf(line), cat: NOBLE_CAT[slot], tier: recs[0].tier || null, el: null,
+        u, mc: recs[0].maxCraft || 1, bp: null,
+        lv: recs.map((r, i) => {
+            const c = {};
+            for (const [k, v] of Object.entries((rec[i] && rec[i].inputs) || {})) {
+                c[k] = base(v);
+                if (!mats[k]) mats[k] = nameOf(k) || k.replace(/^mat\./, '');
+                if (!(k in matIcons)) matIcons[k] = matIconOf(k);
+            }
+            const m = {};
+            for (const [k, v] of Object.entries(r.mods || {})) {
+                m[k] = Math.round(v * 10000) / 10000;
+                if (!statNames[k]) statNames[k] = (modInfo[k] && modInfo[k].locName) || nameOf(k) || k;
+                if (!(k in statIcons)) statIcons[k] = statIconOf(k);
+                if (!(k in statPct)) statPct[k] = modInfo[k] ? (modInfo[k].displayType === '%' ? 1 : 0) : (k.startsWith('bst.') ? 1 : 0);
+            }
+            return { p: 0, c, m };
+        }),
+    };
+    if (!rec[0]) entry.q = 1;
+    out.push(entry);
+}
+const nobleRoleOrder = [...new Set(NOBLE_ROLE_TAGS.map(roleName))].filter((n) => nobleRoleSet.has(n));
+UNIT_ORDER.push(...nobleRoleOrder.filter((n) => !UNIT_ORDER.includes(n)));
+
+const CAT_ORDER = ['Banners', 'Mining Banners', 'Weapons', 'Armor', 'Ammo', 'Shields', 'Machine Parts', 'Titan Gear', 'Noble Helmets', 'Noble Weapons', 'Noble Armor', 'Other'];
 out.sort((a, b) => CAT_ORDER.indexOf(a.cat) - CAT_ORDER.indexOf(b.cat) || (b.tier || 0) - (a.tier || 0) || a.name.localeCompare(b.name));
 // Material display names the loc table spells as ids or not at all.
 mats.silver = 'Silver';
@@ -186,13 +261,17 @@ const js = `/* GENERATED by screenshot-tests/gen-craft-data.mjs — do not hand-
    where lv[0] is the level-1 craft. Costs are base values (before
    research/event discounts). CraftMaterialNames / CraftStatNames map ids
    to in-game names; CraftMaterialIcons (assets/ResourceIcons/<name>.webp)
-   and CraftStatIcons (assets/<dir/name>.webp) to game icons, null if none. */
+   and CraftStatIcons (assets/<dir/name>.webp) to game icons, null if none.
+   Noble gear (cat Noble Helmets / Weapons / Armor): u lists noble roles,
+   q: 1 marks a quest item whose level 1 is not crafted, and
+   CraftStatPct[statId] = 1 / 0 says whether a noble stat is a percent. */
 var CraftItems = ${JSON.stringify(out)};
 var CraftMaterialNames = ${JSON.stringify(mats)};
 var CraftStatNames = ${JSON.stringify(statNames)};
 var CraftMaterialIcons = ${JSON.stringify(Object.fromEntries(Object.entries(matIcons).filter(([, v]) => v)))};
 var CraftStatIcons = ${JSON.stringify(Object.fromEntries(Object.entries(statIcons).filter(([, v]) => v)))};
 var CraftUnitOrder = ${JSON.stringify(UNIT_ORDER)};
+var CraftStatPct = ${JSON.stringify(statPct)};
 `;
 fs.writeFileSync(path.join(repoRoot, 'scripties/craftData.js'), js);
 const byCat = {};

@@ -1,5 +1,6 @@
 // Builds scripties/craftIcons.js: maps each Craft Planner item line id to
-// its game icon in assets/ItemIcons/ (<sprite>.webp). Icons were extracted
+// its game icon in assets/ItemIcons/ (<sprite>.webp). Noble gear sprites
+// come from scripties/nobleGearData.js. Icons were extracted
 // from the game's WebGL asset bundles (ui_beq_icons, ui; sprite names matched case-insensitively). Items whose icon
 // file is missing are left out, and the planner shows no icon for them.
 // Run: node screenshot-tests/gen-craft-icons.mjs
@@ -18,6 +19,10 @@ for (const f of ['data/gamedata/battle-equipment.json', 'data/gamedata/banners.j
         if (r.sprite && !(r.name in sprites)) sprites[r.name] = r.sprite;
     }
 }
+
+// Noble gear: the sprite names nobleGearData.js already resolved from art.jsonl.
+const noble = read('scripties/nobleGearData.js').match(/var NobleGearItems = (\[.*?\]);\s*\n/s);
+if (noble) for (const it of JSON.parse(noble[1])) if (it.icon && !(it.id in sprites)) sprites[it.id] = it.icon;
 
 const have = new Set(fs.readdirSync(path.join(root, 'assets/ItemIcons'))
     .filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5)));
