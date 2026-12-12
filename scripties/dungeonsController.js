@@ -111,6 +111,8 @@ function dgnRender() {
 function dgnRenderBody() {
     var lvl = parseInt(dgnFilter.level, 10) || 0;
     var list = DungeonData.filter(function (d) { return dgnFilter.kind === 'all' || d.kind === dgnFilter.kind; });
+    // Highest level first: by entry level, then size tier.
+    list.sort(function (a, b) { return b.lvl[0] - a.lvl[0] || b.tier - a.tier; });
     if (lvl) list = list.filter(function (d) { return dgnCanEnter(d, lvl); });
     if (dgnFilter.item) list = list.filter(function (d) {
         return d.rooms.some(function (r) { return r.loot.some(function (l) { return l[0] === dgnFilter.item; }); });
