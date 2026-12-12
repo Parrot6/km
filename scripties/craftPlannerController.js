@@ -12,6 +12,7 @@
 
 var cpPlan = {};
 var cpOpen = {};
+var cpSel = null; // item whose card is open in the grid
 var cpFilter = { cat: 'Banners', q: '', plannedOnly: false, unit: '', el: '' };
 var cpById = null;
 var cpDataState = 'idle'; // idle | loading | ready | failed
@@ -206,11 +207,58 @@ function cpRenderCards() {
     var holder = document.getElementById('cpCards');
     if (!holder) return;
     if (!list.length) {
+        holder.className = 'bcCards';
         holder.innerHTML = '<div class="bcMuted">' + (cpFilter.plannedOnly ? 'Nothing planned yet.' : 'No items match.') + '</div>';
         return;
     }
-    holder.innerHTML = list.map(cpCardHtml).join('');
-    list.forEach(function (it) { cpRefreshCard(it.id); });
+    // Compact grid of item squares, like the game. Tapping one opens its
+    // full card below the row it sits in.
+    holder.className = 'craftGrid';
+    holder.innerHTML = list.map(cpTileHtml).join('');
+    if (cpSel && list.some(function (it) { return it.id === cpSel; })) cpPlaceCard();
+    else cpSel = null;
+}
+var CP_EL_BADGE = { Fire: '&#128293;', Ice: '&#10052;&#65039;', Lightning: '&#9889;' };
+function cpTileHtml(it) {
+    var k = cpKey(it.id);
+    var planned = cpPlan[it.id] && cpPlan[it.id].d > cpPlan[it.id].c;
+    return '<button type="button" class="craftTile craftTileT' + (it.tier || 0) + (cpSel === it.id ? ' selected' : '') + (planned ? ' planned' : '') + '" id="cp-tile-' + k + '"' +
+        ' onclick="cpSelect(\'' + it.id + '\')" aria-label="' + bcEsc(it.name) + '">' +
+        '<span class="craftTileName">' + bcEsc(it.name) + '</span>' +
+        '<span class="craftTileArt">' + cpIconHtml(it) +
+        (CP_EL_BADGE[it.el] ? '<span class="craftTileEl craftEl' + it.el + '">' + CP_EL_BADGE[it.el] + '</span>' : '') +
+        '<span class="craftTileBadge" id="cp-' + k + '-badge">' + cpBadge(it) + '</span></span></button>';
+}
+// Corner badge: current level, or current -> target when planned.
+function cpBadge(it) {
+    var p = cpPlan[it.id];
+    if (!p || (!p.c && !p.d)) return '';
+    if (p.d > p.c) return p.c + '&rarr;' + p.d;
+    return 'Lv ' + p.c;
+}
+function cpPlaceCard() {
+    var holder = document.getElementById('cpCards');
+    var tile = document.getElementById('cp-tile-' + cpKey(cpSel));
+    if (!holder || !tile) return;
+    // Put the card after the last square on the same row as the tapped one.
+    var last = tile, n = tile.nextElementSibling;
+    while (n && n.offsetTop === tile.offsetTop) { last = n; n = n.nextElementSibling; }
+    var wrap = document.createElement('div');
+    wrap.className = 'craftGridCard';
+    wrap.innerHTML = cpCardHtml(cpById[cpSel]);
+    last.insertAdjacentElement('afterend', wrap);
+    cpRefreshCard(cpSel);
+}
+function cpSelect(id) {
+    cpSel = cpSel === id ? null : id;
+    cpRenderCards();
+    if (cpSel) {
+        var card = document.getElementById('cp-card-' + cpKey(cpSel));
+        if (card && card.scrollIntoView) {
+            var r = card.getBoundingClientRect();
+            if (r.bottom > window.innerHeight) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+    }
 }
 function cpKey(id) { return id.replace(/[^\w]/g, '_'); }
 function cpStepper(it, field, label) {
@@ -234,7 +282,8 @@ function cpCardHtml(it) {
     var k = cpKey(it.id);
     var html = '<div class="bcCard craftCard" id="cp-card-' + k + '">' +
         '<div class="bcCardHead">' + cpIconHtml(it) + '<span class="bcCardName craftTier' + (it.tier || 0) + '">' + bcEsc(it.name) + '</span>' +
-        '<span class="bcMax">' + cpItemMeta(it) + '</span></div>' +
+        '<span class="bcMax">' + cpItemMeta(it) + '</span>' +
+        '<button type="button" class="craftClose" onclick="cpSelect(\'' + it.id + '\')" aria-label="Close">&times;</button></div>' +
         '<div class="bcSteppers">' +
         cpStepper(it, 'c', 'Current') +
         '<div class="bcArrow">&rarr;</div>' +
@@ -260,6 +309,10 @@ function cpRefreshCard(id) {
     var r = cpPlanned(id);
     var planned = p.d > p.c;
     card.classList.toggle('bcPlanned', planned);
+    var tile = document.getElementById('cp-tile-' + k);
+    if (tile) tile.classList.toggle('planned', planned);
+    var badge = document.getElementById('cp-' + k + '-badge');
+    if (badge) badge.innerHTML = cpBadge(it);
     var s = '';
     if (planned) {
         s += '<div class="bcSumCosts">' + cpCostsHtml(r.costs) + '</div>';
@@ -369,6 +422,7 @@ function cpToggleDetails(id) {
 function cpSetCat(cat) {
     cpFilter.cat = cat;
     cpFilter.q = '';
+    cpSel = null;
     cpFilter.unit = '';
     cpFilter.el = '';
     cpRender();
