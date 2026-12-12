@@ -1157,12 +1157,12 @@ var WMTradeCatagories = {
 // dataset generator (screenshot-tests/gen-trade-data.mjs) treats the
 // same set as icon-bearing when it derives each trade's iconResource.
 var tradeResourceImage = {
-    'Food': 'ResourceIcons/food.webp',
-    'Wood': 'ResourceIcons/wood.webp',
-    'Protected Food': 'ResourceIcons/food.webp',
-    'Protected Wood': 'ResourceIcons/wood.webp',
-    'Protected Stone': 'ResourceIcons/stone.webp',
-    'Protected Silver': 'ResourceIcons/silver.webp'
+    'Food': 'ResourceIcons/food_128x128.webp',
+    'Wood': 'ResourceIcons/wood_128x128.webp',
+    'Protected Food': 'ResourceIcons/food_128x128.webp',
+    'Protected Wood': 'ResourceIcons/wood_128x128.webp',
+    'Protected Stone': 'ResourceIcons/stone_128x128.webp',
+    'Protected Silver': 'ResourceIcons/silver_128x128.webp'
 };
 function tradeResourceIconPath(resourceKey) {
     return resourceToImage[resourceKey] || tradeResourceImage[resourceKey] || null;

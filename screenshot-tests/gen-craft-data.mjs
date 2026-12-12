@@ -121,7 +121,7 @@ const statIconOf = (id) => {
     return null;
 };
 const matIconOf = (id) => {
-    if (id === 'silver') return 'silver';
+    if (id === 'silver') return 'silver_128x128';
     const s = matSprite[id];
     if (!s) return null;
     const t = (id.match(/\.(\d)$/) || [])[1];
