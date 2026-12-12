@@ -316,3 +316,20 @@
     margin: 1px 2px;
     font-size: 13px;
 }
+
+/* Game research icon inside the node; the initials show only if it fails. */
+.rtNodeIcon .rtIconImg {
+    position: absolute;
+    inset: 3px;
+    width: calc(100% - 6px);
+    height: calc(100% - 6px);
+    object-fit: contain;
+}
+.rtNodeIcon .rtIconImg + .rtInitials { display: none; }
+.rtPopupIcon {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    vertical-align: middle;
+    margin-right: 8px;
+}

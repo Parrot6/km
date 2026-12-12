@@ -382,6 +382,7 @@ function researchRenderTree(cat) {
             'onclick="openResearchNode(\'' + id + '\')">' +
             '<div class="rtNodeName">' + researchEsc(node.n) + '</div>' +
             '<div class="rtNodeIcon"><span class="rtBadge">' + (lv >= max ? 'MAX' : lv + '/' + max) + '</span>' +
+            (node.s ? '<img class="rtIconImg" src="assets/ResearchIcons/' + node.s + '.webp" alt="" loading="lazy" onerror="this.remove()">' : '') +
             '<span class="rtInitials">' + researchInitials(node.n) + '</span>' +
             (lv >= max ? '<span class="rtTick">✓</span>' : '') +
             '</div></div>';
@@ -436,7 +437,9 @@ function researchRenderPopup() {
     var lv = researchLevel(id);
     var max = node.lv.length;
     var html = '<button class="rtPopupClose" onclick="closeResearchPopup()">✕</button>';
-    html += '<div class="rtPopupName">' + researchEsc(node.n) + '</div>';
+    html += '<div class="rtPopupName">' +
+        (node.s ? '<img class="rtPopupIcon" src="assets/ResearchIcons/' + node.s + '.webp" alt="" onerror="this.remove()">' : '') +
+        researchEsc(node.n) + '</div>';
     if (node.d) html += '<div class="rtPopupDesc">' + researchEsc(node.d) + '</div>';
 
     html += '<div class="rtStepperRow">' +
