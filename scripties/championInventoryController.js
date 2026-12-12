@@ -54,7 +54,7 @@ function loadChampionDetailsData() {
     if (championDetailsLoading || typeof ChampionDetails !== 'undefined') return;
     championDetailsLoading = true;
     var s = document.createElement('script');
-    s.src = 'scripties/championDetails.js?v=1';
+    s.src = 'scripties/championDetails.js?v=2';
     s.onload = s.onerror = function () {
         // Ability icons are optional: open the preview with or without them.
         var ic = document.createElement('script');
@@ -458,6 +458,7 @@ function champInvDetailCardsHtml(id) {
             if (tRank > rank + 1) body += champInvCardSection(tRankLabel + ':', [p.name + ': ' + champInvVal(at(tRank), p.pct)]);
         }
         html += '<div class="ciCard' + (locked ? ' ciCardLocked' : '') + '">'
+            + (p.icon ? '<img class="ciCardIcon" src="assets/PassiveIcons/' + p.icon + '.webp" alt="" width="56" height="56">' : '')
             + '<span class="ciCardTag ' + (locked ? 'ciTagLocked' : 'ciTagPassive') + '">'
             + (locked ? '🔒 PASSIVE ' + p.slot : 'PASSIVE ' + p.slot) + '</span>'
             + '<div class="ciCardTitle">' + p.name + '</div>'
@@ -473,7 +474,10 @@ function champInvDetailCardsHtml(id) {
         html += '<div class="ciCard">'
             + '<span class="ciCardTag ciTagLevel">LEVEL ' + shownLevel + '</span>'
             + '<div class="ciCardTitle">Level Bonuses</div>'
-            + '<div class="ciCardDesc">' + det.levels.map(function (b) { return '<b>' + b.name + '</b>: ' + b.desc; }).join('<br>') + '</div>'
+            + '<div class="ciCardDesc">' + det.levels.map(function (b) {
+                return '<div class="ciBonusRow">' + (b.icon ? '<img class="ciBonusIcon" src="assets/PassiveIcons/' + b.icon + '.webp" alt="" width="32" height="32">' : '')
+                    + '<span><b>' + b.name + '</b>: ' + b.desc + '</span></div>';
+            }).join('') + '</div>'
             + champInvCardSection('', lines(shownLevel))
             + (shownLevel < CHAMP_MAX_LEVEL ? champInvCardSection('Next Level:', lines(shownLevel + 1)) : '')
             + (tLevel > shownLevel + 1 ? champInvCardSection(tLevelLabel + ':', lines(tLevel)) : '')

@@ -287,11 +287,24 @@
 .ciCardLocked { background: #e6e2d8; color: #555; }
 .ciCardLocked .ciCardTitle { color: #444; }
 .ciCardNote { margin-top: 10px; font-size: 13px; color: #bcd6f2; }
-/* Active ability's game icon, top right of its card. */
+/* Ability / passive game icon, top right of its card. */
 .ciCardIcon {
     float: right;
     width: 56px;
     height: 56px;
     margin: 0 0 6px 10px;
     border-radius: 8px;
+}
+/* Level bonuses: each bonus's game icon beside its name. */
+.ciBonusRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0;
+}
+.ciBonusIcon {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
 }
