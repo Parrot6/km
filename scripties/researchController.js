@@ -308,6 +308,12 @@ function researchRender() {
     else researchRenderCategories();
 }
 
+// Tree-tab art (assets/ResearchIcons/tree-<cat>.webp). Combat, City (the
+// game's ResearchIcon_economy) and Siege are the game's own tree icons; the
+// game ships none for Nobles or Titan, so those borrow a node icon from their
+// tree (Family Size, Elite Frost Giant).
+var RT_CAT_ICONS = { noble: 1, combat: 1, city: 1, siege: 1, titan: 1 };
+
 function researchRenderCategories() {
     var html = researchTotalsHtml(null, 'Total Plan Cost:');
     html += '<div class="text-center"><button class="rtBtn rtBtnDanger" onclick="researchReset(null)">Reset All</button> ' +
@@ -318,7 +324,9 @@ function researchRenderCategories() {
         html += '<div class="rtCatCard" onclick="researchOpenCategory(\'' + cat.id + '\')">' +
             '<div class="rtCatName">' + researchEsc(cat.name) + '</div>' +
             '<div class="rtCatPill">' + planned + '/' + cat.total + '</div>' +
-            '<div class="rtCatArt rtCat-' + cat.id + '"><span>' + researchInitials(cat.name) + '</span></div>' +
+            '<div class="rtCatArt rtCat-' + cat.id + '">' +
+            (RT_CAT_ICONS[cat.id] ? '<img class="rtCatImg" src="assets/ResearchIcons/tree-' + cat.id + '.webp" alt="" onerror="this.remove()">' : '') +
+            '<span>' + researchInitials(cat.name) + '</span></div>' +
             '</div>';
     });
     html += '</div>';

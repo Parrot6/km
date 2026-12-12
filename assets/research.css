@@ -105,6 +105,13 @@
     text-shadow: 0 3px 6px rgba(0, 0, 0, 0.65);
     font-family: Georgia, 'Times New Roman', serif;
 }
+.rtCatArt .rtCatImg {
+    max-height: 100px;
+    max-width: 80%;
+    object-fit: contain;
+    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55));
+}
+.rtCatArt .rtCatImg + span { display: none; }
 .rtCat-noble  { background: radial-gradient(circle at 50% 38%, #7a6420, #3d2f08); }
 .rtCat-combat { background: radial-gradient(circle at 50% 38%, #5d748c, #26384c); }
 .rtCat-city   { background: radial-gradient(circle at 50% 38%, #2e7d74, #123c38); }
