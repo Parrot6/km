@@ -145,9 +145,13 @@
     border-radius: 8px;
     border: 1px solid #33587e;
     background: #0a1a34;
-    color: #fff;
+    /* app.css forces every input to black text with !important. */
+    color: #fff !important;
+    -webkit-text-fill-color: #fff;
+    caret-color: #fff;
     font-size: 15px;
 }
+.ciSearch::placeholder { color: #8fa9c6; -webkit-text-fill-color: #8fa9c6; opacity: 1; }
 .ciCatalogGrid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
