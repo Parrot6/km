@@ -143,3 +143,30 @@
 #enemiesContainer .enmQuests[open] summary {
     margin-bottom: 2px;
 }
+#enemiesContainer .enmCard {
+    position: relative;
+    padding-bottom: 30px;
+}
+#enemiesContainer .enmCopyBtn {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid #33587e;
+    border-radius: 6px;
+    background: #1d2e40;
+    color: #bcd6f2;
+    font-size: 14px;
+    line-height: 26px;
+    text-align: center;
+}
+#enemiesContainer .enmCopyBtn:hover {
+    border-color: #6fb0ea;
+    color: #fff;
+}
+#enemiesContainer .enmCopyBtn.copied {
+    border-color: #7fd07f;
+    color: #7fd07f;
+}
