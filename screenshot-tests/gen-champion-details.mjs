@@ -9,7 +9,8 @@
 //   data/gamedata/abilities-full.jsonl    per-rank ability records (locName, locDesc)
 //   data/gamedata/champion-passives.json  passive slots 1-3 with per-rank amounts
 //   data/gamedata/hero-levels.json        per-level hero records (`mods` = level bonuses)
-//   data/gamedata/modifiers.json          mod.* records (displayType, locName fallback)
+//   data/gamedata/modifiers.json          mod.* records (displayType, locName fallback, sprite)
+//   assets/PassiveIcons/*.webp            game icons for the mod/bst sprites (icon = file name)
 //   locJson   en-US loc table, from the gamedata release zip:
 //             extracted/loc-en-US/localization/kmdata.en-US.json
 //             (names + .desc for the level-bonus mods, bst.* included)
@@ -20,8 +21,8 @@
 //             The game's own ability text per rank (rank i at index i-1): intro is the
 //             description, stats the "Charge: / Trigger: / Damage: ..." lines. Unity rich
 //             text is converted to HTML (<color=#x> -> span, <b>/<i>/<br> kept).
-//   passives: [ { slot, name, desc, unlock, pct, amounts: [amount at rank unlock..25] } ]
-//   levels:   [ { name, desc, pct, amounts: [amount at level 1..40] } ]
+//   passives: [ { slot, icon, name, desc, unlock, pct, amounts: [amount at rank unlock..25] } ]
+//   levels:   [ { name, icon, desc, pct, amounts: [amount at level 1..40] } ]
 // pct: the game shows the value as a percent (displayType "%"): amounts are
 // fractions, 0.16 = +16%. Otherwise the amount is shown as a flat number (+60).
 import fs from 'fs';
@@ -63,6 +64,10 @@ function rich(s) {
     h = h.replace(/&lt;\/?[a-z]+(=[^&]*)?&gt;/gi, ''); // any other rich-text tag
     return h;
 }
+// Game icon for a passive / level-bonus mod: its sprite, when the file was
+// extracted to assets/PassiveIcons/ (<sprite lowercased>.webp).
+const passiveIconFiles = new Set(fs.readdirSync(path.join(ROOT, 'assets/PassiveIcons')).filter(f => f.endsWith('.webp')).map(f => f.slice(0, -5)));
+const iconOf = id => { const s = ((mods[id] || bst[id] || {}).sprite || '').toLowerCase(); return passiveIconFiles.has(s) ? s : undefined; };
 const isPct = id => ((mods[id] || bst[id] || {}).displayType === '%');
 const nameOf = id => loc[id] || (mods[id] || {}).locName || id;
 const descOf = id => loc[id + '.desc'] || '';
@@ -96,7 +101,7 @@ for (const id of ids) {
     } else noAbility++;
 
     d.passives = (passives[id] || []).filter(Boolean).map(p => ({
-        slot: p.slot, name: p.name || nameOf(p.passiveId), desc: rich(p.description || descOf(p.passiveId)),
+        slot: p.slot, icon: iconOf(p.passiveId), name: p.name || nameOf(p.passiveId), desc: rich(p.description || descOf(p.passiveId)),
         unlock: p.unlockRank, pct: isPct(p.passiveId),
         amounts: p.ranks.map(x => r4(x.amount))
     }));
@@ -109,7 +114,7 @@ for (const id of ids) {
     const keys = [];
     for (let n = 1; n <= 40; n++) for (const k of Object.keys((lv[n] || {}).mods || {})) if (!keys.includes(k)) keys.push(k);
     d.levels = keys.map(k => ({
-        name: nameOf(k), desc: rich(descOf(k)), pct: isPct(k),
+        name: nameOf(k), icon: iconOf(k), desc: rich(descOf(k)), pct: isPct(k),
         amounts: Array.from({ length: 40 }, (_, i) => r4(((lv[i + 1] || {}).mods || {})[k] || 0))
     }));
     out[id] = d;
