@@ -1906,6 +1906,11 @@ class Noble {
     // talent in effect across all bands. Only the Reset buttons clear it
     // (they reset the whole plan). v1.213.
     TalentRanks = {};
+    // Planned noble gear (Level Up > Gear tab):
+    // { head: { id, lv }, hand: { id, lv }, body: { id, lv } }, ids from
+    // nobleGearData.js. Kept by the Reset buttons (they reset levels and
+    // talents only).
+    Gear = {};
     InheretedTraits = [];
     InnateTraits = [];
     NobleHTML = null;
@@ -2248,6 +2253,12 @@ class Noble {
         //secondary section; copies hide it along with the Stats expander.
         var talentStats = buildTalentStatsExpander(this);
         row.appendChild(talentStats.expander);
+        // Level Stats / Gear Stats (2026-12-12): same pattern, under
+        // Talent Stats; copies hide them too.
+        var levelStats = buildNobleLevelStatsExpander(this);
+        row.appendChild(levelStats.expander);
+        var gearStats = buildNobleGearStatsExpander(this);
+        row.appendChild(gearStats.expander);
 
         if (!copy) {
             row.onmousemove = () => { };
@@ -2257,6 +2268,8 @@ class Noble {
             statsRow.innerHTML = "";
             statsExpander.style.display = "none";
             talentStats.expander.style.display = "none";
+            levelStats.expander.style.display = "none";
+            gearStats.expander.style.display = "none";
             //return noble copy and do not overwrite nobles
             return row;
         }
@@ -2384,6 +2397,9 @@ class Noble {
     // Without it the Nobles screen is refreshed (the Army page passes its
     // own re-render so it can level a commander in place).
     levelUpNoble(onClose) {
+        // Close any gear picker left open over a previous window.
+        var strayPicker = document.getElementById('nobleGearPicker');
+        if (strayPicker) strayPicker.remove();
         // Create modal overlay
         let modal = document.createElement('div');
         modal.className = 'modal fade show';
@@ -2397,6 +2413,8 @@ class Noble {
         modal.style.zIndex = '9999';
         const closeModal = () => {
             if (modal.parentNode) modal.parentNode.removeChild(modal);
+            var openPicker = document.getElementById('nobleGearPicker');
+            if (openPicker) openPicker.remove();
             saveState();
             if (typeof onClose === 'function') onClose();
             else refreshNobles();
@@ -2449,14 +2467,40 @@ class Noble {
         wholeTalentSection.style.background = "linear-gradient(to right, rgb(46,100,174) 0%, rgb(24,57,128) 80%)";
         wholeTalentSection.style.padding = "0px 10px";
 
-        // Talents header
-        let talentsHeader = document.createElement('div');
-        talentsHeader.innerText = 'Talents';
-        talentsHeader.style.fontSize = '1.5em';
-        talentsHeader.style.fontWeight = 'bold';
-        talentsHeader.style.color = '#fff';
-        talentsHeader.style.marginBottom = '8px';
-        wholeTalentSection.appendChild(talentsHeader);
+        // Tabs (Parrot6, 2026-12-12): the bottom half is tabbed —
+        // Talents (rank + talent planner) and Gear (helmet / weapon /
+        // armor, scripties/nobleGear.js). The level row stays under
+        // both tabs. The open tab is remembered for the session.
+        let tabBar = document.createElement('div');
+        tabBar.className = 'nobleLevelTabs';
+        let talentsTab = document.createElement('div');
+        let gearTab = document.createElement('div');
+        gearTab.className = 'nobleLevelGearTab';
+        const tabButtons = {};
+        const showTab = (key) => {
+            levelUpNobleTab = key;
+            talentsTab.style.display = key === 'talents' ? '' : 'none';
+            gearTab.style.display = key === 'gear' ? '' : 'none';
+            Object.keys(tabButtons).forEach(k => tabButtons[k].classList.toggle('active', k === key));
+        };
+        [['talents', 'Talents'], ['gear', 'Gear']].forEach(([key, label]) => {
+            let b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'nobleLevelTab';
+            b.setAttribute('data-noble-tab', key);
+            b.innerText = label;
+            b.onclick = () => showTab(key);
+            tabButtons[key] = b;
+            tabBar.appendChild(b);
+        });
+        wholeTalentSection.appendChild(tabBar);
+        wholeTalentSection.appendChild(talentsTab);
+        wholeTalentSection.appendChild(gearTab);
+        if (!this.Gear || typeof this.Gear !== 'object') this.Gear = {};
+        let gearPanel = typeof buildNobleGearPanel === 'function'
+            ? buildNobleGearPanel(this, () => { updateModal(); })
+            : document.createElement('div');
+        gearTab.appendChild(gearPanel);
 
         // Rank row
         let rankRow = document.createElement('div');
@@ -2644,7 +2688,7 @@ class Noble {
         rankRow.appendChild(rankLabel);
         rankRow.appendChild(promoteButton);
         rankRow.appendChild(rankHolder);
-        wholeTalentSection.appendChild(rankRow);
+        talentsTab.appendChild(rankRow);
 
 
         // Icons row
@@ -2658,7 +2702,8 @@ class Noble {
         iconsRow.style.padding = '8px';
         // Talent Icons
         // Done in UpdateModal
-        wholeTalentSection.appendChild(iconsRow);
+        talentsTab.appendChild(iconsRow);
+        showTab(levelUpNobleTab === 'gear' ? 'gear' : 'talents');
 
         // Noble level input
         let levelRow = document.createElement('div');
@@ -2791,6 +2836,16 @@ class Noble {
         talentStatsFold.expander.style.marginBottom = '12px';
         talentStatsFold.expander.style.color = '#fff';
         modalContent.appendChild(talentStatsFold.expander);
+        // Level Stats (the class's per-level stats at this level and
+        // quality) and Gear Stats (equipped gear) foldables.
+        var levelStatsFold = buildNobleLevelStatsExpander(this);
+        levelStatsFold.expander.style.marginBottom = '12px';
+        levelStatsFold.expander.style.color = '#fff';
+        modalContent.appendChild(levelStatsFold.expander);
+        var gearStatsFold = buildNobleGearStatsExpander(this);
+        gearStatsFold.expander.style.marginBottom = '12px';
+        gearStatsFold.expander.style.color = '#fff';
+        modalContent.appendChild(gearStatsFold.expander);
 
         // Reset buttons container
         let resetBtnsContainer = document.createElement('div');
@@ -3215,6 +3270,8 @@ class Noble {
                 levelDisplay.style.background = "#1a1a1a";
             }
             talentStatsFold.refresh();
+            levelStatsFold.refresh();
+            gearStatsFold.refresh();
         };
 
         updateModal();
@@ -3235,6 +3292,9 @@ class Noble {
 
 // The noble's current talent class, resolved exactly the way the Level
 // Up planner resolves it (level band over TalentTiers[Role]'s keys).
+// Level Up window's open tab ('talents' | 'gear') for this session.
+var levelUpNobleTab = 'talents';
+
 function talentClassKeyFor(noble) {
     if (typeof TalentTiers === 'undefined' || !noble || !TalentTiers[noble.Role]) return null;
     const keys = Object.keys(TalentTiers[noble.Role]);

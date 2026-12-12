@@ -1611,3 +1611,128 @@ button.armyTargetInput {
     font-weight: 800;
     font-size: 15px;
 }
+
+/* Noble Level Up: Talents / Gear tabs and the noble gear picker
+   (scripties/nobleGear.js, 2026-12-12). The picker reuses the army gear
+   picker's tiles, rows and detail card. */
+.nobleLevelTabs {
+    display: flex;
+    gap: 6px;
+    padding-top: 8px;
+    margin-bottom: 8px;
+}
+.nobleLevelTab {
+    flex: 1 1 0;
+    padding: 4px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 6px 6px 0 0;
+    background: rgb(18, 40, 97);
+    color: #cfd6ff;
+    font-weight: 700;
+    font-size: 1.1em;
+}
+.nobleLevelTab.active {
+    background: rgb(65, 134, 199);
+    color: white;
+    border-color: gold;
+}
+.nobleGearPanel {
+    background: rgb(18, 40, 97);
+    border-radius: 4px;
+    padding: 10px 8px 6px;
+    margin-bottom: 12px;
+}
+.nobleGearRow {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+}
+.nobleGearSlot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 92px;
+}
+.nobleGearSlotLabel {
+    color: white;
+    font-weight: 700;
+    font-size: 13px;
+    margin-bottom: 3px;
+}
+.nobleGearSq {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    padding: 0;
+    border: none;
+    border-radius: 8px 0 8px 0;
+    outline: 3px ridge darkgoldenrod;
+    background: #263162;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    cursor: pointer;
+}
+.nobleGearSq:hover { filter: brightness(1.2); }
+.nobleGearSqArt { width: 88%; height: 88%; object-fit: contain; }
+.nobleGearSqLv {
+    position: absolute;
+    right: 2px;
+    bottom: 1px;
+    color: white;
+    font-size: 11px;
+    font-weight: 800;
+    text-shadow: 0 0 3px black, 0 0 2px black;
+}
+.nobleGearGlyph { font-size: 26px; line-height: 1; }
+.nobleGearGlyphEmpty { opacity: 0.35; }
+.nobleGearPlus {
+    position: absolute;
+    right: 3px;
+    top: 2px;
+    color: greenyellow;
+    font-size: 14px;
+}
+.nobleGearSlotName {
+    color: #e4e8ff;
+    font-size: 11px;
+    line-height: 1.15;
+    text-align: center;
+    margin-top: 4px;
+    min-height: 2.3em;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.nobleGearNote {
+    color: #cfd6ff;
+    font-size: 11px;
+    text-align: center;
+    margin-top: 4px;
+}
+.nobleGearPickerOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10050;
+    padding: 64px 2% 24px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    border: 4px solid greenyellow;
+    border-radius: 8px;
+    background-image: linear-gradient(var(--NobleBackground), rgb(0, 255, 255), var(--NobleBackground));
+}
+.nobleGearPickerClose {
+    position: fixed;
+    right: 20px;
+    top: 20px;
+    z-index: 10051;
+}
+.nobleGearDesc {
+    font-size: 12px;
+    color: #cfd6ff;
+    margin-top: 6px;
+}
+.armyGearPickTile .nobleGearGlyph { font-size: 24px; }

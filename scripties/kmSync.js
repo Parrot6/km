@@ -153,7 +153,7 @@
             return out;
         }
         if (!noble || typeof noble !== 'object') return {};
-        return {
+        var proj = {
             name: noble.Name == null ? null : noble.Name,
             tier: noble.Tier == null ? null : noble.Tier,
             level: noble.Level == null ? null : noble.Level,
@@ -174,6 +174,12 @@
             // sides, and every such sync kept a duplicate copy.
             army: null
         };
+        // Planned noble gear (Level Up > Gear, 2026-12-12). Only present
+        // when something is equipped, so nobles without gear keep the
+        // content tag they had before the field existed.
+        var gear = noble.Gear;
+        if (gear && typeof gear === 'object' && !Array.isArray(gear) && Object.keys(gear).length) proj.gear = gear;
+        return proj;
     }
 
     // A noble's content without its name: two roster entries with equal
@@ -196,9 +202,10 @@
     var MERGE_FIELDS = {
         name: 'Name', tier: 'Tier', level: 'Level', role: 'Role', gender: 'Gender',
         talentRank: 'TalentRank', talentsUpgraded: 'TalentsUpraded', talentRanks: 'TalentRanks',
-        inherited: 'InheretedTraits', innate: 'InnateTraits', tags: 'OnlineTags'
+        inherited: 'InheretedTraits', innate: 'InnateTraits', tags: 'OnlineTags', gear: 'Gear'
     };
-    var MERGE_MAP_FIELDS = { talentsUpgraded: true, talentRanks: true, tags: true };
+    var MERGE_MAP_FIELDS = { talentsUpgraded: true, talentRanks: true, tags: true, gear: true };
+    var OPTIONAL_MERGE_FIELDS = { gear: true };
     function mergeNobleRecords(base, localRec, cloudRec) {
         function eq(x, y) { return stableStringify(x === undefined ? null : x) === stableStringify(y === undefined ? null : y); }
         function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
@@ -209,9 +216,14 @@
         Object.keys(MERGE_FIELDS).forEach(function (k) {
             var raw = MERGE_FIELDS[k];
             var l = L[k], c = C[k];
+            // gear is left out of a projection when empty, so a missing
+            // value (in either side or the base) means "no gear", not
+            // "unknown".
+            var optional = !!OPTIONAL_MERGE_FIELDS[k];
+            if (optional) { l = l || {}; c = c || {}; }
             if (eq(l, c)) return;
-            if (!base || !Object.prototype.hasOwnProperty.call(base, k)) { conflicts.push(k); return; }
-            var b = base[k];
+            if (!base || (!Object.prototype.hasOwnProperty.call(base, k) && !optional)) { conflicts.push(k); return; }
+            var b = optional ? (base[k] || {}) : base[k];
             if (eq(c, b)) { merged[raw] = clone(localRec[raw]); tookLocal.push(k); return; }
             if (eq(l, b)) return;
             if (MERGE_MAP_FIELDS[k] && plain(l) && plain(c) && plain(b)) {
