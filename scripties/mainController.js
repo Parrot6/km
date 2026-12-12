@@ -26,7 +26,7 @@ window.onerror = function (message, source, lineno, colno, error) {
 // same name — e.g. the Formidable template art (2026-11-29) — bump this
 // suffix, or browsers keep serving the old art from cache and screenshot
 // detection silently matches against the wrong picture.
-var IconUrlSuffix = "_mRes.png?v=5";
+var IconUrlSuffix = "_mRes.png?v=6";
 
 function BaseUrl(path) {
     if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
