@@ -29,6 +29,17 @@
 // silent marker write on a device's first-ever run, so a fresh install
 // never gets an "upgrade" popup.)
 var WhatsNewNotes = {
+    "1.361": {
+        title: "Enemies, Dungeons & More",
+        lines: [
+            { menu: "Enemies", icon: "assets/Icons/horde-orc.png?v=2", text: "Look up every enemy by type and copy its info for chat" },
+            { menu: "Dungeons", icon: "assets/Icons/icon_lg_traits_lgdungeoncooldown_mRes.png", text: "Every dungeon with its rewards and cooldowns" },
+            { menu: "Blacksmith Planner", icon: "assets/Icons/blacksmith.png", text: "Plan your gear and banners from the game's items" },
+            { menu: "News", icon: "assets/Icons/news.webp", text: "Season 5 update and game news in one place" },
+            { menu: "Game Icons", icon: "assets/Icons/researchPlanner.png?v=2", text: "The game's own icons for research, champions and resources. Tap a resource icon for info" },
+            { menu: "Your Armies", icon: "assets/Images/army2.png", text: "Pick a weapon, armor and shield for each troop" }
+        ]
+    },
     "1.360": {
         title: "Base Design & Army Update",
         lines: [
