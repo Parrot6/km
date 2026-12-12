@@ -1312,10 +1312,9 @@
                 <div class="row mx-1 hrBelow gradientFromAbove text-center">
                     <div class="col-12">
                         <img id="imageSrc" alt="No Image" class="d-none" />
-                        <div class="caption"><input type="file"
-                                id="fileInput2" name="file" accept="image/*" /><button type="button" class="imageExampleBtn"
-                                title="See an example screenshot" aria-label="See an example screenshot"
-                                onclick="showImageExample('noble')"><img src="assets/Icons/uploadScreenshot.svg" alt=""></button></div>
+                        <div class="caption py-1"><input type="file" id="fileInput2" name="file" accept="image/*"
+                                style="display: none;" /><button type="button" class="btn btn-primary resImportBtn"
+                                onclick="document.getElementById('fileInput2').click()">Choose Screenshot</button></div>
                     </div>
                     <div id="additionalImageInputRow" class="col-12 ms-auto me-auto mt-1" style="display: none;">
                         <img id="imageSrc2" alt="No Image" class="d-none" />
