@@ -1037,87 +1037,484 @@ function buildTemplateTroopSlot(template, army, troop, ti) {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); img.onclick(); }
     };
 
-    outer.appendChild(buildTemplateEquipRow(template, army, troop));
+    var equipRow = buildTemplateEquipRow(template, army, troop);
+    outer.appendChild(equipRow);
+    // A new unit type drops gear it can't use and redraws the squares.
+    var setTypeKeepGear = setTroopType;
+    setTroopType = function (classId, tier) {
+        setTypeKeepGear(classId, tier);
+        if (armyPruneTroopGear(troop)) saveArmyTemplates();
+        equipRow.refreshGear();
+    };
     return outer;
 }
 
-// Three small equipment slots under the combo: weapon element, armor
-// element, and a third that stays empty until the Phase 2 detail
-// import fills real equipment. The slots display Matthew's own
-// element icons (supplied 2026-12-02): the weapon slot uses the bare
-// icon (elemicon-*.png), the armor slot the shield-form icon
-// (elemiconshield-*.png) for the CURRENT armor element — one icon
-// per element, so the visible shield always tracks the value
-// underneath (v1.170: the old render overlaid a generic shield badge
-// that was actually a FIRE shield, so the armor slot showed a fire
-// shield no matter what the armor element was). These are display
-// assets only; the importer's matcher keeps its own extracted
-// elem-*.png / elemshield-*.png samples. Tapping a filled slot
-// cycles the element in Matthew's order
-// (Physical > Fire > Ice > Lightning).
+// ---------------------------------------------------------------------
+// Troop gear (Parrot6, 2026-12-12): each troop tile has three gear
+// squares — weapon, armor, and a third slot that is a shield, ammo or
+// plating depending on the unit. Tapping a square opens the gear picker
+// (the Blacksmith Planner's item list, limited to gear the unit's game
+// slot accepts). The pick is saved on the troop as
+//   troop.gear = { weapon: { id, lv }, armor: { id, lv }, extra: { id, lv } }
+// (item line id from craftData.js, level 1..max). The element cell
+// under the weapon and armor squares still shows troop.weaponElement /
+// armorElement (what the screenshot import reads); equipping gear sets
+// them to the item's element, and with no gear in the slot tapping the
+// cell cycles the element as before.
+// ---------------------------------------------------------------------
+var ARMY_GEAR_SLOTS = ['weapon', 'armor', 'extra'];
+// Craft Planner unit names (CraftItems[].u) per army class.
+var ARMY_GEAR_UNIT = {
+    'glyph-heatershield': 'Swordsmen', 'glyph-coin': 'Axemen', 'glyph-triplearrows': 'Archers',
+    'glyph-arrows': 'Crossbowmen', 'glyph-shield': 'Cavalry', 'glyph-boulder': 'Catapults',
+    'glyph-ram': 'Rockbreakers', 'glyph-trebuchet': 'Trebuchets',
+    'titan-frostgiants': 'Frost Giant', 'titan-nightstalkers': 'Nightstalker', 'titan-sparkgolems': 'Spark Golem',
+    'titan-duneriders': 'Dunerider', 'titan-forgeettins': 'Forge Ettin', 'titan-gruknchuks': "Gruk N' Chuk"
+};
+// Each class's gear slots, from units.json equipSlots: the label of each
+// square, the item kind its third slot takes, and the slot tier I units
+// lack (Militia Swordsmen have no shield, Militia Cavalry and Archers no
+// armor). Titans have a weapon and armor only.
+var ARMY_GEAR_LAYOUT = {
+    'glyph-heatershield': { weapon: 'Weapon', armor: 'Armor', extra: 'Shield', extraKind: 'shield', t1Missing: 'extra' },
+    'glyph-coin': { weapon: 'Weapon', armor: 'Armor', extra: 'Shield', extraKind: 'shield' },
+    'glyph-shield': { weapon: 'Weapon', armor: 'Armor', extra: 'Shield', extraKind: 'shield', t1Missing: 'armor' },
+    'glyph-triplearrows': { weapon: 'Weapon', armor: 'Armor', extra: 'Ammo', extraKind: 'ammo', t1Missing: 'armor' },
+    'glyph-arrows': { weapon: 'Weapon', armor: 'Armor', extra: 'Ammo', extraKind: 'ammo' },
+    'glyph-boulder': { weapon: 'Counterweight', armor: 'Frame', extra: 'Ammo', extraKind: 'ammo' },
+    'glyph-trebuchet': { weapon: 'Counterweight', armor: 'Frame', extra: 'Ammo', extraKind: 'ammo' },
+    'glyph-ram': { weapon: 'Ram', armor: 'Frame', extra: 'Plating', extraKind: 'plating' }
+};
+var ARMY_GEAR_TITAN_LAYOUT = { weapon: 'Weapon', armor: 'Armor', extra: null };
+var ARMY_GEAR_TIER_NAMES = { 1: 'Common', 2: 'Uncommon', 3: 'Rare', 4: 'Epic', 5: 'Legendary', 6: 'Mythical' };
+// Placeholder art for an empty square, by the kind it takes.
+var ARMY_GEAR_PLACEHOLDER = {
+    weapon: 'itemicon_weapon_t01_sword01', armor: 'itemicon_armor_t01_plate01', shield: 'itemicon_shield_t01_shield01',
+    ammo: 'itemicon_ammo_t01_arrow01', plating: 'itemicon_armor_t01_plate01'
+};
+
+function armyGearLayout(troop) {
+    if (!troop || !troop.unitClass) return null;
+    if (ARMY_GEAR_LAYOUT[troop.unitClass]) return ARMY_GEAR_LAYOUT[troop.unitClass];
+    if (String(troop.unitClass).indexOf('titan-') === 0) return ARMY_GEAR_TITAN_LAYOUT;
+    return null;
+}
+// The label of a troop's gear slot, or null when the unit has no such
+// slot (a titan's third square, a tier I unit's missing slot).
+function armyGearSlotLabel(troop, slot) {
+    var lay = armyGearLayout(troop);
+    if (!lay || !lay[slot]) return null;
+    if (troop.tier === 1 && lay.t1Missing === slot) return null;
+    return lay[slot];
+}
+function armyGearSlotKind(troop, slot) {
+    if (slot === 'extra') { var lay = armyGearLayout(troop); return lay ? lay.extraKind : null; }
+    return slot;
+}
+// Which kind of slot an item goes in, from its line id.
+function armyGearItemKind(id) {
+    var parts = String(id).split('.');
+    if (parts[1] === 'titan') return parts.indexOf('wpn') >= 0 ? 'weapon' : parts.indexOf('arm') >= 0 ? 'armor' : null;
+    var head = parts[1] === 't01' ? parts[2] : parts[1];
+    return { wpn: 'weapon', wgt: 'weapon', arm: 'armor', frm: 'armor', shd: 'shield', amo: 'ammo', plt: 'plating' }[head] || null;
+}
+
+// Gear data is the Blacksmith Planner's (craftData.js, ~700 KB), loaded
+// the first time an army shows gear or a gear square is tapped.
+var armyGearState = typeof CraftItems !== 'undefined' ? 'ready' : 'idle';
+var armyGearById = null;
+var armyGearWaiters = [];
+function armyGearData(cb) {
+    if (typeof CraftItems !== 'undefined' && typeof CraftIcons !== 'undefined') armyGearState = 'ready';
+    if (armyGearState === 'ready') {
+        if (!armyGearById) {
+            armyGearById = {};
+            CraftItems.forEach(function (it) { if (it.id.indexOf('beq.') === 0) armyGearById[it.id] = it; });
+        }
+        if (cb) cb(true);
+        return true;
+    }
+    if (cb) armyGearWaiters.push(cb);
+    if (armyGearState === 'loading') return false;
+    if (armyGearState === 'failed') { armyGearFlush(false); return false; }
+    armyGearState = 'loading';
+    function loadIcons() {
+        if (typeof CraftIcons !== 'undefined') { done(); return; }
+        var ic = document.createElement('script');
+        ic.src = 'scripties/craftIcons.js?v=2';
+        ic.onload = done;
+        ic.onerror = done;
+        document.head.appendChild(ic);
+    }
+    function done() {
+        armyGearState = 'ready';
+        if (typeof CraftIcons === 'undefined') window.CraftIcons = {};
+        armyGearData(null);
+        armyGearFlush(true);
+    }
+    if (typeof CraftItems !== 'undefined') { loadIcons(); return false; }
+    var s = document.createElement('script');
+    s.src = 'scripties/craftData.js?v=4';
+    s.onload = loadIcons;
+    s.onerror = function () { armyGearState = 'failed'; armyGearFlush(false); };
+    document.head.appendChild(s);
+    return false;
+}
+function armyGearFlush(ok) {
+    var w = armyGearWaiters;
+    armyGearWaiters = [];
+    w.forEach(function (f) { try { f(ok); } catch (e) { console.error(e); } });
+}
+function armyGearItem(id) {
+    return armyGearById && id ? armyGearById[id] || null : null;
+}
+function armyGearIconUrl(id) {
+    var ic = typeof CraftIcons !== 'undefined' && CraftIcons[id];
+    return ic ? 'assets/ItemIcons/' + ic + '.webp' : null;
+}
+// Does this item go in this troop's slot? (unit type and slot kind)
+function armyGearFits(troop, slot, item) {
+    if (!item || !armyGearSlotLabel(troop, slot)) return false;
+    var unit = ARMY_GEAR_UNIT[troop.unitClass];
+    return !!unit && (item.u || []).indexOf(unit) >= 0 && armyGearItemKind(item.id) === armyGearSlotKind(troop, slot);
+}
+function armyGearOptions(troop, slot) {
+    if (!armyGearData(null)) return [];
+    return CraftItems.filter(function (it) { return it.id.indexOf('beq.') === 0 && armyGearFits(troop, slot, it); });
+}
+// After a unit type change: drop gear the new unit can't use. Without
+// the item data only the slot check runs; the render flags the rest.
+function armyPruneTroopGear(troop) {
+    if (!troop || !troop.gear) return false;
+    var changed = false;
+    ARMY_GEAR_SLOTS.forEach(function (slot) {
+        var g = troop.gear[slot];
+        if (!g) return;
+        var drop = !armyGearSlotLabel(troop, slot)
+            || armyGearItemKind(g.id) !== armyGearSlotKind(troop, slot)
+            || (armyGearById && armyGearItem(g.id) && !armyGearFits(troop, slot, armyGearItem(g.id)));
+        if (drop) { delete troop.gear[slot]; changed = true; }
+    });
+    if (!Object.keys(troop.gear).length) delete troop.gear;
+    return changed;
+}
+function armyTroopHasGear(troop) {
+    return !!(troop && troop.gear && ARMY_GEAR_SLOTS.some(function (s) { return troop.gear[s]; }));
+}
+function armyElemIconUrl(el, shield) {
+    if (el !== 'Fire' && el !== 'Ice' && el !== 'Lightning') return null;
+    return 'assets/ArmyTemplates/' + (shield ? 'elemiconshield-' : 'elemicon-') + el.toLowerCase() + '.png?v=1';
+}
+
 function buildTemplateEquipRow(template, army, troop) {
     var wrap = document.createElement('div');
     wrap.className = 'col-12 px-0';
     var row = document.createElement('div');
     row.className = 'armyEquipRow';
-    row.appendChild(buildTemplateEquipSlot(template, troop, 'weaponElement'));
-    row.appendChild(buildTemplateEquipSlot(template, troop, 'armorElement'));
-    var third = document.createElement('div');
-    third.className = 'armyEquipSlot armyEquipEmpty';
-    third.title = 'Equipment — filled by the detail-screenshot import';
-    third.innerHTML = '<div class="armyGearSq"><img class="armyGearPh" alt="" src="assets/ItemIcons/itemicon_shield_t01_shield01.webp"></div><div class="armyGearElem"></div>';
-    row.appendChild(third);
     wrap.appendChild(row);
+    wrap.refreshGear = function () {
+        row.innerHTML = '';
+        ARMY_GEAR_SLOTS.forEach(function (slot) { row.appendChild(buildTemplateEquipSlot(template, troop, slot, wrap.refreshGear)); });
+    };
+    wrap.refreshGear();
+    // Saved gear needs the item data for its art: load it, then redraw.
+    if (armyTroopHasGear(troop) && !armyGearData(null)) armyGearData(function (ok) { if (ok) wrap.refreshGear(); });
     return wrap;
 }
-// One gear column like the game: the gear square on top (a faded stand-in
-// item, since templates hold no gear yet) and the element cell under it.
-function buildTemplateEquipSlot(template, troop, field) {
-    var slot = document.createElement('div');
-    slot.className = 'armyEquipSlot';
-    slot.setAttribute('data-equip-field', field);
-    function render() {
-        slot.innerHTML = '';
-        var el = troop[field];
-        slot.classList.toggle('armyImportFlagged', el == null);
-        var sq = document.createElement('div');
-        sq.className = 'armyGearSq';
-        var ph = document.createElement('img');
-        ph.className = 'armyGearPh';
-        ph.alt = '';
-        ph.src = field === 'armorElement' ? 'assets/ItemIcons/itemicon_armor_t01_plate01.webp' : 'assets/ItemIcons/itemicon_weapon_t01_sword01.webp';
-        sq.appendChild(ph);
-        slot.appendChild(sq);
-        var cell = document.createElement('div');
-        cell.className = 'armyGearElem';
-        if (el === 'Fire' || el === 'Ice' || el === 'Lightning') {
-            var im = document.createElement('img');
-            im.className = 'armyEquipIcon';
-            im.src = field === 'armorElement'
-                ? 'assets/ArmyTemplates/elemiconshield-' + el.toLowerCase() + '.png?v=1'
-                : 'assets/ArmyTemplates/elemicon-' + el.toLowerCase() + '.png?v=1';
-            im.alt = el;
-            cell.appendChild(im);
-        } else if (el !== 'Physical') {
-            var q = document.createElement('span');
-            q.className = 'armyEquipGlyph';
-            q.innerText = '?';
-            cell.appendChild(q);
+// One gear column like the game: the gear square on top and the element
+// cell under it.
+function buildTemplateEquipSlot(template, troop, slot, refresh) {
+    var col = document.createElement('div');
+    col.className = 'armyEquipSlot';
+    col.setAttribute('data-gear-slot', slot);
+    var label = armyGearSlotLabel(troop, slot);
+    var kind = armyGearSlotKind(troop, slot);
+    var g = troop.gear && troop.gear[slot];
+    var item = g ? armyGearItem(g.id) : null;
+    var readOnly = armyViewReadOnly();
+    var sq = document.createElement('div');
+    sq.className = 'armyGearSq';
+    col.appendChild(sq);
+    var cell = document.createElement('div');
+    cell.className = 'armyGearElem';
+    col.appendChild(cell);
+
+    if (!label) {
+        // No such slot for this unit (or no unit picked yet).
+        col.classList.add('armyEquipEmpty');
+        if (troop.unitClass) {
+            col.classList.add('armyGearNone');
+            sq.innerHTML = '<i class="bi bi-lock-fill armyGearLock"></i>';
+            col.title = armyTroopLabel(troop) + ' have no ' + (slot === 'armor' ? 'armor' : slot === 'extra' ? 'third gear' : 'weapon') + ' slot';
+        } else {
+            sq.innerHTML = '<img class="armyGearPh" alt="" src="assets/ItemIcons/' + ARMY_GEAR_PLACEHOLDER[slot === 'extra' ? 'shield' : slot] + '.webp">';
+            col.title = 'Pick a unit first';
         }
-        slot.appendChild(cell);
-        slot.title = (field === 'weaponElement' ? 'Weapon: ' : 'Armor: ') + (el || 'unrecognised') + ' — tap to change';
+        return col;
     }
-    slot.onclick = function () {
-        if (armyViewReadOnly()) return;
-        var idx = ARMY_ELEMENTS.indexOf(troop[field]);
-        troop[field] = ARMY_ELEMENTS[(idx + 1) % ARMY_ELEMENTS.length];
-        template.updatedAt = Date.now();
-        saveArmyTemplates();
-        render();
+
+    var el = slot === 'weapon' ? troop.weaponElement : slot === 'armor' ? troop.armorElement : (item ? item.el : null);
+    if (g) {
+        var art = document.createElement('img');
+        art.alt = '';
+        var url = armyGearIconUrl(g.id);
+        if (item) sq.classList.add('armyGearT' + Math.min(item.tier || 1, 6));
+        if (url) { art.className = 'armyGearArt'; art.src = url; sq.appendChild(art); }
+        else { art.className = 'armyGearPh'; art.src = 'assets/ItemIcons/' + ARMY_GEAR_PLACEHOLDER[kind] + '.webp'; sq.appendChild(art); }
+        var lv = document.createElement('span');
+        lv.className = 'armyGearLv';
+        lv.innerText = g.lv || 1;
+        sq.appendChild(lv);
+        var bad = item && !armyGearFits(troop, slot, item);
+        col.classList.toggle('armyGearBad', !!bad);
+        col.title = label + ': ' + (item ? item.name : g.id) + ' (Lv ' + (g.lv || 1) + ')'
+            + (bad ? ' — ' + armyTroopLabel(troop) + ' can\'t use this' : '') + (readOnly ? '' : ' — tap to change');
+    } else {
+        col.classList.add('armyEquipEmpty');
+        sq.innerHTML = '<img class="armyGearPh" alt="" src="assets/ItemIcons/' + ARMY_GEAR_PLACEHOLDER[kind] + '.webp">';
+        col.title = label + ': none' + (readOnly ? '' : ' — tap to pick');
+        if (slot !== 'extra') col.classList.toggle('armyImportFlagged', el == null);
+    }
+    var ic = armyElemIconUrl(el, slot === 'armor');
+    if (ic) {
+        var im = document.createElement('img');
+        im.className = 'armyEquipIcon';
+        im.src = ic;
+        im.alt = el;
+        cell.appendChild(im);
+    } else if (slot !== 'extra' && el !== 'Physical') {
+        var q = document.createElement('span');
+        q.className = 'armyEquipGlyph';
+        q.innerText = '?';
+        cell.appendChild(q);
+    }
+    if (readOnly) return col;
+    sq.setAttribute('role', 'button');
+    sq.tabIndex = 0;
+    sq.setAttribute('aria-label', label + (item ? ': ' + item.name : ''));
+    sq.onclick = function () {
+        openTemplateGearPicker(troop, slot, function (pick) {
+            if (!troop.gear) troop.gear = {};
+            if (pick) {
+                troop.gear[slot] = { id: pick.id, lv: pick.lv };
+                var it = armyGearItem(pick.id);
+                if (it && it.el && slot === 'weapon') troop.weaponElement = it.el;
+                if (it && it.el && slot === 'armor') troop.armorElement = it.el;
+            } else {
+                delete troop.gear[slot];
+                if (!Object.keys(troop.gear).length) delete troop.gear;
+            }
+            template.updatedAt = Date.now();
+            saveArmyTemplates();
+            refresh();
+        });
     };
-    render();
-    return slot;
+    sq.onkeydown = function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sq.onclick(); }
+    };
+    // With no gear in the slot the element cell cycles the element in
+    // Matthew's order (Physical > Fire > Ice > Lightning), as before.
+    if (!g && slot !== 'extra') {
+        var field = slot === 'weapon' ? 'weaponElement' : 'armorElement';
+        cell.classList.add('armyGearElemTap');
+        cell.title = (slot === 'weapon' ? 'Weapon' : 'Armor') + ' element: ' + (el || 'unrecognised') + ' — tap to change';
+        cell.onclick = function () {
+            var idx = ARMY_ELEMENTS.indexOf(troop[field]);
+            troop[field] = ARMY_ELEMENTS[(idx + 1) % ARMY_ELEMENTS.length];
+            template.updatedAt = Date.now();
+            saveArmyTemplates();
+            refresh();
+        };
+    }
+    return col;
 }
+
+// Gear picker: the champion picker's fullscreen container, one row per
+// rarity (best first) of the items this troop's slot takes, with an
+// element filter. Tapping an item shows its stats with a level stepper
+// and an Equip button. onPick({ id, lv }) or onPick(null) to unequip.
+var armyGearPickerEl = '';
+function openTemplateGearPicker(troop, slot, onPick) {
+    if (armyViewReadOnly()) return;
+    if (typeof hideChampPreview === 'function') hideChampPreview();
+    var container = document.getElementById('champPickerContainer');
+    if (!container) return;
+    var label = armyGearSlotLabel(troop, slot);
+    if (!label) return;
+    armyGearPickerEl = '';
+    container.innerHTML = '';
+    container.classList.add('armyUnitPickerMode');
+    var closeBtn = document.createElement('button');
+    closeBtn.innerHTML = 'X';
+    closeBtn.style.position = 'absolute';
+    closeBtn.style.right = '20px';
+    closeBtn.style.top = '20px';
+    closeBtn.onclick = function () { hideChampPicker(); };
+    container.appendChild(closeBtn);
+    var title = document.createElement('h6');
+    title.className = 'mb-2 text-center';
+    title.style.color = 'white';
+    title.innerText = 'Choose ' + label;
+    container.appendChild(title);
+    var note = document.createElement('div');
+    note.className = 'armyUnitPickerNote';
+    note.innerText = label + ' for ' + armyTroopLabel(troop) + '.';
+    container.appendChild(note);
+    var body = document.createElement('div');
+    body.className = 'armyUnitPickerList armyGearPicker';
+    container.appendChild(body);
+    container.style.display = 'block';
+    container.scrollTop = 0;
+
+    if (!armyGearData(null)) {
+        body.innerHTML = '<div class="armyUnitPickerNote">Loading gear&hellip;</div>';
+        armyGearData(function (ok) {
+            if (container.style.display === 'none' || !body.isConnected) return;
+            if (!ok) { body.innerHTML = '<div class="armyUnitPickerNote">Could not load the gear list. Check your connection and try again.</div>'; return; }
+            fill();
+        });
+    } else fill();
+
+    function fill() {
+        body.innerHTML = '';
+        var items = armyGearOptions(troop, slot);
+        var current = troop.gear && troop.gear[slot] ? troop.gear[slot] : null;
+        var sel = null, selLv = 1;
+
+        // Element filter, only when the list has more than one element.
+        var els = [];
+        items.forEach(function (it) { if (els.indexOf(it.el || 'Physical') < 0) els.push(it.el || 'Physical'); });
+        els = ARMY_ELEMENTS.filter(function (e) { return els.indexOf(e) >= 0; });
+        if (els.indexOf(armyGearPickerEl) < 0) armyGearPickerEl = '';
+        var chips = document.createElement('div');
+        chips.className = 'armyGearFilter';
+        if (els.length > 1) {
+            [''].concat(els).forEach(function (e) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'armyGearChip' + (armyGearPickerEl === e ? ' active' : '');
+                var ic = armyElemIconUrl(e, false);
+                b.innerHTML = (ic ? '<img src="' + ic + '" alt="">' : '') + (e || 'All');
+                b.onclick = function () { armyGearPickerEl = e; fill(); };
+                chips.appendChild(b);
+            });
+            body.appendChild(chips);
+        }
+
+        var list = document.createElement('div');
+        body.appendChild(list);
+        var detail = document.createElement('div');
+        detail.className = 'armyGearDetail';
+        detail.style.display = 'none';
+
+        function tile(it) {
+            var cell = document.createElement('div');
+            cell.className = 'armyGearPickCell';
+            var b = document.createElement('button');
+            b.type = 'button';
+            var isCur = it ? current && current.id === it.id : !current;
+            b.className = 'armyGearPickTile ' + (it ? 'armyGearT' + Math.min(it.tier || 1, 6) : 'armyGearPickNone') + (isCur ? ' armyUnitPickerCurrent' : '');
+            b.title = it ? it.name + ' (' + (it.el || 'Physical') + ', ' + (ARMY_GEAR_TIER_NAMES[it.tier] || 'Tier ' + it.tier) + ')' : 'No ' + label.toLowerCase();
+            b.setAttribute('aria-label', b.title);
+            if (it) {
+                var url = armyGearIconUrl(it.id);
+                b.innerHTML = url ? '<img src="' + url + '" alt="" loading="lazy">' : '<span class="armyGearPickName">' + it.name + '</span>';
+                var ic = armyElemIconUrl(it.el, false);
+                if (ic) b.innerHTML += '<img class="armyGearPickEl" src="' + ic + '" alt="">';
+            } else b.innerHTML = '<i class="bi bi-x-lg"></i>';
+            b.onclick = function () {
+                if (!it) { hideChampPicker(); onPick(null); return; }
+                list.querySelectorAll('.armyGearPickSel').forEach(function (x) { x.classList.remove('armyGearPickSel'); });
+                b.classList.add('armyGearPickSel');
+                sel = it;
+                selLv = current && current.id === it.id ? Math.min(current.lv || 1, it.lv.length) : it.lv.length;
+                showDetail();
+                if (detail.scrollIntoView && !b.armyGearAuto) detail.scrollIntoView({ block: 'nearest' });
+            };
+            cell.appendChild(b);
+            var cap = document.createElement('div');
+            cap.className = 'armyGearPickCap';
+            cap.innerText = it ? it.name : 'None';
+            cell.appendChild(cap);
+            return cell;
+        }
+        function row(text, tiles) {
+            var r = document.createElement('div');
+            r.className = 'armyUnitPickerRow';
+            var l = document.createElement('div');
+            l.className = 'armyUnitPickerLabel';
+            l.innerText = text;
+            r.appendChild(l);
+            var holder = document.createElement('div');
+            holder.className = 'armyUnitPickerTiles';
+            tiles.forEach(function (x) { holder.appendChild(x); });
+            r.appendChild(holder);
+            list.appendChild(r);
+        }
+        row('Remove', [tile(null)]);
+        var shown = items.filter(function (it) { return !armyGearPickerEl || (it.el || 'Physical') === armyGearPickerEl; });
+        var tiers = [];
+        shown.forEach(function (it) { if (tiers.indexOf(it.tier) < 0) tiers.push(it.tier); });
+        tiers.sort(function (a, b) { return b - a; });
+        tiers.forEach(function (t) {
+            var inTier = shown.filter(function (it) { return it.tier === t; })
+                .sort(function (a, b) { return a.name.localeCompare(b.name); });
+            row((ARMY_GEAR_TIER_NAMES[t] || 'Tier ' + t) + ' (' + ARMY_ROMAN[t - 1] + ')', inTier.map(tile));
+        });
+        if (!items.length) {
+            var none = document.createElement('div');
+            none.className = 'armyUnitPickerNote';
+            none.innerText = 'No ' + label.toLowerCase() + ' in the game data fits ' + armyTroopLabel(troop) + '.';
+            list.appendChild(none);
+        }
+        body.appendChild(detail);
+
+        function showDetail() {
+            var it = sel;
+            var max = it.lv.length;
+            var lvRec = it.lv[selLv - 1] || {};
+            var url = armyGearIconUrl(it.id);
+            var stats = Object.keys(lvRec.m || {}).map(function (k) {
+                var name = (typeof CraftStatNames !== 'undefined' && CraftStatNames[k]) || k;
+                var val = typeof cpStatValue === 'function' ? cpStatValue(lvRec.m[k]) : String(lvRec.m[k]);
+                var icon = typeof cpStatIcon === 'function' ? cpStatIcon(k) : '';
+                return '<div class="armyGearStat">' + icon + '<span class="armyGearStatName">' + armyGearEsc(name) + '</span><span class="armyGearStatVal">' + val + '</span></div>';
+            }).join('');
+            var elIc = armyElemIconUrl(it.el, false);
+            detail.innerHTML =
+                '<div class="armyGearDetailHead">' +
+                '<div class="armyGearPickTile armyGearT' + Math.min(it.tier || 1, 6) + '">' + (url ? '<img src="' + url + '" alt="">' : '') + '</div>' +
+                '<div class="armyGearDetailName"><b>' + armyGearEsc(it.name) + '</b><div class="armyGearDetailSub">' +
+                (elIc ? '<img src="' + elIc + '" alt=""> ' : '') + armyGearEsc(it.el || 'Physical') + ' · ' + armyGearEsc(ARMY_GEAR_TIER_NAMES[it.tier] || ('Tier ' + it.tier)) +
+                (lvRec.p ? ' · Power ' + Number(lvRec.p).toLocaleString() : '') + '</div></div></div>' +
+                '<div class="armyGearLvRow"><span>Level</span>' +
+                '<button type="button" class="armyGearLvBtn" data-d="-1" aria-label="Level down"' + (selLv <= 1 ? ' disabled' : '') + '>&minus;</button>' +
+                '<span class="armyGearLvNum">' + selLv + ' / ' + max + '</span>' +
+                '<button type="button" class="armyGearLvBtn" data-d="1" aria-label="Level up"' + (selLv >= max ? ' disabled' : '') + '>+</button></div>' +
+                '<div class="armyGearStats">' + (stats || '<div class="armyGearStat">No stats</div>') + '</div>' +
+                '<button type="button" class="armyGearEquip">Equip</button>';
+            detail.style.display = '';
+            detail.querySelectorAll('.armyGearLvBtn').forEach(function (btn) {
+                btn.onclick = function () {
+                    selLv = Math.max(1, Math.min(max, selLv + parseInt(btn.getAttribute('data-d'), 10)));
+                    showDetail();
+                };
+            });
+            detail.querySelector('.armyGearEquip').onclick = function () {
+                hideChampPicker();
+                onPick({ id: it.id, lv: selLv });
+            };
+        }
+        if (current && armyGearItem(current.id)) {
+            var curBtn = list.querySelector('.armyUnitPickerCurrent');
+            if (curBtn && curBtn.onclick) { curBtn.armyGearAuto = true; curBtn.onclick(); curBtn.armyGearAuto = false; }
+        }
+    }
+}
+function armyGearEsc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 
 // Champion cell, laid out like the retired per-noble card: champion portrait + select,
 // with the slot's troop underneath.
