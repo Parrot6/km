@@ -1,0 +1,185 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KM News: Season 5 update</title>
+<meta name="description" content="Season 5: one Power Rune for all seasons, cheaper previous season content, Gear Promotion, utility stat caps, balance and champion changes.">
+<meta property="og:title" content="KM News: Season 5 update">
+<meta property="og:description" content="One Power Rune. Gear that levels up with you.">
+<meta property="og:image" content="../img/season5-infographic.jpg">
+<link rel="icon" href="../../parrot.ico"><style>
+:root{--f:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--fd:"Inter Display",Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#081120}
+body{max-width:1080px;margin:0 auto;background:#081120;font-family:var(--f);color:#e8eef5}
+.wrap{padding:44px 44px 36px;background:radial-gradient(ellipse at 50% -10%,#123a5c 0%,#081120 55%)}
+.top{display:flex;align-items:center;justify-content:space-between}
+.kicker{font:700 15px var(--f);letter-spacing:.22em;color:#39d0ff;text-transform:uppercase}
+h1{font:900 58px/1.02 var(--fd);margin-top:10px;letter-spacing:-.01em}
+h1 span{color:#39d0ff}
+.sub{color:#8fa3ba;font-size:20px;margin-top:10px}
+.card{background:linear-gradient(180deg,#0f1d33,#0c182b);border:1px solid #1d3352;border-radius:20px;padding:24px 26px;margin-top:22px;position:relative}
+.h{display:flex;align-items:center;gap:12px;font:800 24px var(--fd);margin-bottom:16px}
+.num{width:34px;height:34px;border-radius:10px;background:#39d0ff;color:#081120;display:grid;place-items:center;font:900 18px var(--f)}
+.ico{width:76px;height:76px;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+.row{display:flex;align-items:center}
+.lbl{font:700 15px var(--f);color:#b9c9da;text-align:center;margin-top:6px}
+.tag{display:inline-block;font:800 13px var(--f);padding:4px 9px;border-radius:999px;background:#163150;color:#39d0ff;letter-spacing:.04em}
+.arrow{font:900 40px var(--f);color:#39d0ff;margin:0 12px}
+.muted{color:#8fa3ba}
+.merge{display:grid;grid-template-columns:1fr 70px 230px;align-items:center}
+.src{display:flex;flex-direction:column;gap:12px}
+.srcrow{display:flex;align-items:center;gap:14px;background:#0a1526;border:1px solid #1a2d48;border-radius:14px;padding:8px 14px}
+.srcrow .ico{width:58px;height:58px}
+.srcrow b{font:800 20px var(--f);width:96px}
+.ratio{font:900 26px var(--fd);color:#39d0ff;width:110px}
+.when{margin-left:auto;font:700 14px var(--f)}
+.dash{border-style:dashed;opacity:.85}
+.big{display:flex;flex-direction:column;align-items:center;background:radial-gradient(circle,#173f63,#0c182b 70%);border:2px solid #39d0ff;border-radius:22px;padding:18px;box-shadow:0 0 40px rgba(57,208,255,.25)}
+.big .ico{width:120px;height:120px}
+.big .t{font:900 26px var(--fd);margin-top:6px}
+.bars{display:flex;align-items:flex-end;gap:16px;height:210px;padding:0 6px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.bar .v{font:900 26px var(--fd);margin-bottom:6px}
+.bar .b{width:100%;border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,#39d0ff,#1e73be)}
+.bar .x{font:700 15px var(--f);color:#8fa3ba;margin-top:8px;text-align:center;line-height:1.25}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.two .card{margin-top:22px}
+.chain{display:flex;align-items:center;justify-content:space-between;background:#0a1526;border-radius:14px;padding:10px 14px;margin-bottom:10px}
+.gen{display:flex;flex-direction:column;align-items:center}
+.gen .ico{width:56px;height:56px}
+.ghost{width:56px;height:56px;border:2px dashed #2b4a70;border-radius:12px;display:grid;place-items:center;font:900 18px var(--f);color:#3f6186}
+.s{font:800 14px var(--f);color:#b9c9da;margin-top:3px}
+.tok{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#bff3ff,#39d0ff 45%,#1e73be);display:grid;place-items:center;color:#081120;font:900 24px var(--f);box-shadow:0 0 16px rgba(57,208,255,.5)}
+.tokimg{width:50px;height:50px;object-fit:contain;filter:drop-shadow(0 0 10px rgba(57,208,255,.45))}
+.chev{color:#39d0ff;font:900 22px var(--f)}
+.gauge{margin-bottom:16px}
+.gauge .top2{display:flex;justify-content:space-between;font:800 18px var(--f);margin-bottom:7px}
+.gauge .top2 span:last-child{color:#ff8a3d;font:900 24px var(--fd)}
+.track{height:18px;border-radius:9px;background:#0a1526;border:1px solid #1d3352;position:relative;overflow:hidden}
+.fill{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#1e73be,#39d0ff)}
+.cut{position:absolute;inset:0 0 0 auto;background:repeating-linear-gradient(45deg,#2a1610 0 8px,#3a1d12 8px 16px)}
+.bal{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.item{background:#0a1526;border:1px solid #1a2d48;border-radius:14px;padding:12px 8px 12px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.item .ico{width:62px;height:62px}
+.item .icos{display:flex}
+.item .icos .ico{width:50px;height:62px}
+.item .n{font:700 13px var(--f);color:#8fa3ba;margin-top:4px}
+.item .c{font:800 16px var(--f);margin-top:6px;line-height:1.2}
+.plus{color:#7ee787}.minus{color:#ff8a80}.burn{color:#ff8a3d}
+.season{position:absolute;top:8px;left:8px;font:900 11px var(--f);padding:2px 7px;border-radius:6px;background:#1d3352;color:#b9c9da}
+.item{position:relative}
+.champs{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.ch{display:flex;flex-direction:column;align-items:center;text-align:center}
+.ch img{width:110px;height:110px;border-radius:16px;border:2px solid #2b4a70}
+.ch .nm{font:800 16px var(--f);margin-top:8px}
+.ch .fx{font:800 15px var(--f);margin-top:4px}
+.feared{color:#8fa3ba;text-decoration:line-through}
+.fix{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.fx2{background:#0a1526;border:1px solid #1a2d48;border-radius:14px;padding:12px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.fx2 .ico{width:56px;height:56px}
+.fx2 .c{font:800 15px var(--f);margin-top:8px;line-height:1.25}
+.fx2 .ok{font:800 12px var(--f);color:#7ee787;margin-top:6px;letter-spacing:.06em}
+.foot{display:flex;justify-content:space-between;margin-top:22px;color:#5d7594;font:600 14px var(--f)}
+
+.back{display:inline-block;color:#39d0ff;text-decoration:none;font:700 15px var(--f);margin-bottom:18px}
+.dl{color:#5d7594;text-decoration:none}
+img{max-width:100%}
+@media (max-width:760px){
+ .wrap{padding:22px 14px 24px}
+ h1{font-size:36px}.sub{font-size:16px}
+ .card{padding:18px 14px;border-radius:16px}
+ .h{font-size:19px;align-items:flex-start}
+ .num{flex:none}
+ .merge{grid-template-columns:1fr}.merge>.arrow{transform:rotate(90deg);margin:6px 0}
+ .srcrow{flex-wrap:wrap;gap:8px}.srcrow b{width:auto;font-size:17px}.ratio{width:auto;font-size:22px}
+ .two{grid-template-columns:1fr;gap:0}
+ .bars{height:170px;gap:8px}.bar .v{font-size:18px}.bar .x{font-size:12px}
+ .bal{grid-template-columns:repeat(2,1fr)}
+ .champs{grid-template-columns:repeat(2,1fr);row-gap:20px}
+ .ch img{width:88px;height:88px}
+ .chain .ico,.ghost{width:44px;height:44px}.tokimg{width:38px;height:38px}
+ .foot{flex-direction:column;gap:6px}
+}
+</style></head><body><div class="wrap">
+<a class="back" href="../">‹ All news</a>
+
+<div class="kicker">KM · Season 5 update</div>
+<h1>One <span>Power Rune</span>.<br>Gear that levels up with you.</h1>
+<div class="sub">Seasonal runes merge, previous season content gets cheaper, and gear promotes to the next Generation.</div>
+
+<div class="card">
+ <div class="h"><div class="num">1</div>Seasonal currencies → one Power Rune</div>
+ <div class="merge">
+  <div class="src">
+   <div class="srcrow"><img class="ico" src="../img/rune.webp"><b>S4 Power Rune</b><div class="ratio">1 : 1</div><div class="when tag">THIS WEEK</div></div>
+   <div class="srcrow"><img class="ico" src="../img/beqxp_s2.webp"><b>S2 BEQ XP</b><div class="ratio">100 : 1</div><div class="when tag">THIS WEEK</div></div>
+   <div class="srcrow dash"><img class="ico" src="../img/rune_s3.webp"><b>S3 Power Rune</b><div class="ratio muted">+ gear</div><div class="when tag" style="background:#1d2a3d;color:#b9c9da">BEFORE S6</div></div>
+   <div class="srcrow dash" style="opacity:.6"><div style="width:58px;text-align:center;font:900 20px var(--f);color:#8fa3ba">S1</div><b style="width:auto">Keeps Advanced Materials for now</b></div>
+  </div>
+  <div class="arrow" style="text-align:center">➜</div>
+  <div class="big"><img class="ico" src="../img/rune_gen.webp"><div class="t">Power Rune</div><div class="lbl">All seasons, auto-swapped<br>No collecting needed</div></div>
+ </div>
+</div>
+
+<div class="card">
+ <div class="h"><div class="num">2</div>Previous season content keeps getting cheaper</div>
+ <div class="bars">
+  <div class="bar"><div class="v">100%</div><div class="b" style="height:150px"></div><div class="x">Launch</div></div>
+  <div class="bar"><div class="v">70%</div><div class="b" style="height:105px"></div><div class="x">3 months</div></div>
+  <div class="bar"><div class="v">50%</div><div class="b" style="height:75px"></div><div class="x">6 months</div></div>
+  <div class="bar"><div class="v">20%</div><div class="b" style="height:30px"></div><div class="x">9 months<br><span style="color:#39d0ff">new Generation</span></div></div>
+  <div class="bar"><div class="v" style="color:#7ee787">FREE</div><div class="b" style="height:6px;background:#7ee787"></div><div class="x">Eventually</div></div>
+ </div>
+</div>
+
+<div class="two">
+ <div class="card">
+  <div class="h"><div class="num">3</div>Gear Promotion</div>
+  <div class="chain">
+   <div class="gen"><img class="ico" src="../img/sword_s3.webp"><div class="s">S3</div></div><img class="tokimg" src="../img/refine.webp">
+   <div class="gen"><div class="ghost">S6</div><div class="s">S6</div></div><div class="chev">›</div>
+   <div class="gen"><div class="ghost">S9</div><div class="s">S9</div></div><div class="chev">›</div>
+   <div class="gen"><div class="ghost">S12</div><div class="s">S12</div></div>
+  </div>
+  <div class="chain">
+   <div class="gen"><img class="ico" src="../img/xbow_s1.webp"><div class="s">S1</div></div><img class="tokimg" src="../img/refine.webp">
+   <div class="gen"><img class="ico" src="../img/xbow_s4.webp"><div class="s">S4</div></div><div class="chev">›</div>
+   <div class="gen"><div class="ghost">S7</div><div class="s">S7</div></div><div class="chev">›</div>
+   <div class="gen"><div class="ghost">…</div><div class="s">&nbsp;</div></div>
+  </div>
+  <div class="row" style="gap:10px;margin-top:6px"><img class="tokimg" style="width:38px;height:38px" src="../img/refine.webp"><b style="font-size:17px">Refinement Token</b><span class="muted" style="font-size:16px">= promote one Generation</span></div>
+ </div>
+ <div class="card">
+  <div class="h"><div class="num">4</div>Utility stat caps</div>
+  <div class="gauge"><div class="top2"><span>Speed</span><span>83%</span></div><div class="track"><div class="fill" style="width:83%"></div><div class="cut" style="width:17%"></div></div></div>
+  <div class="gauge"><div class="top2"><span>Range</span><span>33%</span></div><div class="track"><div class="fill" style="width:33%"></div><div class="cut" style="width:67%"></div></div></div>
+  <div class="gauge"><div class="top2"><span>Splash radius</span><span>33%</span></div><div class="track"><div class="fill" style="width:33%"></div><div class="cut" style="width:67%"></div></div></div>
+  <div class="muted" style="font-size:16px;font-weight:600">…and other utility stats, all capped at 33%</div>
+ </div>
+</div>
+
+<div class="card">
+ <div class="h"><div class="num">5</div>Balance: S1 and S4 gear now match</div>
+ <div class="bal">
+  <div class="item"><span class="season">S1</span><img class="ico" src="../img/burning.webp" style="border-radius:12px"><div class="n">RPS BEQs</div><div class="c burn">Now "Burning"</div></div>
+  <div class="item"><span class="season">S4</span><img class="ico" src="../img/sword_s4.webp"><div class="n">Epic BEQs</div><div class="c plus">▲ Starting stats</div></div>
+  <div class="item"><span class="season">S1</span><img class="ico" src="../img/cavshield_s1.webp"><div class="n">Cavalry Shield</div><div class="c">Cavalry only</div></div>
+  <div class="item"><span class="season">S1</span><img class="ico" src="../img/bolt_s1.webp"><div class="n">Bolt Ammo</div><div class="c minus">− Range</div></div>
+  <div class="item"><span class="season">S1</span><img class="ico" src="../img/xbow_s1.webp"><div class="n">Crossbow</div><div class="c plus">+ Range</div></div>
+  <div class="item"><span class="season">S4</span><img class="ico" src="../img/xbow_s4.webp"><div class="n">Crossbow</div><div class="c plus">+ Dmg vs Medium Tanks</div></div>
+  <div class="item"><span class="season">S4</span><img class="ico" src="../img/cuirass.webp"><div class="n">Crossbowman Armor</div><div class="c">Renamed "Cuirass"</div></div>
+  <div class="item"><span class="season">S4</span><div class="icos"><img class="ico" src="../img/boulder.webp"><img class="ico" src="../img/weight.webp"></div><div class="n">Treb Boulder + Counterweight</div><div class="c burn">+ Dmg vs Burning</div></div>
+ </div>
+</div>
+
+<div class="card">
+ <div class="h"><div class="num">6</div>Champions: <span class="feared" style="margin:0 2px">Feared</span> is gone <span class="muted" style="font-size:17px;font-weight:600;margin-left:6px">effects unchanged</span></div>
+ <div class="champs">
+  <div class="ch"><img src="../img/terric.webp"><div class="nm">Cmdr. Terric <span class="tag">S1</span></div><div class="fx"><span class="feared">Feared</span> → <span class="burn">Burning</span></div></div>
+  <div class="ch"><img src="../img/kaori.webp"><div class="nm">Cmdr. Kaori <span class="tag">S1</span></div><div class="fx"><span class="feared">Feared</span> → <span class="burn">Burning</span></div></div>
+  <div class="ch"><img src="../img/zulra.webp"><div class="nm">Zulra <span class="tag">S4</span></div><div class="fx"><span class="feared">Feared</span> tag removed</div></div>
+  <div class="ch"><img src="../img/aldric.webp"><div class="nm">Aldric Vane <span class="tag">S4</span></div><div class="fx"><span class="burn">+ Burning</span> tag</div></div>
+ </div>
+</div>
+
+<div class="foot"><span>Summary of TeamKM's Season 5 announcement</span><a class="dl" href="../img/season5-infographic.jpg">Download as image</a></div>
+</div></body></html>
