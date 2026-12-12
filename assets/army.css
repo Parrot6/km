@@ -1461,3 +1461,153 @@ button.armyTargetInput {
     overflow-wrap: anywhere;
 }
 .armyCardReadOnly.armyGameLook .armyBannerTile select.armyBannerSelect { pointer-events: none; }
+
+/* Troop gear (2026-12-12): rarity squares with the item art, its level
+   in the corner, and the gear picker. */
+.armyGameLook .armyGearSq { position: relative; cursor: pointer; }
+.armyGameLook .armyGearNone .armyGearSq { cursor: default; opacity: 0.55; }
+.armyGameLook .armyGearLock { color: #7f8bc4; font-size: 14px; }
+.armyGameLook .armyGearArt {
+    width: 84%;
+    height: 84%;
+    object-fit: contain;
+}
+.armyGearT1 { background: linear-gradient(160deg, #a3acb6, #66707b) !important; box-shadow: inset 0 0 0 1px #c5ccd3 !important; }
+.armyGearT2 { background: linear-gradient(160deg, #6fbf55, #3f8a3a) !important; box-shadow: inset 0 0 0 1px #a6dc8c !important; }
+.armyGearT3 { background: linear-gradient(160deg, #5d8ff0, #3364c2) !important; box-shadow: inset 0 0 0 1px #9cc0ff !important; }
+.armyGearT4 { background: linear-gradient(160deg, #a37cf0, #6c3fb5) !important; box-shadow: inset 0 0 0 1px #c7b0f5 !important; }
+.armyGearT5, .armyGearT6 { background: linear-gradient(160deg, #f5a640, #d27618) !important; box-shadow: inset 0 0 0 1px #ffd28a !important; }
+.armyGameLook .armyGearLv {
+    position: absolute;
+    right: 1px;
+    bottom: 0;
+    color: white;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.1;
+    text-shadow: 0 0 2px black, 0 0 2px black;
+}
+.armyGameLook .armyGearBad .armyGearSq { box-shadow: inset 0 0 0 2px #ff5c5c !important; }
+.armyGameLook .armyGearElemTap { cursor: pointer; }
+
+.armyGearFilter {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.armyGearChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 10px;
+    border-radius: 14px;
+    border: 1px solid #8fb3ff;
+    background: rgba(0, 0, 0, 0.45);
+    color: white;
+    font-size: 13px;
+}
+.armyGearChip img { width: 16px; height: 16px; }
+.armyGearChip.active { background: #2f6fd6; border-color: white; }
+.armyGearPicker .armyUnitPickerTiles { gap: 6px; }
+.armyGearPickCell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 62px;
+}
+.armyGearPickTile {
+    position: relative;
+    width: 54px;
+    height: 54px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: #263162;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex: 0 0 auto;
+}
+.armyGearPickTile img { width: 88%; height: 88%; object-fit: contain; }
+.armyGearPickTile img.armyGearPickEl {
+    position: absolute;
+    right: 1px;
+    bottom: 1px;
+    width: 16px;
+    height: 16px;
+}
+.armyGearPickNone { color: #cfd6ff; font-size: 20px; box-shadow: inset 0 0 0 1px #46559a; }
+.armyGearPickName { color: white; font-size: 9px; padding: 2px; }
+.armyGearPickTile:hover { filter: brightness(1.2); }
+.armyGearPickSel { outline: 3px solid white; outline-offset: 1px; }
+.armyGearPickCap {
+    color: #e4e8ff;
+    font-size: 10px;
+    line-height: 1.15;
+    text-align: center;
+    margin-top: 2px;
+    max-width: 62px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.armyGearDetail {
+    position: sticky;
+    bottom: -24px;
+    margin-top: 8px;
+    padding: 8px 10px 10px;
+    background: #101b49;
+    border: 2px solid #8fb3ff;
+    border-radius: 10px;
+    color: white;
+    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.5);
+}
+.armyGearDetailHead { display: flex; align-items: center; gap: 10px; }
+.armyGearDetailName { font-size: 15px; line-height: 1.2; }
+.armyGearDetailSub { font-size: 12px; color: #cfd6ff; }
+.armyGearDetailSub img { width: 14px; height: 14px; vertical-align: -2px; }
+.armyGearLvRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 4px;
+    font-size: 13px;
+}
+.armyGearLvBtn {
+    width: 30px;
+    height: 28px;
+    border-radius: 6px;
+    border: 1px solid #8fb3ff;
+    background: #263162;
+    color: white;
+    font-weight: 800;
+}
+.armyGearLvBtn:disabled { opacity: 0.4; }
+.armyGearLvNum { min-width: 52px; text-align: center; font-weight: 700; }
+.armyGearStats { max-height: 120px; overflow-y: auto; }
+.armyGearStat {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    padding: 1px 0;
+}
+.armyGearStat .craftStatIcon { width: 18px; height: 18px; }
+.armyGearStatName { flex: 1 1 auto; }
+.armyGearStatVal { font-weight: 700; color: #b9f28a; }
+.armyGearEquip {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    padding: 6px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #7fd04b, #3f8a2a);
+    color: white;
+    font-weight: 800;
+    font-size: 15px;
+}
