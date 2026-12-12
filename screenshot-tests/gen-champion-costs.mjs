@@ -132,7 +132,7 @@ for (const c of champions) {
     if (heroXp.length !== 40) continue;
     const { entry } = dataFor(name);
     if (!entry) problems.push(name + ': no data.js entry');
-    const img = 'assets/ChampionPortraits/' + c.sprite + '.png?v=2';
+    const img = 'assets/ChampionPortraits/' + c.sprite + '.png?v=5';
     if (!fs.existsSync(path.join(repoRoot, 'assets/ChampionPortraits', c.sprite + '.png'))) {
         problems.push(name + ': no local portrait file for sprite ' + c.sprite);
     }
