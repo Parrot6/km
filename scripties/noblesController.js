@@ -3229,9 +3229,9 @@ class Noble {
 // TalentRankStats (scripties/talentStatsData.js, generated from the game
 // extraction by screenshot-tests/gen-talent-stats.mjs) maps
 // class -> talent -> rank -> [[statName, value, isPct], ...]. Each rank's
-// list is that talent's CUMULATIVE effect at that rank (the etal record
-// for a level carries the full mod set), and percent values are
-// pre-scaled (10 means +10%).
+// list is what THAT rank adds (the in-game talent card shows these per
+// level, and they stack additively), and percent values are pre-scaled
+// (10 means +10%). A talent at rank r therefore gives ranks 1..r summed.
 
 // The noble's current talent class, resolved exactly the way the Level
 // Up planner resolves it (level band over TalentTiers[Role]'s keys).
@@ -3273,8 +3273,11 @@ function formatTalentStat(stat) {
 // and every talent of the current band counts at least at the rank
 // below the current TalentRank (ranks already promoted through). The
 // recorded TalentRanks / current selection can only raise that floor.
-// Each rank's stats are the talent's cumulative effect (see above), so
-// the highest rank is counted once per talent, never summed per rank.
+// Each rank's stats are only that rank's own bonus (see above), so a
+// talent at rank r adds ranks 1..r together, and every talent of every
+// band stacks additively (a maxed Agent = Merchant ranks 1-4 of every
+// talent + Agent ranks 1-4 of every talent). Before v1.362 only the
+// highest rank was counted, which under-reported every talent.
 function computeTalentStatTotals(noble) {
     const classKey = talentClassKeyFor(noble);
     const totals = new Map();
@@ -3303,12 +3306,14 @@ function computeTalentStatTotals(noble) {
                     rank = Math.max(rank || 0, noble.TalentRank || 0);
                 }
                 if (!rank || rank < 1) continue;
-                const stats = getTalentRankStats(bandKey, talentName, rank);
-                if (!stats) continue;
-                for (const stat of stats) {
-                    const key = stat[0] + '|' + stat[2];
-                    if (!totals.has(key)) totals.set(key, [stat[0], 0, stat[2]]);
-                    totals.get(key)[1] += stat[1];
+                for (let r = 1; r <= Math.min(rank, 4); r++) {
+                    const stats = getTalentRankStats(bandKey, talentName, r);
+                    if (!stats) continue;
+                    for (const stat of stats) {
+                        const key = stat[0] + '|' + stat[2];
+                        if (!totals.has(key)) totals.set(key, [stat[0], 0, stat[2]]);
+                        totals.get(key)[1] += stat[1];
+                    }
                 }
             }
         }
