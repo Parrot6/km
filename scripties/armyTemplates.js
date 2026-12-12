@@ -777,16 +777,17 @@ function buildTemplateArmyCard(template, army, armyIdx) {
         lvl.className = 'col-auto my-auto pe-1';
         lvl.innerText = '- Lvl ' + level;
         titleRow.appendChild(lvl);
-        // Level the commander here with the Nobles screen's Level Up popup.
+        // Open the commander's Details window (Level Up / Gear / Rolls,
+        // plus the Stats panel with this army's champion and banner buffs).
         var cmdNoble = typeof Nobles !== 'undefined' ? Nobles[army.commander] : null;
-        if (cmdNoble && typeof cmdNoble.levelUpNoble === 'function' && level < ARMY_NOBLE_MAX_LEVEL) {
+        if (cmdNoble && typeof cmdNoble.levelUpNoble === 'function') {
             var upBtn = document.createElement('button');
             upBtn.type = 'button';
-            upBtn.className = 'col-auto my-auto me-2 armyLevelUpBtn';
-            upBtn.innerHTML = '<i class="bi bi-arrow-up-circle"></i> Level Up';
-            upBtn.title = 'Level up ' + army.commander;
+            upBtn.className = 'col-auto my-auto me-2 armyLevelUpBtn armyDetailsBtn';
+            upBtn.innerHTML = '<i class="bi bi-person-badge"></i> Details';
+            upBtn.title = army.commander + ': level up, gear, rolls and stats';
             upBtn.onclick = function () {
-                cmdNoble.levelUpNoble(function () { renderArmyTemplateCards(); });
+                cmdNoble.levelUpNoble(function () { renderArmyTemplateCards(); }, null, army);
             };
             titleRow.appendChild(upBtn);
         }

@@ -2143,28 +2143,25 @@ class Noble {
         buttonRow.appendChild(buttonHolder2.holder);
 
 
-        //Level noble up button
-        var buttonHolderLevel = createButtonHolder("Level Up", false);
+        //Details (v1.362, was "Level Up"): Level Up / Gear / Rolls each
+        //open the noble's Details window on that tab. Rolls is this
+        //noble's own trait roll pool (the FREE / Gold pools for its
+        //role x quality); hidden when the role or quality is unknown —
+        //never show a wrong pool.
+        var buttonHolderLevel = createButtonHolder("Details", false);
         buttonHolderLevel.holder.classList.add('ms-1')
-        var levelUp = document.createElement('button');
-        levelUp.innerText = "Level Up";
-        levelUp.onclick = () => { this.levelUpNoble(); };
-        levelUp.classList = "col-auto mt-1 px-1 selectBtn"
-        buttonHolderLevel.buttonHolderRow.appendChild(levelUp);
-        //Roll Pool button (v1.188): this noble's own trait roll pool —
-        //the FREE pool for its role x quality, i.e. what it can roll
-        //when it gains a new trait. (The paid tables only ever apply to
-        //a noble bought for money generating its starting traits, never
-        //to an existing noble, so there is deliberately no pool toggle
-        //here.) Hidden when the role or quality is unknown — never show
-        //a wrong pool.
+        var detailTabs = [['levelup', 'Level Up'], ['gear', 'Gear']];
         if (this.Role && typeof multiSimPoolQualityIndex !== 'undefined' && multiSimPoolQualityIndex[this.Tier] !== undefined) {
-            var rollPoolBtn = document.createElement('button');
-            rollPoolBtn.innerText = "🎲 Roll Pool";
-            rollPoolBtn.onclick = () => { showNobleRollPool(this); };
-            rollPoolBtn.classList = "col-auto ms-1 mt-1 px-1 selectBtn nobleRollPoolBtn";
-            buttonHolderLevel.buttonHolderRow.appendChild(rollPoolBtn);
+            detailTabs.push(['rolls', 'Rolls']);
         }
+        detailTabs.forEach(([tab, label], i) => {
+            var btn = document.createElement('button');
+            btn.innerText = label;
+            btn.setAttribute('data-noble-details', tab);
+            btn.onclick = () => { this.levelUpNoble(null, tab); };
+            btn.classList = "col-auto mt-1 px-1 selectBtn" + (i ? " ms-1" : "");
+            buttonHolderLevel.buttonHolderRow.appendChild(btn);
+        });
         buttonRow.appendChild(buttonHolderLevel.holder);
 
         //*share buttons
@@ -2396,10 +2393,17 @@ class Noble {
     // onClose: called after the popup closes and the roster is saved.
     // Without it the Nobles screen is refreshed (the Army page passes its
     // own re-render so it can level a commander in place).
-    levelUpNoble(onClose) {
-        // Close any gear picker left open over a previous window.
+    // The Details window (v1.362, was "Level Up"): tabs Level Up / Gear /
+    // Rolls. startTab picks the open tab ('levelup' | 'gear' | 'rolls');
+    // without it the last tab used this session opens. army is the army
+    // card it was opened from (Army tab), for the stats panel's champion
+    // and banner buffs; without it the panel looks the commander up.
+    levelUpNoble(onClose, startTab, army) {
+        // Close any gear picker / stats panel left open over a previous window.
         var strayPicker = document.getElementById('nobleGearPicker');
         if (strayPicker) strayPicker.remove();
+        var strayStats = document.getElementById('nobleDetailsStats');
+        if (strayStats) strayStats.remove();
         // Create modal overlay
         let modal = document.createElement('div');
         modal.className = 'modal fade show';
@@ -2415,6 +2419,8 @@ class Noble {
             if (modal.parentNode) modal.parentNode.removeChild(modal);
             var openPicker = document.getElementById('nobleGearPicker');
             if (openPicker) openPicker.remove();
+            var openStats = document.getElementById('nobleDetailsStats');
+            if (openStats) openStats.remove();
             saveState();
             if (typeof onClose === 'function') onClose();
             else refreshNobles();
@@ -2451,6 +2457,18 @@ class Noble {
         closeBtn.onclick = closeModal;
         modalContent.appendChild(closeBtn);
 
+        // Stats button (top left): every bonus in one panel — the noble's
+        // talent, level and gear stats combined, then its army's champion
+        // and banner buffs.
+        let statsBtn = document.createElement('button');
+        statsBtn.type = 'button';
+        statsBtn.className = 'nobleDetailsStatsBtn';
+        statsBtn.title = 'Stats';
+        statsBtn.setAttribute('aria-label', 'Stats');
+        statsBtn.innerHTML = '<img src="assets/Icons/stats.png?v=2" alt="" width="18" height="18">';
+        statsBtn.onclick = () => { showNobleDetailsStats(this, army); };
+        modalContent.appendChild(statsBtn);
+
         // Noble HTML at the bottom
         let nobleHtmlHolder = document.createElement('div');
         nobleHtmlHolder.style.marginTop = '16px';
@@ -2468,22 +2486,33 @@ class Noble {
         wholeTalentSection.style.padding = "0px 10px";
 
         // Tabs (Parrot6, 2026-12-12): the bottom half is tabbed —
-        // Talents (rank + talent planner) and Gear (helmet / weapon /
-        // armor, scripties/nobleGear.js). The level row stays under
-        // both tabs. The open tab is remembered for the session.
+        // Level Up (rank + talent planner), Gear (helmet / weapon /
+        // armor, scripties/nobleGear.js) and Rolls (the noble's trait
+        // roll pool, v1.362). The level row stays under every tab. The
+        // open tab is remembered for the session.
         let tabBar = document.createElement('div');
         tabBar.className = 'nobleLevelTabs';
         let talentsTab = document.createElement('div');
         let gearTab = document.createElement('div');
         gearTab.className = 'nobleLevelGearTab';
+        let rollsTab = document.createElement('div');
+        rollsTab.className = 'nobleLevelRollsTab';
+        let rollsBuilt = false;
         const tabButtons = {};
         const showTab = (key) => {
+            if (key === 'talents') key = 'levelup';
+            if (!tabButtons[key]) key = 'levelup';
             levelUpNobleTab = key;
-            talentsTab.style.display = key === 'talents' ? '' : 'none';
+            talentsTab.style.display = key === 'levelup' ? '' : 'none';
             gearTab.style.display = key === 'gear' ? '' : 'none';
+            rollsTab.style.display = key === 'rolls' ? '' : 'none';
+            if (key === 'rolls' && !rollsBuilt) {
+                rollsBuilt = true;
+                buildNobleRollPoolInto(rollsTab, this);
+            }
             Object.keys(tabButtons).forEach(k => tabButtons[k].classList.toggle('active', k === key));
         };
-        [['talents', 'Talents'], ['gear', 'Gear']].forEach(([key, label]) => {
+        [['levelup', 'Level Up'], ['gear', 'Gear'], ['rolls', 'Rolls']].forEach(([key, label]) => {
             let b = document.createElement('button');
             b.type = 'button';
             b.className = 'nobleLevelTab';
@@ -2496,6 +2525,7 @@ class Noble {
         wholeTalentSection.appendChild(tabBar);
         wholeTalentSection.appendChild(talentsTab);
         wholeTalentSection.appendChild(gearTab);
+        wholeTalentSection.appendChild(rollsTab);
         if (!this.Gear || typeof this.Gear !== 'object') this.Gear = {};
         let gearPanel = typeof buildNobleGearPanel === 'function'
             ? buildNobleGearPanel(this, () => { updateModal(); })
@@ -2703,7 +2733,7 @@ class Noble {
         // Talent Icons
         // Done in UpdateModal
         talentsTab.appendChild(iconsRow);
-        showTab(levelUpNobleTab === 'gear' ? 'gear' : 'talents');
+        showTab(startTab || levelUpNobleTab);
 
         // Noble level input
         let levelRow = document.createElement('div');
@@ -2981,7 +3011,7 @@ class Noble {
         modalContent.appendChild(resetBtnsContainer);
 
         var info = document.createElement('div');
-        info.innerHTML = "This tool is meant for estimating costs and planning out talent upgrades. <br>Closing the window will save your current level/talents.";
+        info.innerHTML = "Closing the window will save your current level/talents.";
         info.style.textAlign = 'center';
         info.style.fontSize = '0.8em';
         info.style.color = '#fff';
@@ -3292,8 +3322,8 @@ class Noble {
 
 // The noble's current talent class, resolved exactly the way the Level
 // Up planner resolves it (level band over TalentTiers[Role]'s keys).
-// Level Up window's open tab ('talents' | 'gear') for this session.
-var levelUpNobleTab = 'talents';
+// Details window's open tab ('levelup' | 'gear' | 'rolls') for this session.
+var levelUpNobleTab = 'levelup';
 
 function talentClassKeyFor(noble) {
     if (typeof TalentTiers === 'undefined' || !noble || !TalentTiers[noble.Role]) return null;
@@ -3430,6 +3460,227 @@ function buildTalentStatsExpander(noble) {
     };
     refresh();
     return { expander, refresh };
+}
+
+// ---------------------------------------------------------------------
+// Details stats panel (v1.362): the Details window's top-left Stats
+// button. Three sections:
+//   Noble Bonuses  — talent + level + gear stats summed into one list
+//                    (same stat name and unit = one line);
+//   Champion Buffs — the commander's army's champions: their passives at
+//                    the rank and level bonuses at the level saved in
+//                    Champion Inventory;
+//   Banner Buffs   — the army's banners (level 45 / 100 slots).
+// The army is the one the window was opened from (Army tab), else the
+// first army this noble commands (active template first).
+// ---------------------------------------------------------------------
+var nobleDetailsScriptWaiters = {};
+// Load a data script once; cb() when the global exists (or it failed).
+function nobleDetailsLoadScript(src, globalName, cb) {
+    if (typeof window[globalName] !== 'undefined') { cb(); return; }
+    if (nobleDetailsScriptWaiters[src]) { nobleDetailsScriptWaiters[src].push(cb); return; }
+    nobleDetailsScriptWaiters[src] = [cb];
+    var s = document.createElement('script');
+    s.src = src;
+    s.onload = s.onerror = function () {
+        var w = nobleDetailsScriptWaiters[src] || [];
+        delete nobleDetailsScriptWaiters[src];
+        w.forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
+    };
+    document.head.appendChild(s);
+}
+
+function nobleKeyOf(noble) {
+    if (typeof Nobles === 'undefined' || !noble) return null;
+    if (Nobles[noble.Name] === noble) return noble.Name;
+    for (var k in Nobles) if (Nobles[k] === noble) return k;
+    return noble.Name || null;
+}
+
+// The army this noble commands: active template first, then any other.
+function nobleCommandedArmy(noble) {
+    var key = nobleKeyOf(noble);
+    if (!key || typeof ArmyTemplates === 'undefined' || !ArmyTemplates) return null;
+    var names = Object.keys(ArmyTemplates);
+    if (typeof ActiveArmyTemplate !== 'undefined' && ActiveArmyTemplate && ArmyTemplates[ActiveArmyTemplate]) {
+        names = [ActiveArmyTemplate].concat(names.filter(function (n) { return n !== ActiveArmyTemplate; }));
+    }
+    for (var i = 0; i < names.length; i++) {
+        var armies = (ArmyTemplates[names[i]] && ArmyTemplates[names[i]].armies) || [];
+        for (var j = 0; j < armies.length; j++) {
+            if (armies[j] && armies[j].commander === key) return armies[j];
+        }
+    }
+    return null;
+}
+
+// Talent + level + gear lines summed into one list, first-seen order.
+function computeNobleCombinedStats(noble) {
+    var totals = new Map();
+    var add = function (lines) {
+        (lines || []).forEach(function (l) {
+            var k = l[0] + '|' + (l[2] ? 1 : 0);
+            if (!totals.has(k)) totals.set(k, [l[0], 0, !!l[2]]);
+            totals.get(k)[1] += l[1];
+        });
+    };
+    add(computeTalentStatTotals(noble).lines);
+    if (typeof computeNobleLevelStats === 'function') add(computeNobleLevelStats(noble));
+    if (typeof computeNobleGearStats === 'function') add(computeNobleGearStats(noble));
+    return Array.from(totals.values())
+        .map(function (l) { return [l[0], Math.round(l[1] * 100) / 100, l[2]]; })
+        .filter(function (l) { return l[1] !== 0; });
+}
+
+function nobleDetailsFmt(v, pct) {
+    var n = pct ? v * 100 : v;
+    n = Math.round(n * 10) / 10;
+    return (n >= 0 ? '+' : '') + n.toLocaleString('en-US') + (pct ? '%' : '');
+}
+
+// Champion buff sections for an army: [{ name, sub, lines: [text], note }].
+function computeArmyChampionBuffs(army) {
+    var out = [];
+    if (!army || !army.champions) return out;
+    var byName = {};
+    if (typeof ChampionCosts !== 'undefined') {
+        for (var id in ChampionCosts) {
+            var c = ChampionCosts[id];
+            if (c && c.name && !byName[c.name]) byName[c.name] = id;
+        }
+    }
+    var inv = {};
+    try { inv = JSON.parse(localStorage['ChampionInventory'] || '{}') || {}; } catch (e) { inv = {}; }
+    (typeof ARMY_CHAMP_SLOTS !== 'undefined' ? ARMY_CHAMP_SLOTS : ['Level25', 'Level40', 'Level60', 'Level80']).forEach(function (slot) {
+        var name = army.champions[slot];
+        if (!name) return;
+        var id = byName[name] || (typeof canonicalChampionName === 'function' ? byName[canonicalChampionName(name)] : null);
+        var det = id && typeof ChampionDetails !== 'undefined' ? ChampionDetails[id] : null;
+        var mine = id ? inv[id] : null;
+        var rank = mine ? (parseInt(mine.rank, 10) || 0) : 0;
+        var level = mine ? (parseInt(mine.level, 10) || 0) : 0;
+        var sec = { name: name, sub: mine ? 'Lv ' + (level || 1) + ' · Rank ' + rank : '', lines: [], note: '' };
+        if (!det) {
+            sec.note = 'No buff data for this champion.';
+            out.push(sec);
+            return;
+        }
+        if (!mine) sec.note = 'Add this champion in Champion Inventory to see its amounts.';
+        (det.passives || []).forEach(function (p) {
+            if (!mine) { sec.lines.push(p.name + ': ' + p.desc); return; }
+            if (rank < p.unlock) return;
+            var v = p.amounts[Math.min(rank - p.unlock, p.amounts.length - 1)];
+            if (v == null) return;
+            sec.lines.push(p.name + ': ' + nobleDetailsFmt(v, p.pct));
+        });
+        (det.levels || []).forEach(function (b) {
+            if (!mine) { sec.lines.push(b.name + ': ' + b.desc); return; }
+            var v = b.amounts[Math.min(Math.max(level, 1), b.amounts.length) - 1];
+            if (v == null) return;
+            sec.lines.push(b.name + ': ' + nobleDetailsFmt(v, b.pct));
+        });
+        if (mine && !sec.lines.length) sec.note = 'No passives unlocked yet.';
+        out.push(sec);
+    });
+    return out;
+}
+
+// Banner buff sections for an army (slots the commander's level opens).
+function computeArmyBannerBuffs(army, noble) {
+    var out = [];
+    if (!army || !army.banners) return out;
+    var level = parseInt(noble && noble.Level, 10) || 1;
+    [['Level45', 45], ['Level100', 100]].forEach(function (s) {
+        var b = army.banners[s[0]];
+        if (!b || !b.Type || level < s[1]) return;
+        var type = typeof canonicalBannerName === 'function' ? canonicalBannerName(b.Type) : b.Type;
+        var info = typeof Banners !== 'undefined' ? Banners[type] : null;
+        out.push({ name: type, sub: (info && info.Tier) || b.Tier || '', lines: info && info.Desc ? [info.Desc] : [], note: info ? '' : 'No description for this banner.' });
+    });
+    return out;
+}
+
+function showNobleDetailsStats(noble, army) {
+    var old = document.getElementById('nobleDetailsStats');
+    if (old) old.remove();
+    var overlay = document.createElement('div');
+    overlay.id = 'nobleDetailsStats';
+    overlay.className = 'nobleDetailsStatsOverlay';
+    var panel = document.createElement('div');
+    panel.className = 'nobleDetailsStatsPanel';
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'nobleDetailsStatsClose';
+    close.textContent = '✕';
+    close.setAttribute('aria-label', 'Close');
+    close.onclick = function () { overlay.remove(); };
+    var title = document.createElement('div');
+    title.className = 'nobleDetailsStatsTitle';
+    title.textContent = (noble.Name || 'Noble') + ' — Stats';
+    var body = document.createElement('div');
+    body.innerHTML = '<div class="talentStatsEmpty">Loading&hellip;</div>';
+    panel.appendChild(close);
+    panel.appendChild(title);
+    panel.appendChild(body);
+    overlay.appendChild(panel);
+    overlay.addEventListener('click', function (ev) { if (ev.target === overlay) overlay.remove(); });
+    document.body.appendChild(overlay);
+
+    var theArmy = army || nobleCommandedArmy(noble);
+    var pending = 1;
+    var done = function () { if (--pending === 0) render(); };
+    if (typeof nobleGearData === 'function') { pending++; nobleGearData(function () { done(); }); }
+    if (theArmy && theArmy.champions && Object.keys(theArmy.champions).some(function (s) { return theArmy.champions[s]; })) {
+        pending += 2;
+        nobleDetailsLoadScript('scripties/championCosts.js?v=6', 'ChampionCosts', done);
+        nobleDetailsLoadScript('scripties/championDetails.js?v=2', 'ChampionDetails', done);
+    }
+    done();
+
+    function section(label, cls) {
+        var h = document.createElement('div');
+        h.className = 'nobleDetailsStatsHeader';
+        h.textContent = label;
+        body.appendChild(h);
+        var box = document.createElement('div');
+        box.className = 'nobleDetailsStatsSection ' + (cls || '');
+        body.appendChild(box);
+        return box;
+    }
+    function lineEl(text, cls) {
+        var d = document.createElement('div');
+        d.className = cls || 'talentStatsLine';
+        d.textContent = text;
+        return d;
+    }
+    function groups(box, list, emptyText) {
+        if (!list.length) { box.appendChild(lineEl(emptyText, 'talentStatsEmpty')); return; }
+        list.forEach(function (g) {
+            var head = document.createElement('div');
+            head.className = 'nobleDetailsStatsGroup';
+            head.textContent = g.name + (g.sub ? ' · ' + g.sub : '');
+            box.appendChild(head);
+            g.lines.forEach(function (t) { box.appendChild(lineEl(t)); });
+            if (g.note) box.appendChild(lineEl(g.note, 'talentStatsEmpty'));
+        });
+    }
+    function render() {
+        if (!overlay.parentNode) return;
+        body.innerHTML = '';
+        var nb = section('Noble Bonuses', 'nobleDetailsStatsNoble');
+        var lines = computeNobleCombinedStats(noble);
+        if (!lines.length) nb.appendChild(lineEl('No bonuses yet.', 'talentStatsEmpty'));
+        lines.forEach(function (l) { nb.appendChild(lineEl(formatTalentStat(l))); });
+        var cb = section('Champion Buffs', 'nobleDetailsStatsChampions');
+        var bb = section('Banner Buffs', 'nobleDetailsStatsBanners');
+        if (!theArmy) {
+            cb.appendChild(lineEl('This noble doesn\'t command an army.', 'talentStatsEmpty'));
+            bb.appendChild(lineEl('This noble doesn\'t command an army.', 'talentStatsEmpty'));
+            return;
+        }
+        groups(cb, computeArmyChampionBuffs(theArmy), 'No champions in this army.');
+        groups(bb, computeArmyBannerBuffs(theArmy, noble), 'No banners in this army.');
+    }
 }
 
 function SetSelectedSuitor(noble) {
@@ -3826,23 +4077,29 @@ function calculateBestMate(targetNoble) {
 // the paid reroll pool (Trait Reroll Coin rolls), given the same
 // exclusion + renormalization treatment from the paid sub-tables.
 
-function showNobleRollPool(noble) {
-    if (!noble) return;
+// The noble's roll pool as a panel (the Details window's Rolls tab):
+// fills `host` once the breeding pool data is loaded. Before v1.362 this
+// was its own popup behind a "Roll Pool" button.
+function buildNobleRollPoolInto(host, noble) {
+    host.innerHTML = '<div class="nobleRollsNote">Loading the roll pool&hellip;</div>';
+    if (!noble || typeof multiSimEnsurePoolData !== 'function') {
+        host.innerHTML = '<div class="nobleRollsNote">No roll pool data for this noble.</div>';
+        return;
+    }
     multiSimEnsurePoolData(function (ok) {
-        if (!ok) { alert('Could not load the breeding pool data — try again in a moment.'); return; }
+        if (!ok) { host.innerHTML = '<div class="nobleRollsNote">Could not load the breeding pool data. Try again in a moment.</div>'; return; }
         var roleRec = multiSimPoolRoleFor(noble);
         var qualityIdx = multiSimPoolQualityIndex[noble.Tier];
         if (!roleRec || qualityIdx === undefined) {
-            alert('No roll pool data for this noble\'s role and quality.');
+            host.innerHTML = '<div class="nobleRollsNote">No roll pool data for this noble\'s role and quality.</div>';
             return;
         }
-        renderNobleRollPool(noble, roleRec, qualityIdx);
+        host.innerHTML = '';
+        host.appendChild(buildNobleRollPoolPanel(noble, roleRec, qualityIdx));
     });
 }
 
-function renderNobleRollPool(noble, roleRec, qualityIdx) {
-    var old = document.getElementById('nobleRollPoolOverlay');
-    if (old) old.remove();
+function buildNobleRollPoolPanel(noble, roleRec, qualityIdx) {
     var traits = (typeof WikiBreedTraits !== 'undefined' && WikiBreedTraits) || [];
     var qnames = (typeof WikiBreedQualities !== 'undefined' && WikiBreedQualities)
         || ['Runt', 'Normal', 'Impressive', 'Exceptional', 'Legendary', 'Mythical'];
@@ -3856,27 +4113,16 @@ function renderNobleRollPool(noble, roleRec, qualityIdx) {
     multiSimPoolEntriesOf(noble).forEach(function (e) {
         if (e.name != null && e.tier != null) ownedKeys[e.name.toLowerCase() + '|' + (e.tier + 1)] = true;
     });
-    var overlay = document.createElement('div');
-    overlay.id = 'nobleRollPoolOverlay';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:3000;display:flex;align-items:center;justify-content:center;';
     var panel = document.createElement('div');
-    panel.style.cssText = 'background:#0a1a34;color:#fff;border:1px solid #3d5a80;border-radius:10px;max-width:520px;width:92%;max-height:85vh;overflow-y:auto;padding:14px 16px;';
-    panel.style.position = 'relative';
+    panel.className = 'nobleRollsPanel';
     var title = document.createElement('div');
-    title.style.cssText = 'font-size:17px;font-weight:700;padding-right:30px;';
-    title.textContent = noble.Name + ' — ' + roleRec.n + ' · ' + qnames[qualityIdx] + ' Roll Pool';
+    title.style.cssText = 'font-size:16px;font-weight:700;';
+    title.textContent = roleRec.n + ' · ' + qnames[qualityIdx] + ' Roll Pool';
     panel.appendChild(title);
     var sub = document.createElement('div');
     sub.style.cssText = 'font-size:12px;opacity:0.85;margin:4px 0 10px;';
     sub.textContent = 'The traits this noble can still roll when it gains a new trait. Traits it already has are left out, and the odds are recalculated without them.';
     panel.appendChild(sub);
-    var closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.textContent = '✕';
-    closeBtn.setAttribute('aria-label', 'Close');
-    closeBtn.style.cssText = 'position:absolute;top:8px;right:12px;background:none;border:none;color:#fff;font-size:18px;cursor:pointer;';
-    closeBtn.onclick = function () { overlay.remove(); };
-    panel.appendChild(closeBtn);
     // Free / Gold toggle (v1.195): Free = free rolls, Gold = gold rolls
     // (the paid reroll pool). Same exclusion + renormalization either way.
     var toggleRow = document.createElement('div');
@@ -3895,7 +4141,7 @@ function renderNobleRollPool(noble, roleRec, qualityIdx) {
     toggleRow.appendChild(goldBtn);
     panel.appendChild(toggleRow);
     var body = document.createElement('div');
-    body.id = 'nobleRollPoolBody';
+    body.className = 'nobleRollPoolBody';
     panel.appendChild(body);
     function styleToggle(activeKind) {
         [freeBtn, goldBtn].forEach(function (b) {
@@ -3972,9 +4218,7 @@ function renderNobleRollPool(noble, roleRec, qualityIdx) {
     goldBtn.onclick = function () { styleToggle('gold'); renderPool('gold'); };
     styleToggle('free');
     renderPool('free');
-    overlay.appendChild(panel);
-    overlay.addEventListener('click', function (ev) { if (ev.target === overlay) overlay.remove(); });
-    document.body.appendChild(overlay);
+    return panel;
 }
 
 function showCreateBestPartner(targetNoble) {
