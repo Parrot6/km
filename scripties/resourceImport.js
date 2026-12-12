@@ -82,6 +82,12 @@ function resourceArtForKey(key) {
     var learned = resourceLearnedIcons();
     if (learned[key]) return { src: learned[key] };
     var entry = resourceItemForKey(key);
+    // The game's own clean icon (scripties/resourceIcons.js) beats the
+    // screenshot-captured atlas tile for display. The atlas still drives
+    // screenshot matching.
+    if (entry && entry.item.id && typeof ResourceIconsById !== 'undefined' && ResourceIconsById[entry.item.id]) {
+        return { src: BaseUrl('assets/' + ResourceIconsById[entry.item.id]) };
+    }
     if (entry && entry.item.id && typeof ResourceAtlas !== 'undefined') {
         var ai = ResourceAtlas.ids.indexOf(entry.item.id);
         if (ai >= 0) return { atlas: ai };
@@ -92,6 +98,7 @@ function resourceArtForKey(key) {
 
 function resourceIconForKey(key) {
     var entry = resourceItemForKey(key);
+    if (entry && entry.item.id && typeof ResourceIconsById !== 'undefined' && ResourceIconsById[entry.item.id]) return ResourceIconsById[entry.item.id];
     if (entry && entry.item.icon) return entry.item.icon;
     if (typeof resourceToImage !== 'undefined' && resourceToImage[key]) return resourceToImage[key];
     if (typeof tradeResourceImage !== 'undefined' && tradeResourceImage[key]) return tradeResourceImage[key];
