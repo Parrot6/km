@@ -1173,8 +1173,8 @@ var resourceToImage = {
     'Delve Merit': 'ResourceIcons/icon_lg_merits_trailblazer.webp',
     'Automation Merit': 'ResourceIcons/icon_lg_merits_haulier.webp',
     'Noble XP': 'ResourceIcons/xp_128x128.webp',
-    'Silver': 'ResourceIcons/silver.webp',
-    'Stone': 'ResourceIcons/stone.webp',
+    'Silver': 'ResourceIcons/silver_128x128.webp',
+    'Stone': 'ResourceIcons/stone_128x128.webp',
 
     'Common Ruby': 'ResourceIcons/ruby_refined_128x128_t1.webp',
     'Uncommon Ruby': 'ResourceIcons/ruby_refined_128x128_t2.webp',

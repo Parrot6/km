@@ -936,7 +936,10 @@ function GetTradeResourcePrefix(resourceKey) {
 function GetResourceIconHTML(path, resourceTooltip) {
     // Prefer the game's own icon for a known resource name (scripties/resourceIcons.js).
     if (typeof ResourceIconsByName !== 'undefined' && ResourceIconsByName[resourceTooltip]) path = ResourceIconsByName[resourceTooltip];
-    return '<img class="resourceIcon" title="' + resourceTooltip + '" src="' + BaseUrl('assets/' + path) + '"> ';
+    // data-info: tapping the icon shows its name + game description (scripties/iconInfo.js).
+    var name = String(resourceTooltip == null ? '' : resourceTooltip)
+        .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return '<img class="resourceIcon" alt="' + name + '" data-info="' + name + '" src="' + BaseUrl('assets/' + path) + '"> ';
 }
 
 function selectTradeTableTab(tabIndex) {

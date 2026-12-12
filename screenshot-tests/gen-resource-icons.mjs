@@ -23,9 +23,10 @@ for (const m of JSON.parse(fs.readFileSync(path.join(root, 'data/gamedata/materi
     byId[m.id] = p;
     if (m.locName && !(m.locName in byName)) byName[m.locName] = p;
 }
-// The five base currencies have no material record: the game's city
-// resource icons (FoodCity/SilverCity/StoneCity/WoodCity, gold_128x128).
-for (const [name, file] of [['Food', 'food'], ['Silver', 'silver'], ['Stone', 'stone'], ['Wood', 'wood'], ['Gold', 'gold']]) {
+// The five base currencies have no material record: the game's plain
+// resource icons (food/silver/stone/wood/gold_128x128 from the ui bundle).
+// Not the *City variants: those are the resource-city map badges.
+for (const [name, file] of [['Food', 'food_128x128'], ['Silver', 'silver_128x128'], ['Stone', 'stone_128x128'], ['Wood', 'wood_128x128'], ['Gold', 'gold']]) {
     if (have.has(file) && !(name in byName)) byName[name] = 'ResourceIcons/' + file + '.webp';
 }
 // The app spells sulfur the British way in places.
