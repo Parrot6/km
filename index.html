@@ -443,7 +443,7 @@
                         <div class="row g-0" id="inheretedContainer">
                             <!-- INHERETED TRAITS GO IN HERE -->
                         </div>
-                        <a href="#uploadScreenshot" class="builderScreenshotLink" onclick="event.stopPropagation()">Screenshot?</a>
+                        <a href="#uploadScreenshot" class="builderScreenshotLink" onclick="event.stopPropagation(); event.preventDefault(); showImageExample('noble')">Screenshot?</a>
                     </div>
                     <div class="col boxes active" id="defaultContainer" onclick="selectContainer(this, 1)">
                         <div class="row g-0" id="innateContainer">
@@ -1311,7 +1311,9 @@
                     <div class="col-12">
                         <img id="imageSrc" alt="No Image" class="d-none" />
                         <div class="caption"><input type="file"
-                                id="fileInput2" name="file" accept="image/*" /></div>
+                                id="fileInput2" name="file" accept="image/*" /><button type="button" class="imageExampleBtn"
+                                title="See an example screenshot" aria-label="See an example screenshot"
+                                onclick="showImageExample('noble')"><img src="assets/Icons/uploadScreenshot.svg" alt=""></button></div>
                     </div>
                     <div id="additionalImageInputRow" class="col-12 ms-auto me-auto mt-1" style="display: none;">
                         <img id="imageSrc2" alt="No Image" class="d-none" />
@@ -1602,7 +1604,9 @@
             <div class="col-12 text-center">
                 <div id="resourceStockAsOf" class="mb-2"></div>
                 <div>
-                    <label class="btn btn-primary resImportBtn" for="resourceImportInput">Import Resources Screenshots</label>
+                    <label class="btn btn-primary resImportBtn" for="resourceImportInput">Import Resources Screenshots</label><button
+                        type="button" class="imageExampleBtn" title="See an example screenshot" aria-label="See an example screenshot"
+                        onclick="showImageExample('resources')"><img src="assets/Icons/uploadScreenshot.svg" alt=""></button>
                     <input type="file" id="resourceImportInput" accept="image/*" multiple style="display: none;">
                 </div>
                 <div class="resImportHint">Scroll the game's Resources screen and take a screenshot per section, with the
@@ -2191,6 +2195,7 @@
 <script src="scripties/kmUpdate.js?v=2"></script>
 <script src="scripties/mainController.js?v=322"></script>
 <script src="scripties/whatsNew.js?v=12"></script>
+<script src="scripties/imageExample.js?v=1"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
 <script src="scripties/tradeData.js?v=3"></script>
@@ -2202,7 +2207,7 @@
 <script src="scripties/baseDesignController.js?v=4"></script>
 <script src="scripties/armyController.js?v=13"></script>
     <script src="scripties/unitStatsData.js?v=1"></script>
-    <script src="scripties/armyTemplates.js?v=25"></script>
+    <script src="scripties/armyTemplates.js?v=26"></script>
     <script src="scripties/armyImport.js?v=7"></script>
     <script src="scripties/resourceCatalog.js?v=3"></script>
     <script src="scripties/resourceAtlas.js?v=2"></script>
