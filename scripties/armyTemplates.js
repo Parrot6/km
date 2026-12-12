@@ -1455,6 +1455,23 @@ function buildArmyTargetsEditor(template, army) {
     return box;
 }
 
+// Banner icons come from the Blacksmith Planner's icon map (CraftIcons,
+// keyed by banner id). It loads on first use; cards redraw once it lands.
+var bannerIconsState = typeof CraftIcons !== 'undefined' ? 'ready' : 'idle';
+function bannerIconUrl(type) {
+    if (bannerIconsState === 'idle') {
+        bannerIconsState = 'loading';
+        var s = document.createElement('script');
+        s.src = 'scripties/craftIcons.js?v=2';
+        s.onload = function () { bannerIconsState = 'ready'; renderArmyTemplateCards(); };
+        s.onerror = function () { bannerIconsState = 'failed'; };
+        document.head.appendChild(s);
+    }
+    if (typeof CraftIcons === 'undefined' || typeof Banners === 'undefined' || !Banners[type]) return null;
+    var ic = CraftIcons[Banners[type].Id];
+    return ic ? 'assets/ItemIcons/' + ic + '.webp' : null;
+}
+
 function buildTemplateBannerCell(template, army, level) {
     var outer = document.createElement('div');
     outer.className = 'row armyCardBattalionHolder h-100';
@@ -1504,6 +1521,11 @@ function buildTemplateBannerCell(template, army, level) {
             sel.appendChild(keep);
         }
         sel.value = currentType;
+        var icon = currentType ? bannerIconUrl(currentType) : null;
+        if (icon) {
+            sel.classList.add('bannerCardSelectIcon');
+            sel.style.backgroundImage = 'url("' + icon + '")';
+        }
         if (currentType && typeof Banners !== 'undefined' && Banners[currentType] && Banners[currentType].Desc) sel.title = currentType + ': ' + Banners[currentType].Desc;
         sel.onchange = function (e) {
             if (!army.banners) army.banners = { Level45: null, Level100: null };
