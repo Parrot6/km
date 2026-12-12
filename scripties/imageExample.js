@@ -2,7 +2,7 @@
 //
 // Each importer gets a small image button (the upload-screenshot icon)
 // that opens one popup: a grayed-out example of the game screen the
-// importer expects, a line on how to take it, and a screenshot-icon
+// importer expects, a line on how to take it, and a Choose Screenshot
 // button that starts that importer's normal file pick. The popup only
 // SHOWS an example; nothing here reads or parses an image.
 //
@@ -78,8 +78,7 @@ function imageExampleEnsureStyles() {
         + '#imageExampleHint{font-size:.9rem;opacity:.85;margin:10px 4px 12px;}'
         + '#imageExampleClose{position:absolute;top:6px;right:8px;width:30px;height:30px;padding:0;line-height:1;'
         + 'font-size:20px;font-weight:bold;color:#fff;background:transparent;border:0;cursor:pointer;}'
-        + '#imageExampleChoose{width:56px;height:56px;border-radius:12px;margin:0 auto;}'
-        + '#imageExampleChoose img{width:36px;height:36px;}';
+        + '#imageExampleChoose{font-weight:bold;color:#fff;border-radius:18px;padding:6px 18px;}';
     document.head.appendChild(style);
 }
 
@@ -94,8 +93,7 @@ function imageExampleEnsurePopup() {
         + '<div id="imageExampleTitle"></div>'
         + '<img id="imageExampleImg" alt="">'
         + '<div id="imageExampleHint"></div>'
-        + '<button type="button" id="imageExampleChoose" class="imageExampleBtn" title="Choose Screenshot" aria-label="Choose Screenshot">'
-        + '<img src="' + IMAGE_EXAMPLE_ICON + '" alt=""></button>'
+        + '<button type="button" id="imageExampleChoose" class="btn btn-primary">Choose Screenshot</button>'
         + '</div>';
     document.body.appendChild(popup);
     popup.addEventListener('click', function (e) { if (e.target === popup) hideImageExample(); });

@@ -29,7 +29,7 @@
     <link rel="manifest" href="manifest.json?v=4">
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
-    <link rel="stylesheet" href="assets/app.css?v=84">
+    <link rel="stylesheet" href="assets/app.css?v=85">
     <link rel="stylesheet" href="assets/tools.css?v=14">
     <link rel="stylesheet" href="assets/nursery.css?v=22">
     <link rel="stylesheet" href="assets/multiSim.css?v=13">
@@ -443,7 +443,9 @@
                         <div class="row g-0" id="inheretedContainer">
                             <!-- INHERETED TRAITS GO IN HERE -->
                         </div>
-                        <a href="#uploadScreenshot" class="builderScreenshotLink" onclick="event.stopPropagation(); event.preventDefault(); showImageExample('noble')">Screenshot?</a>
+                        <button type="button" class="imageExampleBtn builderScreenshotLink" title="Create noble from screenshot"
+                            aria-label="Create noble from screenshot" onclick="event.stopPropagation(); showImageExample('noble')"><img
+                            src="assets/Icons/uploadScreenshot.svg" alt=""></button>
                     </div>
                     <div class="col boxes active" id="defaultContainer" onclick="selectContainer(this, 1)">
                         <div class="row g-0" id="innateContainer">
@@ -2195,7 +2197,7 @@
 <script src="scripties/kmUpdate.js?v=2"></script>
 <script src="scripties/mainController.js?v=322"></script>
 <script src="scripties/whatsNew.js?v=12"></script>
-<script src="scripties/imageExample.js?v=3"></script>
+<script src="scripties/imageExample.js?v=4"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
 <script src="scripties/tradeData.js?v=3"></script>

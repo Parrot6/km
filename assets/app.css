@@ -587,25 +587,27 @@ input {
     overflow: auto;
 }
 
-/* Noble Builder: small floating "Screenshot?" shortcut overlaid on
+/* Noble Builder: small floating screenshot-icon button overlaid on
    the bottom-left corner INSIDE the Inherited traits box — pure
    overlay, takes no layout space and never covers trait slots
-   beyond its own small footprint. */
+   beyond its own small footprint. Opens the example popup
+   (imageExample.js), which styles the button itself. */
 .inheretedBox {
     position: relative;
 }
-.builderScreenshotLink {
+.builderScreenshotLink.imageExampleBtn {
     position: absolute;
     left: 6px;
     bottom: 6px;
     z-index: 5;
-    font-size: 12px;
-    line-height: 1.2;
-    color: lightblue;
-    text-decoration: underline;
-    background: rgba(0, 0, 0, 0.35);
-    padding: 1px 5px;
-    border-radius: 4px;
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    border-radius: 6px;
+}
+.builderScreenshotLink.imageExampleBtn img {
+    width: 18px;
+    height: 18px;
 }
 
 .statSummary {
