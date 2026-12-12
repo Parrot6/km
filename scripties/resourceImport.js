@@ -79,15 +79,17 @@ function resourceLearnedIcons() {
 // Picture for a stock key: a learned game tile, else the atlas tile,
 // else the app's icon. Returns {src} or {atlas: index} or null.
 function resourceArtForKey(key) {
-    var learned = resourceLearnedIcons();
-    if (learned[key]) return { src: learned[key] };
     var entry = resourceItemForKey(key);
-    // The game's own clean icon (scripties/resourceIcons.js) beats the
-    // screenshot-captured atlas tile for display. The atlas still drives
-    // screenshot matching.
+    // The game's own clean icon (scripties/resourceIcons.js) beats both the
+    // tile pictures learned from the player's screenshots and the
+    // screenshot-captured atlas tile for display. Those still drive
+    // screenshot matching, and a learned picture still shows for a
+    // resource the game icons don't cover.
     if (entry && entry.item.id && typeof ResourceIconsById !== 'undefined' && ResourceIconsById[entry.item.id]) {
         return { src: BaseUrl('assets/' + ResourceIconsById[entry.item.id]) };
     }
+    var learned = resourceLearnedIcons();
+    if (learned[key]) return { src: learned[key] };
     if (entry && entry.item.id && typeof ResourceAtlas !== 'undefined') {
         var ai = ResourceAtlas.ids.indexOf(entry.item.id);
         if (ai >= 0) return { atlas: ai };
