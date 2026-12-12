@@ -1,4 +1,4 @@
-/* Craft Planner sheet. Cards, steppers and totals reuse the Building Cost
+/* Blacksmith Planner sheet. Cards, steppers and totals reuse the Building Cost
    Calculator's bc* classes (buildingCosts.css) and the research planner's
    rtTotalsBar; this file adds the category bar and search box. */
 #craftPlannerContainer .craftCats {
