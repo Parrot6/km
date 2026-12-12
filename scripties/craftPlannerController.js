@@ -155,8 +155,9 @@ function cpRender() {
     cpRenderCards();
     cpRefreshTotals();
 }
-// Second row under the categories: the unit classes that can use items in
-// this category (from the game's unit equipment slots), then elements.
+// Under the categories: one dropdown for the unit classes that can use
+// items in this category (from the game's unit equipment slots), and one
+// for elements. Each shows only when it has a choice to make.
 function cpSubFiltersHtml() {
     var inCat = CraftItems.filter(function (it) { return it.cat === cpFilter.cat; });
     var units = (typeof CraftUnitOrder !== 'undefined' ? CraftUnitOrder : []).filter(function (u) {
@@ -165,25 +166,21 @@ function cpSubFiltersHtml() {
     var els = ['Physical', 'Fire', 'Ice', 'Lightning'].filter(function (e) {
         return inCat.some(function (it) { return it.el === e; });
     });
-    var html = '';
-    function chip(kind, val, label, n) {
-        var on = cpFilter[kind] === val;
-        return '<button class="craftCatBtn craftSubBtn' + (on ? ' active' : '') + '" onclick="cpSetSub(\'' + kind + '\',\'' + bcEsc(val).replace(/'/g, "\\'") + '\')">' +
-            bcEsc(label) + (n != null ? ' <span class="craftCount">' + n + '</span>' : '') + '</button>';
+    function select(kind, allLabel, opts, count) {
+        return '<select class="craftSubSelect' + (cpFilter[kind] ? ' active' : '') + '" aria-label="' + allLabel + '" onchange="cpSetSub(\'' + kind + '\', this.value)">' +
+            '<option value="">' + allLabel + '</option>' +
+            opts.map(function (o) {
+                return '<option value="' + bcEsc(o) + '"' + (cpFilter[kind] === o ? ' selected' : '') + '>' + bcEsc(o) + ' (' + count(o) + ')</option>';
+            }).join('') + '</select>';
     }
-    if (units.length) {
-        html += '<div class="craftCats craftSubCats">' + chip('unit', '', 'All units') + units.map(function (u) {
-            var n = inCat.filter(function (it) { return (it.u || []).indexOf(u) >= 0; }).length;
-            return chip('unit', u, u, n);
-        }).join('') + '</div>';
-    }
-    if (els.length > 1) {
-        html += '<div class="craftCats craftSubCats">' + chip('el', '', 'All elements') + els.map(function (e) {
-            var n = inCat.filter(function (it) { return it.el === e; }).length;
-            return chip('el', e, e, n);
-        }).join('') + '</div>';
-    }
-    return html;
+    var parts = [];
+    if (units.length) parts.push(select('unit', 'All units', units, function (u) {
+        return inCat.filter(function (it) { return (it.u || []).indexOf(u) >= 0; }).length;
+    }));
+    if (els.length > 1) parts.push(select('el', 'All elements', els, function (e) {
+        return inCat.filter(function (it) { return it.el === e; }).length;
+    }));
+    return parts.length ? '<div class="craftCats craftSubCats">' + parts.join('') + '</div>' : '';
 }
 function cpVisibleItems() {
     var q = cpFilter.q.trim().toLowerCase();
