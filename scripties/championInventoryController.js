@@ -56,9 +56,16 @@ function loadChampionDetailsData() {
     var s = document.createElement('script');
     s.src = 'scripties/championDetails.js?v=1';
     s.onload = s.onerror = function () {
+        // Ability icons are optional: open the preview with or without them.
+        var ic = document.createElement('script');
+        ic.src = 'scripties/abilityIcons.js?v=1';
+        ic.onload = ic.onerror = championDetailsLoaded;
+        document.head.appendChild(ic);
+    };
+    function championDetailsLoaded() {
         championDetailsLoading = false;
         if (typeof ChampionDetails !== 'undefined' && champInvPreviewId) champInvOpenPreview(champInvPreviewId);
-    };
+    }
     document.head.appendChild(s);
 }
 
@@ -424,7 +431,9 @@ function champInvDetailCardsHtml(id) {
     if (det.ability) {
         var ab = det.ability;
         var intro = Array.isArray(ab.intro) ? ab.intro[shownRank - 1] : ab.intro;
+        var abIcon = typeof AbilityIcons !== 'undefined' && AbilityIcons[id];
         html += '<div class="ciCard">'
+            + (abIcon ? '<img class="ciCardIcon" src="assets/AbilityIcons/' + abIcon + '.webp" alt="" width="56" height="56">' : '')
             + '<span class="ciCardTag ciTagActive">ACTIVE</span>'
             + '<div class="ciCardTitle">' + ab.name + '</div>'
             + '<div class="ciCardSub">Active Ability · Rank ' + shownRank + '</div>'
