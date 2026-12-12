@@ -45,3 +45,16 @@
     margin: 4px 0 2px;
     font-size: 13px;
 }
+#dungeonsContainer .dgnKindSelect {
+    border: 1px solid #4a6a8a;
+    background: #1d2e40;
+    color: #dde;
+    border-radius: 14px;
+    padding: 3px 10px;
+    font-size: 13px;
+}
+#dungeonsContainer .dgnKindSelect.active {
+    background: #1e73be;
+    border-color: #6fb0ea;
+    color: white;
+}
