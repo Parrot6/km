@@ -32,7 +32,7 @@ var ENM_CLASSES = [
     ['boss', 'Bosses', 'Boss'], ['dragon', 'Dragons', 'Dragon']
 ];
 var ENM_ELEMENTS = [
-    ['normal', 'Normal', null],
+    ['normal', 'No element', null],
     ['fire', 'Fire', 'Icons/icon_lg_traits_firedamagebuff_mRes.png'],
     ['frost', 'Frost', 'Icons/icon_lg_traits_frostdamagebuff_mRes.png'],
     ['lightning', 'Lightning', 'Icons/lightning.svg']
@@ -170,10 +170,10 @@ function enmRenderBody() {
     var cards = document.getElementById('enmCards');
     if (!cards) return;
     if (!list.length) { cards.innerHTML = '<div class="bcMuted">No enemy matches. Try fewer filters.</div>'; return; }
-    cards.innerHTML = list.map(enmCardHtml).join('');
+    cards.innerHTML = list.map(function (e) { return enmCardHtml(e, EnemyData.indexOf(e)); }).join('');
 }
 
-function enmCardHtml(e) {
+function enmCardHtml(e, idx) {
     var race = enmLookup(ENM_RACES, e.race) || [e.race, e.race, null];
     var el = enmLookup(ENM_ELEMENTS, e.el) || [e.el, e.el, null];
     var icon = e.icon || race[2];
@@ -189,8 +189,8 @@ function enmCardHtml(e) {
     var chips = [enmChip(race[1], race[2])];
     enmClasses(e).forEach(function (c) { chips.push(enmChip((enmLookup(ENM_CLASSES, c) || [c, c, c])[2])); });
     e.type.forEach(function (t) { if (t !== 'dragon') chips.push(enmChip(ENM_TYPE_NOTE[t] || t)); });
-    if (e.el !== 'normal' || e.race !== 'dragon') chips.push(enmChip(el[1], el[2], el[1] + ' element'));
-    if (e.lrg) chips.push(enmChip('Large'));
+    if (e.el !== 'normal' || e.race !== 'dragon') chips.push(enmChip(el[1], el[2], e.el === 'normal' ? el[1] : el[1] + ' element'));
+    if (e.lrg) chips.push(enmChip('Large unit'));
     if (e.imm) chips.push('<span class="enmChip enmImm">Immortal</span>');
     html += '<div class="enmChips">' + chips.join('') + '</div>';
 
@@ -235,8 +235,71 @@ function enmCardHtml(e) {
             html += '</div>';
         }
     });
+    html += '<button type="button" class="enmCopyBtn" title="Copy as text" aria-label="Copy ' + bcEsc(e.n) + ' as text" onclick="enmCopy(' + idx + ', this)"><i class="bi bi-clipboard"></i></button>';
     html += '</div>';
     return html;
+}
+
+// ---------------------------------------------------------------------------
+// Copy as text: the card's details as plain lines for chat (Discord etc.),
+// without the stats table.
+// ---------------------------------------------------------------------------
+function enmVsText(v) {
+    var fmt = function (x) { return x[0] + ' x' + (Math.round(x[1] * 100) / 100); };
+    var out = [];
+    var strong = (v.vs || []).filter(function (x) { return x[1] > 1; }), weak = (v.vs || []).filter(function (x) { return x[1] < 1; });
+    if (strong.length) out.push('Hits hard: ' + strong.map(fmt).join(', '));
+    if (weak.length) out.push('Hits weakly: ' + weak.map(fmt).join(', '));
+    return out;
+}
+function enmPlaceText(a) { return a[0] + (a[2] == null ? '' : ' (Lv ' + a[2] + (a[3] !== a[2] ? '-' + a[3] : '') + ')'); }
+function enmCardText(e) {
+    var race = enmLookup(ENM_RACES, e.race) || [e.race, e.race];
+    var el = enmLookup(ENM_ELEMENTS, e.el) || [e.el, e.el];
+    var tags = [race[1]];
+    enmClasses(e).forEach(function (c) { tags.push((enmLookup(ENM_CLASSES, c) || [c, c, c])[2]); });
+    e.type.forEach(function (t) { if (t !== 'dragon') tags.push(ENM_TYPE_NOTE[t] || t); });
+    tags.push(el[1]);
+    if (e.lrg) tags.push('Large unit');
+    if (e.imm) tags.push('Immortal');
+    var lines = ['**' + e.n + '**', tags.join(' · ')];
+    e.v.forEach(function (v) {
+        if (v.h) lines.push('', '__' + v.h + '__');
+        var r0 = v.rows[0], rN = v.rows[v.rows.length - 1];
+        var span = v.rows.length > 1 ? r0[0] + '-' + rN[0].replace(/^Lv /, '') : r0[0];
+        var top = v.rows.reduce(function (m, r) { return r[2] > m ? r[2] : m; }, 0);
+        var meta = [span + ' · up to ' + enmShort(top) + ' power'];
+        if (r0[5] != null) meta.push('Speed ' + (Math.round(r0[5] * 100) / 100));
+        meta.push(r0[6] != null ? 'Range ' + r0[6] : 'Melee');
+        lines.push(meta.join(' · '));
+        lines = lines.concat(enmVsText(v));
+        var map = (v.at || []).filter(function (a) { return !a[1]; }), quest = (v.at || []).filter(function (a) { return a[1]; });
+        if (map.length) lines.push('On the map: ' + map.map(enmPlaceText).join(', '));
+        if (quest.length) lines.push('Story quests: ' + quest.map(enmPlaceText).join(', '));
+    });
+    return lines.join('\n');
+}
+function enmCopy(idx, btn) {
+    var e = EnemyData[idx];
+    if (!e) return;
+    var text = enmCardText(e);
+    var done = function () {
+        btn.classList.add('copied');
+        btn.innerHTML = '<i class="bi bi-check2"></i>';
+        setTimeout(function () { btn.classList.remove('copied'); btn.innerHTML = '<i class="bi bi-clipboard"></i>'; }, 1500);
+    };
+    var fallback = function () {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); done(); } catch (err) { }
+        ta.remove();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
 }
 
 // ---------------------------------------------------------------------------
