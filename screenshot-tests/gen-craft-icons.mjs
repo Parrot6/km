@@ -1,6 +1,6 @@
 // Builds scripties/craftIcons.js: maps each Craft Planner item line id to
 // its game icon in assets/ItemIcons/ (<sprite>.webp). Icons were extracted
-// from the game's WebGL asset bundles (ui_beq_icons, ui). Items whose icon
+// from the game's WebGL asset bundles (ui_beq_icons, ui; sprite names matched case-insensitively). Items whose icon
 // file is missing are left out, and the planner shows no icon for them.
 // Run: node screenshot-tests/gen-craft-icons.mjs
 import fs from 'node:fs';
