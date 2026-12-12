@@ -346,7 +346,9 @@ console.log('Part 3: deploy workflows (kmtest deploy + live promote)');
         // has its own puts earlier in the file.
         const iMirror = y.indexOf('mirror -R'), iSw = y.indexOf('put sw.js', iMirror), iIdx = y.indexOf('put index.html', iMirror), iVer = y.indexOf('put version.json', iMirror);
         const mirrorLine = y.slice(iMirror, y.indexOf('\n', iMirror));
-        check('D1 ' + wf + ': mirror excludes the three late files', /--exclude-glob sw\.js/.test(mirrorLine) && /--exclude-glob index\.html/.test(mirrorLine) && /--exclude-glob version\.json/.test(mirrorLine));
+        // Anchored to the repo root: a bare --exclude-glob index.html would also
+        // skip index.html in subfolders such as news/.
+        check('D1 ' + wf + ': mirror excludes the three late files (root only)', mirrorLine.includes('--exclude ^sw[.]js$') && mirrorLine.includes('--exclude ^index[.]html$') && mirrorLine.includes('--exclude ^version[.]json$') && !/--exclude-glob (sw\.js|index\.html|version\.json)/.test(mirrorLine));
         check('D1 ' + wf + ': order: mirror, sw.js, index.html, version.json', iMirror > 0 && iMirror < iSw && iSw < iIdx && iIdx < iVer);
         if (wf === 'deploy.yml') {
             // Incremental upload (changed files only): same order, deletions last.
