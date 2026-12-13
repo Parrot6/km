@@ -124,9 +124,9 @@ function recordBabyEsc(s) {
 // ---- sheet lifecycle ------------------------------------------------
 
 function initializeRecordedBabies() {
-    // Screen Parrot auto-read: toggle/port/status sync + polling
-    // while this sheet is the one on screen.
-    recordBabyParrotInit();
+    // Screen Parrot collect row: sync the remembered port. No
+    // polling or detection — collecting is one manual button.
+    recordBabyCollectInit();
     // Restore the remembered pair first (it renders the slots itself);
     // renderRecordBabyParents below covers the nothing-remembered case.
     restoreRecordBabyPair();
@@ -387,34 +387,53 @@ function saveRecordedBaby() {
     resetRecordBabyCounts();
 }
 
-// The one save path: manual count entry and a Screen Parrot pending
-// baby both land here, so the record shape and the auto-post are
-// identical either way. babyName is local-only (the post payload
-// whitelists its fields; the table has no baby-name column).
-function saveRecordedBabyRecord(counts, babyName) {
-    var xx = RecordBabyPairState.XX;
-    var xy = RecordBabyPairState.XY;
-    var now = Date.now();
+// The one save path: manual count entry and a Screen Parrot
+// collected baby both land here, so the record shape and the
+// auto-post are identical either way. babyName is local-only (the
+// post payload whitelists its fields; the table has no baby-name
+// column). babyTraits, when the baby's actual inherited traits are
+// known (collected), is the trait-id list in the same shape as the
+// parents' lists; manual count entry leaves it absent.
+function buildRecordedBabyRecord(pair, counts, babyName, babyTraits, ts) {
+    var now = ts || Date.now();
     var record = {
         id: recordedBabyNewId(),
         ts: now,
         date: new Date(now).toISOString(),
-        breeder1: recordBabyParentSnapshot(xx),
-        breeder2: recordBabyParentSnapshot(xy),
+        breeder1: recordBabyParentSnapshot(pair.XX),
+        breeder2: recordBabyParentSnapshot(pair.XY),
         counts: counts,
         sent: false
     };
     if (babyName) record.babyName = babyName;
+    // An explicitly collected list is stored even when empty: a
+    // baby read with zero inherited traits is a valid record with
+    // all-zero counts and an empty list, distinct from a manual
+    // count entry that never had a list (null here).
+    if (Array.isArray(babyTraits)) record.babyTraits = babyTraits.slice();
     var recordAccount = recordBabyAccount();
     if (recordAccount) record.account = recordAccount;
+    return record;
+}
+
+function saveRecordedBabyRecord(counts, babyName) {
+    saveRecordedBabyRecords([buildRecordedBabyRecord(RecordBabyPairState, counts, babyName, null, null)]);
+}
+
+// Store a batch of built records and kick the outbox once — a
+// Screen Parrot collect importing X babies is one list write and
+// one bulk drain, not X of each.
+function saveRecordedBabyRecords(records) {
+    if (!records.length) return;
     var list = loadRecordedBabies();
-    list.push(record);
+    records.forEach(function (record) { list.push(record); });
     storeRecordedBabies(list);
     // A new save is the most recent record — jump back to page 1.
     RecordBabyPage = 1;
     renderRecordedBabiesList();
-    // Auto-post to the record_babies table (no toggle). On failure the
-    // record stays in the outbox and the retry triggers pick it up.
+    // Auto-post to the record_babies table (no toggle). On failure
+    // the records stay in the outbox and the retry triggers pick
+    // them up.
     flushRecordBabyOutbox();
 }
 
@@ -530,6 +549,21 @@ function recordBabyPostPayload(record) {
     // Who the parents were: noble uuid + name at recording time, so any
     // device can name them without matching trait lists.
     Object.assign(payload, recordBabyIdentityPayload(record));
+    // The baby's own inherited traits, when they were read (Screen
+    // Parrot collect) rather than counted by hand: trait-id strings
+    // as a JSON string, the XX / XY shape. The server stores it in
+    // the baby_traits column once that migration has run and drops
+    // it before — the counts above land either way.
+    if (Array.isArray(record.babyTraits)) {
+        var babyIds = [];
+        record.babyTraits.forEach(function (entry) {
+            var id = recordBabyTraitIdOf(entry);
+            if (id !== null && babyIds.indexOf(id) === -1) babyIds.push(id);
+        });
+        // Sent even when empty ("[]"): a collected zero-trait baby
+        // is a real empty list, not a missing one.
+        payload.babyTraits = JSON.stringify(babyIds);
+    }
     // The player name lives in the Settings input (saveState mirrors it
     // into localStorage from there) — read the input first, like the
     // old form and the online screens do, stored value as fallback.
@@ -1100,6 +1134,14 @@ function recordBabyNormalizeTraits(value) {
 
 function recordBabyNormalizeRecord(record) {
     var changed = false;
+    // The baby's own trait list heals like a parent's, when present.
+    if (typeof record.babyTraits === 'string' || Array.isArray(record.babyTraits)) {
+        var normalizedBaby = recordBabyNormalizeTraits(record.babyTraits);
+        if (JSON.stringify(normalizedBaby) !== JSON.stringify(record.babyTraits)) {
+            record.babyTraits = normalizedBaby;
+            changed = true;
+        }
+    }
     ['breeder1', 'breeder2'].forEach(function (key) {
         var breeder = record[key];
         if (!breeder) return;
@@ -1181,6 +1223,16 @@ function applyRecordBabyServerRow(record, row, keepLocalMythical) {
     // out for the same reason (see recordBabyAdoptRowTraits).
     record.breeder1.traits = recordBabyAdoptRowTraits(record.breeder1.traits, row.XX);
     record.breeder2.traits = recordBabyAdoptRowTraits(record.breeder2.traits, row.XY);
+    // The baby's own trait list, same one-directional discipline: a
+    // row list replaces the local one only when it parses and is at
+    // least as long; a row without one (count-only record, or the
+    // column not added yet) never wipes a local list.
+    if (typeof row.baby_traits === 'string' && row.baby_traits) {
+        var adoptedBabyTraits = recordBabyAdoptRowTraits(record.babyTraits, row.baby_traits);
+        if (Array.isArray(adoptedBabyTraits) && adoptedBabyTraits.length) {
+            record.babyTraits = adoptedBabyTraits;
+        }
+    }
     var localCounts = recordBabyCountsOf(record);
     record.counts = {
         Normal: counts.Normal,
@@ -1399,6 +1451,10 @@ function mergeRecordedBabiesFromServer(rows, complete) {
             },
             sent: true
         };
+        // The baby's own trait list when the row carries one.
+        var freshBabyTraits = (typeof row.baby_traits === 'string' && row.baby_traits)
+            ? recordBabyParseTraitArrayStrict(row.baby_traits) : null;
+        if (Array.isArray(freshBabyTraits) && freshBabyTraits.length) fresh.babyTraits = freshBabyTraits;
         if (ref) fresh.clientRef = ref;
         // Parents named by the row; a row from before the identity
         // columns is backfilled once from an EXACT trait-list match
@@ -2935,9 +2991,10 @@ function recordBabyCsvCell(value) {
 
 // All records, one CSV, in the historical record_babies column spirit:
 // parents (with their trait id arrays, like the old XX / XY columns),
-// then the baby's per-rarity inherited-trait counts. (BabyTraits keeps
-// the trait id list for legacy records saved by the v1.313 trait-list
-// form; count records have no trait list — the counts are the data.)
+// then the baby's per-rarity inherited-trait counts. (BabyTraits is
+// the baby's trait id list for records that have one — collected
+// from Screen Parrot, or legacy v1.313 trait-list records; manual
+// count records have no trait list — the counts are the data.)
 function buildRecordedBabiesCsv() {
     var records = visibleRecordedBabies().slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
     var header = ['Id', 'Date', 'Breeder1', 'Breeder2', 'Breeder1Traits', 'Breeder2Traits',
@@ -2945,9 +3002,12 @@ function buildRecordedBabiesCsv() {
     var lines = [header.map(recordBabyCsvCell).join(',')];
     records.forEach(function (r, i) {
         var counts = recordBabyCountsOf(r);
-        var babyTraits = Array.isArray(r.traits)
-            ? r.traits.map(function (t) { return t.name + t.rarity; })
-            : [];
+        var babyTraits = Array.isArray(r.babyTraits)
+            ? r.babyTraits.map(function (entry) { return recordBabyTraitIdOf(entry); })
+                .filter(function (id) { return id !== null; })
+            : (Array.isArray(r.traits)
+                ? r.traits.map(function (t) { return t.name + t.rarity; })
+                : []);
         var row = [
             i + 1,
             r.date || '',
@@ -3007,635 +3067,269 @@ function recordBabyAnchorDownload(csv, filename) {
     setTimeout(function () { a.remove(); window.URL.revokeObjectURL(url); }, 4000);
 }
 
-// ---- Screen Parrot baby auto-read -------------------------------------
-// Matthew's overlay app serves the latest tap-capture at
-// http://127.0.0.1:<port>/latest.png and its timestamp at /status.
-// While this sheet is open and the toggle is on, poll /status about
-// once a second; a capture newer than the last one processed
-// (persisted, so reopening the sheet never re-reads the same shot —
-// including one taken before the sheet was opened) is read FAST:
-// only the baby's name plate and the inherited-trait icon row are
-// looked at, and icon matching checks only the selected parents'
-// trait pool. Reads accumulate per baby name (a second screenshot
-// of the same baby — e.g. after scrolling its trait row — merges
-// in, duplicates ignored) as a pending entry he saves or clears by
-// hand; nothing auto-saves. An unreachable parrot is a quiet status
-// line, never an error, and the manual count flow is untouched.
-// (This lived on the Upload Screenshot sheet in v1.364/v1.365;
-// Matthew moved it here — the noble-sheet auto-read is hidden for
-// now, the service worker's loopback passthrough stays.)
-//
-// The two read regions, as fractions of the capture (the game UI is
-// fixed-proportion in portrait, so fractions hold across phone
-// resolutions; validated against Matthew's 945x2048 Noble Baby
-// screenshot). The preview under the toggle outlines exactly these
-// boxes on the last capture.
-var RecordBabyParrotRegions = {
-    name: { x0: 0.195, x1: 0.685, y0: 0.098, y1: 0.148 },
-    traits: { x0: 0.305, x1: 0.975, y0: 0.745, y1: 0.855 }
-};
-var RecordBabyParrotPendingKey = 'RecordBabyParrotPending';
-var recordBabyParrotTimer = null;
-var recordBabyParrotPollBusy = false;
-var recordBabyParrotInitDone = false;
-var recordBabyParrotPreviewUrl = null;
-var recordBabyParrotOcrWorkerPromise = null;
-var recordBabyParrotTemplateEls = {}; // trait name -> template <img>
+// ---- Screen Parrot: Collect Babies -----------------------------------
+// Matthew's redesign (2026-12-13): the parrot does the reading on
+// the phone and keeps the babies it has read (merged per baby) in
+// its own saved list, served at http://127.0.0.1:<port>/babies.json.
+// This sheet no longer watches captures or reads screenshots — one
+// manual "Collect Babies" button fetches that list, offers the
+// babies newer than the last collect (a persisted watermark, so
+// coming back after recording 100 more never re-offers the whole
+// list), and a popup report asks to import them as babies of a
+// chosen pair — pre-filled with this sheet's pair, switchable in
+// the popup before confirming. Confirming creates one record per
+// baby through the normal save path (counts derived from the
+// baby's trait list, the list itself stored on the record) and
+// only then advances the watermark. Cancel changes nothing.
 
-function recordBabyParrotEnabled() {
-    var toggle = document.getElementById('screenParrotToggle');
-    return !toggle || toggle.checked;
-}
-function recordBabyParrotPort() {
+var RecordBabyCollectWatermarkKey = 'RecordBabyCollectWatermark';
+var recordBabyCollectBusy = false;
+var recordBabyCollectOffer = null; // { babies: [...], newestLastSeen: ms }
+
+// The popup's own breeder-pair instance: starts as a copy of the
+// sheet's pair, switchable without touching the sheet's pair (or
+// the Nursery's) until the import is confirmed.
+var RecordBabyCollectPairState = { XX: null, XY: null };
+var RecordBabyCollectPairControl = {
+    showNotes: false,
+    get: function (slot) { return RecordBabyCollectPairState[slot]; },
+    set: function (slot, noble) { RecordBabyCollectPairState[slot] = noble; },
+    onPicked: function () { renderRecordBabyCollectParents(); }
+};
+
+function recordBabyCollectPort() {
     var port = parseInt(localStorage.getItem('screenParrotPort'), 10);
     return (port >= 1 && port <= 65535) ? port : 8765;
 }
-function recordBabyParrotSetStatus(text) {
-    var el = document.getElementById('screenParrotStatus');
-    if (el && el.textContent !== text) el.textContent = text;
-}
-// The steady-state line must not stomp a capture result he hasn't
-// read yet: it only replaces the checking / unreachable / connected
-// family of messages.
-function recordBabyParrotSetConnected(text) {
-    var el = document.getElementById('screenParrotStatus');
-    if (!el) return;
-    var cur = el.textContent || '';
-    if (cur.indexOf('Screen Parrot connected') === 0
-        || cur.indexOf('Screen Parrot: checking') === 0
-        || cur.indexOf('Screen Parrot not reachable') === 0
-        || cur.indexOf('Screen Parrot not running') === 0
-        || cur === '') {
-        el.textContent = text;
-    }
-}
-function recordBabyParrotSheetOpen() {
-    var sheet = document.getElementById('recordBabiesSheet');
-    return !!(sheet && sheet.style.display === 'block' && sheet.classList.contains('active'));
-}
-function recordBabyParrotInit() {
-    var toggle = document.getElementById('screenParrotToggle');
-    if (toggle) toggle.checked = localStorage.getItem('screenParrotEnabled') !== '0';
+
+function recordBabyCollectInit() {
     var portField = document.getElementById('screenParrotPort');
-    if (portField) portField.value = recordBabyParrotPort();
-    recordBabyParrotPositionRegions();
-    renderRecordBabyParrotPending();
-    if (!recordBabyParrotInitDone) {
-        recordBabyParrotInitDone = true;
-        window.addEventListener('hashchange', recordBabyParrotSyncPolling);
-    }
-    recordBabyParrotSyncPolling();
+    if (portField) portField.value = recordBabyCollectPort();
 }
-function recordBabyParrotToggleChanged() {
-    localStorage.setItem('screenParrotEnabled', recordBabyParrotEnabled() ? '1' : '0');
-    recordBabyParrotSyncPolling();
-}
-function recordBabyParrotPortChanged() {
+
+function recordBabyCollectPortChanged() {
     var portField = document.getElementById('screenParrotPort');
     var port = portField ? parseInt(portField.value, 10) : NaN;
     if (!(port >= 1 && port <= 65535)) port = 8765;
-    localStorage.setItem('screenParrotPort', String(port));
     if (portField) portField.value = port;
-    if (recordBabyParrotTimer) recordBabyParrotPoll();
-}
-function recordBabyParrotSyncPolling() {
-    var shouldPoll = recordBabyParrotEnabled() && window.location.hash === '#recordBabies';
-    if (shouldPoll && !recordBabyParrotTimer) {
-        recordBabyParrotPoll();
-        recordBabyParrotTimer = setInterval(recordBabyParrotPoll, 1000);
-    } else if (!shouldPoll && recordBabyParrotTimer) {
-        clearInterval(recordBabyParrotTimer);
-        recordBabyParrotTimer = null;
-        if (!recordBabyParrotEnabled()) recordBabyParrotSetStatus('Screen Parrot auto-read off');
-    }
-}
-async function recordBabyParrotFetch(path) {
-    var controller = (typeof AbortController === 'function') ? new AbortController() : null;
-    var abortTimer = controller ? setTimeout(function () { controller.abort(); }, 3000) : null;
-    try {
-        return await fetch('http://127.0.0.1:' + recordBabyParrotPort() + path, {
-            cache: 'no-store',
-            signal: controller ? controller.signal : undefined
-        });
-    } finally {
-        if (abortTimer) clearTimeout(abortTimer);
-    }
-}
-async function recordBabyParrotPoll() {
-    if (recordBabyParrotPollBusy) return;
-    recordBabyParrotPollBusy = true;
-    try {
-        var res = await recordBabyParrotFetch('/status');
-        if (!res.ok) throw new Error('status ' + res.status);
-        var status = await res.json();
-        if (!status || typeof status !== 'object') throw new Error('bad status payload');
-        if (status.running === false) {
-            recordBabyParrotSetConnected('Screen Parrot not running');
-            return;
-        }
-        var lastCapture = status.lastCapture || null;
-        var processed = localStorage.getItem('screenParrotLastCapture');
-        var isNew = !!lastCapture && lastCapture !== processed
-            && (!processed || !(Date.parse(lastCapture) <= Date.parse(processed)));
-        if (!isNew) {
-            recordBabyParrotSetConnected(lastCapture
-                ? 'Screen Parrot connected'
-                : 'Screen Parrot connected — waiting for a capture');
-            return;
-        }
-        // The sheet must be the one on screen while reading; defer
-        // this capture to a later poll without marking it processed.
-        if (!recordBabyParrotSheetOpen()) return;
-        var imgRes = await recordBabyParrotFetch('/latest.png');
-        if (!imgRes.ok) throw new Error('latest.png ' + imgRes.status);
-        var blob = await imgRes.blob();
-        if (!blob || !blob.size || (blob.type && blob.type.indexOf('image/') !== 0)) {
-            throw new Error('latest.png was not an image');
-        }
-        // Mark processed once fetched: a capture that fails to read
-        // is reported once in the status line, never retried every
-        // second.
-        localStorage.setItem('screenParrotLastCapture', lastCapture);
-        await recordBabyParrotProcess(blob);
-    } catch (e) {
-        // Not reachable (app off, wrong port, no capture server):
-        // one quiet line, keep polling, never disturb the sheet. The
-        // error name rides along so a phone report is self-describing
-        // (TypeError = network/PNA block, AbortError = timeout).
-        var why = (e && e.name && e.name !== 'Error') ? e.name
-            : (e && e.message) ? e.message : 'Error';
-        recordBabyParrotSetConnected('Screen Parrot not reachable (' + why + ')');
-    } finally {
-        recordBabyParrotPollBusy = false;
-    }
+    localStorage.setItem('screenParrotPort', String(port));
 }
 
-// The preview outlines are positioned from the same region fractions
-// the reader crops, so what he sees is exactly what is read.
-function recordBabyParrotPositionRegions() {
-    [['recordBabyParrotRegionName', RecordBabyParrotRegions.name],
-     ['recordBabyParrotRegionTraits', RecordBabyParrotRegions.traits]].forEach(function (pair) {
-        var el = document.getElementById(pair[0]);
-        if (!el) return;
-        var r = pair[1];
-        el.style.left = (r.x0 * 100) + '%';
-        el.style.top = (r.y0 * 100) + '%';
-        el.style.width = ((r.x1 - r.x0) * 100) + '%';
-        el.style.height = ((r.y1 - r.y0) * 100) + '%';
+function recordBabyCollectSetStatus(text) {
+    var el = document.getElementById('recordBabyCollectStatus');
+    if (el) el.textContent = text;
+}
+
+// The last-collected watermark: the newest parrot lastSeen already
+// imported, as epoch ms (0 = never collected, offer everything).
+function recordBabyCollectWatermark() {
+    var stored = localStorage.getItem(RecordBabyCollectWatermarkKey);
+    var ms = stored ? Date.parse(stored) : NaN;
+    return isNaN(ms) ? 0 : ms;
+}
+
+function recordBabyCollectTimeText(ms) {
+    return new Date(ms).toLocaleString([], {
+        month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
     });
 }
-function recordBabyParrotShowPreview(blob) {
-    var wrap = document.getElementById('recordBabyParrotPreviewWrap');
-    var img = document.getElementById('recordBabyParrotPreviewImg');
-    if (!wrap || !img) return;
-    if (recordBabyParrotPreviewUrl) URL.revokeObjectURL(recordBabyParrotPreviewUrl);
-    recordBabyParrotPreviewUrl = URL.createObjectURL(blob);
-    img.src = recordBabyParrotPreviewUrl;
-    wrap.style.display = 'block';
-}
-function recordBabyParrotHidePreview() {
-    var wrap = document.getElementById('recordBabyParrotPreviewWrap');
-    if (wrap) wrap.style.display = 'none';
-}
 
-// ---- pending babies (accumulate per name, save by hand) -------------
-
-function loadRecordBabyParrotPending() {
-    try {
-        var parsed = JSON.parse(localStorage[RecordBabyParrotPendingKey] || '[]');
-        return Array.isArray(parsed) ? parsed.filter(function (e) {
-            return e && e.name && Array.isArray(e.traits);
-        }) : [];
-    } catch (e) {
-        return [];
-    }
-}
-function storeRecordBabyParrotPending(list) {
-    try { localStorage[RecordBabyParrotPendingKey] = JSON.stringify(list); } catch (e) { /* ignore */ }
-}
-function recordBabyParrotCountsOf(entry) {
+// One parrot baby record, normalised: name, trait list (ids +
+// display), counts derived from the trait list, seen times.
+// Returns null for a record with no usable timestamp — it can
+// never be watermark-filtered, so it is never offered.
+function recordBabyCollectNormalize(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var lastSeen = Date.parse(raw.lastSeen || raw.firstSeen || '');
+    if (isNaN(lastSeen)) return null;
+    var firstSeen = Date.parse(raw.firstSeen || '');
+    var traits = [];
+    var seenIds = {};
+    (Array.isArray(raw.traits) ? raw.traits : []).forEach(function (t) {
+        if (!t || typeof t !== 'object') return;
+        var rarity = RecordedBabyRarities.indexOf(t.rarity) !== -1 ? t.rarity : null;
+        var name = t.traitName || t.name || '';
+        var id = t.traitId || (name && rarity ? name + rarity : '');
+        if (!id || seenIds[id]) return;
+        seenIds[id] = true;
+        traits.push({ id: String(id), name: String(name || id), rarity: rarity });
+    });
     var counts = { Normal: 0, Impressive: 0, Exceptional: 0, Legendary: 0, Mythical: 0 };
-    entry.traits.forEach(function (t) {
-        if (counts[t.rarity] !== undefined) counts[t.rarity]++;
-    });
-    return counts;
-}
-function renderRecordBabyParrotPending() {
-    var holder = document.getElementById('recordBabyParrotPending');
-    if (!holder) return;
-    var list = loadRecordBabyParrotPending();
-    if (!list.length) {
-        holder.innerHTML = '';
-        return;
-    }
-    holder.innerHTML = list.map(function (entry, i) {
-        var chips = entry.traits.map(function (t) {
-            return '<span class="recordBabyTraitChip recordBabyStat' + t.rarity + '">'
-                + recordBabyEsc(t.name) + ' ' + t.rarity + '</span>';
-        }).join('');
-        return '<div class="recordBabyRecordRow recordBabyParrotPendingRow">'
-            + '<div class="recordBabyRecordHead">' + recordBabyEsc(entry.name)
-            + ' — ' + recordBabyEsc(recordBabyCountsText({ counts: recordBabyParrotCountsOf(entry) }))
-            + ' (' + (entry.screenshots || 1) + ' screenshot' + ((entry.screenshots || 1) === 1 ? '' : 's') + ')</div>'
-            + '<div>' + chips + '</div>'
-            + '<button type="button" class="editBtn" onclick="saveRecordBabyParrotPending(' + i + ')">Save</button> '
-            + '<button type="button" class="recordBabyDelete" onclick="clearRecordBabyParrotPending(' + i + ')">Clear</button>'
-            + '</div>';
-    }).join('');
-}
-function saveRecordBabyParrotPending(index) {
-    var list = loadRecordBabyParrotPending();
-    var entry = list[index];
-    if (!entry) return;
-    if (!RecordBabyPairState.XX || !RecordBabyPairState.XY) {
-        alert('Select Breeder 1 and Breeder 2 first.');
-        return;
-    }
-    saveRecordedBabyRecord(recordBabyParrotCountsOf(entry), entry.name);
-    list.splice(index, 1);
-    storeRecordBabyParrotPending(list);
-    renderRecordBabyParrotPending();
-    recordBabyParrotSetStatus('Saved ' + entry.name + ' — record posted.');
-}
-function clearRecordBabyParrotPending(index) {
-    var list = loadRecordBabyParrotPending();
-    if (!list[index]) return;
-    list.splice(index, 1);
-    storeRecordBabyParrotPending(list);
-    renderRecordBabyParrotPending();
-}
-
-// ---- the fast read: name plate + trait row only ----------------------
-
-// The selected parents' trait pool: name -> rarities carried. Trait
-// IDs are name+rarity ("WiseLegendary"); parse the rarity suffix off
-// directly — TraitList is only built once the Trait Builder opens,
-// so it cannot be the source here.
-function recordBabyParrotParentPool() {
-    var pool = {};
-    [RecordBabyPairState.XX, RecordBabyPairState.XY].forEach(function (noble) {
-        if (!noble || typeof noble.GetTraitIdArray !== 'function') return;
-        var ids = [];
-        try { ids = noble.GetTraitIdArray() || []; } catch (e) { ids = []; }
-        ids.forEach(function (id) {
-            if (typeof id !== 'string') return;
-            for (var i = 0; i < RecordedBabyRarities.length; i++) {
-                var rarity = RecordedBabyRarities[i];
-                if (id.length > rarity.length && id.slice(-rarity.length) === rarity) {
-                    var name = id.slice(0, -rarity.length);
-                    if (!pool[name]) pool[name] = {};
-                    pool[name][rarity] = true;
-                    break;
-                }
-            }
-        });
-    });
-    return pool;
-}
-
-// One persistent OCR worker for the sheet: creating a Tesseract
-// worker is the slow part (core + language load), recognising the
-// small name crop is not. The noble parser creates and terminates
-// its own worker per parse; this one is kept for the session.
-function recordBabyParrotOcrWorker() {
-    if (!recordBabyParrotOcrWorkerPromise) {
-        recordBabyParrotOcrWorkerPromise = (async function () {
-            var worker = await Tesseract.createWorker('eng');
-            await worker.setParameters({
-                tessedit_pageseg_mode: '6',
-                tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 \',.-'
-            });
-            return worker;
-        })().catch(function (e) {
-            recordBabyParrotOcrWorkerPromise = null;
-            throw e;
+    if (traits.length) {
+        traits.forEach(function (t) { if (t.rarity) counts[t.rarity]++; });
+    } else if (raw.counts && typeof raw.counts === 'object') {
+        RecordedBabyRarities.forEach(function (rarity) {
+            var n = parseInt(raw.counts[rarity], 10);
+            counts[rarity] = (isNaN(n) || n < 0) ? 0 : n;
         });
     }
-    return recordBabyParrotOcrWorkerPromise;
+    var captureCount = parseInt(raw.captureCount, 10);
+    return {
+        name: String(raw.name || 'Unnamed baby'),
+        traits: traits,
+        counts: counts,
+        firstSeen: isNaN(firstSeen) ? lastSeen : firstSeen,
+        lastSeen: lastSeen,
+        captureCount: (isNaN(captureCount) || captureCount < 1) ? 1 : captureCount
+    };
 }
 
-async function recordBabyParrotReadName(img) {
-    if (typeof Tesseract === 'undefined') return '';
-    var r = RecordBabyParrotRegions.name;
-    var sx = Math.round(r.x0 * img.naturalWidth);
-    var sy = Math.round(r.y0 * img.naturalHeight);
-    var sw = Math.round((r.x1 - r.x0) * img.naturalWidth);
-    var sh = Math.round((r.y1 - r.y0) * img.naturalHeight);
-    // Upscale the small crop ~2x: OCR reads the plate's bold name far
-    // more reliably at that size, and the crop is tiny either way.
-    var scale = Math.max(1, Math.min(3, 1000 / sw));
-    var canvas = document.createElement('canvas');
-    canvas.width = Math.round(sw * scale);
-    canvas.height = Math.round(sh * scale);
-    var ctx = canvas.getContext('2d');
-    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-    // Grayscale: dark text on the pale plate, colour only adds noise.
-    var data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    var px = data.data;
-    for (var i = 0; i < px.length; i += 4) {
-        var g = (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) | 0;
-        px[i] = px[i + 1] = px[i + 2] = g;
-    }
-    ctx.putImageData(data, 0, 0);
-    var worker = await recordBabyParrotOcrWorker();
-    var ret = await worker.recognize(canvas);
-    var text = (ret && ret.data && ret.data.text) || '';
-    // The plate's first line is the name; "No Role, Single" sits
-    // under it. Take the first line that reads like a name.
-    var lines = text.split('\n');
-    for (var j = 0; j < lines.length; j++) {
-        var line = lines[j].replace(/[^A-Za-z0-9 '.-]/g, ' ').replace(/\s+/g, ' ').trim();
-        if (line.length >= 2 && /[A-Za-z]/.test(line)) return line;
-    }
-    return '';
-}
-
-// Template <img> per pool trait name, cached for the session in a
-// rendered-but-invisible holder on this sheet (cv.imread reads the
-// element's rendered size, so the holder must not be display:none).
-// Same icon URLs as the noble parser, including Formidable's
-// parser-only template.
-function recordBabyParrotTemplateUrl(name) {
-    if (name === 'Formidable') {
-        return BaseUrl('assets/Templates/icon_lg_traits_formidable_template.png') + '?v=1';
-    }
-    return BaseUrl('assets/Icons/icon_lg_traits_')
-        + name.toLowerCase().replaceAll('-', '').replaceAll(' ', '')
-            .replaceAll('(', '_').replaceAll(')', '').replaceAll('.', '')
-        + IconUrlSuffix;
-}
-async function recordBabyParrotEnsureTemplates(names) {
-    var holder = document.getElementById('recordBabyParrotTemplates');
-    var fresh = [];
-    names.forEach(function (name) {
-        if (recordBabyParrotTemplateEls[name]) return;
-        var img = document.createElement('img');
-        img.id = 'babyParrotTemplate-' + name.replace(/[^A-Za-z0-9]/g, '');
-        img.setAttribute('data-name', name);
-        img.src = recordBabyParrotTemplateUrl(name);
-        img.style.width = '136px';
-        holder.appendChild(img);
-        recordBabyParrotTemplateEls[name] = img;
-        fresh.push(img);
-    });
-    // Settle from current state, exactly like waitForTemplateImages:
-    // an already-finished image never fires load/error again.
-    await Promise.all(fresh.map(function (img) {
-        return img.complete ? Promise.resolve() : new Promise(function (res) {
-            img.addEventListener('load', res, { once: true });
-            img.addEventListener('error', res, { once: true });
-        });
-    }));
-    return names.map(function (name) { return recordBabyParrotTemplateEls[name]; })
-        .filter(function (el) { return el && el.naturalWidth; });
-}
-
-// Match ONLY the parents' pool against the trait-row band. The
-// baby screen's icons are far smaller than a noble screen's: on
-// the 945px reference capture the art matches the trait templates
-// at ~0.58 of the parser's 136px reference (icon art ~79px), so
-// scale is pinned to image width by the fixed-proportion UI
-// (cols/1630) and probed at four nearby scales per template.
-// Matching is grayscale on a right-hand crop of the template
-// (x .40-.85, y .25-.75): the crown badge covers the icon's
-// top-left and the Mythical badge its bottom centre, and on the
-// reference capture this crop separates the four real traits
-// (0.77-0.86) from every pool distractor (<=0.72, and those peak
-// below the icon row). Peaks are therefore also restricted to the
-// row's vertical window inside the band. Threshold 0.74 sits
-// between the two groups; a native Screen Parrot PNG is cleaner
-// than the chat-compressed reference JPEG these numbers came from.
-var recordBabyParrotTemplateMats = {};
-function recordBabyParrotTemplateMat(el) {
-    var name = el.getAttribute('data-name');
-    if (recordBabyParrotTemplateMats[name]) return recordBabyParrotTemplateMats[name];
-    el.style.width = el.naturalWidth + 'px';
-    void el.offsetWidth;
-    var full = cv.imread(el.id);
-    var roi = new cv.Rect(full.cols * 0.40, full.rows * 0.25,
-        full.cols * 0.45, full.rows * 0.50);
-    var crop = full.roi(roi);
-    var gray = new cv.Mat();
-    cv.cvtColor(crop, gray, cv.COLOR_RGBA2GRAY, 0);
-    crop.delete();
-    full.delete();
-    recordBabyParrotTemplateMats[name] = gray;
-    return gray;
-}
-
-async function recordBabyParrotMatchTraits(img, pool) {
-    var names = Object.keys(pool);
-    var els = await recordBabyParrotEnsureTemplates(names);
-    var debug = { scale: null, candidates: [] };
-    if (!els.length || typeof cv === 'undefined' || !cv.Mat) {
-        return { traits: [], debug: debug };
-    }
-    var full = cv.imread(img);
-    var r = RecordBabyParrotRegions.traits;
-    var bx = Math.round(r.x0 * full.cols);
-    var by = Math.round(r.y0 * full.rows);
-    var bw = Math.round((r.x1 - r.x0) * full.cols);
-    var bh = Math.round((r.y1 - r.y0) * full.rows);
-    var band = full.roi(new cv.Rect(bx, by, bw, bh));
-    var bandGray = new cv.Mat();
-    cv.cvtColor(band, bandGray, cv.COLOR_RGBA2GRAY, 0);
+async function collectBabiesFromParrot() {
+    if (recordBabyCollectBusy) return;
+    recordBabyCollectBusy = true;
+    var port = recordBabyCollectPort();
+    recordBabyCollectSetStatus('Asking Screen Parrot for its babies…');
     try {
-        var prior = Math.max(0.35, Math.min(1.1, full.cols / 1630));
-        debug.scale = prior;
-        var candidates = [];
-        els.forEach(function (el) {
-            var name = el.getAttribute('data-name');
-            var base = recordBabyParrotTemplateMat(el);
-            [0.88, 0.96, 1.04, 1.12].forEach(function (factor) {
-                var scale = prior * factor;
-                var templ = new cv.Mat();
-                cv.resize(base, templ, new cv.Size(
-                    Math.max(4, Math.round(136 * scale * 0.45)),
-                    Math.max(4, Math.round(136 * scale * 0.50))),
-                    0, 0, cv.INTER_AREA);
-                var dst = new cv.Mat();
-                var mask = new cv.Mat();
-                cv.matchTemplate(bandGray, templ, dst, cv.TM_CCOEFF_NORMED, mask);
-                // Icon row window: crop-top y for a real icon sits
-                // at ~0.44 of the band height on the reference;
-                // text and panels below the row are not icons.
-                var yMin = Math.round(0.28 * band.rows);
-                var yMax = Math.round(0.60 * band.rows);
-                if (yMin > 0) {
-                    var above = dst.roi(new cv.Rect(0, 0, dst.cols, Math.min(yMin, dst.rows)));
-                    above.setTo(new cv.Scalar(-1));
-                    above.delete();
-                }
-                if (yMax < dst.rows) {
-                    var below = dst.roi(new cv.Rect(0, yMax, dst.cols, dst.rows - yMax));
-                    below.setTo(new cv.Scalar(-1));
-                    below.delete();
-                }
-                // Peaks for this name at this scale: the same trait
-                // can appear at two rarities in the row, never
-                // twice at one rarity. Blank each peak's
-                // neighbourhood and repeat (bounded).
-                for (var peak = 0; peak < 4; peak++) {
-                    var mm = cv.minMaxLoc(dst);
-                    if (mm.maxVal < 0.74) break;
-                    candidates.push({
-                        name: name,
-                        x: mm.maxLoc.x,
-                        y: mm.maxLoc.y,
-                        score: mm.maxVal,
-                        scale: scale
-                    });
-                    var blank = Math.round(0.45 * 136 * scale);
-                    var x0 = Math.max(0, mm.maxLoc.x - blank);
-                    var y0 = Math.max(0, mm.maxLoc.y - blank);
-                    var x1 = Math.min(dst.cols, mm.maxLoc.x + blank);
-                    var y1 = Math.min(dst.rows, mm.maxLoc.y + blank);
-                    var region = dst.roi(new cv.Rect(x0, y0, x1 - x0, y1 - y0));
-                    region.setTo(new cv.Scalar(-1));
-                    region.delete();
-                }
-                dst.delete();
-                mask.delete();
-                templ.delete();
-            });
+        var fetchOpts = { cache: 'no-store' };
+        if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+            fetchOpts.signal = AbortSignal.timeout(8000);
+        }
+        var res = await fetch('http://127.0.0.1:' + port + '/babies.json', fetchOpts);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var data = await res.json();
+        var rawList = Array.isArray(data) ? data
+            : (data && Array.isArray(data.babies) ? data.babies : null);
+        if (!rawList) throw new Error('unexpected answer');
+        var watermark = recordBabyCollectWatermark();
+        var babies = [];
+        var skipped = 0;
+        rawList.forEach(function (raw) {
+            var baby = recordBabyCollectNormalize(raw);
+            if (!baby) { skipped++; return; }
+            if (baby.lastSeen > watermark) babies.push(baby);
         });
-
-        // Rarity from the frame ring (the noble parser's
-        // classifier). The match locates the icon centre (crop
-        // x .40-.85 / y .25-.75 of the template, centre at .5/.5);
-        // the coloured frame ring sits at ~0.10 of image width
-        // across on the reference capture, so the classifier is
-        // handed geometry for that frame size, retrying a step
-        // either side if the ring is inconclusive. Accepted only
-        // at a rarity the parents actually carry for that trait —
-        // a baby inherits parent entries, so a read outside the
-        // pool is a misread, not a record.
-        candidates.sort(function (a, b) { return b.score - a.score; });
-        var accepted = [];
-        var usedKeys = {};
-        candidates.forEach(function (cand) {
-            var tw = 136 * cand.scale;
-            var ccx = cand.x + 0.10 * tw;
-            var ccy = cand.y + 0.25 * tw;
-            var rarity = null;
-            var paleGold = false;
-            if (typeof classifyTraitFrameRarity === 'function') {
-                [0.10, 0.09, 0.11].forEach(function (frameFrac) {
-                    if (rarity) return;
-                    var frame = frameFrac * full.cols;
-                    var tCols = 0.56 * frame;
-                    var tRows = 0.48 * frame;
-                    var cls = classifyTraitFrameRarity(band,
-                        ccx + 0.5 * tCols - frame / 2,
-                        ccy + (0.27 / 0.48) * tRows - frame / 2,
-                        tCols, tRows);
-                    if (cls.rarity) rarity = cls.rarity;
-                    if (cls.paleGold) paleGold = true;
-                });
-            }
-            if (!rarity && paleGold) rarity = 'Normal';
-            var poolRarities = Object.keys(pool[cand.name] || {});
-            if (!rarity && poolRarities.length === 1) rarity = poolRarities[0];
-            debug.candidates.push({
-                name: cand.name, rarity: rarity, score: cand.score,
-                x: cand.x, y: cand.y, scale: cand.scale
-            });
-            if (!rarity || !pool[cand.name][rarity]) return;
-            var key = cand.name + rarity;
-            if (usedKeys[key]) return;
-            for (var i = 0; i < accepted.length; i++) {
-                var dx = cand.x - accepted[i].x;
-                var dy = cand.y - accepted[i].y;
-                if (Math.hypot(dx, dy) < 50 * cand.scale) return;
-            }
-            usedKeys[key] = true;
-            accepted.push({ name: cand.name, rarity: rarity, x: cand.x, y: cand.y, score: cand.score });
-        });
-        accepted.sort(function (a, b) { return a.x - b.x; });
-        return {
-            traits: accepted.map(function (a) { return { name: a.name, rarity: a.rarity }; }),
-            debug: debug
+        // Oldest first: the order they were recorded in, and the
+        // order the records are created in.
+        babies.sort(function (a, b) { return a.lastSeen - b.lastSeen; });
+        if (!babies.length) {
+            recordBabyCollectSetStatus(rawList.length
+                ? 'No new babies — everything Screen Parrot has saved was already collected'
+                    + (watermark ? ' (last collected up to ' + recordBabyCollectTimeText(watermark) + ').' : '.')
+                : 'Screen Parrot has no babies saved yet — tap him over a Noble Baby screen first.');
+            return;
+        }
+        recordBabyCollectOffer = {
+            babies: babies,
+            newestLastSeen: babies[babies.length - 1].lastSeen,
+            skipped: skipped
         };
-    } finally {
-        bandGray.delete();
-        band.delete();
-        full.delete();
-    }
-}
-
-async function recordBabyParrotProcess(blob) {
-    var started = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-    recordBabyParrotShowPreview(blob);
-    var img = new Image();
-    var objectUrl = URL.createObjectURL(blob);
-    try {
-        await new Promise(function (resolve, reject) {
-            img.onload = resolve;
-            img.onerror = reject;
-            img.src = objectUrl;
-        });
+        RecordBabyCollectPairState.XX = RecordBabyPairState.XX;
+        RecordBabyCollectPairState.XY = RecordBabyPairState.XY;
+        recordBabyCollectSetStatus('');
+        openRecordBabyCollectPopup();
     } catch (e) {
-        URL.revokeObjectURL(objectUrl);
-        recordBabyParrotSetStatus('Screen Parrot capture could not be decoded — nothing recorded.');
-        return;
-    }
-    try {
-        var name = '';
-        try {
-            name = await recordBabyParrotReadName(img);
-        } catch (e) {
-            name = '';
-        }
-        if (!RecordBabyPairState.XX || !RecordBabyPairState.XY) {
-            recordBabyParrotSetStatus(name
-                ? 'Read “' + name + '” — pick Breeder 1 and Breeder 2 first, then tap the parrot again.'
-                : 'Screen Parrot capture received — pick Breeder 1 and Breeder 2 first, then tap the parrot again.');
-            window.__recordBabyParrotLastRead = { name: name, traits: [], ms: 0, blocked: 'no-pair' };
-            return;
-        }
-        if (!name) {
-            recordBabyParrotSetStatus('Capture read: no baby name found — not a Noble Baby screen? Nothing recorded.');
-            window.__recordBabyParrotLastRead = { name: '', traits: [], ms: 0, blocked: 'no-name' };
-            return;
-        }
-        var pool = recordBabyParrotParentPool();
-        var result = await recordBabyParrotMatchTraits(img, pool);
-        var elapsed = Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - started);
-        window.__recordBabyParrotLastRead = {
-            name: name, traits: result.traits, ms: elapsed,
-            scale: result.debug.scale, candidates: result.debug.candidates
-        };
-        if (!result.traits.length) {
-            recordBabyParrotSetStatus('Read “' + name + '” but no parent-pool traits found in the trait row — nothing recorded.');
-            return;
-        }
-        var list = loadRecordBabyParrotPending();
-        var entry = null;
-        list.forEach(function (e) {
-            if (e.name.toLowerCase() === name.toLowerCase()) entry = e;
-        });
-        if (!entry) {
-            entry = { name: name, traits: [], screenshots: 0 };
-            list.push(entry);
-        }
-        var have = {};
-        entry.traits.forEach(function (t) { have[t.name + t.rarity] = true; });
-        var added = 0;
-        result.traits.forEach(function (t) {
-            if (!have[t.name + t.rarity]) {
-                entry.traits.push(t);
-                have[t.name + t.rarity] = true;
-                added++;
-            }
-        });
-        entry.screenshots = (entry.screenshots || 0) + 1;
-        storeRecordBabyParrotPending(list);
-        renderRecordBabyParrotPending();
-        recordBabyParrotSetStatus('Read ' + entry.name + ': '
-            + recordBabyCountsText({ counts: recordBabyParrotCountsOf(entry) })
-            + ' (' + elapsed + ' ms' + (added < result.traits.length ? ', duplicates ignored' : '')
-            + ') — pending below, tap Save when done.');
+        recordBabyCollectSetStatus('Screen Parrot not reachable on port ' + port
+            + ' — check the app is running and the port matches, then try again.');
     } finally {
-        URL.revokeObjectURL(objectUrl);
+        recordBabyCollectBusy = false;
     }
+}
+
+function recordBabyCollectParentName(slot) {
+    var noble = RecordBabyCollectPairState[slot];
+    return noble && noble.Name ? noble.Name : (slot === 'XX' ? 'Breeder 1' : 'Breeder 2');
+}
+
+function renderRecordBabyCollectParents() {
+    if (typeof renderBreederPairSlot === 'function') {
+        renderBreederPairSlot(RecordBabyCollectPairControl, 'XX', document.getElementById('collectBreeder1'));
+        renderBreederPairSlot(RecordBabyCollectPairControl, 'XY', document.getElementById('collectBreeder2'));
+    }
+    var offer = recordBabyCollectOffer;
+    var title = document.getElementById('recordBabyCollectTitle');
+    if (title && offer) {
+        var n = offer.babies.length;
+        title.textContent = 'Import ' + n + (n === 1 ? ' baby' : ' babies')
+            + ' as babies produced by ' + recordBabyCollectParentName('XX')
+            + ' and ' + recordBabyCollectParentName('XY') + '?';
+    }
+    var bothPicked = !!(RecordBabyCollectPairState.XX && RecordBabyCollectPairState.XY);
+    var confirm = document.getElementById('recordBabyCollectConfirm');
+    if (confirm) confirm.disabled = !bothPicked;
+    var note = document.getElementById('recordBabyCollectNote');
+    if (note) {
+        note.textContent = bothPicked
+            ? 'Tap a breeder card’s swap button to change a parent before importing.'
+            : 'Pick both parents to import.';
+    }
+}
+
+function openRecordBabyCollectPopup() {
+    var offer = recordBabyCollectOffer;
+    if (!offer) return;
+    var list = document.getElementById('recordBabyCollectList');
+    if (list) {
+        list.innerHTML = offer.babies.map(function (baby) {
+            var totalTraits = baby.traits.length
+                ? baby.traits.length
+                : RecordedBabyRarities.reduce(function (sum, rarity) {
+                    return sum + (baby.counts[rarity] || 0);
+                }, 0);
+            var chips = baby.traits.length
+                ? baby.traits.map(function (t) {
+                    return '<span class="recordBabyCollectChip recordBabyCollectChip'
+                        + recordBabyEsc(t.rarity || 'Normal') + '">'
+                        + recordBabyEsc(t.name)
+                        + (t.rarity ? ' · ' + recordBabyEsc(t.rarity) : '')
+                        + '</span>';
+                }).join('')
+                : '<span class="recordBabyCollectCounts">'
+                    + recordBabyEsc(recordBabyCountsText({ counts: baby.counts })) + '</span>';
+            return '<div class="recordBabyCollectBaby">'
+                + '<div class="recordBabyCollectBabyHead">' + recordBabyEsc(baby.name)
+                + ' <span class="recordBabyCollectBabyMeta">'
+                + recordBabyEsc(recordBabyCollectTimeText(baby.lastSeen))
+                + (baby.captureCount > 1 ? ' · ' + baby.captureCount + ' captures' : '')
+                + '</span></div>'
+                + '<div class="recordBabyCollectTraitCount">Traits: ' + totalTraits + '</div>'
+                + '<div>' + chips + '</div>'
+                + '</div>';
+        }).join('')
+        + (offer.skipped
+            ? '<div class="recordBabyCollectBabyMeta">' + offer.skipped
+                + ' saved record(s) had no timestamp and were not offered.</div>'
+            : '');
+    }
+    renderRecordBabyCollectParents();
+    var popup = document.getElementById('recordBabyCollectPopup');
+    if (popup) popup.style.display = 'flex';
+}
+
+function closeRecordBabyCollectPopup() {
+    var popup = document.getElementById('recordBabyCollectPopup');
+    if (popup) popup.style.display = 'none';
+    recordBabyCollectOffer = null;
+}
+
+function recordBabyCollectCancel() {
+    closeRecordBabyCollectPopup();
+    recordBabyCollectSetStatus('Collect cancelled — nothing imported.');
+}
+
+function recordBabyCollectConfirm() {
+    var offer = recordBabyCollectOffer;
+    if (!offer) return;
+    if (!RecordBabyCollectPairState.XX || !RecordBabyCollectPairState.XY) return;
+    var pair = { XX: RecordBabyCollectPairState.XX, XY: RecordBabyCollectPairState.XY };
+    var records = offer.babies.map(function (baby) {
+        return buildRecordedBabyRecord(
+            pair,
+            baby.counts,
+            baby.name,
+            baby.traits.map(function (t) { return t.id; }),
+            baby.lastSeen
+        );
+    });
+    // Records are stored (and queued for upload) first; only then
+    // does the watermark advance past them, so a failure here can
+    // never mark babies collected that were not recorded.
+    saveRecordedBabyRecords(records);
+    localStorage.setItem(
+        RecordBabyCollectWatermarkKey,
+        new Date(offer.newestLastSeen).toISOString()
+    );
+    var n = records.length;
+    closeRecordBabyCollectPopup();
+    recordBabyCollectSetStatus('Imported ' + n + (n === 1 ? ' baby' : ' babies')
+        + ' as babies of ' + pair.XX.Name + ' and ' + pair.XY.Name + '.');
 }
