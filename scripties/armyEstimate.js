@@ -345,6 +345,11 @@ function showArmyTargetEstimate(army) {
     overlay.addEventListener('click', function (ev) { if (ev.target === overlay) overlay.remove(); });
     document.body.appendChild(overlay);
 
+    // Set up before loading: when everything is already loaded (every open
+    // after the first) the callbacks run synchronously and start() needs these.
+    var tags = typeof armyTargetTags === 'function' ? armyTargetTags(army) : [];
+    var state = { tag: null, gear: 4, open: {} };
+    try { var g = parseInt(localStorage[ARMY_EST_GEAR_KEY], 10); if (g >= 0 && g <= 4) state.gear = g; } catch (e) { }
     var pending = 1;
     var done = function () { if (--pending === 0) start(); };
     pending++; armyEstLoad(ARMY_EST_DATA_SRC, 'ArmyCombatData', done);
@@ -356,9 +361,6 @@ function showArmyTargetEstimate(army) {
     if (typeof nobleGearData === 'function') { pending++; nobleGearData(function () { done(); }); }
     done();
 
-    var tags = typeof armyTargetTags === 'function' ? armyTargetTags(army) : [];
-    var state = { tag: null, gear: 4, open: {} };
-    try { var g = parseInt(localStorage[ARMY_EST_GEAR_KEY], 10); if (g >= 0 && g <= 4) state.gear = g; } catch (e) { }
     // Default: the first target with game data behind it.
     function start() {
         if (!overlay.parentNode) return;
