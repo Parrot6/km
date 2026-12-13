@@ -453,6 +453,13 @@ function cpRefreshCard(id) {
         var next = cpRange(it, p.c, p.c + 1, 1);
         s += '<div class="craftCostHead">' + (p.c ? 'Next craft (Lv ' + (p.c + 1) + ')' : it.q ? 'Level 1 (quest reward)' : 'First craft') + '</div>';
         s += cpCostTilesHtml(next.costs, next.shards);
+        // With nothing owned, also show the first level-up: much cheaper
+        // than the first craft (Emberwrath Cavalry Saber: 1,220 vs 350 runes).
+        if (!p.c && max > 1) {
+            var up = cpRange(it, 1, 2, 1);
+            s += '<div class="craftCostHead">Level up (Lv 1 &rarr; 2)</div>';
+            s += cpCostTilesHtml(up.costs, null);
+        }
         s += '<div class="bcMuted craftCostHint">Set a target level to plan more.</div>';
     }
     document.getElementById('cp-' + k + '-summary').innerHTML = s;
