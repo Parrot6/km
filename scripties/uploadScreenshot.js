@@ -23,7 +23,9 @@ function updateScreenshotGenderHint() {
     var sel = document.getElementById('screenshotNobleGenderSelector');
     if (!sel) return;
     var input = document.getElementById('fileInput2');
-    var hasImage = !!(input && input.files && input.files.length > 0);
+    var img = document.getElementById('imageSrc');
+    var hasImage = !!((input && input.files && input.files.length > 0)
+        || (img && img.src && img.src.indexOf('blob:') === 0));
     sel.classList.toggle('genderUnknownAlert', hasImage && sel.value == 'Unknown');
 }
 function initializeUploadScreenshot() {
@@ -82,6 +84,7 @@ function initializeUploadScreenshot() {
 
         $("#additionalImageResult").hide();
         $("#additionalImageInputRow").hide();
+        screenParrotInit();
         uploadScreenshotInitialized = true;
         clearView();
     }
@@ -1131,4 +1134,128 @@ function clearView(removeImage = true) {
     var genderSel = document.getElementById('screenshotNobleGenderSelector');
     if (genderSel) genderSel.value = 'Unknown';
     updateScreenshotGenderHint();
+}
+// ---------------------------------------------------------------------
+// Screen Parrot auto-read (v1.364): Matthew's overlay app serves the
+// latest tap-capture at http://127.0.0.1:<port>/latest.png and its
+// timestamp at /status. While this sheet is open and the toggle is
+// on, poll /status about once a second; a capture newer than the
+// last one processed (persisted, so reopening the sheet never
+// re-reads the same shot — including one taken before the sheet was
+// opened) is fetched and fed into the exact seam a picked file
+// enters: imageSrc object URL, whose onload clears and parses with
+// the sheet's current role/threshold/tier settings. An unreachable
+// parrot is a quiet status line, never an error: polling continues
+// so it connects the moment he enables the app, and the manual file
+// flow is untouched either way.
+var screenParrotTimer = null;
+var screenParrotPollBusy = false;
+
+function screenParrotEnabled() {
+    var toggle = document.getElementById('screenParrotToggle');
+    return !toggle || toggle.checked;
+}
+function screenParrotPort() {
+    var port = parseInt(localStorage.getItem('screenParrotPort'), 10);
+    return (port >= 1 && port <= 65535) ? port : 8765;
+}
+function screenParrotSetStatus(text) {
+    var el = document.getElementById('screenParrotStatus');
+    if (el && el.textContent !== text) el.textContent = text;
+}
+function screenParrotSheetOpen() {
+    var sheet = document.getElementById('uploadScreenshotSheet');
+    return !!(sheet && sheet.style.display === 'block' && sheet.classList.contains('active'));
+}
+function screenParrotInit() {
+    var toggle = document.getElementById('screenParrotToggle');
+    if (toggle) toggle.checked = localStorage.getItem('screenParrotEnabled') !== '0';
+    var portField = document.getElementById('screenParrotPort');
+    if (portField) portField.value = screenParrotPort();
+    window.addEventListener('hashchange', screenParrotSyncPolling);
+    screenParrotSyncPolling();
+}
+function screenParrotToggleChanged() {
+    localStorage.setItem('screenParrotEnabled', screenParrotEnabled() ? '1' : '0');
+    screenParrotSyncPolling();
+}
+function screenParrotPortChanged() {
+    var portField = document.getElementById('screenParrotPort');
+    var port = portField ? parseInt(portField.value, 10) : NaN;
+    if (!(port >= 1 && port <= 65535)) port = 8765;
+    localStorage.setItem('screenParrotPort', String(port));
+    if (portField) portField.value = port;
+    if (screenParrotTimer) screenParrotPoll();
+}
+function screenParrotSyncPolling() {
+    var shouldPoll = screenParrotEnabled() && window.location.hash === '#uploadScreenshot';
+    if (shouldPoll && !screenParrotTimer) {
+        screenParrotPoll();
+        screenParrotTimer = setInterval(screenParrotPoll, 1000);
+    } else if (!shouldPoll && screenParrotTimer) {
+        clearInterval(screenParrotTimer);
+        screenParrotTimer = null;
+        if (!screenParrotEnabled()) screenParrotSetStatus('Screen Parrot auto-read off');
+    }
+}
+async function screenParrotFetch(path) {
+    var controller = (typeof AbortController === 'function') ? new AbortController() : null;
+    var abortTimer = controller ? setTimeout(function () { controller.abort(); }, 3000) : null;
+    try {
+        return await fetch('http://127.0.0.1:' + screenParrotPort() + path, {
+            cache: 'no-store',
+            signal: controller ? controller.signal : undefined
+        });
+    } finally {
+        if (abortTimer) clearTimeout(abortTimer);
+    }
+}
+async function screenParrotPoll() {
+    if (screenParrotPollBusy) return;
+    screenParrotPollBusy = true;
+    try {
+        var res = await screenParrotFetch('/status');
+        if (!res.ok) throw new Error('status ' + res.status);
+        var status = await res.json();
+        if (!status || typeof status !== 'object') throw new Error('bad status payload');
+        if (status.running === false) {
+            screenParrotSetStatus('Screen Parrot not running');
+            return;
+        }
+        var lastCapture = status.lastCapture || null;
+        var processed = localStorage.getItem('screenParrotLastCapture');
+        var isNew = !!lastCapture && lastCapture !== processed
+            && (!processed || !(Date.parse(lastCapture) <= Date.parse(processed)));
+        if (!isNew) {
+            screenParrotSetStatus(lastCapture
+                ? 'Screen Parrot connected'
+                : 'Screen Parrot connected — waiting for a capture');
+            return;
+        }
+        // The sheet must be visible while parsing, and a parse already
+        // running (manual or parrot) finishes first: defer this
+        // capture to a later poll without marking it processed.
+        if (!screenParrotSheetOpen() || document.querySelector('.loading-spinner')) return;
+        var imgRes = await screenParrotFetch('/latest.png');
+        if (!imgRes.ok) throw new Error('latest.png ' + imgRes.status);
+        var blob = await imgRes.blob();
+        if (!blob || !blob.size || (blob.type && blob.type.indexOf('image/') !== 0)) {
+            throw new Error('latest.png was not an image');
+        }
+        // Same seam as the file input: placeholder away, object URL
+        // into imageSrc, onload clears and parses.
+        var placeholder = document.getElementById('screenshotPlaceholder');
+        if (placeholder) placeholder.style.display = 'none';
+        document.getElementById('fileInput3').value = null;
+        document.getElementById('imageSrc').src = URL.createObjectURL(blob);
+        updateScreenshotGenderHint();
+        localStorage.setItem('screenParrotLastCapture', lastCapture);
+        screenParrotSetStatus('Screen Parrot capture received — reading…');
+    } catch (e) {
+        // Not reachable (app off, wrong port, no capture server):
+        // one quiet line, keep polling, never disturb the sheet.
+        screenParrotSetStatus('Screen Parrot not reachable');
+    } finally {
+        screenParrotPollBusy = false;
+    }
 }

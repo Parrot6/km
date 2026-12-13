@@ -1329,6 +1329,14 @@
                         <div class="caption py-1"><input type="file" id="fileInput2" name="file" accept="image/*"
                                 style="display: none;" /><button type="button" class="btn btn-primary resImportBtn"
                                 onclick="document.getElementById('fileInput2').click()">Choose Screenshot</button></div>
+                        <div class="py-1" id="screenParrotRow">
+                            <label for="screenParrotToggle"><input type="checkbox" id="screenParrotToggle" checked
+                                    onchange="screenParrotToggleChanged()" /> Screen Parrot auto-read</label>
+                            <label class="ms-2" for="screenParrotPort">Port:</label>
+                            <input id="screenParrotPort" type="number" min="1" max="65535" value="8765"
+                                style="width: 5.5em;" class="text-center" onchange="screenParrotPortChanged()" />
+                            <div id="screenParrotStatus" style="opacity: 0.75;">Screen Parrot: checking&hellip;</div>
+                        </div>
                     </div>
                     <div id="additionalImageInputRow" class="col-12 ms-auto me-auto mt-1" style="display: none;">
                         <img id="imageSrc2" alt="No Image" class="d-none" />
@@ -2214,7 +2222,7 @@
 <script src="scripties/dungeonsController.js?v=4"></script>
 <script src="scripties/enemiesController.js?v=3"></script>
 <script src="scripties/kmUpdate.js?v=2"></script>
-<script src="scripties/mainController.js?v=326"></script>
+<script src="scripties/mainController.js?v=327"></script>
 <script src="scripties/whatsNew.js?v=13"></script>
 <script src="scripties/imageExample.js?v=5"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
@@ -2249,7 +2257,7 @@
 <script src="scripties/nobleGear.js?v=1"></script>
 <script src="scripties/noblesController.js?v=100"></script>
 <script src="scripties/multiSimController.js?v=27"></script>
-<script src="scripties/uploadScreenshot.js?v=112"></script>
+<script src="scripties/uploadScreenshot.js?v=113"></script>
 <script src="scripties/noblesOnlineController.js?v=7"></script>
 <script src="scripties/alliancePortalController.js?v=28"></script>
 <script src="scripties/wikiController.js?v=25"></script>
