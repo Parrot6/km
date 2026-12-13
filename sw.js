@@ -1,7 +1,7 @@
 // Per-version cache: holds ONLY the app document. Its name is the
 // release's version stamp (the Settings label reads it), and it is the
 // only cache a new version throws away.
-const dynamicCache = "km-optimizer-v1.364";
+const dynamicCache = "km-optimizer-v1.365";
 // Stable asset cache: survives every version bump. Static assets are
 // immutable behind their ?v= tags — a changed file ships under a NEW
 // tagged URL, so an entry here can never go stale. Keying the cache on
@@ -214,6 +214,15 @@ async function fetchStaleWhileRevalidate(event) {
 }
 
 self.addEventListener('fetch', (e) => {
+  // Screen Parrot loopback (127.0.0.1/localhost): NEVER intercept.
+  // The HTTPS page fetching http://127.0.0.1 needs Chrome's Private
+  // Network Access preflight in page context; re-issuing the fetch
+  // from this worker (the generic network-first branch below) gets
+  // it blocked, which read as "Screen Parrot not reachable" on the
+  // phone while the server was running fine. No respondWith = the
+  // browser handles it untouched, preflight included.
+  const reqHost = new URL(e.request.url).hostname;
+  if (reqHost === '127.0.0.1' || reqHost === 'localhost' || reqHost === '::1') return;
   if (e.request.method === 'GET' && VERSION_PATH.test(new URL(e.request.url).pathname)) {
     // Network only, never cached: the page compares it to its own build.
     e.respondWith(fetch(new Request(e.request, { cache: 'no-store' })));

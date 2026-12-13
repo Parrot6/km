@@ -1253,8 +1253,12 @@ async function screenParrotPoll() {
         screenParrotSetStatus('Screen Parrot capture received — reading…');
     } catch (e) {
         // Not reachable (app off, wrong port, no capture server):
-        // one quiet line, keep polling, never disturb the sheet.
-        screenParrotSetStatus('Screen Parrot not reachable');
+        // one quiet line, keep polling, never disturb the sheet. The
+        // error name rides along so a phone report is self-describing
+        // (TypeError = network/PNA block, AbortError = timeout).
+        var why = (e && e.name && e.name !== 'Error') ? e.name
+            : (e && e.message) ? e.message : 'Error';
+        screenParrotSetStatus('Screen Parrot not reachable (' + why + ')');
     } finally {
         screenParrotPollBusy = false;
     }
