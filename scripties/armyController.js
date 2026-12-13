@@ -7,7 +7,7 @@ function initializeArmyScreen() {
 // Champions removed from data.js as duplicates of the game's spelling.
 // Saved template armies that still name them are moved to the real
 // entry on load.
-var CHAMPION_RENAMES = { 'Farrah Silverstar': 'Farah Silverstar', 'Thorvald Uronbol': 'Thorvald Ironbolt' };
+var CHAMPION_RENAMES = { 'Farrah Silverstar': 'Farah Silverstar', 'Thorvald Uronbol': 'Thorvald Ironbolt', 'AlkaztheRed': 'Alkaz the Red', 'MeiLin': 'Mei Lin' };
 function canonicalChampionName(name) {
     return (name && CHAMPION_RENAMES[name]) || name;
 }

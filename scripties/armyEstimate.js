@@ -141,6 +141,36 @@ function armyEstModHits(d, u, kind) {
     return true;
 }
 
+// Trait ability names (data.js) that say the same as a game stat name
+// with other words (Parrot6, 2026-12-13: traits count in the estimate).
+// "Troop Damage" has no game stat of its own; it is read as Army Damage
+// (all troops), like "Troop Health" is the game's troop health mod.
+var ARMY_EST_NAME_ALIASES = {
+    'Troop Damage': 'Army Damage',
+    'DPS (Arrow) Damage': 'DPS (Arr) Damage',
+    'DPS (Bolt) Damage': 'DPS (Blt) Damage',
+    'DPS (Boulder) Damage': 'DPS (Bldr) Damage',
+    'Tank (Medium) Health': 'Tank (M) Health',
+    'Tank (Heavy) Health': 'Tank (H) Health',
+    'Tank (Light) Health': 'Tank (L)  Health',
+    'Bonus Damage to Structures': 'Offense vs. Structures'
+};
+function armyEstNameKey(name) {
+    var D = ArmyCombatData;
+    return D.names[name] || D.names[ARMY_EST_NAME_ALIASES[name]] || null;
+}
+// A stat key's definition: the game data's, else read from the key for
+// the gear / banner boosts the combat data doesn't list
+// ("bst.beq.dmg.pve" = offense vs PvE targets, "bst.beq.def.fire" =
+// defense vs Fire). Unknown keys (speed, mining, load) give null.
+function armyEstModDef(key) {
+    var D = ArmyCombatData;
+    if (D.mods[key]) return D.mods[key];
+    var m = /^bst\.(?:beq|ban)\.(dmg|def)\.(\w+)$/.exec(key);
+    if (m) return [m[1] === 'dmg' ? 'off' : 'def', m[2] === 'all' ? '*' : m[2], {}];
+    return null;
+}
+
 // Every stat that could reach the army: [{ key, v, src, slot (troop
 // index it is limited to, or null) }], plus names not matched to the data.
 function armyEstSources(army, gearTier) {
@@ -149,11 +179,17 @@ function armyEstSources(army, gearTier) {
     // Commander: talents + level + gear.
     var noble = army.commander && typeof Nobles !== 'undefined' && !(typeof armyViewReadOnly === 'function' && armyViewReadOnly()) ? Nobles[army.commander] : null;
     if (noble && typeof computeNobleCombinedStats === 'function') {
-        computeNobleCombinedStats(noble).forEach(function (l) {
-            var key = D.names[l[0]];
-            if (!key) { unknown.push(l[0]); return; }
-            if (!D.mods[key]) return;
-            list.push({ key: key, v: l[2] ? l[1] / 100 : l[1], src: 'Noble: ' + l[0], slot: null });
+        // Talents, traits, level and gear, each counted under its source.
+        var parts = {};
+        computeNobleCombinedStats(noble, parts);
+        [['talents', 'talent'], ['traits', 'trait'], ['level', 'level'], ['gear', 'gear']].forEach(function (p) {
+            (parts[p[0]] || []).forEach(function (l) {
+                if (!l[1]) return;
+                var key = armyEstNameKey(l[0]);
+                if (!key) { if (unknown.indexOf(l[0]) < 0) unknown.push(l[0]); return; }
+                if (!D.mods[key]) return;
+                list.push({ key: key, v: l[2] ? l[1] / 100 : l[1], src: 'Noble ' + p[1] + ': ' + l[0], slot: null });
+            });
         });
     } else if (army.commander) {
         notes.push('Commander bonuses are not counted (no saved noble here).');
@@ -199,6 +235,17 @@ function armyEstSources(army, gearTier) {
         var b = army.banners && army.banners[s[0]];
         if (!b || !b.Type || lvl < s[1]) return;
         var type = typeof canonicalBannerName === 'function' ? canonicalBannerName(b.Type) : b.Type;
+        // At the banner's saved level (Blacksmith Planner data), else the
+        // combat data's top level.
+        var item = typeof armyBannerRecord === 'function' ? armyBannerRecord(type) : null;
+        if (item && item.lv && item.lv.length) {
+            var blv = armyBannerLevel(b, item);
+            var bm = (item.lv[blv - 1] || {}).m || {};
+            Object.keys(bm).forEach(function (k) {
+                list.push({ key: k, v: bm[k], src: type + ' (level ' + blv + ')', slot: null });
+            });
+            return;
+        }
         var bid = typeof Banners !== 'undefined' && Banners[type] ? Banners[type].Id : null;
         var rec = bid ? D.banners[bid] : null;
         if (!rec) { notes.push('No game data for the ' + type + '.'); return; }
@@ -234,7 +281,7 @@ function armyEstTroop(army, ti, src, kind) {
     var r = { troop: troop, ti: ti, label: armyTroopLabel(troop), count: troop.count, wEl: wEl, aEl: aEl,
         baseDps: bs.dps, baseHp: bs.hp, dpsFrom: bs.dpsFrom, hpFrom: bs.hpFrom, dataDps: st.dps, dataHp: st.hp, c: P.c, ct: ct, vs: P.vs, dmg: 0, hp: 0, off: {}, def: {}, used: [] };
     var apply = function (key, v, label) {
-        var d = D.mods[key];
+        var d = armyEstModDef(key);
         if (!d || !armyEstModHits(d, u, kind)) return;
         if (d[0] === 'dps') r.dmg += v;
         else if (d[0] === 'hp') r.hp += v;
@@ -244,10 +291,24 @@ function armyEstTroop(army, ti, src, kind) {
     };
     // The unit's own boosts (titans carry some).
     Object.keys(P.m || {}).forEach(function (k) { apply(k, P.m[k], 'Unit'); });
-    // Gear of the chosen tier, by element.
+    // The troop's own gear where it has some (item and level picked on
+    // the card); the chosen tier, by element, stands in for an empty
+    // weapon or armor slot.
+    var own = troop.gear || {};
+    r.gearOwn = [];
+    ['weapon', 'armor', 'extra'].forEach(function (slot) {
+        var g = own[slot];
+        var it = g && typeof armyGearItem === 'function' ? armyGearItem(g.id) : null;
+        if (!it || !it.lv || !it.lv.length) return;
+        var lv = Math.max(1, Math.min(g.lv || it.lv.length, it.lv.length));
+        var m = it.lv[lv - 1].m || {};
+        Object.keys(m).forEach(function (k) { apply(k, m[k], it.name + ' Lv ' + lv); });
+        r.gearOwn.push(slot);
+    });
     var gt = src.gearTier;
     if (gt > 0) {
         [['wpn', wEl, 'weapon'], ['arm', aEl, 'armor']].forEach(function (g) {
+            if (r.gearOwn.indexOf(g[2]) >= 0) return;
             var byTier = D.gear[g[0]][g[1]] || {};
             var t = gt;
             while (t > 0 && !byTier[t]) t--;
@@ -359,6 +420,8 @@ function showArmyTargetEstimate(army) {
         armyEstLoad('scripties/championDetails.js?v=2', 'ChampionDetails', done);
     }
     if (typeof nobleGearData === 'function') { pending++; nobleGearData(function () { done(); }); }
+    // Troop gear and banner levels: the Blacksmith Planner's item data.
+    if (typeof armyGearData === 'function') { pending++; armyGearData(function () { done(); }); }
     done();
 
     // Default: the first target with game data behind it.
@@ -426,7 +489,7 @@ function showArmyTargetEstimate(army) {
         var gl = el('label', null, 'Gear ');
         var gsel = document.createElement('select');
         gsel.className = 'armyEstSelect';
-        gsel.title = 'The army keeps only each troop\'s weapon / armor element: pick the tier of gear to assume (a typical max-level piece of that element and tier).';
+        gsel.title = 'For troops with no weapon or armor picked on the card: the tier of gear to assume (a typical max-level piece of that troop\'s element). Gear picked on the card counts as picked.';
         [[0, 'None'], [1, 'Tier I'], [2, 'Tier II'], [3, 'Tier III'], [4, 'Tier IV']].forEach(function (g) {
             var o = document.createElement('option');
             o.value = g[0];
@@ -502,7 +565,7 @@ function showArmyTargetEstimate(army) {
             var v = pe0.rows[gi++];
             bb.appendChild(el('div', 'nobleDetailsStatsGroup', r.label + ' ×' + r.count.toLocaleString('en-US')));
             var line = function (txt) { bb.appendChild(el('div', 'talentStatsLine', txt)); };
-            line('Weapon ' + r.wEl + ' · Armor ' + r.aEl);
+            line('Weapon ' + r.wEl + ' · Armor ' + r.aEl + (r.gearOwn && r.gearOwn.length ? ' · own gear: ' + r.gearOwn.join(', ') : ''));
             // The game's base (the first number of "base+bonus" on the
             // Assign Troops screen) for this troop: includes research.
             var gb = el('div', 'armyEstGameBase');
@@ -549,7 +612,8 @@ function showArmyTargetEstimate(army) {
         [
             'From the game data: each troop\'s base DPS and health, its damage factor against the target\'s type, the target\'s resistances, and what every noble, champion, banner and gear stat applies to.',
             'DPS = base × (1 + damage bonuses) × type factor × (1 + boosts vs the target\'s tags) ÷ (1 + the target\'s defense vs your tags). Health = base × (1 + health bonuses).',
-            'An elemental weapon makes the troop that element and adds the gear\'s bonus vs another element (Fire beats Physical, Ice beats Fire, Lightning beats Ice). The army only saves the element, so the Gear choice above stands for a typical max-level piece of that tier.',
+            'Gear picked on the army card counts at its level. For a weapon or armor slot left empty, the Gear choice above stands for a typical max-level piece of that tier in the troop\'s element. An elemental weapon makes the troop that element and adds the gear\'s bonus vs another element (Fire beats Physical, Ice beats Fire, Lightning beats Ice).',
+            'Noble bonuses are the commander\'s talents, traits, level and gear. Banners count at the level picked for them on the card.',
             'Research isn\'t in the data: the data base is the troop before research. Enter the game\'s base for a troop under By battalion (the first number of "478+598" on Assign Troops) to include it; other tiers of that troop class borrow its ratio. The game\'s "+bonus" is base × the gear\'s bonuses, which matches the Gear tier here (Tier IV: +125% damage, +250% health).',
             'Assumed: boosts combine as shown; no crits, abilities, research, splash or movement; every unit attacks the whole time. Treat the numbers as a comparison, not a battle result.'
         ].forEach(function (s) { hb.appendChild(el('div', 'talentStatsLine', s)); });

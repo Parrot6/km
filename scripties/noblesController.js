@@ -2520,7 +2520,7 @@ class Noble {
         wholeTalentSection.appendChild(rollsTab);
         if (!this.Gear || typeof this.Gear !== 'object') this.Gear = {};
         let gearPanel = typeof buildNobleGearPanel === 'function'
-            ? buildNobleGearPanel(this, () => { updateModal(); })
+            ? buildNobleGearPanel(this, () => { updateModal(); saveState(); })
             : document.createElement('div');
         gearTab.appendChild(gearPanel);
 
@@ -3509,8 +3509,31 @@ function nobleCommandedArmy(noble) {
     return null;
 }
 
-// Talent + level + gear lines summed into one list, first-seen order.
-function computeNobleCombinedStats(noble) {
+// Trait stats (Parrot6, 2026-12-13): every inherited and innate trait's
+// abilities summed per stat, as [name, value, isPct] lines like the
+// talent lines. Trait values are percents ("+20% Army Damage" -> 20);
+// non-stacking abilities (no number) are left out.
+function computeNobleTraitStats(noble) {
+    var totals = new Map();
+    [noble && noble.InheretedTraits, noble && noble.InnateTraits].forEach(function (pool) {
+        for (var k in (pool || {})) {
+            var t = pool[k];
+            ((t && t.TraitAbilityList) || []).forEach(function (a) {
+                var v = parseFloat(String(a.EffectMultiplier).replace('%', ''));
+                var name = String(a.EffectType || '').replace(/[`\s]+$/, '').trim();
+                if (!name || !isFinite(v)) return;
+                if (!totals.has(name)) totals.set(name, 0);
+                totals.set(name, totals.get(name) + v);
+            });
+        }
+    });
+    return Array.from(totals.entries()).map(function (e) { return [e[0], Math.round(e[1] * 100) / 100, true]; });
+}
+
+// Talent + trait + level + gear lines summed into one list, first-seen
+// order. sources (optional) receives each part's own lines:
+// { talents, traits, level, gear }.
+function computeNobleCombinedStats(noble, sources) {
     var totals = new Map();
     var add = function (lines) {
         (lines || []).forEach(function (l) {
@@ -3519,9 +3542,17 @@ function computeNobleCombinedStats(noble) {
             totals.get(k)[1] += l[1];
         });
     };
-    add(computeTalentStatTotals(noble).lines);
-    if (typeof computeNobleLevelStats === 'function') add(computeNobleLevelStats(noble));
-    if (typeof computeNobleGearStats === 'function') add(computeNobleGearStats(noble));
+    var parts = {
+        talents: computeTalentStatTotals(noble).lines,
+        traits: computeNobleTraitStats(noble),
+        level: typeof computeNobleLevelStats === 'function' ? computeNobleLevelStats(noble) : [],
+        gear: typeof computeNobleGearStats === 'function' ? computeNobleGearStats(noble) : []
+    };
+    if (sources) Object.assign(sources, parts);
+    add(parts.talents);
+    add(parts.traits);
+    add(parts.level);
+    add(parts.gear);
     return Array.from(totals.values())
         .map(function (l) { return [l[0], Math.round(l[1] * 100) / 100, l[2]]; })
         .filter(function (l) { return l[1] !== 0; });
@@ -3590,7 +3621,14 @@ function computeArmyBannerBuffs(army, noble) {
         if (!b || !b.Type || level < s[1]) return;
         var type = typeof canonicalBannerName === 'function' ? canonicalBannerName(b.Type) : b.Type;
         var info = typeof Banners !== 'undefined' ? Banners[type] : null;
-        out.push({ name: type, sub: (info && info.Tier) || b.Tier || '', lines: info && info.Desc ? [info.Desc] : [], note: info ? '' : 'No description for this banner.' });
+        // The banner's stats at its saved level (default: its top level),
+        // from the Blacksmith Planner's data, then its description.
+        var rec = typeof armyBannerRecord === 'function' ? armyBannerRecord(type) : null;
+        var lv = rec && typeof armyBannerLevel === 'function' ? armyBannerLevel(b, rec) : null;
+        var lines = rec ? armyBannerStatLines(rec, lv).map(function (x) { return x.text; }) : [];
+        if (info && info.Desc) lines.push(info.Desc);
+        var sub = [(info && info.Tier) || b.Tier || '', lv ? 'Lv ' + lv + ' / ' + rec.lv.length : ''].filter(Boolean).join(' · ');
+        out.push({ name: type, sub: sub, lines: lines, note: info ? '' : 'No description for this banner.' });
     });
     return out;
 }
@@ -3625,6 +3663,11 @@ function showNobleDetailsStats(noble, army) {
     var pending = 1;
     var done = function () { if (--pending === 0) render(); };
     if (typeof nobleGearData === 'function') { pending++; nobleGearData(function () { done(); }); }
+    // Banner stats come from the Blacksmith Planner's item data.
+    if (theArmy && theArmy.banners && (theArmy.banners.Level45 || theArmy.banners.Level100) && typeof armyGearData === 'function') {
+        pending++;
+        armyGearData(function () { done(); });
+    }
     if (theArmy && theArmy.champions && Object.keys(theArmy.champions).some(function (s) { return theArmy.champions[s]; })) {
         pending += 2;
         nobleDetailsLoadScript('scripties/championCosts.js?v=6', 'ChampionCosts', done);
@@ -3680,9 +3723,21 @@ function showNobleDetailsStats(noble, army) {
         if (!overlay.parentNode) return;
         body.innerHTML = '';
         var nb = section('Noble Bonuses', 'nobleDetailsStatsNoble');
-        var lines = computeNobleCombinedStats(noble);
+        var parts = {};
+        var lines = computeNobleCombinedStats(noble, parts);
         if (!lines.length) nb.appendChild(lineEl('No bonuses yet.', 'talentStatsEmpty'));
         lines.forEach(function (l) { nb.appendChild(lineEl(formatTalentStat(l))); });
+        // Where they come from: talents, traits, level and gear.
+        var nbs = section('Noble Bonuses by Source', 'nobleDetailsStatsNobleSources');
+        [['Talents', parts.talents], ['Traits', parts.traits], ['Level', parts.level], ['Gear', parts.gear]].forEach(function (p) {
+            var head = document.createElement('div');
+            head.className = 'nobleDetailsStatsGroup';
+            head.textContent = p[0];
+            nbs.appendChild(head);
+            var ls = (p[1] || []).filter(function (l) { return l[1] !== 0; });
+            if (!ls.length) nbs.appendChild(lineEl('None.', 'talentStatsEmpty'));
+            ls.forEach(function (l) { nbs.appendChild(lineEl(formatTalentStat(l))); });
+        });
         var cb = section('Champion Buffs', 'nobleDetailsStatsChampions');
         var bb = section('Banner Buffs', 'nobleDetailsStatsBanners');
         if (!theArmy) {
