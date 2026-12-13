@@ -84,7 +84,6 @@ function initializeUploadScreenshot() {
 
         $("#additionalImageResult").hide();
         $("#additionalImageInputRow").hide();
-        screenParrotInit();
         uploadScreenshotInitialized = true;
         clearView();
     }
@@ -265,6 +264,186 @@ function buildScreenshotTemplate(el) {
     let gray = new cv.Mat();
     cv.cvtColor(cropped, gray, cv.COLOR_BGR2GRAY, 0);
     return { color: cropped, gray: gray };
+}
+
+// Rarity from a trait icon frame ring, shared by the noble
+// screenshot parser and the Record Babies Screen Parrot read.
+// (maxPointX, maxPointY) is the template-match top-left in
+// sourceImage; templateCols/Rows are the cropped template
+// size. Returns {rarity, paleGold}: rarity null means the
+// ring was inconclusive (caller decides the fallback);
+// paleGold means a coherent warm-but-pale ring — light on a
+// colourless Normal frame, not deep Mythical gold.
+function classifyTraitFrameRarity(sourceImage, maxPointX, maxPointY, templateCols, templateRows) {
+    // Rarity from the frame's actual colour. Matching the
+    // little frame-arc templates kept confusing the green
+    // (Impressive) and teal (Exceptional) frames, so sample
+    // the frame ring's pixels and classify by hue. Bands
+    // measured on every screenshot-tests fixture (cleanly
+    // separated): gold 33-41, purple 249-286 (red art can
+    // spill to ~311), teal 178-193, green 110-145.
+    //
+    // The verdict comes from ONE ring, never a pool: the
+    // frame band sits at ~0.44-0.49 of the icon size, and
+    // rings inside it sample the icon's ART, whose blue
+    // backgrounds (hue ~185-235) pooled into the old
+    // three-ring median and could outvote the frame -
+    // on squished Joachim a purple-framed Tough/Wise over
+    // blue art pooled to a teal median, the false
+    // Exceptional claim then ate the global dedup slot
+    // and the real Exceptional icon was rejected as a
+    // duplicate. The frame is by construction the
+    // OUTERMOST ring whose samples agree on one hue (the
+    // art inside and the background outside are not a
+    // uniform ring at a frame colour), so scan the rings
+    // outside-in and classify from the first one at
+    // least 75% of whose saturated samples sit within
+    // 20 degrees of its median; failing that, two
+    // adjacent rings reporting the same median hue
+    // corroborate a frame the centre estimate smears
+    // (see the pair scan below). No qualifying ring -
+    // e.g. the grey/silver Impressive frame (Inbred),
+    // whose ring is mostly desaturated - stays
+    // inconclusive and the frame-template matching
+    // below decides instead.
+    let hueRarity = null;
+    let hueSat = null;
+    let paleGold = false;
+    try {
+        let iconSize = (templateCols / 0.56 + templateRows / 0.48) / 2;
+        let ccx = maxPointX - 0.5 * templateCols + iconSize / 2;
+        let ccy = maxPointY - (0.27 / 0.48) * templateRows + iconSize / 2;
+        let ringStats = [];
+        for (let rf of [0.44, 0.455, 0.47, 0.49]) {
+            let ringHues = [];
+            let ringSats = [];
+            for (let deg = 12; deg <= 168; deg += 4) {
+                let ang = deg * Math.PI / 180;
+                let px = Math.round(ccx + rf * iconSize * Math.cos(ang));
+                let py = Math.round(ccy + rf * iconSize * Math.sin(ang));
+                if (px < 0 || py < 0 || px >= sourceImage.cols || py >= sourceImage.rows) continue;
+                let pix = sourceImage.ucharPtr(py, px);
+                let r = pix[0] / 255, g = pix[1] / 255, b = pix[2] / 255;
+                let mx = Math.max(r, g, b), mn = Math.min(r, g, b), dd = mx - mn;
+                if (mx <= 0.22 || dd === 0 || dd / mx <= 0.30) continue;
+                let hue;
+                if (mx === r) hue = 60 * (((g - b) / dd) % 6);
+                else if (mx === g) hue = 60 * ((b - r) / dd + 2);
+                else hue = 60 * ((r - g) / dd + 4);
+                if (hue < 0) hue += 360;
+                ringHues.push(hue);
+                ringSats.push(dd / mx);
+            }
+            if (ringHues.length >= 15) {
+                ringHues.sort((a, b) => a - b);
+                let medHue = ringHues[ringHues.length >> 1];
+                let within = 0;
+                for (let h of ringHues) {
+                    let dh = Math.abs(h - medHue);
+                    if (Math.min(dh, 360 - dh) <= 20) within++;
+                }
+                ringSats.sort((a, b) => a - b);
+                ringStats.push({ rf: rf, medHue: medHue, agree: within / ringHues.length, medSat: ringSats[ringSats.length >> 1] });
+            }
+        }
+        const bandOf = (medHue) =>
+            medHue >= 25 && medHue < 60 ? "Mythical" :
+            medHue >= 95 && medHue < 168 ? "Impressive" :
+            medHue >= 168 && medHue < 210 ? "Exceptional" :
+            medHue >= 235 && medHue < 330 ? "Legendary" : null;
+        // A verdict needs evidence AT the frame: rings
+        // inside 0.455 sample art only, and an icon whose
+        // frame yields almost no saturated samples there
+        // (the grey/silver Impressive frame) has no frame
+        // colour to read - its art must not decide.
+        for (let i = ringStats.length - 1; i >= 0 && !hueRarity; i--) {
+            if (ringStats[i].rf < 0.455 || ringStats[i].agree < 0.75) continue;
+            hueRarity = bandOf(ringStats[i].medHue);
+            if (hueRarity) hueSat = ringStats[i].medSat;
+            // A uniform ring whose median sits in a gap
+            // between bands is not a frame colour - keep
+            // scanning inward.
+        }
+        // Corroboration for a smeared centre: when the
+        // computed centre is a few px off (the realigned
+        // Formidable template guarantees a small offset),
+        // every ring straddles the frame and no single
+        // ring reaches 75% - but two ADJACENT rings still
+        // report the same median hue, because both cross
+        // the same frame band. Two neighbouring rings
+        // agreeing on one in-band median is the frame;
+        // a single colour plateau inside the art does
+        // not survive the outside-in order, since the
+        // frame rings are met first.
+        //
+        // The pair may only CORROBORATE the frame, never
+        // outvote it: the outermost ring sits at the
+        // frame itself, so when its median hue is in a
+        // rarity band, a pair reporting a DIFFERENT hue
+        // is reading the icon's art, not the frame -
+        // Formidable's gold armour is exactly such a
+        // plateau (etta-justicar / etta-panel: the
+        // purple-framed innate Formidable's 0.49 ring
+        // medians 269-272, Legendary, but at 0.40-0.55
+        // agreement no single ring qualifies, and the
+        // 0.47/0.455 pair both cross the gold helm and
+        // called it Mythical at saturation 0.61-0.63,
+        // eating the real FormidableMythical's dedup
+        // slot). When a pair is vetoed, the frame
+        // ring's own median is the verdict: it is the
+        // only read taken AT the frame, and the
+        // alternatives are worse - the frame-template
+        // strips read the same icon Exceptional in
+        // etta-panel (0.69 vs Legendary 0.39) while
+        // the ring median sits at 269, squarely
+        // Legendary, in both Etta screenshots.
+        const frameRing = ringStats.length ? ringStats[ringStats.length - 1] : null;
+        const frameBand = frameRing && frameRing.rf >= 0.455 ? bandOf(frameRing.medHue) : null;
+        let pairVetoedByFrame = false;
+        for (let i = ringStats.length - 2; i >= 0 && !hueRarity; i--) {
+            let outer = ringStats[i + 1], inner = ringStats[i];
+            if (outer.rf < 0.455 || outer.agree < 0.5 || inner.agree < 0.5) continue;
+            let dh = Math.abs(outer.medHue - inner.medHue);
+            if (Math.min(dh, 360 - dh) > 10) continue;
+            let pairHue = (outer.medHue + inner.medHue) / 2;
+            if (frameBand) {
+                let fdh = Math.abs(pairHue - frameRing.medHue);
+                if (Math.min(fdh, 360 - fdh) > 10) { pairVetoedByFrame = true; continue; }
+            }
+            hueRarity = bandOf(pairHue);
+            if (hueRarity) hueSat = Math.min(outer.medSat, inner.medSat);
+        }
+        if (!hueRarity && pairVetoedByFrame && frameBand) {
+            hueRarity = frameBand;
+            hueSat = frameRing.medSat;
+        }
+        // A Mythical verdict needs DEEP gold, not just a
+        // warm hue. The gold frame is a strongly saturated
+        // metal: on every screenshot-tests fixture its
+        // verdict ring's median saturation is 0.87+, while
+        // the plain (Normal) frame has no colour of its
+        // own, so under the scene's warm light - and with
+        // warm art like Shrewd's desk behind the ring -
+        // its samples come back warm-hued but PALE
+        // (median saturation 0.39-0.45 on Abdiel's
+        // ShrewdNormal) and impersonate the gold frame,
+        // eating the real ShrewdMythical's dedup slot.
+        // A coherent warm ring that never reaches deep
+        // saturation is light on a colourless frame, so
+        // the trait is Normal - the frame templates are
+        // not consulted, because their strips rank by
+        // shape and call this frame Exceptional. (The
+        // pinned Formidable slip in joachim-normal is
+        // unaffected: its gold armour reads 0.54-0.60,
+        // above the 0.5 line, and stays Mythical.)
+        if (hueRarity === "Mythical" && hueSat !== null && hueSat < 0.5) {
+            hueRarity = null;
+            paleGold = true;
+        }
+    } catch (ex) {
+        hueRarity = null;
+    }
+    return { rarity: hueRarity, paleGold: paleGold };
 }
 
 // Template matching only finds icons at (very near) the template's pixel
@@ -740,174 +919,12 @@ function parseImage(imgElement, additional = false) {
                     let resultCatagory = 1;
                     let SkillName = ThisElemName + "Normal";
 
-                    // Rarity from the frame's actual colour. Matching the
-                    // little frame-arc templates kept confusing the green
-                    // (Impressive) and teal (Exceptional) frames, so sample
-                    // the frame ring's pixels and classify by hue. Bands
-                    // measured on every screenshot-tests fixture (cleanly
-                    // separated): gold 33-41, purple 249-286 (red art can
-                    // spill to ~311), teal 178-193, green 110-145.
-                    //
-                    // The verdict comes from ONE ring, never a pool: the
-                    // frame band sits at ~0.44-0.49 of the icon size, and
-                    // rings inside it sample the icon's ART, whose blue
-                    // backgrounds (hue ~185-235) pooled into the old
-                    // three-ring median and could outvote the frame -
-                    // on squished Joachim a purple-framed Tough/Wise over
-                    // blue art pooled to a teal median, the false
-                    // Exceptional claim then ate the global dedup slot
-                    // and the real Exceptional icon was rejected as a
-                    // duplicate. The frame is by construction the
-                    // OUTERMOST ring whose samples agree on one hue (the
-                    // art inside and the background outside are not a
-                    // uniform ring at a frame colour), so scan the rings
-                    // outside-in and classify from the first one at
-                    // least 75% of whose saturated samples sit within
-                    // 20 degrees of its median; failing that, two
-                    // adjacent rings reporting the same median hue
-                    // corroborate a frame the centre estimate smears
-                    // (see the pair scan below). No qualifying ring -
-                    // e.g. the grey/silver Impressive frame (Inbred),
-                    // whose ring is mostly desaturated - stays
-                    // inconclusive and the frame-template matching
-                    // below decides instead.
-                    let hueRarity = null;
-                    let hueSat = null;
-                    let paleGold = false;
-                    try {
-                        let iconSize = (templateCols / 0.56 + templateRows / 0.48) / 2;
-                        let ccx = maxPointX - 0.5 * templateCols + iconSize / 2;
-                        let ccy = maxPointY - (0.27 / 0.48) * templateRows + iconSize / 2;
-                        let ringStats = [];
-                        for (let rf of [0.44, 0.455, 0.47, 0.49]) {
-                            let ringHues = [];
-                            let ringSats = [];
-                            for (let deg = 12; deg <= 168; deg += 4) {
-                                let ang = deg * Math.PI / 180;
-                                let px = Math.round(ccx + rf * iconSize * Math.cos(ang));
-                                let py = Math.round(ccy + rf * iconSize * Math.sin(ang));
-                                if (px < 0 || py < 0 || px >= sourceImage.cols || py >= sourceImage.rows) continue;
-                                let pix = sourceImage.ucharPtr(py, px);
-                                let r = pix[0] / 255, g = pix[1] / 255, b = pix[2] / 255;
-                                let mx = Math.max(r, g, b), mn = Math.min(r, g, b), dd = mx - mn;
-                                if (mx <= 0.22 || dd === 0 || dd / mx <= 0.30) continue;
-                                let hue;
-                                if (mx === r) hue = 60 * (((g - b) / dd) % 6);
-                                else if (mx === g) hue = 60 * ((b - r) / dd + 2);
-                                else hue = 60 * ((r - g) / dd + 4);
-                                if (hue < 0) hue += 360;
-                                ringHues.push(hue);
-                                ringSats.push(dd / mx);
-                            }
-                            if (ringHues.length >= 15) {
-                                ringHues.sort((a, b) => a - b);
-                                let medHue = ringHues[ringHues.length >> 1];
-                                let within = 0;
-                                for (let h of ringHues) {
-                                    let dh = Math.abs(h - medHue);
-                                    if (Math.min(dh, 360 - dh) <= 20) within++;
-                                }
-                                ringSats.sort((a, b) => a - b);
-                                ringStats.push({ rf: rf, medHue: medHue, agree: within / ringHues.length, medSat: ringSats[ringSats.length >> 1] });
-                            }
-                        }
-                        const bandOf = (medHue) =>
-                            medHue >= 25 && medHue < 60 ? "Mythical" :
-                            medHue >= 95 && medHue < 168 ? "Impressive" :
-                            medHue >= 168 && medHue < 210 ? "Exceptional" :
-                            medHue >= 235 && medHue < 330 ? "Legendary" : null;
-                        // A verdict needs evidence AT the frame: rings
-                        // inside 0.455 sample art only, and an icon whose
-                        // frame yields almost no saturated samples there
-                        // (the grey/silver Impressive frame) has no frame
-                        // colour to read - its art must not decide.
-                        for (let i = ringStats.length - 1; i >= 0 && !hueRarity; i--) {
-                            if (ringStats[i].rf < 0.455 || ringStats[i].agree < 0.75) continue;
-                            hueRarity = bandOf(ringStats[i].medHue);
-                            if (hueRarity) hueSat = ringStats[i].medSat;
-                            // A uniform ring whose median sits in a gap
-                            // between bands is not a frame colour - keep
-                            // scanning inward.
-                        }
-                        // Corroboration for a smeared centre: when the
-                        // computed centre is a few px off (the realigned
-                        // Formidable template guarantees a small offset),
-                        // every ring straddles the frame and no single
-                        // ring reaches 75% - but two ADJACENT rings still
-                        // report the same median hue, because both cross
-                        // the same frame band. Two neighbouring rings
-                        // agreeing on one in-band median is the frame;
-                        // a single colour plateau inside the art does
-                        // not survive the outside-in order, since the
-                        // frame rings are met first.
-                        //
-                        // The pair may only CORROBORATE the frame, never
-                        // outvote it: the outermost ring sits at the
-                        // frame itself, so when its median hue is in a
-                        // rarity band, a pair reporting a DIFFERENT hue
-                        // is reading the icon's art, not the frame -
-                        // Formidable's gold armour is exactly such a
-                        // plateau (etta-justicar / etta-panel: the
-                        // purple-framed innate Formidable's 0.49 ring
-                        // medians 269-272, Legendary, but at 0.40-0.55
-                        // agreement no single ring qualifies, and the
-                        // 0.47/0.455 pair both cross the gold helm and
-                        // called it Mythical at saturation 0.61-0.63,
-                        // eating the real FormidableMythical's dedup
-                        // slot). When a pair is vetoed, the frame
-                        // ring's own median is the verdict: it is the
-                        // only read taken AT the frame, and the
-                        // alternatives are worse - the frame-template
-                        // strips read the same icon Exceptional in
-                        // etta-panel (0.69 vs Legendary 0.39) while
-                        // the ring median sits at 269, squarely
-                        // Legendary, in both Etta screenshots.
-                        const frameRing = ringStats.length ? ringStats[ringStats.length - 1] : null;
-                        const frameBand = frameRing && frameRing.rf >= 0.455 ? bandOf(frameRing.medHue) : null;
-                        let pairVetoedByFrame = false;
-                        for (let i = ringStats.length - 2; i >= 0 && !hueRarity; i--) {
-                            let outer = ringStats[i + 1], inner = ringStats[i];
-                            if (outer.rf < 0.455 || outer.agree < 0.5 || inner.agree < 0.5) continue;
-                            let dh = Math.abs(outer.medHue - inner.medHue);
-                            if (Math.min(dh, 360 - dh) > 10) continue;
-                            let pairHue = (outer.medHue + inner.medHue) / 2;
-                            if (frameBand) {
-                                let fdh = Math.abs(pairHue - frameRing.medHue);
-                                if (Math.min(fdh, 360 - fdh) > 10) { pairVetoedByFrame = true; continue; }
-                            }
-                            hueRarity = bandOf(pairHue);
-                            if (hueRarity) hueSat = Math.min(outer.medSat, inner.medSat);
-                        }
-                        if (!hueRarity && pairVetoedByFrame && frameBand) {
-                            hueRarity = frameBand;
-                            hueSat = frameRing.medSat;
-                        }
-                        // A Mythical verdict needs DEEP gold, not just a
-                        // warm hue. The gold frame is a strongly saturated
-                        // metal: on every screenshot-tests fixture its
-                        // verdict ring's median saturation is 0.87+, while
-                        // the plain (Normal) frame has no colour of its
-                        // own, so under the scene's warm light - and with
-                        // warm art like Shrewd's desk behind the ring -
-                        // its samples come back warm-hued but PALE
-                        // (median saturation 0.39-0.45 on Abdiel's
-                        // ShrewdNormal) and impersonate the gold frame,
-                        // eating the real ShrewdMythical's dedup slot.
-                        // A coherent warm ring that never reaches deep
-                        // saturation is light on a colourless frame, so
-                        // the trait is Normal - the frame templates are
-                        // not consulted, because their strips rank by
-                        // shape and call this frame Exceptional. (The
-                        // pinned Formidable slip in joachim-normal is
-                        // unaffected: its gold armour reads 0.54-0.60,
-                        // above the 0.5 line, and stays Mythical.)
-                        if (hueRarity === "Mythical" && hueSat !== null && hueSat < 0.5) {
-                            hueRarity = null;
-                            paleGold = true;
-                        }
-                    } catch (ex) {
-                        hueRarity = null;
-                    }
+                    // Rarity from the frame ring (shared classifier
+                    // above); inconclusive rings fall through to the
+                    // frame-template matching below.
+                    let frameClass = classifyTraitFrameRarity(sourceImage, maxPointX, maxPointY, templateCols, templateRows);
+                    let hueRarity = frameClass.rarity;
+                    let paleGold = frameClass.paleGold;
 
                     if (hueRarity) {
                         resultCatagory = { Mythical: 5, Legendary: 4, Exceptional: 3, Impressive: 2 }[hueRarity];
@@ -1134,132 +1151,4 @@ function clearView(removeImage = true) {
     var genderSel = document.getElementById('screenshotNobleGenderSelector');
     if (genderSel) genderSel.value = 'Unknown';
     updateScreenshotGenderHint();
-}
-// ---------------------------------------------------------------------
-// Screen Parrot auto-read (v1.364): Matthew's overlay app serves the
-// latest tap-capture at http://127.0.0.1:<port>/latest.png and its
-// timestamp at /status. While this sheet is open and the toggle is
-// on, poll /status about once a second; a capture newer than the
-// last one processed (persisted, so reopening the sheet never
-// re-reads the same shot — including one taken before the sheet was
-// opened) is fetched and fed into the exact seam a picked file
-// enters: imageSrc object URL, whose onload clears and parses with
-// the sheet's current role/threshold/tier settings. An unreachable
-// parrot is a quiet status line, never an error: polling continues
-// so it connects the moment he enables the app, and the manual file
-// flow is untouched either way.
-var screenParrotTimer = null;
-var screenParrotPollBusy = false;
-
-function screenParrotEnabled() {
-    var toggle = document.getElementById('screenParrotToggle');
-    return !toggle || toggle.checked;
-}
-function screenParrotPort() {
-    var port = parseInt(localStorage.getItem('screenParrotPort'), 10);
-    return (port >= 1 && port <= 65535) ? port : 8765;
-}
-function screenParrotSetStatus(text) {
-    var el = document.getElementById('screenParrotStatus');
-    if (el && el.textContent !== text) el.textContent = text;
-}
-function screenParrotSheetOpen() {
-    var sheet = document.getElementById('uploadScreenshotSheet');
-    return !!(sheet && sheet.style.display === 'block' && sheet.classList.contains('active'));
-}
-function screenParrotInit() {
-    var toggle = document.getElementById('screenParrotToggle');
-    if (toggle) toggle.checked = localStorage.getItem('screenParrotEnabled') !== '0';
-    var portField = document.getElementById('screenParrotPort');
-    if (portField) portField.value = screenParrotPort();
-    window.addEventListener('hashchange', screenParrotSyncPolling);
-    screenParrotSyncPolling();
-}
-function screenParrotToggleChanged() {
-    localStorage.setItem('screenParrotEnabled', screenParrotEnabled() ? '1' : '0');
-    screenParrotSyncPolling();
-}
-function screenParrotPortChanged() {
-    var portField = document.getElementById('screenParrotPort');
-    var port = portField ? parseInt(portField.value, 10) : NaN;
-    if (!(port >= 1 && port <= 65535)) port = 8765;
-    localStorage.setItem('screenParrotPort', String(port));
-    if (portField) portField.value = port;
-    if (screenParrotTimer) screenParrotPoll();
-}
-function screenParrotSyncPolling() {
-    var shouldPoll = screenParrotEnabled() && window.location.hash === '#uploadScreenshot';
-    if (shouldPoll && !screenParrotTimer) {
-        screenParrotPoll();
-        screenParrotTimer = setInterval(screenParrotPoll, 1000);
-    } else if (!shouldPoll && screenParrotTimer) {
-        clearInterval(screenParrotTimer);
-        screenParrotTimer = null;
-        if (!screenParrotEnabled()) screenParrotSetStatus('Screen Parrot auto-read off');
-    }
-}
-async function screenParrotFetch(path) {
-    var controller = (typeof AbortController === 'function') ? new AbortController() : null;
-    var abortTimer = controller ? setTimeout(function () { controller.abort(); }, 3000) : null;
-    try {
-        return await fetch('http://127.0.0.1:' + screenParrotPort() + path, {
-            cache: 'no-store',
-            signal: controller ? controller.signal : undefined
-        });
-    } finally {
-        if (abortTimer) clearTimeout(abortTimer);
-    }
-}
-async function screenParrotPoll() {
-    if (screenParrotPollBusy) return;
-    screenParrotPollBusy = true;
-    try {
-        var res = await screenParrotFetch('/status');
-        if (!res.ok) throw new Error('status ' + res.status);
-        var status = await res.json();
-        if (!status || typeof status !== 'object') throw new Error('bad status payload');
-        if (status.running === false) {
-            screenParrotSetStatus('Screen Parrot not running');
-            return;
-        }
-        var lastCapture = status.lastCapture || null;
-        var processed = localStorage.getItem('screenParrotLastCapture');
-        var isNew = !!lastCapture && lastCapture !== processed
-            && (!processed || !(Date.parse(lastCapture) <= Date.parse(processed)));
-        if (!isNew) {
-            screenParrotSetStatus(lastCapture
-                ? 'Screen Parrot connected'
-                : 'Screen Parrot connected — waiting for a capture');
-            return;
-        }
-        // The sheet must be visible while parsing, and a parse already
-        // running (manual or parrot) finishes first: defer this
-        // capture to a later poll without marking it processed.
-        if (!screenParrotSheetOpen() || document.querySelector('.loading-spinner')) return;
-        var imgRes = await screenParrotFetch('/latest.png');
-        if (!imgRes.ok) throw new Error('latest.png ' + imgRes.status);
-        var blob = await imgRes.blob();
-        if (!blob || !blob.size || (blob.type && blob.type.indexOf('image/') !== 0)) {
-            throw new Error('latest.png was not an image');
-        }
-        // Same seam as the file input: placeholder away, object URL
-        // into imageSrc, onload clears and parses.
-        var placeholder = document.getElementById('screenshotPlaceholder');
-        if (placeholder) placeholder.style.display = 'none';
-        document.getElementById('fileInput3').value = null;
-        document.getElementById('imageSrc').src = URL.createObjectURL(blob);
-        updateScreenshotGenderHint();
-        localStorage.setItem('screenParrotLastCapture', lastCapture);
-        screenParrotSetStatus('Screen Parrot capture received — reading…');
-    } catch (e) {
-        // Not reachable (app off, wrong port, no capture server):
-        // one quiet line, keep polling, never disturb the sheet. The
-        // error name rides along so a phone report is self-describing
-        // (TypeError = network/PNA block, AbortError = timeout).
-        var why = (e && e.name && e.name !== 'Error') ? e.name
-            : (e && e.message) ? e.message : 'Error';
-        screenParrotSetStatus('Screen Parrot not reachable (' + why + ')');
-    } finally {
-        screenParrotPollBusy = false;
-    }
 }

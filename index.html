@@ -30,7 +30,7 @@
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
     <link rel="stylesheet" href="assets/app.css?v=86">
-    <link rel="stylesheet" href="assets/tools.css?v=14">
+    <link rel="stylesheet" href="assets/tools.css?v=15">
     <link rel="stylesheet" href="assets/nursery.css?v=22">
     <link rel="stylesheet" href="assets/multiSim.css?v=13">
     <link rel="stylesheet" href="assets/noblesOnline.css">
@@ -1329,14 +1329,6 @@
                         <div class="caption py-1"><input type="file" id="fileInput2" name="file" accept="image/*"
                                 style="display: none;" /><button type="button" class="btn btn-primary resImportBtn"
                                 onclick="document.getElementById('fileInput2').click()">Choose Screenshot</button></div>
-                        <div class="py-1" id="screenParrotRow">
-                            <label for="screenParrotToggle"><input type="checkbox" id="screenParrotToggle" checked
-                                    onchange="screenParrotToggleChanged()" /> Screen Parrot auto-read</label>
-                            <label class="ms-2" for="screenParrotPort">Port:</label>
-                            <input id="screenParrotPort" type="number" min="1" max="65535" value="8765"
-                                style="width: 5.5em;" class="text-center" onchange="screenParrotPortChanged()" />
-                            <div id="screenParrotStatus" style="opacity: 0.75;">Screen Parrot: checking&hellip;</div>
-                        </div>
                     </div>
                     <div id="additionalImageInputRow" class="col-12 ms-auto me-auto mt-1" style="display: none;">
                         <img id="imageSrc2" alt="No Image" class="d-none" />
@@ -1768,6 +1760,24 @@
     <div class="sheet container-fluid" id="recordBabiesSheet">
         <h1 class="text-center mb-1 pb-1 toolTitleRow">Record Babies</h1>
         <div class="col-12 text-center">
+            <div class="py-1" id="screenParrotRow">
+                <label for="screenParrotToggle"><input type="checkbox" id="screenParrotToggle" checked
+                        onchange="recordBabyParrotToggleChanged()" /> Screen Parrot auto-read</label>
+                <label class="ms-2" for="screenParrotPort">Port:</label>
+                <input id="screenParrotPort" type="number" min="1" max="65535" value="8765"
+                    style="width: 5.5em;" class="text-center" onchange="recordBabyParrotPortChanged()" />
+                <div id="screenParrotStatus" style="opacity: 0.75;">Screen Parrot: checking&hellip;</div>
+            </div>
+            <div id="recordBabyParrotPreviewWrap" style="display: none;">
+                <div class="recordBabyParrotPreview">
+                    <img id="recordBabyParrotPreviewImg" alt="Last Screen Parrot capture" />
+                    <div class="recordBabyParrotRegion recordBabyParrotRegionName" id="recordBabyParrotRegionName"><span>Name</span></div>
+                    <div class="recordBabyParrotRegion recordBabyParrotRegionTraits" id="recordBabyParrotRegionTraits"><span>Traits</span></div>
+                </div>
+                <button type="button" onclick="recordBabyParrotHidePreview()">Hide capture preview</button>
+            </div>
+            <div id="recordBabyParrotPending"></div>
+            <div id="recordBabyParrotTemplates" class="recordBabyParrotTemplates" aria-hidden="true"></div>
             <div class="row">
                 <div class="col-12 col-md-6">
                     <h5>Breeder 1</h5>
@@ -2222,7 +2232,7 @@
 <script src="scripties/dungeonsController.js?v=4"></script>
 <script src="scripties/enemiesController.js?v=3"></script>
 <script src="scripties/kmUpdate.js?v=2"></script>
-<script src="scripties/mainController.js?v=328"></script>
+<script src="scripties/mainController.js?v=329"></script>
 <script src="scripties/whatsNew.js?v=13"></script>
 <script src="scripties/imageExample.js?v=5"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
@@ -2232,7 +2242,7 @@
 <script src="scripties/iconInfo.js?v=2"></script>
 <script src="scripties/allianceController.js"></script>
 <script src="scripties/nurseryController.js?v=80"></script>
-<script src="scripties/recordBabiesController.js?v=29"></script>
+<script src="scripties/recordBabiesController.js?v=30"></script>
 <script src="scripties/baseDesignData.js?v=1"></script>
 <script src="scripties/baseDesignController.js?v=4"></script>
 <script src="scripties/armyController.js?v=14"></script>
@@ -2257,7 +2267,7 @@
 <script src="scripties/nobleGear.js?v=1"></script>
 <script src="scripties/noblesController.js?v=100"></script>
 <script src="scripties/multiSimController.js?v=27"></script>
-<script src="scripties/uploadScreenshot.js?v=114"></script>
+<script src="scripties/uploadScreenshot.js?v=115"></script>
 <script src="scripties/noblesOnlineController.js?v=7"></script>
 <script src="scripties/alliancePortalController.js?v=28"></script>
 <script src="scripties/wikiController.js?v=25"></script>

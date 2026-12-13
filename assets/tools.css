@@ -657,6 +657,57 @@
 .recordBabyDelete {
     margin-top: 6px;
 }
+/* Screen Parrot baby auto-read: last-capture preview with the two
+   read regions outlined (positioned from the reader's own region
+   fractions), pending babies, and the invisible template holder
+   (rendered, not display:none — cv.imread reads rendered size). */
+.recordBabyParrotPreview {
+    position: relative;
+    max-width: 320px;
+    margin: 6px auto;
+}
+.recordBabyParrotPreview img {
+    display: block;
+    width: 100%;
+}
+.recordBabyParrotRegion {
+    position: absolute;
+    border: 2px solid;
+    box-sizing: border-box;
+    pointer-events: none;
+}
+.recordBabyParrotRegion span {
+    position: absolute;
+    top: -1.5em;
+    left: -2px;
+    padding: 0 5px;
+    font-size: .75em;
+    font-weight: 700;
+    color: black;
+}
+.recordBabyParrotRegionName {
+    border-color: #ffd23f;
+}
+.recordBabyParrotRegionName span {
+    background: #ffd23f;
+}
+.recordBabyParrotRegionTraits {
+    border-color: #2ee6a8;
+}
+.recordBabyParrotRegionTraits span {
+    background: #2ee6a8;
+}
+.recordBabyParrotPendingRow .editBtn {
+    margin-top: 6px;
+}
+.recordBabyParrotTemplates {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+}
 /* One row per rarity for the baby's inherited-trait counts, each
    section highlighted in that rarity's frame colour (grey / green /
    cyan-teal / purple / gold). */
