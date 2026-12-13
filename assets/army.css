@@ -1820,8 +1820,90 @@ button.armyTargetInput {
     margin: 10px 0 4px;
     padding-bottom: 2px;
 }
+/* Sections are collapsed expanders (2026-12-13). */
+.nobleDetailsStatsToggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    background: none;
+    border: none;
+    border-bottom: 1px solid #3d5a80;
+    text-align: left;
+    cursor: pointer;
+    padding: 4px 0 2px;
+}
 .nobleDetailsStatsGroup {
     font-weight: 700;
     margin-top: 6px;
     color: #cfd6ff;
+}
+
+/* Army target estimate (2026-12-13): Stats button at the top left of the
+   targets, and its popup. */
+.armyDescriptionWithEst {
+    position: relative;
+    padding-top: 26px;
+}
+.armyTargetEstBtn {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 24px;
+    height: 24px;
+}
+.armyEstPanel {
+    max-width: 520px;
+}
+.armyEstControls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-bottom: 6px;
+    font-size: 14px;
+}
+.armyEstSelect {
+    background: #13284d;
+    color: #fff;
+    border: 1px solid #3d5a80;
+    border-radius: 4px;
+    max-width: 230px;
+}
+.armyEstSub {
+    color: #cfd6ff;
+    font-size: 13px;
+    margin-bottom: 6px;
+}
+.armyEstCard {
+    border: 1px solid #3d5a80;
+    border-radius: 8px;
+    padding: 4px 8px 6px;
+    margin-bottom: 8px;
+}
+.armyEstRow {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+}
+.armyEstStrong .armyEstVal {
+    color: gold;
+    font-weight: 700;
+}
+.armyEstGameBase {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    font-size: 13px;
+    color: #cfd6ff;
+    margin: 2px 0;
+}
+.armyEstInput {
+    width: 90px;
+    background: #13284d;
+    color: #fff;
+    border: 1px solid #3d5a80;
+    border-radius: 4px;
+    padding: 0 4px;
 }
