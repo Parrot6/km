@@ -1441,16 +1441,15 @@ button.armyTargetInput {
     text-align: right;
     pointer-events: none;
 }
-.armyGameLook .armyBannerTile select.armyBannerSelect {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: pointer;
-    border: none !important;
-    padding: 0 !important;
-    background: none !important;
+.armyGameLook .armyBannerTile.armyBannerPickable { cursor: pointer; }
+.armyGameLook .armyBannerTile.armyBannerPickable:hover { filter: brightness(1.12); }
+/* The banner's own level, top left (the slot's level is bottom right). */
+.armyGameLook .armyBannerTile .armyBannerItemLv {
+    right: auto;
+    bottom: auto;
+    left: 4px;
+    top: 2px;
+    font-size: 11px;
 }
 .armyGameLook .armyBannerName {
     color: #dfe7ff;
@@ -1460,7 +1459,6 @@ button.armyTargetInput {
     margin-top: 3px;
     overflow-wrap: anywhere;
 }
-.armyCardReadOnly.armyGameLook .armyBannerTile select.armyBannerSelect { pointer-events: none; }
 
 /* Troop gear (2026-12-12): rarity squares with the item art, its level
    in the corner, and the gear picker. */
@@ -1907,3 +1905,20 @@ button.armyTargetInput {
     border-radius: 4px;
     padding: 0 4px;
 }
+
+/* Banner picker (2026-12-13) */
+.armyBannerPicker .armyBannerDesc {
+    color: #c9d4ff;
+    font-size: 12px;
+    margin: 6px 0;
+}
+.armyBannerPickTile { position: relative; }
+.armyBannerPickTile .champSlottedBadge { font-size: 10px; }
+/* Commander level between the commander box and Details: "Lv120" */
+.armyCmdLevel {
+    color: #ffe9a8;
+    font-weight: 800;
+    font-size: 13px;
+    white-space: nowrap;
+}
+.armyGameLook .armyBannerTile.armyBannerEmpty .armyBannerPlaceholder { font-size: 28px; }

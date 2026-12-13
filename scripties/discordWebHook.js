@@ -1,47 +1,47 @@
 function sendSimResult(WebhookUrl = "https://discordapp.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN", optionalMessage = "") {
     var embed1 = {
         "image": {
-            "url": (Champions['Arga'].Url)
+            "url": (new URL(Champions['Arga'].Url, location.href).href)
         }
     };
     var embed2 = {
         "image": {
-            "url": (Champions['Arga'].Url)
+            "url": (new URL(Champions['Arga'].Url, location.href).href)
         }
     };
     var embed3 = {
         "image": {
-            "url": (Champions['Arga'].Url)
+            "url": (new URL(Champions['Arga'].Url, location.href).href)
         }
     };
     var embed4 = {
         "image": {
-            "url": (Champions['Arga'].Url)
+            "url": (new URL(Champions['Arga'].Url, location.href).href)
         }
     };
     var embed5 = {
         "image": {
-            "url": (Champions['Arga'].Url)
+            "url": (new URL(Champions['Arga'].Url, location.href).href)
         }
     };
     var embed6 = {
         "image": {
-            "url": (Champions['Arga'].Url)
+            "url": (new URL(Champions['Arga'].Url, location.href).href)
         }
     };
     var embed7 = {
         "image": {
-            "url": (Champions['Arga'].Url)
+            "url": (new URL(Champions['Arga'].Url, location.href).href)
         }
     };
     var embed8 = {
         "image": {
-            "url": (Champions['Arga'].Url)
+            "url": (new URL(Champions['Arga'].Url, location.href).href)
         }
     };
     var embed9 = {
         "image": {
-            "url": (Champions['Arga'].Url)
+            "url": (new URL(Champions['Arga'].Url, location.href).href)
         }
     };
 
