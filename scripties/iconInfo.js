@@ -33,7 +33,8 @@ function iconInfoShow(img) {
     iconInfoClose();
     iconInfoAnchor = img;
     var name = img.getAttribute('data-info') || '';
-    var desc = (typeof ResourceInfo !== 'undefined' && ResourceInfo[name]) || '';
+    var key = img.getAttribute('data-info-key') || name;
+    var desc = (typeof ResourceInfo !== 'undefined' && ResourceInfo[key]) || '';
     var pop = document.createElement('div');
     pop.id = 'iconInfoPop';
     pop.className = 'iconInfoPop';

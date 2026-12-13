@@ -386,12 +386,17 @@ function cpStatRowsHtml(it, from, to) {
 }
 // Material icon: the game's resource icon, or the item art for a
 // blueprint shard (mat.bp.<item line>).
+// Tap an icon for its name and game tooltip (scripties/iconInfo.js).
+// ResourceInfo is keyed by the loc-table name, which a relabelled
+// material no longer shows.
+var CP_INFO_KEY = { 'mat.s4.powerrune': 'Power Rune (S4)' };
 function cpMatIcon(id) {
+    var info = ' data-info="' + bcEsc(cpMatName(id)) + '"' + (CP_INFO_KEY[id] ? ' data-info-key="' + bcEsc(CP_INFO_KEY[id]) + '"' : '');
     var f = typeof CraftMaterialIcons !== 'undefined' && CraftMaterialIcons[id];
-    if (f) return '<img src="assets/ResourceIcons/' + f + '.webp" alt="" loading="lazy">';
+    if (f) return '<img src="assets/ResourceIcons/' + f + '.webp" alt=""' + info + ' loading="lazy">';
     var line = id.indexOf('mat.bp.') === 0 ? id.slice(7) : null;
     var icon = line && typeof CraftIcons !== 'undefined' && CraftIcons[line];
-    if (icon) return '<img src="assets/ItemIcons/' + icon + '.webp" alt="" loading="lazy">';
+    if (icon) return '<img src="assets/ItemIcons/' + icon + '.webp" alt=""' + info + ' loading="lazy">';
     return '<span class="craftCostNoIcon">?</span>';
 }
 function cpCostTile(id, n, extraClass) {
