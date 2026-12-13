@@ -901,6 +901,19 @@ function buildTemplateArmyCard(template, army, armyIdx) {
         desc.appendChild(pw);
     }
     desc.appendChild(buildArmyTargetsEditor(template, army));
+    // Estimate button (Parrot6, 2026-12-13): top left over the targets,
+    // a DPS / health estimate vs one of them (scripties/armyEstimate.js).
+    if (typeof showArmyTargetEstimate === 'function') {
+        desc.classList.add('armyDescriptionWithEst');
+        var estBtn = document.createElement('button');
+        estBtn.type = 'button';
+        estBtn.className = 'armyCardStatsBtn armyTargetEstBtn';
+        estBtn.title = 'DPS / health estimate vs this army\'s targets';
+        estBtn.setAttribute('aria-label', 'Target estimate');
+        estBtn.innerHTML = '<img src="assets/Icons/stats.png?v=2" alt="" width="16" height="16">';
+        estBtn.onclick = function () { showArmyTargetEstimate(army); };
+        desc.appendChild(estBtn);
+    }
     center.appendChild(desc);
     row3.appendChild(inCol4(center));
     row3.appendChild(level >= 80 ? inCol4(buildTemplateChampCell(template, armyIdx, army, 'Level80', 6)) : emptyCell());
@@ -1698,7 +1711,7 @@ var ARMY_TARGET_GROUPS = [
         ["Immortal Bleakfrost Warden", [10, 15, 20, 25, 30, 35, 40], "Ice"],
         ["Cinderbone Boss", [10, 20, 30, 40], "Fire"],
         ["Graveborn Boss", [10, 20, 30, 40], "Ice"],
-        ["Bandit Boss", [10, 20, 30, 40]],
+        ["Stonecrusher", [10, 20, 30, 40]],
         ["Immortal Hill Giant", [10, 15, 20, 25, 30, 35, 40]],
         ["Immortal Tarum", [10, 15, 20, 25, 30, 35, 40]],
         ["Tarum the Immortal", [25]]
@@ -1729,8 +1742,11 @@ var ARMY_TARGET_GROUPS = [
         ["Defense", []]
     ] }
 ];
+// Older names a saved target may still carry.
+var ARMY_TARGET_ALIASES = { 'bandit boss': 'stonecrusher' };
 function armyTargetLookup(tag) {
     var t = String(tag || '').replace(/^\s*(Lv\.?\s*)?\d+\s+/i, '').trim().toLowerCase();
+    if (ARMY_TARGET_ALIASES[t]) t = ARMY_TARGET_ALIASES[t];
     for (var g = 0; g < ARMY_TARGET_GROUPS.length; g++) {
         var grp = ARMY_TARGET_GROUPS[g];
         for (var i = 0; i < grp.targets.length; i++) {

@@ -2849,25 +2849,6 @@ class Noble {
         runningTotalHolder.innerText = 'Total Cost: 0';
         modalContent.appendChild(runningTotalHolder);
 
-        // Talent Stats foldable (v1.202): live totals for every talent
-        // in effect across all bands, each at its bought rank (v1.213)
-        // — updateModal refreshes it on every toggle / promote / reset
-        // / Max.
-        var talentStatsFold = buildTalentStatsExpander(this);
-        talentStatsFold.expander.style.marginBottom = '12px';
-        talentStatsFold.expander.style.color = '#fff';
-        modalContent.appendChild(talentStatsFold.expander);
-        // Level Stats (the class's per-level stats at this level and
-        // quality) and Gear Stats (equipped gear) foldables.
-        var levelStatsFold = buildNobleLevelStatsExpander(this);
-        levelStatsFold.expander.style.marginBottom = '12px';
-        levelStatsFold.expander.style.color = '#fff';
-        modalContent.appendChild(levelStatsFold.expander);
-        var gearStatsFold = buildNobleGearStatsExpander(this);
-        gearStatsFold.expander.style.marginBottom = '12px';
-        gearStatsFold.expander.style.color = '#fff';
-        modalContent.appendChild(gearStatsFold.expander);
-
         // Reset buttons container
         let resetBtnsContainer = document.createElement('div');
         resetBtnsContainer.style.display = 'flex';
@@ -3000,6 +2981,27 @@ class Noble {
             b.style.maxWidth = '140px';
         });
         modalContent.appendChild(resetBtnsContainer);
+        // Talent / Level / Gear Stats foldables sit below the five
+        // Reset / Max buttons (Parrot6, 2026-12-13).
+        // Talent Stats foldable (v1.202): live totals for every talent
+        // in effect across all bands, each at its bought rank (v1.213)
+        // — updateModal refreshes it on every toggle / promote / reset
+        // / Max.
+        var talentStatsFold = buildTalentStatsExpander(this);
+        talentStatsFold.expander.style.marginBottom = '12px';
+        talentStatsFold.expander.style.color = '#fff';
+        modalContent.appendChild(talentStatsFold.expander);
+        // Level Stats (the class's per-level stats at this level and
+        // quality) and Gear Stats (equipped gear) foldables.
+        var levelStatsFold = buildNobleLevelStatsExpander(this);
+        levelStatsFold.expander.style.marginBottom = '12px';
+        levelStatsFold.expander.style.color = '#fff';
+        modalContent.appendChild(levelStatsFold.expander);
+        var gearStatsFold = buildNobleGearStatsExpander(this);
+        gearStatsFold.expander.style.marginBottom = '12px';
+        gearStatsFold.expander.style.color = '#fff';
+        modalContent.appendChild(gearStatsFold.expander);
+
         levelUpOnly.push(runningTotalHolder, resetBtnsContainer);
         showTab(startTab || levelUpNobleTab);
 
@@ -3630,13 +3632,30 @@ function showNobleDetailsStats(noble, army) {
     }
     done();
 
+    // Each section is a collapsed expander (Parrot6, 2026-12-13): tap
+    // the header to open it.
     function section(label, cls) {
-        var h = document.createElement('div');
-        h.className = 'nobleDetailsStatsHeader';
-        h.textContent = label;
+        var h = document.createElement('button');
+        h.type = 'button';
+        h.className = 'nobleDetailsStatsHeader nobleDetailsStatsToggle';
+        h.setAttribute('aria-expanded', 'false');
+        var t = document.createElement('span');
+        t.textContent = label;
+        var chev = document.createElement('span');
+        chev.className = 'upgradeExpanderChevron';
+        chev.textContent = '▸';
+        h.appendChild(t);
+        h.appendChild(chev);
         body.appendChild(h);
         var box = document.createElement('div');
         box.className = 'nobleDetailsStatsSection ' + (cls || '');
+        box.style.display = 'none';
+        h.onclick = function () {
+            var open = box.style.display === 'none';
+            box.style.display = open ? '' : 'none';
+            chev.textContent = open ? '▾' : '▸';
+            h.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
         body.appendChild(box);
         return box;
     }
