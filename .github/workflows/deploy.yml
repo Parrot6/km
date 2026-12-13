@@ -131,6 +131,30 @@ jobs:
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
 
+      - name: Forget the recorded commit while uploading
+        # A deploy that dies or is cancelled midway can leave files missing
+        # or cut short (a cancelled full mirror on 2026-12-13 lost
+        # craftData.js and five other scripts). With .deploy-sha still
+        # naming the older commit, the next incremental deploy skipped
+        # those unchanged files and they stayed broken. Removing it first
+        # means any upload that doesn't finish forces a full mirror next
+        # time; the last step writes it back once everything is up.
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          FTP_SERVER="${FTP_SERVER:-23.239.211.131}"
+          lftp -e "
+            set ftp:ssl-force true;
+            set ssl:verify-certificate no;
+            set ftp:passive-mode true;
+            set net:timeout 30;
+            set net:max-retries 2;
+            open -u $FTP_USERNAME,$FTP_PASSWORD $FTP_SERVER;
+            rm -f $REMOTE_DIR/.deploy-sha;
+            bye"
+
       - name: Upload changed files to kmtest over FTPS
         # Same order as the full mirror below, for the same reason: every
         # other file first, then sw.js, then index.html, then version.json,

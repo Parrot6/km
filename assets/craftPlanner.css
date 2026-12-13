@@ -37,6 +37,7 @@
 #craftPlannerContainer .craftTier3 { color: #6fb0ea; }
 #craftPlannerContainer .craftTier4 { color: #c18cf0; }
 #craftPlannerContainer .craftTier5 { color: #f0b04a; }
+#craftPlannerContainer .craftTier6 { color: #ff7f50; }
 #craftPlannerSheet {
     color: #fff;
 }
@@ -121,6 +122,7 @@
 #craftPlannerContainer .craftTileT3 .craftTileArt { background: radial-gradient(circle at 50% 45%, #9cc7ee, #4d82b8); }
 #craftPlannerContainer .craftTileT4 .craftTileArt { background: radial-gradient(circle at 50% 45%, #c9a6f0, #7b4fb5); }
 #craftPlannerContainer .craftTileT5 .craftTileArt { background: radial-gradient(circle at 50% 45%, #f3d08a, #c08a2a); }
+#craftPlannerContainer .craftTileT6 .craftTileArt { background: radial-gradient(circle at 50% 45%, #ffae7a, #c8401c); }
 #craftPlannerContainer .craftTile.selected {
     border-color: #fff;
     box-shadow: 0 0 0 2px #6fb0ea;
@@ -242,6 +244,7 @@
 #craftPlannerContainer .craftPopArt.craftTileT3 { background: radial-gradient(circle at 50% 45%, #9cc7ee, #4d82b8); }
 #craftPlannerContainer .craftPopArt.craftTileT4 { background: radial-gradient(circle at 50% 45%, #c9a6f0, #7b4fb5); }
 #craftPlannerContainer .craftPopArt.craftTileT5 { background: radial-gradient(circle at 50% 45%, #f3d08a, #c08a2a); }
+#craftPlannerContainer .craftPopArt.craftTileT6 { background: radial-gradient(circle at 50% 45%, #ffae7a, #c8401c); }
 #craftPlannerContainer .craftPopCount {
     position: absolute;
     top: -2px;
@@ -283,6 +286,7 @@
 #craftPlannerContainer .craftPopRarity.craftRarityT3 { background: linear-gradient(90deg, #2f74b8, #6fb3de); }
 #craftPlannerContainer .craftPopRarity.craftRarityT4 { background: linear-gradient(90deg, #6a3fa6, #a77ad9); }
 #craftPlannerContainer .craftPopRarity.craftRarityT5 { background: linear-gradient(90deg, #b4741c, #e9b24c); }
+#craftPlannerContainer .craftPopRarity.craftRarityT6 { background: linear-gradient(90deg, #b5361a, #f07a45); }
 #craftPlannerContainer .craftPopLvl {
     flex: 0 0 auto;
     display: flex;

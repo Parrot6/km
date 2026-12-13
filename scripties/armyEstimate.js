@@ -141,12 +141,26 @@ function armyEstModHits(d, u, kind) {
     return true;
 }
 
+// Damage stats whose reach the estimate sets itself (Parrot6, checked in
+// game 2026-12-13): Army Damage reaches every troop including machines
+// (catapults etc.), Troop Damage only the soldier troops (not machines),
+// Machine Unit Damage only machines. The combat data maps these names to
+// records that disagree (Army Damage to a soldiers-only mod, Machine Unit
+// Damage to an event mod whose filter matches no unit), so the name
+// picks one of these keys first.
+var ARMY_EST_OWN_MODS = {
+    'est.army.dmg': ['dps', null, { c: ['unit', 'machine', 'titan'] }],
+    'est.troop.dmg': ['dps', null, { c: ['unit'] }],
+    'est.machine.dmg': ['dps', null, { c: ['machine'] }]
+};
+var ARMY_EST_NAME_KEYS = {
+    'Army Damage': 'est.army.dmg',
+    'Troop Damage': 'est.troop.dmg',
+    'Machine Unit Damage': 'est.machine.dmg'
+};
 // Trait ability names (data.js) that say the same as a game stat name
 // with other words (Parrot6, 2026-12-13: traits count in the estimate).
-// "Troop Damage" has no game stat of its own; it is read as Army Damage
-// (all troops), like "Troop Health" is the game's troop health mod.
 var ARMY_EST_NAME_ALIASES = {
-    'Troop Damage': 'Army Damage',
     'DPS (Arrow) Damage': 'DPS (Arr) Damage',
     'DPS (Bolt) Damage': 'DPS (Blt) Damage',
     'DPS (Boulder) Damage': 'DPS (Bldr) Damage',
@@ -157,7 +171,7 @@ var ARMY_EST_NAME_ALIASES = {
 };
 function armyEstNameKey(name) {
     var D = ArmyCombatData;
-    return D.names[name] || D.names[ARMY_EST_NAME_ALIASES[name]] || null;
+    return ARMY_EST_NAME_KEYS[name] || D.names[name] || D.names[ARMY_EST_NAME_ALIASES[name]] || null;
 }
 // A stat key's definition: the game data's, else read from the key for
 // the gear / banner boosts the combat data doesn't list
@@ -165,6 +179,7 @@ function armyEstNameKey(name) {
 // defense vs Fire). Unknown keys (speed, mining, load) give null.
 function armyEstModDef(key) {
     var D = ArmyCombatData;
+    if (ARMY_EST_OWN_MODS[key]) return ARMY_EST_OWN_MODS[key];
     if (D.mods[key]) return D.mods[key];
     var m = /^bst\.(?:beq|ban)\.(dmg|def)\.(\w+)$/.exec(key);
     if (m) return [m[1] === 'dmg' ? 'off' : 'def', m[2] === 'all' ? '*' : m[2], {}];
@@ -187,7 +202,7 @@ function armyEstSources(army, gearTier) {
                 if (!l[1]) return;
                 var key = armyEstNameKey(l[0]);
                 if (!key) { if (unknown.indexOf(l[0]) < 0) unknown.push(l[0]); return; }
-                if (!D.mods[key]) return;
+                if (!armyEstModDef(key)) return;
                 list.push({ key: key, v: l[2] ? l[1] / 100 : l[1], src: 'Noble ' + p[1] + ': ' + l[0], slot: null });
             });
         });

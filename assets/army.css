@@ -1474,7 +1474,8 @@ button.armyTargetInput {
 .armyGearT2 { background: linear-gradient(160deg, #6fbf55, #3f8a3a) !important; box-shadow: inset 0 0 0 1px #a6dc8c !important; }
 .armyGearT3 { background: linear-gradient(160deg, #5d8ff0, #3364c2) !important; box-shadow: inset 0 0 0 1px #9cc0ff !important; }
 .armyGearT4 { background: linear-gradient(160deg, #a37cf0, #6c3fb5) !important; box-shadow: inset 0 0 0 1px #c7b0f5 !important; }
-.armyGearT5, .armyGearT6 { background: linear-gradient(160deg, #f5a640, #d27618) !important; box-shadow: inset 0 0 0 1px #ffd28a !important; }
+.armyGearT5 { background: linear-gradient(160deg, #f5a640, #d27618) !important; box-shadow: inset 0 0 0 1px #ffd28a !important; }
+.armyGearT6 { background: linear-gradient(160deg, #f5794a, #b8361a) !important; box-shadow: inset 0 0 0 1px #ffb08a !important; }
 .armyGameLook .armyGearLv {
     position: absolute;
     right: 1px;

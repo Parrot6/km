@@ -41,7 +41,7 @@ function initializeCraftPlanner() {
     cpDataState = 'loading';
     host.innerHTML = '<div class="bcNote">Loading crafting data&hellip;</div>';
     var s = document.createElement('script');
-    s.src = 'scripties/craftData.js?v=5';
+    s.src = 'scripties/craftData.js?v=6';
     s.onload = function () {
         // Icons are optional: render once they load, or without them if they fail.
         var ic = document.createElement('script');
