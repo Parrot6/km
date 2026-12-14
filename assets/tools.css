@@ -978,6 +978,14 @@
     color: inherit;
     background: transparent;
 }
+/* Per-trait breakdown: framed trait icon in place of name + rarity
+   text (frame colour = rarity, as on the noble cards). */
+.recordBabyTraitTable .traitIcon {
+    height: 34px;
+    width: 34px;
+    border-width: 3px;
+    vertical-align: middle;
+}
 .recordBabyBreakdownTotal td {
     font-weight: 700;
     border-bottom: none;

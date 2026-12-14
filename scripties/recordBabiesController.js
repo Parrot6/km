@@ -3017,7 +3017,7 @@ function renderRecordBabyTraitBreakdown() {
     var table = document.createElement('table');
     table.className = 'recordBabyBreakdownTable recordBabyTraitTable';
     var head = document.createElement('tr');
-    ['Trait', 'Rarity', 'Inherited', 'Parent entries', 'Chance'].forEach(function (h) {
+    ['Trait', 'Inherited', 'Parent entries', 'Chance'].forEach(function (h) {
         var th = document.createElement('th');
         th.textContent = h;
         head.appendChild(th);
@@ -3025,18 +3025,29 @@ function renderRecordBabyTraitBreakdown() {
     table.appendChild(head);
     st.rows.forEach(function (row) {
         var tr = document.createElement('tr');
-        var nameTd = document.createElement('td');
-        var nameSpan = document.createElement('span');
-        nameSpan.className = 'recordBabyStat' + row.rarity;
-        nameSpan.textContent = row.name;
-        nameTd.appendChild(nameSpan);
-        tr.appendChild(nameTd);
-        var rarityTd = document.createElement('td');
-        var raritySpan = document.createElement('span');
-        raritySpan.className = 'recordBabyStat' + row.rarity;
-        raritySpan.textContent = row.rarity;
-        rarityTd.appendChild(raritySpan);
-        tr.appendChild(rarityTd);
+        // Trait + rarity as the framed icon (Matthew, 2026-12-14):
+        // the same icon asset and TraitTier frame classes the noble
+        // cards use, frame colour carrying the rarity. Name + rarity
+        // stay as title/alt so a long-press still identifies it, and
+        // a missing icon file falls back to that text.
+        var iconTd = document.createElement('td');
+        var tier = { Normal: 0, Impressive: 1, Exceptional: 2, Legendary: 3, Mythical: 4 }[row.rarity];
+        var img = document.createElement('img');
+        img.className = 'traitIcon TraitTier' + tier;
+        img.src = BaseUrl('assets/Icons/icon_lg_traits_')
+            + row.name.toLowerCase().replaceAll('-', '').replaceAll(' ', '')
+                .replaceAll('(', '_').replaceAll(')', '').replaceAll('.', '')
+            + IconUrlSuffix;
+        img.alt = row.name + ' ' + row.rarity;
+        img.title = row.name + ' ' + row.rarity;
+        img.onerror = function () {
+            var span = document.createElement('span');
+            span.className = 'recordBabyStat' + row.rarity;
+            span.textContent = row.name + ' ' + row.rarity;
+            iconTd.replaceChildren(span);
+        };
+        iconTd.appendChild(img);
+        tr.appendChild(iconTd);
         [String(row.inherited), String(row.entries),
          recordBabyPct(row.inherited, row.entries)
             + (row.entries ? ' ' + recordBabyPlusMinus(row.inherited, row.entries) : '')
