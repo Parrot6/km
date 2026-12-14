@@ -729,6 +729,19 @@
 .recordBabyCollectChipExceptional { border-color: #19c2c2; color: #19c2c2; }
 .recordBabyCollectChipLegendary { border-color: #9b30ff; color: #b366ff; }
 .recordBabyCollectChipMythical { border-color: #f5c542; color: #f5c542; }
+/* A collected trait the selected parents don't carry (or whose
+   rarity never read): red outline over its rarity colours — a
+   warning in the collect popup, never a block on importing. */
+.recordBabyCollectChipOutOfPool {
+    outline: 2px solid #ff3b30;
+    outline-offset: 1px;
+    background: rgba(255, 59, 48, .18);
+}
+.recordBabyCollectPoolNote {
+    color: #ff6b60;
+    font-weight: 700;
+    margin: 2px 0 4px;
+}
 .recordBabyCollectButtons {
     margin-top: 12px;
     display: flex;

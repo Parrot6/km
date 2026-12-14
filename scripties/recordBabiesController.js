@@ -3387,6 +3387,88 @@ function recordBabyCollectParentName(slot) {
     return noble && noble.Name ? noble.Name : (slot === 'XX' ? 'Breeder 1' : 'Breeder 2');
 }
 
+// The selected parents' trait pool: the union of both nobles'
+// trait ids (inherited + innate, the same list snapshotted onto
+// the record at import). Null until both parents are picked —
+// with one slot empty the pool is incomplete and flagging would
+// cry wolf, so nothing flags until the pair is whole.
+function recordBabyCollectParentPool() {
+    var xx = RecordBabyCollectPairState.XX;
+    var xy = RecordBabyCollectPairState.XY;
+    if (!xx || !xy) return null;
+    var pool = {};
+    [xx, xy].forEach(function (noble) {
+        var ids = [];
+        try { ids = noble.GetTraitIdArray() || []; } catch (e) { ids = []; }
+        ids.forEach(function (id) { pool[id] = true; });
+    });
+    return pool;
+}
+
+// A collected trait is out of pool when the selected parents
+// carry no such trait+rarity — the tell of a misread (a junk
+// non-baby capture once imported Brilliant Normal from parents
+// with no Brilliant Normal). A trait whose rarity never read is
+// out of pool by definition: it cannot be matched to the pool.
+// Flagging is a warning only; importing stays Matthew's call.
+function recordBabyCollectTraitOutOfPool(trait, pool) {
+    if (!pool) return false;
+    return !trait.rarity || !pool[trait.id];
+}
+
+function renderRecordBabyCollectList() {
+    var offer = recordBabyCollectOffer;
+    var list = document.getElementById('recordBabyCollectList');
+    if (!list || !offer) return;
+    var pool = recordBabyCollectParentPool();
+    list.innerHTML = offer.babies.map(function (baby) {
+        var totalTraits = baby.traits.length
+            ? baby.traits.length
+            : RecordedBabyRarities.reduce(function (sum, rarity) {
+                return sum + (baby.counts[rarity] || 0);
+            }, 0);
+        var outOfPool = 0;
+        var chips = baby.traits.length
+            ? baby.traits.map(function (t) {
+                var flagged = recordBabyCollectTraitOutOfPool(t, pool);
+                if (flagged) outOfPool++;
+                return '<span class="recordBabyCollectChip recordBabyCollectChip'
+                    + recordBabyEsc(t.rarity || 'Normal')
+                    + (flagged ? ' recordBabyCollectChipOutOfPool' : '') + '"'
+                    + (flagged
+                        ? ' title="' + (t.rarity
+                            ? 'Not in the selected parents’ trait pool'
+                            : 'Rarity not read — cannot match the parents’ trait pool') + '"'
+                        : '')
+                    + '>'
+                    + (flagged ? '⚠ ' : '')
+                    + recordBabyEsc(t.name)
+                    + (t.rarity ? ' · ' + recordBabyEsc(t.rarity) : ' · rarity not read')
+                    + '</span>';
+            }).join('')
+            : '<span class="recordBabyCollectCounts">'
+                + recordBabyEsc(recordBabyCountsText({ counts: baby.counts })) + '</span>';
+        return '<div class="recordBabyCollectBaby">'
+            + '<div class="recordBabyCollectBabyHead">' + recordBabyEsc(baby.name)
+            + ' <span class="recordBabyCollectBabyMeta">'
+            + recordBabyEsc(recordBabyCollectTimeText(baby.lastSeen))
+            + (baby.captureCount > 1 ? ' · ' + baby.captureCount + ' captures' : '')
+            + '</span></div>'
+            + '<div class="recordBabyCollectTraitCount">Traits: ' + totalTraits + '</div>'
+            + (outOfPool
+                ? '<div class="recordBabyCollectPoolNote">⚠ ' + outOfPool
+                    + (outOfPool === 1 ? ' trait' : ' traits')
+                    + ' not in parents’ pool</div>'
+                : '')
+            + '<div>' + chips + '</div>'
+            + '</div>';
+    }).join('')
+    + (offer.skipped
+        ? '<div class="recordBabyCollectBabyMeta">' + offer.skipped
+            + ' saved record(s) had no timestamp and were not offered.</div>'
+        : '');
+}
+
 function renderRecordBabyCollectParents() {
     if (typeof renderBreederPairSlot === 'function') {
         renderBreederPairSlot(RecordBabyCollectPairControl, 'XX', document.getElementById('collectBreeder1'));
@@ -3409,44 +3491,16 @@ function renderRecordBabyCollectParents() {
             ? 'Tap a breeder card’s swap button to change a parent before importing.'
             : 'Pick both parents to import.';
     }
+    // Flags are judged against the selected pair, so switching a
+    // parent re-renders the baby list against the new pool.
+    renderRecordBabyCollectList();
 }
 
 function openRecordBabyCollectPopup() {
     var offer = recordBabyCollectOffer;
     if (!offer) return;
-    var list = document.getElementById('recordBabyCollectList');
-    if (list) {
-        list.innerHTML = offer.babies.map(function (baby) {
-            var totalTraits = baby.traits.length
-                ? baby.traits.length
-                : RecordedBabyRarities.reduce(function (sum, rarity) {
-                    return sum + (baby.counts[rarity] || 0);
-                }, 0);
-            var chips = baby.traits.length
-                ? baby.traits.map(function (t) {
-                    return '<span class="recordBabyCollectChip recordBabyCollectChip'
-                        + recordBabyEsc(t.rarity || 'Normal') + '">'
-                        + recordBabyEsc(t.name)
-                        + (t.rarity ? ' · ' + recordBabyEsc(t.rarity) : '')
-                        + '</span>';
-                }).join('')
-                : '<span class="recordBabyCollectCounts">'
-                    + recordBabyEsc(recordBabyCountsText({ counts: baby.counts })) + '</span>';
-            return '<div class="recordBabyCollectBaby">'
-                + '<div class="recordBabyCollectBabyHead">' + recordBabyEsc(baby.name)
-                + ' <span class="recordBabyCollectBabyMeta">'
-                + recordBabyEsc(recordBabyCollectTimeText(baby.lastSeen))
-                + (baby.captureCount > 1 ? ' · ' + baby.captureCount + ' captures' : '')
-                + '</span></div>'
-                + '<div class="recordBabyCollectTraitCount">Traits: ' + totalTraits + '</div>'
-                + '<div>' + chips + '</div>'
-                + '</div>';
-        }).join('')
-        + (offer.skipped
-            ? '<div class="recordBabyCollectBabyMeta">' + offer.skipped
-                + ' saved record(s) had no timestamp and were not offered.</div>'
-            : '');
-    }
+    // Renders the parent slots, the title, and the baby list with
+    // its out-of-pool flags judged against the selected pair.
     renderRecordBabyCollectParents();
     var popup = document.getElementById('recordBabyCollectPopup');
     if (popup) popup.style.display = 'flex';
