@@ -389,9 +389,10 @@ function saveRecordedBaby() {
 
 // The one save path: manual count entry and a Screen Parrot
 // collected baby both land here, so the record shape and the
-// auto-post are identical either way. babyName is local-only (the
-// post payload whitelists its fields; the table has no baby-name
-// column). babyTraits, when the baby's actual inherited traits are
+// auto-post are identical either way. babyName (collected babies)
+// rides the post payload into the baby_name column so table rows
+// can be matched back to Screen Parrot records by name.
+// babyTraits, when the baby's actual inherited traits are
 // known (collected), is the trait-id list in the same shape as the
 // parents' lists; manual count entry leaves it absent.
 function buildRecordedBabyRecord(pair, counts, babyName, babyTraits, ts) {
@@ -438,24 +439,30 @@ function saveRecordedBabyRecords(records) {
 }
 
 function deleteRecordedBaby(id) {
-    // Local list only: the server table is append-only history, so a
-    // delete is a plain drop from this device. If the record was an
-    // uploaded one, its server id is remembered as hidden so the next
-    // fetch doesn't resurrect a row the player just removed here.
+    // Delete here AND on the server (account-scoped endpoint), so
+    // cleanup never needs SQL. The server id/ref are still hidden
+    // locally: if the server call fails, or an unsent post lands
+    // late, the next fetch must not resurrect the record here.
     var list = loadRecordedBabies();
     var removed = null;
-    var kept = list.filter(function (r) {
-        if (r && r.id === id) { removed = r; return false; }
-        return true;
-    });
-    if (kept.length !== list.length) {
-        if (removed && removed.serverId) hideRecordBabyServerId(removed.serverId);
-        // Hide its ref as well: an unsent record can still land
-        // (a flush already in flight), and a ref-carrying row from
-        // that post must not bring the record back.
-        if (removed) hideRecordBabyClientRef(recordBabyClientRefOf(removed));
-        storeRecordedBabies(kept);
-        renderRecordedBabiesList();
+    list.forEach(function (r) { if (r && r.id === id) removed = r; });
+    if (!removed) return;
+    var label = removed.babyName ? '"' + removed.babyName + '"' : 'this record';
+    if (!window.confirm('Delete ' + label + '? This removes it from this device and the server.')) return;
+    var kept = list.filter(function (r) { return !(r && r.id === id); });
+    if (removed.serverId) hideRecordBabyServerId(removed.serverId);
+    hideRecordBabyClientRef(recordBabyClientRefOf(removed));
+    storeRecordedBabies(kept);
+    renderRecordedBabiesList();
+    var api = recordBabyApi();
+    if (removed.serverId && api && recordBabySignedIn()) {
+        api('deleteRecordBaby', { method: 'POST', body: { id: removed.serverId } }).then(function (res) {
+            if (!(res && res.ok && !res.html && res.json && res.json.ok === true)) {
+                setRecordBabyFetchStatus('Deleted here; the server delete did not go through \u2014 the row stays hidden on this device.');
+            }
+        }, function () {
+            setRecordBabyFetchStatus('Deleted here; the server delete did not go through \u2014 the row stays hidden on this device.');
+        });
     }
 }
 
@@ -564,6 +571,11 @@ function recordBabyPostPayload(record) {
         // is a real empty list, not a missing one.
         payload.babyTraits = JSON.stringify(babyIds);
     }
+    // The baby's name, when it was read (Screen Parrot collect):
+    // stored in baby_name so a table row can be matched back to the
+    // parrot record it came from. Manual records have no name and
+    // post none. The server drops it until the column exists.
+    if (record.babyName) payload.babyName = String(record.babyName).slice(0, 128);
     // The player name lives in the Settings input (saveState mirrors it
     // into localStorage from there) — read the input first, like the
     // old form and the online screens do, stored value as fallback.
@@ -1241,6 +1253,12 @@ function applyRecordBabyServerRow(record, row, keepLocalMythical) {
             record.babyTraits = [];
         }
     }
+    // The baby's name, same one-directional discipline: a row name
+    // fills a missing local name, a null row name (manual record,
+    // or the column not added yet) never wipes a known one.
+    if (!record.babyName && typeof row.baby_name === 'string' && row.baby_name) {
+        record.babyName = row.baby_name;
+    }
     var localCounts = recordBabyCountsOf(record);
     record.counts = {
         Normal: counts.Normal,
@@ -1263,12 +1281,12 @@ function applyRecordBabyServerRow(record, row, keepLocalMythical) {
 // How many brand-new records the last successful fetch added, and
 // how many duplicate fetched copies it pruned (the manual fetch
 // button reports the added count; adoptions and refreshes of records
-// already on this device do not count as added). Requeued counts the
-// device-born records the fetch sent back to the outbox because
-// their server rows are gone (phase 5 of the merge).
+// already on this device do not count as added). Missing counts the
+// device-born records whose server rows are gone (phase 5); they are
+// flagged for the sheet prompt, never auto-re-uploaded.
 var recordBabyLastFetchAdded = 0;
 var recordBabyLastFetchPruned = 0;
-var recordBabyLastFetchRequeued = 0;
+var recordBabyLastFetchMissing = 0;
 
 // Reconcile the local list with the account's server rows. The rows
 // are the truth for uploaded records, and the merge is one-to-one:
@@ -1304,11 +1322,16 @@ var recordBabyLastFetchRequeued = 0;
 //     device-born uploaded record — the heal for lists an earlier
 //     merge inflated. Ref-carrying fetched records are never pruned
 //     by content.
-//   Phase 5 — re-queue: a device-born record marked sent whose
-//     server id is ABSENT from the returned rows has lost its table
-//     row. Only run when the fetch read EVERY page (complete): the
-//     endpoint pages at 500 rows, and treating "on a later page" as
-//     "gone" re-posted the oldest records on every fetch.
+//   Phase 5 — missing-on-server flag: a device-born record marked
+//     sent whose server id is ABSENT from the returned rows has
+//     lost its table row (deleted by SQL, or a server wipe). It is
+//     FLAGGED, never silently re-queued: auto-re-upload resurrected
+//     rows Matthew had deliberately deleted. The sheet surfaces
+//     "N local records are not on the server" with explicit
+//     Re-upload / Discard actions; until he chooses, list and
+//     stats are unchanged. Only run when the fetch read EVERY page
+//     (complete): the endpoint pages at 500 rows, and treating "on
+//     a later page" as "gone" re-posted the oldest records.
 //
 // Local UNSENT records with no server counterpart are never touched:
 // they are still this device's outbox.
@@ -1466,6 +1489,7 @@ function mergeRecordedBabiesFromServer(rows, complete) {
         var freshBabyTraits = (typeof row.baby_traits === 'string' && row.baby_traits)
             ? recordBabyParseTraitArrayStrict(row.baby_traits) : null;
         if (Array.isArray(freshBabyTraits)) fresh.babyTraits = freshBabyTraits;
+        if (typeof row.baby_name === 'string' && row.baby_name) fresh.babyName = row.baby_name;
         if (ref) fresh.clientRef = ref;
         // Parents named by the row; a row from before the identity
         // columns is backfilled once from an EXACT trait-list match
@@ -1506,27 +1530,26 @@ function mergeRecordedBabiesFromServer(rows, complete) {
         return true;
     });
 
-    // Phase 5: re-queue device-born records whose server row is gone
-    // — only on a complete read of every page.
-    var requeued = 0;
+    // Phase 5: flag device-born records whose server row is gone —
+    // only on a complete read of every page. No auto-requeue (see
+    // the phase note above): the prompt in the sheet decides.
+    var missing = 0;
     if (complete) {
         var returnedIds = {};
         (rows || []).forEach(function (row) { if (row && row.id) returnedIds[row.id] = true; });
         list.forEach(function (r) {
             if (!r || r.deleted || r.fetched) return;
             if (r.sent !== true || !r.serverId) return;
-            if (returnedIds[r.serverId]) return;
-            // Never re-send a record that may belong to another account.
+            if (returnedIds[r.serverId]) { delete r.missingOnServer; return; }
             if (!recordBabyOwnedBy(r, mergeAccount)) return;
-            r.sent = false;
-            delete r.serverId;
-            requeued++;
+            r.missingOnServer = true;
+            missing++;
         });
     }
 
     recordBabyLastFetchAdded = added;
     recordBabyLastFetchPruned = pruned;
-    recordBabyLastFetchRequeued = requeued;
+    recordBabyLastFetchMissing = missing;
     // Records bound to (or added from) this account's rows are its own.
     if (mergeAccount) {
         list.forEach(function (r) {
@@ -1603,7 +1626,7 @@ function fetchRecordedBabies() {
     if (recordBabyFetchInFlight && recordBabyFetchPromise) return recordBabyFetchPromise;
     recordBabyFetchInFlight = true;
     recordBabyLastFetchAdded = 0;
-    recordBabyLastFetchRequeued = 0;
+    recordBabyLastFetchMissing = 0;
     // The endpoint pages at 500 rows (newest first). Every page is
     // read before the merge runs, and the merge is told whether the
     // read was complete: only a complete read may conclude that a
@@ -1637,11 +1660,9 @@ function fetchRecordedBabies() {
                 finish(true, 'ok');
                 mergeRecordedBabiesFromServer(collected, complete);
                 if (document.getElementById('recordBabiesSheet')) renderRecordedBabiesList();
-                // Records the merge re-queued (their server rows
-                // are gone) go straight back out through the normal
-                // outbox, which re-posts each exactly once and pins
-                // its fresh row id.
-                if (recordBabyLastFetchRequeued > 0) flushRecordBabyOutbox();
+                // Missing-on-server records are NOT re-uploaded
+                // here: renderRecordedBabiesList surfaces the
+                // prompt and Matthew chooses Re-upload or Discard.
                 return true;
             }
             if (res && res.status === 401) {
@@ -3077,8 +3098,73 @@ function renderRecordBabyPager(totalRecords) {
     pager.appendChild(next);
 }
 
+// Records flagged missing-on-server by a complete fetch (phase 5):
+// surfaced with explicit Re-upload / Discard actions. Nothing is
+// auto-re-uploaded (that resurrected SQL-deleted rows) and nothing
+// is auto-discarded (a server wipe must stay recoverable).
+function recordBabyMissingRecords() {
+    return loadRecordedBabies().filter(function (r) { return r && r.missingOnServer; });
+}
+
+function renderRecordBabyMissingPrompt() {
+    var el = document.getElementById('recordBabyMissingPrompt');
+    if (!el) return;
+    var missing = recordBabyMissingRecords();
+    el.innerHTML = '';
+    if (!missing.length) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    var text = document.createElement('div');
+    text.textContent = missing.length + ' local record' + (missing.length === 1 ? ' is' : 's are')
+        + ' not on the server (deleted there, or the server lost them).';
+    el.appendChild(text);
+    var reupload = document.createElement('button');
+    reupload.type = 'button';
+    reupload.id = 'recordBabyMissingReupload';
+    reupload.textContent = 'Re-upload them';
+    reupload.onclick = reuploadMissingRecordBabies;
+    el.appendChild(reupload);
+    var discard = document.createElement('button');
+    discard.type = 'button';
+    discard.id = 'recordBabyMissingDiscard';
+    discard.textContent = 'Discard them';
+    discard.onclick = discardMissingRecordBabies;
+    el.appendChild(discard);
+}
+
+function reuploadMissingRecordBabies() {
+    var list = loadRecordedBabies();
+    var changed = 0;
+    list.forEach(function (r) {
+        if (r && r.missingOnServer) {
+            delete r.missingOnServer;
+            r.sent = false;
+            delete r.serverId;
+            changed++;
+        }
+    });
+    if (!changed) return;
+    storeRecordedBabies(list);
+    renderRecordedBabiesList();
+    flushRecordBabyOutbox();
+}
+
+function discardMissingRecordBabies() {
+    var list = loadRecordedBabies();
+    var kept = list.filter(function (r) {
+        if (r && r.missingOnServer) {
+            hideRecordBabyClientRef(recordBabyClientRefOf(r));
+            return false;
+        }
+        return true;
+    });
+    if (kept.length === list.length) return;
+    storeRecordedBabies(kept);
+    renderRecordedBabiesList();
+}
+
 function renderRecordedBabiesList() {
     renderRecordBabyStats();
+    renderRecordBabyMissingPrompt();
     var title = document.getElementById('recordBabyListTitle');
     var holder = document.getElementById('recordBabyRecordsList');
     var records = visibleRecordedBabies().slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
@@ -3104,13 +3190,18 @@ function renderRecordedBabiesList() {
         // from the roster by trait list. Fetched rows carry no date.
         var names = recordBabyPairNames(r);
         var pairText = (names[0] === '?' && names[1] === '?') ? 'Unknown parents' : names[0] + ' + ' + names[1];
+        var headText;
         if (r.date || !r.fetched) {
             var when = r.date ? new Date(r.date) : new Date(r.ts || 0);
-            head.textContent = when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+            headText = when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
                 + ' \u2014 ' + pairText;
         } else {
-            head.textContent = pairText;
+            headText = pairText;
         }
+        // Collected babies carry their name — lead with it so a list
+        // row matches the Screen Parrot record it came from.
+        if (r.babyName) headText = r.babyName + ' \u2014 ' + headText;
+        head.textContent = headText;
         row.appendChild(head);
         if (r.sent !== true) {
             var unsent = document.createElement('div');
@@ -3154,7 +3245,7 @@ function recordBabyCsvCell(value) {
 // count records have no trait list — the counts are the data.)
 function buildRecordedBabiesCsv() {
     var records = visibleRecordedBabies().slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
-    var header = ['Id', 'Date', 'Breeder1', 'Breeder2', 'Breeder1Traits', 'Breeder2Traits',
+    var header = ['Id', 'Date', 'BabyName', 'Breeder1', 'Breeder2', 'Breeder1Traits', 'Breeder2Traits',
         'BabyTraits', 'Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal', 'RestoredParentLists'];
     var lines = [header.map(recordBabyCsvCell).join(',')];
     records.forEach(function (r, i) {
@@ -3168,6 +3259,7 @@ function buildRecordedBabiesCsv() {
         var row = [
             i + 1,
             r.date || '',
+            r.babyName || '',
             r.breeder1 ? r.breeder1.name : '',
             r.breeder2 ? r.breeder2.name : '',
             JSON.stringify(r.breeder1 ? (r.breeder1.traits || []) : []),
