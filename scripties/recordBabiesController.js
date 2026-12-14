@@ -1226,11 +1226,19 @@ function applyRecordBabyServerRow(record, row, keepLocalMythical) {
     // The baby's own trait list, same one-directional discipline: a
     // row list replaces the local one only when it parses and is at
     // least as long; a row without one (count-only record, or the
-    // column not added yet) never wipes a local list.
+    // column not added yet) never wipes a local list. One difference
+    // from the parents: an EMPTY row list is meaningful here — a
+    // collected zero-trait baby posts "[]", while a manual record
+    // posts no babyTraits at all and its row stays null — so "[]"
+    // is adopted when the local record has no list (or an empty
+    // one), marking it as a baby whose traits are known to be none.
     if (typeof row.baby_traits === 'string' && row.baby_traits) {
         var adoptedBabyTraits = recordBabyAdoptRowTraits(record.babyTraits, row.baby_traits);
         if (Array.isArray(adoptedBabyTraits) && adoptedBabyTraits.length) {
             record.babyTraits = adoptedBabyTraits;
+        } else if (!Array.isArray(record.babyTraits)
+            && Array.isArray(recordBabyParseTraitArrayStrict(row.baby_traits))) {
+            record.babyTraits = [];
         }
     }
     var localCounts = recordBabyCountsOf(record);
@@ -1451,10 +1459,13 @@ function mergeRecordedBabiesFromServer(rows, complete) {
             },
             sent: true
         };
-        // The baby's own trait list when the row carries one.
+        // The baby's own trait list when the row carries one. An
+        // empty list is kept: "[]" is a collected zero-trait baby
+        // (its traits are known to be none), distinct from a null
+        // count-only row that never had a list.
         var freshBabyTraits = (typeof row.baby_traits === 'string' && row.baby_traits)
             ? recordBabyParseTraitArrayStrict(row.baby_traits) : null;
-        if (Array.isArray(freshBabyTraits) && freshBabyTraits.length) fresh.babyTraits = freshBabyTraits;
+        if (Array.isArray(freshBabyTraits)) fresh.babyTraits = freshBabyTraits;
         if (ref) fresh.clientRef = ref;
         // Parents named by the row; a row from before the identity
         // columns is backfilled once from an EXACT trait-list match
@@ -2722,6 +2733,7 @@ function renderRecordBabyStats() {
         + '. \u00b1 = 95% range; more babies narrow it.';
     holder.appendChild(basis);
     renderRecordBabyStatsBreakdown(s);
+    renderRecordBabyTraitBreakdown();
     renderRecordBabyRecovery();
 }
 
@@ -2879,6 +2891,151 @@ function toggleRecordBabyBreakdown() {
     // First open starts the KaTeX lazy load; when it lands, the
     // breakdown re-renders typeset (see ensureRecordBabyKatex).
     if (opening) ensureRecordBabyKatex();
+    if (opening) renderRecordBabyStats();
+}
+
+// ---- per-trait breakdown --------------------------------------------------
+// The headline stats pool by rarity because count-only records never
+// say WHICH traits a baby got. Records collected with Screen Parrot
+// carry the baby's actual trait list (babyTraits), so for those the
+// same math can run per individual trait+rarity: inherited = times
+// the trait appears in the babies' lists, parent entries = times it
+// appears across both parents' lists over the same records (a trait
+// on both parents is 2 entries, exactly as the headline counts), and
+// chance = inherited / parent entries. Only records with a non-null
+// babyTraits take part — an empty list counts (a zero-trait baby
+// still had parents whose traits could have been inherited, so it
+// contributes denominators) — and the headline's per-parent gate
+// applies unchanged: a record whose parent lists yield no countable
+// entries on either side is left out entirely, since its
+// denominators are unknowable. Inbred / Bastard / Married are
+// excluded from both sides, as everywhere on this sheet. Traits the
+// parents carry but no baby inherited stay in the table at 0% —
+// that is the interesting data — and a trait a baby has that neither
+// parent list shows (a misread, or a parent changed since) shows
+// with 0 entries rather than vanishing.
+function recordBabyPerTraitStats(pairKey) {
+    var traits = {}; // traitId -> { id, name, rarity, inherited, entries }
+    function cell(id) {
+        if (!traits[id]) {
+            traits[id] = {
+                id: id,
+                name: recordBabyBaseNameOfTraitId(id),
+                rarity: recordBabyRarityOfTraitId(id),
+                inherited: 0,
+                entries: 0
+            };
+        }
+        return traits[id];
+    }
+    function countableId(entry) {
+        var id = recordBabyTraitIdOf(entry);
+        if (!id || !recordBabyRarityOfTraitId(id)) return null;
+        if (RecordBabyNonInheritableTraits[recordBabyBaseNameOfTraitId(id)]) return null;
+        return id;
+    }
+    var withLists = 0;
+    var included = 0;
+    visibleRecordedBabies().forEach(function (r) {
+        if (pairKey && recordBabyPairKey(r) !== pairKey) return;
+        if (!r || !Array.isArray(r.babyTraits)) return;
+        withLists++;
+        if (!r.breeder1 || !r.breeder2) return;
+        if (!Array.isArray(r.breeder1.traits) || !Array.isArray(r.breeder2.traits)) return;
+        // The headline's per-parent gate, counted before anything is
+        // accumulated so an excluded record touches neither side.
+        var parentEntries = [[], []];
+        [r.breeder1.traits, r.breeder2.traits].forEach(function (list, i) {
+            list.forEach(function (entry) {
+                var id = countableId(entry);
+                if (id) parentEntries[i].push(id);
+            });
+        });
+        if (!parentEntries[0].length || !parentEntries[1].length) return;
+        included++;
+        parentEntries.forEach(function (ids) {
+            ids.forEach(function (id) { cell(id).entries++; });
+        });
+        // A baby never holds the same trait+rarity twice; count each
+        // id once per record even if stored data repeats it.
+        var seen = {};
+        r.babyTraits.forEach(function (entry) {
+            var id = countableId(entry);
+            if (!id || seen[id]) return;
+            seen[id] = true;
+            cell(id).inherited++;
+        });
+    });
+    var rarityRank = { Normal: 0, Impressive: 1, Exceptional: 2, Legendary: 3, Mythical: 4 };
+    var rows = Object.keys(traits).map(function (id) { return traits[id]; });
+    rows.sort(function (a, b) {
+        return a.name.localeCompare(b.name) || rarityRank[b.rarity] - rarityRank[a.rarity];
+    });
+    return { withLists: withLists, included: included, rows: rows };
+}
+
+function renderRecordBabyTraitBreakdown() {
+    var body = document.getElementById('recordBabyTraitBreakdownBody');
+    if (!body) return;
+    body.innerHTML = '';
+    var st = recordBabyPerTraitStats(recordBabyPairFilter());
+    var basis = document.createElement('div');
+    basis.className = 'recordBabyBreakdownRules';
+    if (!st.withLists) {
+        basis.textContent = 'No babies with trait lists yet. Babies collected with Screen Parrot carry their actual traits, and each trait’s inheritance shows here.';
+        body.appendChild(basis);
+        return;
+    }
+    basis.textContent = 'Based on ' + st.included + (st.included === 1 ? ' baby' : ' babies') + ' with trait lists'
+        + (st.included < st.withLists
+            ? ' (' + (st.withLists - st.included) + ' left out: a parent’s trait list is missing)'
+            : '')
+        + '. Chance = times inherited ÷ times on the parents, over those babies. Inbred, Bastard and Married never count.';
+    body.appendChild(basis);
+    if (!st.rows.length) return;
+    var table = document.createElement('table');
+    table.className = 'recordBabyBreakdownTable recordBabyTraitTable';
+    var head = document.createElement('tr');
+    ['Trait', 'Rarity', 'Inherited', 'Parent entries', 'Chance'].forEach(function (h) {
+        var th = document.createElement('th');
+        th.textContent = h;
+        head.appendChild(th);
+    });
+    table.appendChild(head);
+    st.rows.forEach(function (row) {
+        var tr = document.createElement('tr');
+        var nameTd = document.createElement('td');
+        var nameSpan = document.createElement('span');
+        nameSpan.className = 'recordBabyStat' + row.rarity;
+        nameSpan.textContent = row.name;
+        nameTd.appendChild(nameSpan);
+        tr.appendChild(nameTd);
+        var rarityTd = document.createElement('td');
+        var raritySpan = document.createElement('span');
+        raritySpan.className = 'recordBabyStat' + row.rarity;
+        raritySpan.textContent = row.rarity;
+        rarityTd.appendChild(raritySpan);
+        tr.appendChild(rarityTd);
+        [String(row.inherited), String(row.entries),
+         recordBabyPct(row.inherited, row.entries)
+            + (row.entries ? ' ' + recordBabyPlusMinus(row.inherited, row.entries) : '')
+        ].forEach(function (text) {
+            var td = document.createElement('td');
+            td.textContent = text;
+            tr.appendChild(td);
+        });
+        table.appendChild(tr);
+    });
+    body.appendChild(table);
+}
+
+function toggleRecordBabyTraitBreakdown() {
+    var body = document.getElementById('recordBabyTraitBreakdown');
+    if (!body) return;
+    var opening = body.style.display === 'none';
+    body.style.display = opening ? '' : 'none';
+    var btn = document.getElementById('recordBabyTraitBreakdownToggle');
+    if (btn) btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
     if (opening) renderRecordBabyStats();
 }
 
