@@ -201,6 +201,21 @@ function researchReset(cat) {
     if (researchPopupNode) researchRenderPopup();
 }
 
+// Max: raise every research in one tree to its top level (prerequisites in
+// other trees come up with it, as with any raise).
+function researchMaxTree(cat) {
+    var catDef = ResearchData.cats.find(function (c) { return c.id === cat; });
+    if (!confirm('Set every ' + catDef.name + ' research to its max level?')) return;
+    Object.keys(ResearchData.nodes).forEach(function (id) {
+        var node = ResearchData.nodes[id];
+        if (node.c === cat) researchRaise(id, node.lv.length);
+    });
+    researchEnforceLegality();
+    researchSavePlan();
+    researchRender();
+    if (researchPopupNode) researchRenderPopup();
+}
+
 // Zero out: snapshot the current selections as the new baseline. The plan
 // itself is NOT touched — the cost/time totals restart from zero and count
 // only the levels added above the baseline from this point on (Matthew,
@@ -300,6 +315,140 @@ function researchInitials(name) {
 }
 
 // ---------------------------------------------------------------------------
+// Research stats: what the planned levels add up to, per stat, against
+// what the tree gives at max ("Troop Damage 7%/15%"). A node's per-level
+// "md" values are its total at that level (not a per-level step), and
+// several nodes can raise the same stat, so a stat is the sum over nodes.
+// researchStatValues() is also what the Army target estimate reads.
+// ---------------------------------------------------------------------------
+// Stats whose node names alone read the same as another stat's.
+var RESEARCH_STAT_LABELS = {
+    'mod.re.com.axe.axe.spd': 'Axemen Speed',
+    'mod.re.com.swd.swd.spd': 'Swordsmen Speed',
+    'mod.re.com.rng.spd': 'Ranged Speed',
+    'mod.re.com.cat.cat.spd': 'Catapult Speed',
+    'mod.re.com.heal.troop.healtime': 'Army Heal Speed (Troops)',
+    'mod.re.com.heal.machine.healtime': 'Army Heal Speed (Machines)',
+    'mod.re.com.promo.inf.cost': 'Infantry Promotion Cost Efficiency',
+    'mod.re.com.promo.mnt.cost': 'Mounted Promotion Cost Efficiency',
+    'mod.re.com.promo.rng.cost': 'Ranged Promotion Cost Efficiency',
+    'mod.re.sge.promo.mac.cost': 'Machine Promotion Cost Efficiency',
+    'mod.re.city.res.rate': 'Resource Production',
+    'mod.re.city.tech.time': 'Research Speed',
+    'mod.re.city.plat.def': 'Platform Defense',
+    'mod.re.com.mount.dmg': 'Mount Damage'
+};
+var researchStatMetaCache = null;
+var researchStatsOpen = false;
+
+function researchStatName(n) {
+    return String(n).replace(/^Suspiciously Good\s+/i, '').replace(/\s+(I|II|III|IV|V)$/, '').replace(/\s*\(Global\)/, '').trim();
+}
+
+// key -> { key, label, pct, cat, order }. The label is the name of the
+// research that raises the stat; a stat only "Suspiciously Good" research
+// raises uses the game's stat name instead (those names are flavour).
+function researchStatMeta() {
+    if (researchStatMetaCache) return researchStatMetaCache;
+    var meta = {};
+    Object.keys(ResearchData.nodes).forEach(function (id) {
+        var node = ResearchData.nodes[id];
+        var catIdx = ResearchData.cats.findIndex(function (c) { return c.id === node.c; });
+        node.lv.forEach(function (rec) {
+            Object.keys(rec.md || {}).forEach(function (k) {
+                var m = meta[k] || (meta[k] = { key: k, names: [], frac: false, cat: node.c, order: 1e9 });
+                if (rec.md[k] % 1 !== 0) m.frac = true;
+                if (!/^Suspiciously Good/i.test(node.n)) {
+                    var nm = researchStatName(node.n);
+                    if (m.names.indexOf(nm) < 0) m.names.push(nm);
+                }
+                m.order = Math.min(m.order, catIdx * 1e4 + node.yx[0] * 10 + node.yx[1]);
+            });
+        });
+    });
+    Object.keys(meta).forEach(function (k) {
+        var m = meta[k];
+        m.label = RESEARCH_STAT_LABELS[k] || (m.names.length ? m.names.join(' / ') : (ResearchData.mods[k] || k));
+        // Percent unless every value is whole and the stat is a count
+        // (roles, family size, battalion size, staged armies...).
+        m.pct = !/quality\.\w+\.rate$/.test(k) &&
+            (m.frac || /\.(rate|time|healtime|dmg|hp|cost|deploycost|cap|prot|spd|aoe|stp|rng|yield|succ)(\.|$)/.test(k));
+    });
+    researchStatMetaCache = meta;
+    return meta;
+}
+
+// { key: value } summed over nodes at the given levels (default: the plan).
+// levelOf(id, node) -> level; cat limits it to one tree's nodes.
+function researchStatValues(levelOf, cat) {
+    var out = {};
+    if (typeof ResearchData === 'undefined' || !ResearchData.nodes) return out;
+    levelOf = levelOf || function (id) { return researchLevel(id); };
+    Object.keys(ResearchData.nodes).forEach(function (id) {
+        var node = ResearchData.nodes[id];
+        if (cat && node.c !== cat) return;
+        var lv = Math.max(0, Math.min(node.lv.length, levelOf(id, node) || 0));
+        if (!lv) return;
+        var md = node.lv[lv - 1].md || {};
+        Object.keys(md).forEach(function (k) { out[k] = (out[k] || 0) + md[k]; });
+    });
+    return out;
+}
+
+// The planner's plan, for other tools: { key: value } of every planned
+// research stat, or null when there is no plan or no research data loaded.
+function researchPlanStats() {
+    researchLoadPlan();
+    if (typeof ResearchData === 'undefined' || !ResearchData.nodes) return null;
+    if (!Object.keys(researchPlan).length) return null;
+    return researchStatValues(function (id, node) {
+        var lv = parseInt(researchPlan[id], 10) || 0;
+        return Math.min(node.lv.length, lv);
+    });
+}
+
+function researchStatFmt(meta, v) {
+    if (meta.pct) return researchFmtNum(Math.round(v * 1000) / 10) + '%';
+    return researchFmtNum(v);
+}
+
+function researchToggleStats(open) {
+    researchStatsOpen = open;
+}
+
+function researchStatsHtml(cat) {
+    var meta = researchStatMeta();
+    var cur = researchStatValues(null, cat);
+    var max = researchStatValues(function (id, node) { return node.lv.length; }, cat);
+    var keys = Object.keys(max).filter(function (k) { return max[k]; });
+    keys.sort(function (a, b) { return meta[a].order - meta[b].order; });
+    // Compared by size: a few stats count down (reroll cost -2,000).
+    var isMaxed = function (k) { return Math.abs(cur[k] || 0) >= Math.abs(max[k]) - 1e-9; };
+    var maxed = keys.filter(isMaxed).length;
+    var html = '<details class="rtStats"' + (researchStatsOpen ? ' open' : '') +
+        ' ontoggle="researchToggleStats(this.open)"><summary>' +
+        (cat ? ResearchData.cats.find(function (c) { return c.id === cat; }).name + ' ' : 'Total ') +
+        'Research Stats <span class="rtStatsCount">' + maxed + '/' + keys.length + ' maxed</span></summary>';
+    var lastCat = null;
+    html += '<div class="rtStatsGrid">';
+    keys.forEach(function (k) {
+        var m = meta[k];
+        if (!cat && m.cat !== lastCat) {
+            lastCat = m.cat;
+            html += '<div class="rtStatsCat">' + researchEsc(ResearchData.cats.find(function (c) { return c.id === m.cat; }).name) + '</div>';
+        }
+        var c = cur[k] || 0, x = max[k];
+        var st = isMaxed(k) ? ' rtStatMaxed' : (c ? '' : ' rtStatZero');
+        html += '<div class="rtStatRow' + st + '" title="' + researchEsc(ResearchData.mods[k] || k) + '">' +
+            '<span class="rtStatName">' + researchEsc(m.label) + '</span>' +
+            '<span class="rtStatVal"><span class="rtStatCur">' + researchStatFmt(m, c) + '</span>' +
+            '<span class="rtStatOf">/' + researchStatFmt(m, x) + '</span></span></div>';
+    });
+    html += '</div></details>';
+    return html;
+}
+
+// ---------------------------------------------------------------------------
 // Rendering
 // ---------------------------------------------------------------------------
 function researchRender() {
@@ -318,6 +467,7 @@ function researchRenderCategories() {
     var html = researchTotalsHtml(null, 'Total Plan Cost:');
     html += '<div class="text-center"><button class="rtBtn rtBtnDanger" onclick="researchReset(null)">Reset All</button> ' +
         '<button class="rtBtn rtBtnDanger" onclick="researchZeroOut()">Zero out</button></div>';
+    html += researchStatsHtml(null);
     html += '<div class="rtCats">';
     ResearchData.cats.forEach(function (cat) {
         var planned = researchTotals(cat.id).planLevels;
@@ -398,8 +548,10 @@ function researchRenderTree(cat) {
 
     var html = '<div class="rtNavRow"><button class="rtBtn" onclick="researchBackToCategories()">‹ Categories</button>' +
         '<div class="rtTreeTitle">' + researchEsc(catDef.name) + ' Research</div>' +
+        '<button class="rtBtn" onclick="researchMaxTree(\'' + cat + '\')" title="Set every research in this tree to its max level">Max</button>' +
         '<button class="rtBtn rtBtnDanger" onclick="researchReset(\'' + cat + '\')">Reset</button></div>';
     html += researchTotalsHtml(cat, catDef.name + ' Plan Cost:');
+    html += researchStatsHtml(cat);
     html += '<div class="rtCanvas" style="width:' + width + 'px;height:' + height + 'px">' +
         '<svg class="rtEdges" width="' + width + '" height="' + height + '">' + paths + '</svg>' + cards + '</div>';
     document.getElementById('researchTreeContainer').innerHTML = html;
@@ -432,8 +584,8 @@ function researchEffectHtml(mods) {
     var keys = Object.keys(mods || {});
     if (!keys.length) return '';
     return keys.map(function (k) {
-        var v = mods[k];
-        var val = (v !== 0 && Math.abs(v) < 1) ? researchFmtNum(v * 100) + '%' : researchFmtNum(v);
+        var m = researchStatMeta()[k];
+        var val = m ? researchStatFmt(m, mods[k]) : researchFmtNum(mods[k]);
         return researchEsc(ResearchData.mods[k] || k) + ': ' + val;
     }).join('<br>');
 }

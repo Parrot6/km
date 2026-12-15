@@ -13,13 +13,46 @@
 // An elemental weapon swaps the unit's Physical tag for its element and
 // carries a boost against another element (from the gear records); the
 // army only stores the element, so the gear's tier is a choice here.
+// Research (Parrot6, 2026-12-15): the Research Tree Planner's planned
+// levels count too (ARMY_EST_RESEARCH_MODS), except the damage / health
+// research a troop's entered game base already carries.
 // Assumed (not in the data): boosts combine as x(1+off)/(1+def); no
-// crits, abilities, research or splash; every unit attacks all the time.
+// crits, abilities or splash; every unit attacks all the time.
 // ---------------------------------------------------------------------
 var ARMY_EST_DATA_SRC = 'scripties/armyCombatData.js?v=1';
 var ARMY_EST_GEAR_KEY = 'kmArmyEstimateGearTier';
 var ARMY_EST_EL_TAG = { Physical: 'nrml', Fire: 'fire', Ice: 'frst', Lightning: 'lightning' };
 var ARMY_EST_BASE_KEY = 'kmArmyEstimateGameBase';
+var ARMY_EST_RESEARCH_KEY = 'kmArmyEstimateResearch';
+var ARMY_EST_RESEARCH_SRC = 'scripties/researchData.js?v=1';
+// The combat research stats (scripties/researchData.js) and what each
+// reaches, in the combat data's [kind, tag, filter] shape. The combat
+// data has no records for research, so these are read from the stat
+// names: Troop = soldier troops (not machines), Machine = every machine,
+// Catapult / Trebuchet = that machine; "vs Buildings" = offense vs the
+// building tag; PvE / PvP = offense in that kind of battle.
+var ARMY_EST_RESEARCH_MODS = {
+    'mod.re.com.troop.dmg': ['dps', null, { c: ['unit'] }],
+    'mod.re.com.troop.hp': ['hp', null, { c: ['unit'] }],
+    'mod.re.com.inf.dmg': ['dps', null, { c: ['unit.infantry'] }],
+    'mod.re.com.inf.hp': ['hp', null, { c: ['unit.infantry'] }],
+    'mod.re.com.mnt.dmg': ['dps', null, { c: ['unit.mounted'] }],
+    'mod.re.com.mount.dmg': ['dps', null, { c: ['unit.mounted'] }],
+    'mod.re.com.mnt.hp': ['hp', null, { c: ['unit.mounted'] }],
+    'mod.re.com.rng.dmg': ['dps', null, { c: ['unit.ranged'] }],
+    'mod.re.com.rng.hp': ['hp', null, { c: ['unit.ranged'] }],
+    'bst.re.com.pve.dmg': ['off', '*', { k: ['pve'] }],
+    'bst.re.com.pvp.dmg': ['off', '*', { k: ['pvp'] }],
+    'bst.re.com.inf.bst.dmg': ['off', 'bld', { c: ['unit.infantry'] }],
+    'bst.re.com.mnt.bst.dmg': ['off', 'bld', { c: ['unit.mounted'] }],
+    'bst.re.com.rng.bst.dmg': ['off', 'bld', { c: ['unit.ranged'] }],
+    'mod.re.sge.mac.dmg': ['dps', null, { c: ['machine'] }],
+    'mod.re.sge.mac.hp': ['hp', null, { c: ['machine'] }],
+    'mod.re.sge.cat.cat.dmg': ['dps', null, { t: ['cat'], c: ['machine'] }],
+    'mod.re.sge.cat.cat.hp': ['hp', null, { t: ['cat'], c: ['machine'] }],
+    'mod.re.sge.trb.trb.dmg': ['dps', null, { t: ['trb'], c: ['machine'] }],
+    'mod.re.sge.trb.trb.hp': ['hp', null, { t: ['trb'], c: ['machine'] }]
+};
 
 // The game's Assign Troops screen shows each troop's stats as
 // "base+bonus" (e.g. Royal Cavalry 478+598 DPS, 102,079+255,198 HP). Its
@@ -180,6 +213,7 @@ function armyEstNameKey(name) {
 function armyEstModDef(key) {
     var D = ArmyCombatData;
     if (ARMY_EST_OWN_MODS[key]) return ARMY_EST_OWN_MODS[key];
+    if (ARMY_EST_RESEARCH_MODS[key]) return ARMY_EST_RESEARCH_MODS[key];
     if (D.mods[key]) return D.mods[key];
     var m = /^bst\.(?:beq|ban)\.(dmg|def)\.(\w+)$/.exec(key);
     if (m) return [m[1] === 'dmg' ? 'off' : 'def', m[2] === 'all' ? '*' : m[2], {}];
@@ -188,9 +222,22 @@ function armyEstModDef(key) {
 
 // Every stat that could reach the army: [{ key, v, src, slot (troop
 // index it is limited to, or null) }], plus names not matched to the data.
-function armyEstSources(army, gearTier) {
+function armyEstSources(army, gearTier, useResearch) {
     var D = ArmyCombatData;
     var list = [], unknown = [], notes = [];
+    // Research: the Research Tree Planner's planned levels.
+    var research = useResearch && typeof researchPlanStats === 'function' ? researchPlanStats() : null;
+    var researchCount = 0;
+    if (research) {
+        var meta = typeof researchStatMeta === 'function' ? researchStatMeta() : {};
+        Object.keys(research).forEach(function (k) {
+            if (!ARMY_EST_RESEARCH_MODS[k] || !research[k]) return;
+            var name = meta[k] ? meta[k].label : k;
+            list.push({ key: k, v: research[k], src: 'Research: ' + name + ' ' + armyEstPct(research[k]), slot: null, research: true });
+            researchCount++;
+        });
+    }
+    if (useResearch && !researchCount) notes.push('No combat research planned: set your research levels in the Research Tree Planner to count them.');
     // Commander: talents + level + gear.
     var noble = army.commander && typeof Nobles !== 'undefined' && !(typeof armyViewReadOnly === 'function' && armyViewReadOnly()) ? Nobles[army.commander] : null;
     if (noble && typeof computeNobleCombinedStats === 'function') {
@@ -268,7 +315,7 @@ function armyEstSources(army, gearTier) {
             list.push({ key: k, v: rec.m[k], src: type + ' (level ' + rec.lv + ')', slot: null });
         });
     });
-    return { list: list, unknown: unknown, notes: notes, gearTier: gearTier };
+    return { list: list, unknown: unknown, notes: notes, gearTier: gearTier, research: researchCount };
 }
 
 // One troop slot -> its unit, tags and every multiplier that reaches it.
@@ -333,6 +380,13 @@ function armyEstTroop(army, ti, src, kind) {
     }
     src.list.forEach(function (s) {
         if (s.slot != null && s.slot !== ti) return;
+        // An entered game base (or a ratio from one) already carries the
+        // damage / health research: don't count it twice.
+        if (s.research) {
+            var d = armyEstModDef(s.key);
+            if (d && d[0] === 'dps' && r.dpsFrom !== 'data') return;
+            if (d && d[0] === 'hp' && r.hpFrom !== 'data') return;
+        }
         apply(s.key, s.v, s.src);
     });
     return r;
@@ -366,11 +420,11 @@ function armyEstVs(r, E) {
     return { vs: vs, off: off, eDef: eDef, each: each, dps: each * r.count, hpEach: hpEach, hp: hpEach * r.count, inMult: inMult };
 }
 
-function armyEstimate(army, tag, gearTier) {
+function armyEstimate(army, tag, gearTier, useResearch) {
     var t = armyEstParseTarget(tag);
     var kind = t.pvp ? 'pvp' : 'pve';
     var en = armyEstEnemies(t);
-    var src = armyEstSources(army, gearTier);
+    var src = armyEstSources(army, gearTier, useResearch);
     var troops = [];
     for (var i = 0; i < 7; i++) {
         var r = armyEstTroop(army, i, src, kind);
@@ -424,11 +478,13 @@ function showArmyTargetEstimate(army) {
     // Set up before loading: when everything is already loaded (every open
     // after the first) the callbacks run synchronously and start() needs these.
     var tags = typeof armyTargetTags === 'function' ? armyTargetTags(army) : [];
-    var state = { tag: null, gear: 4, open: {} };
+    var state = { tag: null, gear: 4, research: true, open: {} };
     try { var g = parseInt(localStorage[ARMY_EST_GEAR_KEY], 10); if (g >= 0 && g <= 4) state.gear = g; } catch (e) { }
+    try { state.research = localStorage[ARMY_EST_RESEARCH_KEY] !== '0'; } catch (e) { }
     var pending = 1;
     var done = function () { if (--pending === 0) start(); };
     pending++; armyEstLoad(ARMY_EST_DATA_SRC, 'ArmyCombatData', done);
+    pending++; armyEstLoad(ARMY_EST_RESEARCH_SRC, 'ResearchData', done);
     if (army.champions && Object.keys(army.champions).some(function (s) { return army.champions[s]; })) {
         pending += 2;
         armyEstLoad('scripties/championCosts.js?v=6', 'ChampionCosts', done);
@@ -518,15 +574,33 @@ function showArmyTargetEstimate(army) {
             render();
         };
         gl.appendChild(gsel);
+        var rl = el('label', null, 'Research ');
+        var rsel = document.createElement('select');
+        rsel.className = 'armyEstSelect';
+        rsel.title = 'Count the research levels set in the Research Tree Planner.';
+        [['1', 'Planner levels'], ['0', 'None']].forEach(function (g) {
+            var o = document.createElement('option');
+            o.value = g[0];
+            o.textContent = g[1];
+            rsel.appendChild(o);
+        });
+        rsel.value = state.research ? '1' : '0';
+        rsel.onchange = function () {
+            state.research = rsel.value === '1';
+            try { localStorage[ARMY_EST_RESEARCH_KEY] = rsel.value; } catch (e) { }
+            render();
+        };
+        rl.appendChild(rsel);
         if (tags.length) ctl.appendChild(tl);
         ctl.appendChild(gl);
+        ctl.appendChild(rl);
         body.appendChild(ctl);
 
         if (!state.tag) {
             body.appendChild(el('div', 'talentStatsEmpty', 'Add a target to this army to see an estimate against it.'));
             return;
         }
-        var res = armyEstimate(army, state.tag, state.gear);
+        var res = armyEstimate(army, state.tag, state.gear, state.research);
         var good = res.troops.filter(function (r) { return !r.missing; });
         if (!good.length) {
             body.appendChild(el('div', 'talentStatsEmpty', 'Add troops (class, tier and count) to this army first.'));
@@ -604,7 +678,7 @@ function showArmyTargetEstimate(army) {
                 gb.appendChild(lab);
             });
             bb.appendChild(gb);
-            var from = function (k) { return k === 'game' ? 'game base' : k === 'ratio' ? 'research ratio from another tier' : 'data base, no research'; };
+            var from = function (k) { return k === 'game' ? 'game base (research included)' : k === 'ratio' ? 'ratio from another tier\'s game base' : (state.research && res.src.research ? 'data base + planned research' : 'data base, no research'); };
             line('Base from: DPS ' + from(r.dpsFrom) + ' · HP ' + from(r.hpFrom));
             line('DPS: ' + armyEstFmt(r.baseDps) + ' base ' + armyEstPct(r.dmg) + ' damage, ×' + (Math.round(v.vs * 100) / 100) + ' vs its type' +
                 (v.off ? ', ' + armyEstPct(v.off) + ' vs its tags' : '') + (v.eDef ? ', its resistance ÷' + (Math.round((1 + v.eDef) * 100) / 100) : '') +
@@ -629,8 +703,8 @@ function showArmyTargetEstimate(army) {
             'DPS = base × (1 + damage bonuses) × type factor × (1 + boosts vs the target\'s tags) ÷ (1 + the target\'s defense vs your tags). Health = base × (1 + health bonuses).',
             'Gear picked on the army card counts at its level. For a weapon or armor slot left empty, the Gear choice above stands for a typical max-level piece of that tier in the troop\'s element. An elemental weapon makes the troop that element and adds the gear\'s bonus vs another element (Fire beats Physical, Ice beats Fire, Lightning beats Ice).',
             'Noble bonuses are the commander\'s talents, traits, level and gear. Banners count at the level picked for them on the card.',
-            'Research isn\'t in the data: the data base is the troop before research. Enter the game\'s base for a troop under By battalion (the first number of "478+598" on Assign Troops) to include it; other tiers of that troop class borrow its ratio. The game\'s "+bonus" is base × the gear\'s bonuses, which matches the Gear tier here (Tier IV: +125% damage, +250% health).',
-            'Assumed: boosts combine as shown; no crits, abilities, research, splash or movement; every unit attacks the whole time. Treat the numbers as a comparison, not a battle result.'
+            'Research: with Research set to Planner levels, the levels set in the Research Tree Planner count: troop, class and machine damage and health, PvE / PvP damage, and damage vs buildings. A troop whose game base is entered under By battalion (the first number of "478+598" on Assign Troops) already carries its damage and health research, so those aren\'t added again; other tiers of that troop class borrow its ratio. The game\'s "+bonus" is base × the gear\'s bonuses, which matches the Gear tier here (Tier IV: +125% damage, +250% health).',
+            'Assumed: boosts combine as shown; no crits, abilities, splash or movement; every unit attacks the whole time. Treat the numbers as a comparison, not a battle result.'
         ].forEach(function (s) { hb.appendChild(el('div', 'talentStatsLine', s)); });
     }
 }
