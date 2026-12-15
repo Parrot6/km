@@ -928,25 +928,24 @@ function multiSimPoolBuildParent(noble) {
 // succeeds: p = 1 - (1-pA)(1-pB). There is no fixed roll count, no
 // pick competition and no removal. Classic is untouched.
 //
-// Rates (v1.361): a STATIC baseline taken from Parrot6's own Record
-// Babies data (343 babies of one pair, 2026-12), replacing the older
-// 1,867-baby record_babies fit that had no Mythical column and a 1%
-// Normal placeholder. Every player uses this same baseline; it is not
-// recomputed from anyone's live records. Each rate is the raw
-// per-parent-entry rate for that rarity (inherited / parent entries,
-// a shared trait counting as two entries). Raw rather than a fitted
-// curve: Legendary and Mythical rest on ~3,400 entries each, and the
-// per-entry structure above already reproduces the observed ~13% for
-// traits both parents share (1 - 0.933^2 = 12.9%), so sharing is
-// handled by the two rolls, not baked into the rarity rates.
+// Rates (v1.373): a STATIC baseline from Parrot6's own Record Babies
+// data, refit 2026-12-14 on the much larger collected set — measured
+// per-parent-entry rates Mythical 6.6% ±0.5, Legendary 6.9% ±0.5,
+// Exceptional 7.8% ±0.7, Impressive 9.4% ±1.4, Normal 8.9% ±1.9 —
+// rounded to whole percents at Parrot6's word. Every player uses this
+// same baseline; it is not recomputed from anyone's live records.
+// Each rate is the per-parent-entry rate for that rarity (inherited /
+// parent entries, a shared trait counting as two entries), so sharing
+// is handled by the two rolls, not baked into the rarity rates: a
+// Mythical trait both parents carry lands at 1 - 0.93^2 = 13.5%.
 // Rates by app trait Tier (TierQualityNumerical: Normal 0, Impressive
 // 1, Exceptional 2, Legendary 3, Mythical 4):
 var TraitRecordedRates = {
-    0: 0.093,  // Normal — ~32 / 343 entries (one Normal trait on one parent)
-    1: 0.098,  // Impressive
-    2: 0.076,  // Exceptional
-    3: 0.066,  // Legendary — shared by both parents in the source pair
-    4: 0.067   // Mythical — shared by both parents in the source pair
+    0: 0.09,  // Normal (measured 8.9%)
+    1: 0.09,  // Impressive (measured 9.4%)
+    2: 0.08,  // Exceptional (measured 7.8%)
+    3: 0.07,  // Legendary (measured 6.9%)
+    4: 0.07   // Mythical (measured 6.6%)
 };
 
 function multiSimRecordedChance(tier) {

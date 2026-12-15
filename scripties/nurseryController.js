@@ -70,8 +70,11 @@ var selectedFilterBabyBy = -2;
 var nurserySimModel = 'classic'; // 'classic' | 'recorded'
 // Effective-rate stats from the most recent Make Babies run, computed
 // from the simulated babies themselves: for each parent trait entry,
-// how often a baby inherited it (plus the average inherited count).
-// The Stats popup averages these per UNIQUE trait (see summarizeBabies).
+// how often THAT ENTRY'S OWN roll succeeded (plus the average
+// inherited count). The Stats popup averages these per parent entry
+// (see summarizeBabies) — the same per-entry definition as the Record
+// Babies rates, so a trait both parents carry counts as two entries
+// at the model rate, not one trait at the two-roll combined chance.
 var NurserySimStats = null;
 var Babies = {};
 var BabyCount = {};
@@ -392,12 +395,24 @@ function makeBaby() {
 
         for (let i = 0; i < number; i++) {
             var babyInheretedTraits = []
+            // Per-entry roll outcomes for the effective-rate stats,
+            // aligned with simEntries: the loops below visit entries
+            // in exactly nurserySimEntryList's order under both
+            // models, so a running index maps each roll to its entry.
+            // An entry is credited only when its OWN roll succeeds —
+            // crediting by "baby carries the trait" would hand both
+            // parents' entries the two-roll combined chance (~13% for
+            // a shared Mythical) instead of the per-entry model rate.
+            var entryRollHits = simEntries.map(function () { return false; });
+            var entryIdx = 0;
             if (useRecorded) {
                 recordedParents.forEach(function (entries) {
                     entries.forEach(function (e) {
                         if (Math.random() < e.p && traitById[e.id]) {
                             babyInheretedTraits[e.id] = traitById[e.id].copy();
+                            entryRollHits[entryIdx] = true;
                         }
+                        entryIdx++;
                     });
                 });
             } else {
@@ -406,40 +421,44 @@ function makeBaby() {
                 let x = Math.random() * 10000; //100.00%
                 if (x < (TraitInheretChance * 100)) {
                     babyInheretedTraits[key] = SelectedXX.InheretedTraits[key].copy();
+                    entryRollHits[entryIdx] = true;
                 }
+                entryIdx++;
             }
             for (key in SelectedXX.InnateTraits) {
                 if (SelectedXX.InnateTraits[key].Catagory.includes('Other')) continue;
                 let x = Math.random() * 10000; //100.00%
                 if (x < (TraitInheretChance * 100)) {
                     babyInheretedTraits[key] = SelectedXX.InnateTraits[key].copy();
+                    entryRollHits[entryIdx] = true;
                 }
+                entryIdx++;
             }
             for (key in SelectedXY.InheretedTraits) {
                 if (SelectedXY.InheretedTraits[key].Catagory.includes('Other')) continue;
                 let x = Math.random() * 10000; //100.00%
                 if (x < (TraitInheretChance * 100)) {
                     babyInheretedTraits[key] = SelectedXY.InheretedTraits[key].copy();
+                    entryRollHits[entryIdx] = true;
                 }
+                entryIdx++;
             }
             for (key in SelectedXY.InnateTraits) {
                 if (SelectedXY.InnateTraits[key].Catagory.includes('Other')) continue;
                 let x = Math.random() * 10000; //100.00%
                 if (x < (TraitInheretChance * 100)) {
                     babyInheretedTraits[key] = SelectedXY.InnateTraits[key].copy();
+                    entryRollHits[entryIdx] = true;
                 }
+                entryIdx++;
             }
             }
-            // Record this baby in the run's effective-rate stats: an
-            // entry counts as inherited when the baby carries its trait.
+            // Record this baby in the run's effective-rate stats.
             if (NurserySimStats) {
                 NurserySimStats.babies++;
-                var inhIds = Object.keys(babyInheretedTraits);
-                NurserySimStats.totalInherited += inhIds.length;
-                var inhSet = {};
-                inhIds.forEach(function (id) { inhSet[id] = true; });
-                NurserySimStats.entries.forEach(function (e, ei) {
-                    if (inhSet[e.id]) NurserySimStats.hits[ei]++;
+                NurserySimStats.totalInherited += Object.keys(babyInheretedTraits).length;
+                entryRollHits.forEach(function (hit, ei) {
+                    if (hit) NurserySimStats.hits[ei]++;
                 });
             }
 
@@ -665,15 +684,16 @@ function summarizeBabies() {
     text += "Unique Traits: " + uniques + "<br>";
     text += "Total Traits: " + totalTraits + "<br>";
     // Effective inherit rates from the last simulation run itself,
-    // per trait tier: for each tier, the average PER-TRAIT inheritance
-    // probability — each unique trait of the pair's union counted once
-    // (a trait both parents carry is one trait; the baby inherits it
-    // or not), its rate being the share of simulated babies that
-    // inherited it, averaged across the tier's unique traits — plus
-    // the average inherited count. This is the per-trait scale of the
-    // measured anchors (Impressive ≈9.5%, Legendary ≈7.5% per trait
-    // under real-game rates), NOT the chance a baby lands at least
-    // one trait of the tier. Shown under the chart in the same centred
+    // per trait tier: the average PER-PARENT-ENTRY inheritance rate —
+    // every trait entry on either parent counted once (a trait both
+    // parents carry is two entries), its rate being the share of
+    // simulated babies where that entry's own roll succeeded,
+    // averaged across the tier's entries — plus the average inherited
+    // count. This is the same per-entry definition as the Record
+    // Babies rates and the Recorded model itself (Mythical 7%), NOT
+    // the two-roll chance of landing a trait both parents share
+    // (~13.5% at 7%) and not the chance a baby lands at least one
+    // trait of the tier. Shown under the chart in the same centred
     // small-text style as the pair totals, and included in this copy
     // payload.
     var ratesText = '';
@@ -683,18 +703,17 @@ function summarizeBabies() {
         var tierParts = [];
         ['Normal', 'Impressive', 'Exceptional', 'Legendary', 'Mythical'].forEach(function (tierName) {
             var tierNum = TierQualityNumerical[tierName];
-            var seenIds = {};
             var hitSum = 0, traitCount = 0;
             simStats.entries.forEach(function (e, ei) {
-                if (e.tier == tierNum && !seenIds[e.id]) { seenIds[e.id] = true; hitSum += simStats.hits[ei]; traitCount++; }
+                if (e.tier == tierNum) { hitSum += simStats.hits[ei]; traitCount++; }
             });
             if (traitCount) tierParts.push(tierName + ' ' + (hitSum / traitCount / simStats.babies * 100).toFixed(1) + '%');
         });
-        ratesText = "Avg Inherited per Baby: " + avgInherited.toFixed(2) + (tierParts.length ? " · per trait — " + tierParts.join(' · ') : '');
+        ratesText = "Avg Inherited per Baby: " + avgInherited.toFixed(2) + (tierParts.length ? " · per parent trait — " + tierParts.join(' · ') : '');
         var modelLabel = simStats.model == 'recorded' ? "Recorded" : "Classic";
         text += "Model: " + modelLabel + "<br>";
         text += "Avg Inherited per Baby: " + avgInherited.toFixed(2) + "<br>";
-        if (tierParts.length) text += "Effective Inherit Rates: " + tierParts.join(', ') + "<br>";
+        if (tierParts.length) text += "Effective Inherit Rates (per parent trait): " + tierParts.join(', ') + "<br>";
     }
     for (quants in inhereted) {
         var lineCount = parseInt(quants, 10);
