@@ -215,6 +215,99 @@ function buildNobleGearStatsExpander(noble) {
     return buildNobleDataStatsExpander(noble, "Gear Stats", computeNobleGearStats, "No gear equipped.");
 }
 
+// Details window Stats foldable (Parrot6, 2026-12-15): one list of
+// talent + level + gear stats summed (same stat name and unit = one
+// line), then a Breakdown with the Talent / Level / Gear Stats
+// foldables. Loads the gear data on first open.
+function buildNobleCombinedStatsExpander(noble) {
+    var expander = document.createElement('div');
+    expander.classList = "col-12 g-0 nobleTalentStatsExpander nobleCombinedStatsExpander";
+    var header = document.createElement('button');
+    header.type = "button";
+    header.classList = "upgradeExpanderHeader";
+    header.style.cssText = "background:none;border:none;width:100%;color:inherit;";
+    var title = document.createElement('span');
+    title.innerText = "Stats";
+    var chevron = document.createElement('span');
+    chevron.classList = "upgradeExpanderChevron";
+    chevron.innerText = "▸";
+    header.appendChild(title);
+    header.appendChild(chevron);
+    var body = document.createElement('div');
+    body.classList = "upgradeExpanderBody nobleTalentStatsExpanderBody";
+    body.style.display = 'none';
+    var list = document.createElement('div');
+    list.className = 'nobleCombinedStatsList';
+    body.appendChild(list);
+    var breakdown = document.createElement('div');
+    breakdown.className = 'nobleStatsBreakdown';
+    breakdown.style.cssText = 'margin-top:10px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.2);';
+    var bdTitle = document.createElement('div');
+    bdTitle.className = 'nobleStatsBreakdownTitle';
+    bdTitle.innerText = 'Breakdown';
+    bdTitle.style.cssText = 'font-size:0.85em;opacity:0.75;margin-bottom:4px;';
+    breakdown.appendChild(bdTitle);
+    var parts = [
+        buildTalentStatsExpander(noble),
+        buildNobleLevelStatsExpander(noble),
+        buildNobleGearStatsExpander(noble)
+    ];
+    parts.forEach(function (p) {
+        p.expander.style.marginBottom = '6px';
+        breakdown.appendChild(p.expander);
+    });
+    body.appendChild(breakdown);
+    header.onclick = () => {
+        var collapsed = body.style.display === 'none';
+        body.style.display = collapsed ? '' : 'none';
+        chevron.innerText = collapsed ? '▾' : '▸';
+        if (collapsed) refresh();
+    };
+    expander.appendChild(header);
+    expander.appendChild(body);
+    var showList = function (lines, emptyText) {
+        list.innerHTML = '';
+        if (!lines.length) {
+            var empty = document.createElement('div');
+            empty.classList = "talentStatsEmpty";
+            empty.innerText = emptyText;
+            list.appendChild(empty);
+            return;
+        }
+        lines.forEach(l => {
+            var line = document.createElement('div');
+            line.classList = "talentStatsLine";
+            line.innerText = formatTalentStat(l);
+            list.appendChild(line);
+        });
+    };
+    var refresh = () => {
+        parts.forEach(function (p) { p.refresh(); });
+        if (body.style.display === 'none') return;
+        if (!nobleGearData(null)) {
+            list.innerHTML = '<div class="talentStatsEmpty">Loading&hellip;</div>';
+            nobleGearData(function (ok) {
+                if (!ok) { list.innerHTML = '<div class="talentStatsEmpty">Could not load the stats. Check your connection and try again.</div>'; return; }
+                refresh();
+            });
+            return;
+        }
+        var totals = new Map();
+        [computeTalentStatTotals(noble).lines, computeNobleLevelStats(noble), computeNobleGearStats(noble)].forEach(function (lines) {
+            (lines || []).forEach(function (l) {
+                var k = l[0] + '|' + (l[2] ? 1 : 0);
+                if (!totals.has(k)) totals.set(k, [l[0], 0, !!l[2]]);
+                totals.get(k)[1] += l[1];
+            });
+        });
+        var lines = Array.from(totals.values())
+            .map(function (l) { return [l[0], Math.round(l[1] * 100) / 100, l[2]]; })
+            .filter(function (l) { return l[1] !== 0; });
+        showList(lines, "No stats yet.");
+    };
+    return { expander, refresh };
+}
+
 // The Gear tab: three squares (helmet, weapon, armor). onChange runs
 // after a pick so the planner can refresh its stats.
 function buildNobleGearPanel(noble, onChange) {

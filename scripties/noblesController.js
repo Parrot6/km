@@ -3219,26 +3219,15 @@ class Noble {
             b.style.maxWidth = '140px';
         });
         modalContent.appendChild(resetBtnsContainer);
-        // Talent / Level / Gear Stats foldables sit below the five
-        // Reset / Max buttons (Parrot6, 2026-12-13).
-        // Talent Stats foldable (v1.202): live totals for every talent
-        // in effect across all bands, each at its bought rank (v1.213)
-        // — updateModal refreshes it on every toggle / promote / reset
-        // / Max.
-        var talentStatsFold = buildTalentStatsExpander(this);
-        talentStatsFold.expander.style.marginBottom = '12px';
-        talentStatsFold.expander.style.color = '#fff';
-        modalContent.appendChild(talentStatsFold.expander);
-        // Level Stats (the class's per-level stats at this level and
-        // quality) and Gear Stats (equipped gear) foldables.
-        var levelStatsFold = buildNobleLevelStatsExpander(this);
-        levelStatsFold.expander.style.marginBottom = '12px';
-        levelStatsFold.expander.style.color = '#fff';
-        modalContent.appendChild(levelStatsFold.expander);
-        var gearStatsFold = buildNobleGearStatsExpander(this);
-        gearStatsFold.expander.style.marginBottom = '12px';
-        gearStatsFold.expander.style.color = '#fff';
-        modalContent.appendChild(gearStatsFold.expander);
+        // Stats foldable below the five Reset / Max buttons (Parrot6,
+        // 2026-12-13): one combined list of talent + level + gear stats
+        // with a Breakdown holding the Talent / Level / Gear Stats
+        // foldables (Parrot6, 2026-12-15). updateModal refreshes it on
+        // every toggle / promote / reset / Max.
+        var statsFold = buildNobleCombinedStatsExpander(this);
+        statsFold.expander.style.marginBottom = '12px';
+        statsFold.expander.style.color = '#fff';
+        modalContent.appendChild(statsFold.expander);
 
         levelUpOnly.push(runningTotalHolder, resetBtnsContainer);
         showTab(startTab || levelUpNobleTab);
@@ -3532,9 +3521,7 @@ class Noble {
             } else {
                 levelDisplay.style.background = "#1a1a1a";
             }
-            talentStatsFold.refresh();
-            levelStatsFold.refresh();
-            gearStatsFold.refresh();
+            statsFold.refresh();
         };
 
         updateModal();
