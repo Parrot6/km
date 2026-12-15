@@ -153,14 +153,13 @@ function updateNurseryBarStates() {
     updateNurseryResetState();
 }
 
-// The nursery Reset button restores the whole sheet to its
-// freshly-loaded state (see resetNursery), so it greys out while the
-// sheet is already in that state — nothing to reset.
+// The nursery Reset button clears results/stats/options but keeps
+// the selected breeders (see resetNursery), so it greys out while
+// there is nothing to clear — the pair alone is not resettable.
 function nurseryIsDefault() {
     return Object.keys(Babies).length === 0
         && Object.keys(BabyCount).length === 0
         && Object.keys(NoVisibleBabyList).length === 0
-        && SelectedXX == null && SelectedXY == null
         && selectedFilterBabyBy == -2
         && nurserySimModel == 'classic'
         && babyNumberInput.value === "";
@@ -677,7 +676,7 @@ function summarizeBabies() {
     // The listed-out stats text no longer renders above the chart (the
     // chart shows the same numbers); the composed text is kept only as
     // the double-click copy payload for the stats button.
-    var text = "Summary of " + TotalBabies + " babies<br>";
+    var text = "Total babies: " + TotalBabies + "<br>";
     text += SelectedXX.Name + "(" + Object.keys(SelectedXX.InheretedTraits).length + "/" + Object.keys(SelectedXX.InnateTraits).length + ")  " + SelectedXY.Name + "(" + Object.keys(SelectedXY.InheretedTraits).length + "/" + Object.keys(SelectedXY.InnateTraits).length + ")<br>";
     text += "Matching Traits: " + matching + "<br>";
     var uniques = (totalTraits - matching);
@@ -723,6 +722,8 @@ function summarizeBabies() {
     BabySummaryTextHtml = text;
     // Pair totals under the chart — same computed values as the copy
     // payload above (unique / matching / total across both parents).
+    var totalBabiesEl = document.getElementById('babySummaryTotalBabies');
+    if (totalBabiesEl) totalBabiesEl.innerText = "Total babies: " + TotalBabies;
     var totalsEl = document.getElementById('babySummaryTotals');
     if (totalsEl) totalsEl.innerText = "Total Unique: " + uniques + " · Total Matching: " + matching + " · Total Traits: " + totalTraits;
     var ratesEl = document.getElementById('babySummaryRates');
@@ -1023,14 +1024,14 @@ function pickBorrowedBreeder(poolKey) {
     control.onPicked();
 }
 function confirmResetNursery() {
-    if (confirm('Reset the nursery? This clears the selected breeders, the filter, the baby count, every simulated baby and the current counts.')) {
+    if (confirm('Reset the nursery? This clears the filter, the baby count, every simulated baby and the current counts. The selected breeders stay.')) {
         resetNursery();
     }
 }
 function resetNursery() {
-    SelectedXX = null;
-    SelectedXY = null;
-    BorrowedBreederNotes = {};
+    // The two selected breeders stay selected (Matthew, 2026-12-15) —
+    // Reset clears results/stats/options only, so the pair (and any
+    // borrowed-breeder notes on their slots) is left in place.
     saveState();
     babyNumberInput.value = "";
     selectedFilterBabyBy = -2;

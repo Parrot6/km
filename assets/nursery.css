@@ -246,6 +246,13 @@
 }
 /* Pair totals line under the chart: centred, small. The effective
    inherit-rates line directly under it shares the same style. */
+#babySummaryTotalBabies {
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: white;
+    padding: 0 6px;
+}
 #babySummaryTotals,
 #babySummaryRates {
     text-align: center;
