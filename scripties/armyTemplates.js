@@ -1207,7 +1207,7 @@ function armyGearData(cb) {
     }
     if (typeof CraftItems !== 'undefined') { loadIcons(); return false; }
     var s = document.createElement('script');
-    s.src = 'scripties/craftData.js?v=6';
+    s.src = 'scripties/craftData.js?v=7';
     s.onload = loadIcons;
     s.onerror = function () { armyGearState = 'failed'; armyGearFlush(false); };
     document.head.appendChild(s);

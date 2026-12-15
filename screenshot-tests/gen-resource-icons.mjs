@@ -12,10 +12,15 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const have = new Set(fs.readdirSync(path.join(root, 'assets/ResourceIcons'))
     .filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5)));
 
+// Season 5 merged the seasonal runes into one Power Rune. The game kept the
+// id mat.s4.powerrune and its sprite name but shows the new blue-green
+// crystal (art from the Season 5 update, news/img/rune_gen.webp).
+const SPRITE_FIX = { 'mat.s4.powerrune': 'powerrune_128x128' };
+
 const byId = {}, byName = {};
 for (const m of JSON.parse(fs.readFileSync(path.join(root, 'data/gamedata/materials.json'), 'utf8'))) {
     if (m.del || !m.sprite) continue;
-    const s = m.sprite.toLowerCase();
+    const s = SPRITE_FIX[m.id] || m.sprite.toLowerCase();
     const t = /^mat\.(gem|metal|mineral)\.[a-z]\.([123])$/.exec(m.id);
     const file = t ? s + '_t' + t[2] : s;
     if (!have.has(file)) continue;
