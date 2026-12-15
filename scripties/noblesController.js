@@ -68,6 +68,7 @@ const NobleFilterOptions = {
 }
 const ResultsFilterOptions = {
     Score: "Breeding Score",
+    ClassicScore: "Classic Score",
     ScoreTotal: "Score Total",
     TotalTraits: "Total Traits",
     AvgIT: "Avg IT Baby",
@@ -1323,10 +1324,23 @@ function rankNobles() {
                     avgRoll = (totalSoFar / uniq) * avgIt;
                 }
                 totalSoFar = (totalSoFar + avgRoll) / 2;
+                // The formula above is kept as "Classic Score"; Breeding
+                // Score is now value-weighted Top IT (see
+                // valueWeightedTopIt): every possible baby weighed by
+                // 10^IT and by the ranked value of the traits it carries.
+                scoreCatagories["Classic Score"] = {
+                    score: totalSoFar.toFixed(3),
+                    ratio: null
+                }
+                var vw = valueWeightedTopIt(nobleTraitList(noble1), nobleTraitList(otherNoble), function (t) { return getScoreFromTrait(t, false); });
+                scoreCatagories["Top IT Value"] = {
+                    score: vw.value.toFixed(1),
+                    ratio: null
+                }
                 var thisSet = {
                     name: index1,
                     name2: index2,
-                    score: totalSoFar.toFixed(3),
+                    score: vw.score.toFixed(3),
                     breakdown: scoreCatagories,
                     nameScore: noble1Score,
                     name2Score: otherNobleScore
@@ -1753,11 +1767,11 @@ function traitIsOtherCategory(t) {
     return !!(t && t.Catagory && t.Catagory.includes && t.Catagory.includes('Other'));
 }
 
-// Per unique trait ID: its chance to land on the baby, one roll per
-// parent entry at the active model's rate.
-function pairItProbs(listA, listB) {
+// Per unique trait ID: { trait, p }, p its chance to land on the baby,
+// one roll per parent entry at the active model's rate.
+function pairTraitRolls(listA, listB) {
     var recorded = breedingModelIsRecorded() && typeof multiSimRecordedChance === 'function';
-    var miss = {};
+    var byId = {};
     var order = [];
     [listA, listB].forEach(function (list) {
         var seen = {};
@@ -1765,11 +1779,39 @@ function pairItProbs(listA, listB) {
             if (!t || seen[t.ID] || traitIsOtherCategory(t)) return;
             seen[t.ID] = true;
             var p = recorded ? multiSimRecordedChance(t.Tier) : TraitInheretChance / 100;
-            if (!(t.ID in miss)) { miss[t.ID] = 1; order.push(t.ID); }
-            miss[t.ID] *= (1 - p);
+            if (!byId[t.ID]) { byId[t.ID] = { trait: t, miss: 1 }; order.push(t.ID); }
+            byId[t.ID].miss *= (1 - p);
         });
     });
-    return order.map(function (id) { return 1 - miss[id]; });
+    return order.map(function (id) { return { trait: byId[id].trait, p: 1 - byId[id].miss }; });
+}
+
+function pairItProbs(listA, listB) {
+    return pairTraitRolls(listA, listB).map(function (r) { return r.p; });
+}
+
+// Breeding Score (Parrot6, 2026-12-15: "value-weighted Top IT"):
+//     log10( E[ 10^IT x V ] )
+// over every possible baby, where IT is its inherited-trait count and V
+// the summed ranked value of the traits it carries (each trait at its
+// full, unmatched score). The 10^IT factor is the Top IT weighting, so
+// the highest IT babies a pair can roll dominate, and among those the
+// ones carrying the valuable traits score more. Because 10^IT factors
+// over traits, it has a closed form:
+//     E[10^IT x V] = E[10^IT] x sum_i v_i q_i,  q_i = 10 p_i / (1 + 9 p_i)
+// q_i is trait i's chance under that high-IT weighting, so
+//     Breeding Score = Top IT Score + log10(Top IT Value),
+//     Top IT Value   = sum_i v_i q_i
+// i.e. the trait value of a typical high-IT baby from the pair.
+function valueWeightedTopIt(listA, listB, valueOf) {
+    var rolls = pairTraitRolls(listA, listB);
+    var logW = 0, value = 0;
+    rolls.forEach(function (r) {
+        var m = 1 + (TopItBase - 1) * r.p;
+        logW += Math.log10(m);
+        value += valueOf(r.trait) * (TopItBase * r.p / m);
+    });
+    return { score: value > 0 ? logW + Math.log10(value) : 0, value: value, topIt: logW };
 }
 
 function itCountDistribution(probs) {
@@ -1892,19 +1934,21 @@ function pairChangeEffect(owner, other, removeTrait, addTrait) {
     };
 }
 
-// Metrics other than Breeding Score only rank the top 10% of pairs by
-// Breeding Score; Top IT Score ranks every scored pair, because it is
-// meant to find the best IT odds whatever their category score.
+// Metrics other than the three scores only rank the top 10% of pairs by
+// Breeding Score; Top IT Score and Classic Score rank every scored pair.
 function rankMetricUsesTopTenth() {
-    return nobleView.rankMetric != "Breeding Score" && nobleView.rankMetric != ResultsFilterOptions.TopIT;
+    return nobleView.rankMetric != "Breeding Score" && nobleView.rankMetric != ResultsFilterOptions.TopIT
+        && nobleView.rankMetric != ResultsFilterOptions.ClassicScore;
 }
 
 // The ranked-mode summary line (also shown atop the Multi-Simulator).
 function nobleRankSummaryText() {
         var how;
-    if (nobleView.rankMetric == ResultsFilterOptions.TopIT) how = " ranked - experimental, weights the highest-IT rolls (every scored pair considered)";
+    if (nobleView.compareAll && nobleView.rankMetric == "Breeding Score") how = " [value-weighted Top IT: each extra IT counts 10x, times the traits' value]";
+    else if (nobleView.rankMetric == ResultsFilterOptions.TopIT) how = " ranked - experimental, weights the highest-IT rolls (every scored pair considered)";
+    else if (nobleView.rankMetric == ResultsFilterOptions.ClassicScore && breedingModelIsRecorded()) how = " [avg of max roll and avg roll, Recorded chances by rarity]";
+    else if (nobleView.rankMetric == ResultsFilterOptions.ClassicScore) how = " [avg of max roll and avg min roll]";
     else if (nobleView.rankMetric != "Breeding Score") how = " ranked - (Only top 10% of scored pairs considered)";
-    else if (nobleView.compareAll && breedingModelIsRecorded()) how = " [avg of max roll and avg roll, Recorded chances by rarity]";
     else how = " [avg of max roll and avg min roll]";
     return 'Showing (best "' + nobleView.rankCategory + '" partner) ' + nobleView.rankMetric + how
         + (NoblesByRank.length > 49 ? " - showing 50 results of" : "") + " " + NoblesByRank.length + " matches";

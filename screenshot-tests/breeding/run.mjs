@@ -3,7 +3,8 @@
 // Composes the REAL app (index.html in headless Chromium, real
 // noblesController.js + multiSimController.js); only the network is
 // stubbed. Checks, against independent arithmetic:
-//   CLASSIC  Compare All Breeding Score is unchanged: avg of the max
+//   VALUE    Compare All Breeding Score = log10(E[10^IT x trait value]).
+//   CLASSIC  Compare All Classic Score (the old Breeding Score): avg of the max
 //            roll and the flat-7.5% average roll.
 //   RECORDED same formula (avg of max roll and average roll), the
 //            average roll = sum(trait score x inherit chance), the
@@ -133,13 +134,13 @@ const roster = { A: mk('A', 'Male', [picks.leg]), B: mk('B', 'Female', [picks.no
 async function compareAll(page, model) {
     return page.evaluate((model) => {
         setBreedingModelPref(model);
-        nobleView.rankCategory = 'Combat'; nobleView.compareAll = true; nobleView.rankMetric = 'Breeding Score';
+        nobleView.rankCategory = 'Combat'; nobleView.compareAll = true; nobleView.rankMetric = 'Classic Score';
         SelectedSuitor = null;
         drawNobles();
         const out = {};
         NoblesByRank.forEach(e => {
             const k = [e.name, e.name2].sort().join('x');
-            out[k] = { score: parseFloat(e.score), total: parseFloat(e.breakdown['Score Total'].score), avgIt: parseFloat(e.breakdown['Avg IT Baby'].score),
+            out[k] = { score: parseFloat(e.breakdown['Classic Score'].score), bs: parseFloat(e.score), value: parseFloat(e.breakdown['Top IT Value'].score), total: parseFloat(e.breakdown['Score Total'].score), avgIt: parseFloat(e.breakdown['Avg IT Baby'].score),
                 uniq: e.breakdown['Unique Traits'].score };
         });
         out.summary = nobleRankSummaryText();
@@ -171,6 +172,26 @@ console.log('CLASSIC / RECORDED: Compare All');
     check('RECORDED: summary line names the model', /Recorded chances/.test(rec.summary), rec.summary);
     check('CLASSIC: summary line unchanged', /avg of max roll/.test(cl.summary), cl.summary);
 
+    console.log('VALUE: Breeding Score = value-weighted Top IT');
+    {
+        const p = 0.075, m = 1 + 9 * p;
+        const expBS_AB = 2 * Math.log10(m) + Math.log10((sLeg + sNorm) * 10 * p / m);
+        const q = 1 - (1 - p) * (1 - p), mq = 1 + 9 * q;
+        const expBS_AC = Math.log10(mq) + Math.log10(sLeg * 10 * q / mq);
+        check('VALUE: A×B = log10(E[10^IT]) + log10(sum v·10p/(1+9p))', near3(AB.bs, expBS_AB), AB.bs + ' vs ' + expBS_AB);
+        check('VALUE: shared trait uses its two-roll chance (A×C)', near3(AC.bs, expBS_AC), AC.bs + ' vs ' + expBS_AC);
+        check('VALUE: Top IT Value shown (A×B)', Math.abs(AB.value - (sLeg + sNorm) * 10 * p / m) <= 0.06, AB.value);
+        // Brute force over all 4 babies of A×B: E[10^k · V]
+        let e = 0;
+        for (const a of [0, 1]) for (const b of [0, 1]) {
+            const pr = (a ? p : 1 - p) * (b ? p : 1 - p);
+            e += pr * Math.pow(10, a + b) * (a * sLeg + b * sNorm);
+        }
+        check('VALUE: closed form equals brute force E[10^IT x V]', near3(AB.bs, Math.log10(e)), AB.bs + ' vs ' + Math.log10(e));
+        const bsSummary = await page.evaluate(() => { nobleView.rankMetric = 'Breeding Score'; return nobleRankSummaryText(); });
+        check('VALUE: summary line names value-weighted Top IT', /value-weighted Top IT/.test(bsSummary), bsSummary);
+    }
+
     console.log('SUITOR');
     const suFor = (model) => page.evaluate((model) => {
         setBreedingModelPref(model);
@@ -189,7 +210,7 @@ console.log('CLASSIC / RECORDED: Compare All');
     console.log('MODEL: popup select, saved, shared');
     const ui = await page.evaluate(() => {
         setBreedingModelPref('classic');
-        nobleView.rankCategory = 'Combat'; nobleView.compareAll = true;
+        nobleView.rankCategory = 'Combat'; nobleView.compareAll = true; nobleView.rankMetric = 'Classic Score';
         drawNobles();
         toggleNobleRankPop();
         const block = document.getElementById('nobleRankModelBlock');
