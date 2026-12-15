@@ -340,3 +340,51 @@
     vertical-align: middle;
     margin-right: 8px;
 }
+
+/* ---------- research stats summary (current/max per stat) ---------- */
+.rtStats {
+    background: #12283f;
+    border: 1px solid #33587e;
+    border-radius: 8px;
+    margin: 0 8px 10px 8px;
+    padding: 4px 10px;
+}
+.rtStats > summary {
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 15px;
+    padding: 4px 0;
+}
+.rtStats .rtStatsCount {
+    font-weight: normal;
+    font-size: 13px;
+    color: #bcd6f2;
+    margin-left: 6px;
+}
+.rtStatsGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    column-gap: 18px;
+    padding: 2px 0 8px 0;
+}
+.rtStatsCat {
+    grid-column: 1 / -1;
+    font-weight: bold;
+    color: #f3d27a;
+    border-bottom: 1px solid #33587e;
+    margin: 8px 0 2px 0;
+}
+.rtStatRow {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 14px;
+    line-height: 1.6;
+    border-bottom: 1px dotted #23435f;
+}
+.rtStatRow .rtStatVal { white-space: nowrap; }
+.rtStatRow .rtStatCur { font-weight: bold; }
+.rtStatRow .rtStatOf { color: #7f93a8; }
+.rtStatRow.rtStatZero .rtStatName,
+.rtStatRow.rtStatZero .rtStatCur { color: #8ea3b8; font-weight: normal; }
+.rtStatRow.rtStatMaxed .rtStatCur { color: #f3d27a; }
