@@ -221,8 +221,13 @@ self.addEventListener('fetch', (e) => {
   // it blocked, which read as "Screen Parrot not reachable" on the
   // phone while the server was running fine. No respondWith = the
   // browser handles it untouched, preflight included.
-  const reqHost = new URL(e.request.url).hostname;
-  if (reqHost === '127.0.0.1' || reqHost === 'localhost' || reqHost === '::1') return;
+  // Only cross-origin loopback: when the app itself is served from
+  // 127.0.0.1 (the update-path harness), its own files still go
+  // through this worker.
+  const reqUrl = new URL(e.request.url);
+  const reqHost = reqUrl.hostname;
+  if (reqUrl.origin !== self.location.origin &&
+      (reqHost === '127.0.0.1' || reqHost === 'localhost' || reqHost === '::1' || reqHost === '[::1]')) return;
   if (e.request.method === 'GET' && VERSION_PATH.test(new URL(e.request.url).pathname)) {
     // Network only, never cached: the page compares it to its own build.
     e.respondWith(fetch(new Request(e.request, { cache: 'no-store' })));
