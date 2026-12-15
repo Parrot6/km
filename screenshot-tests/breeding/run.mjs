@@ -16,6 +16,10 @@
 //            (kmBreedingModel) and the Multi-Simulator shares it.
 //   OTHER    'Other' category entries (Inbred ...) never roll under
 //            Recorded.
+//   TOPIT    experimental Top IT Score = log10(sum P(k) x 10^k) over the
+//            exact inherited-count distribution; ranks every scored
+//            pair; upgrade/swap rows name their Unique/Matching/Mythic
+//            changes.
 //
 // Run:
 //   npm i --prefix /tmp/rbdeps jquery@3.5.1 underscore@1.13.6 backbone@1.5.0 chart.js@2.9.4   # once
@@ -120,7 +124,7 @@ const picks = await probe.page.evaluate(() => {
 await probe.ctx.close();
 console.log('  traits:', picks.leg, picks.norm, picks.inbred);
 check('SETUP: found a Legendary and a Normal Combat trait', !!picks.leg && !!picks.norm);
-check('SETUP: baseline rates are the recorded baseline', picks.rates[0] === 0.093 && picks.rates[1] === 0.098 && picks.rates[2] === 0.076 && picks.rates[3] === 0.066 && picks.rates[4] === 0.067);
+check('SETUP: baseline rates are the recorded baseline', picks.rates[0] === 0.09 && picks.rates[1] === 0.09 && picks.rates[2] === 0.08 && picks.rates[3] === 0.07 && picks.rates[4] === 0.07);
 
 // A (male): Leg.  B (female): Norm.  C (female): Leg.  D (female): Leg + Inbred.
 const roster = { A: mk('A', 'Male', [picks.leg]), B: mk('B', 'Female', [picks.norm]), C: mk('C', 'Female', [picks.leg]),
@@ -158,7 +162,7 @@ console.log('CLASSIC / RECORDED: Compare All');
     const pShared = 1 - (1 - r[3]) * (1 - r[3]);
     const expAC = sLeg * pShared;
     const scAB = (AB.total + expAB) / 2, scAC = (AC.total + expAC) / 2;
-    check('RECORDED: A×B = (max roll + Leg×6.6% + Normal×9.3%) / 2', near3(rec.AxB.score, scAB), rec.AxB.score + ' vs ' + scAB);
+    check('RECORDED: A×B = (max roll + Leg×7% + Normal×9%) / 2', near3(rec.AxB.score, scAB), rec.AxB.score + ' vs ' + scAB);
     check('RECORDED: shared trait rolls once per parent (1-(1-p)^2)', near3(rec.AxC.score, scAC), rec.AxC.score + ' vs ' + scAC);
     check('RECORDED: same scale as Classic (within 10%)', Math.abs(rec.AxB.score / AB.score - 1) < 0.1, rec.AxB.score + ' vs ' + AB.score);
     check('RECORDED: Avg IT Baby = sum of chances (A×B)', near(rec.AxB.avgIt, Number((r[3] + r[0]).toFixed(3))), rec.AxB.avgIt);
@@ -214,6 +218,64 @@ console.log('CLASSIC / RECORDED: Compare All');
     const other = await again.page.evaluate(() => multiSimRecordedParent(Nobles['D']).map(e => e.id));
     check('OTHER: multiSimRecordedParent skips Inbred', picks.inbred ? other.indexOf(picks.inbred) < 0 && other.length === 1 : true, JSON.stringify(other));
     await again.ctx.close();
+}
+
+console.log('TOPIT: experimental score and upgrade breakdown');
+{
+    const { ctx, page } = await newPage({ Nobles: roster, kmBreedingModel: 'classic' });
+    const res = await page.evaluate(() => {
+        setBreedingModelPref('classic');
+        nobleView.rankCategory = 'Combat'; nobleView.compareAll = true; nobleView.rankMetric = 'Top IT Score';
+        SelectedSuitor = null;
+        drawNobles();
+        renderNobleRankPop();
+        const out = { rows: {} };
+        NoblesByRank.forEach(e => {
+            const k = [e.name, e.name2].sort().join('x');
+            out.rows[k] = { top: parseFloat(e.breakdown['Top IT Score'].score), odds: e.breakdown['Top IT Odds'].score };
+        });
+        out.order = NoblesByRank.map(e => parseFloat(e.breakdown['Top IT Score'].score));
+        out.topTenth = rankMetricUsesTopTenth();
+        out.noteShown = document.getElementById('nobleTopItNote').style.display !== 'none';
+        out.tenthNoteHidden = document.getElementById('nobleMetricNote').style.display === 'none';
+        out.summary = nobleRankSummaryText();
+        out.listed = document.querySelectorAll('#NobleHolder .noblePairRow').length;
+        out.pairs = NoblesByRank.length;
+        // Exponential weighting: same 1-in-10,000 chance one IT higher
+        // must weigh 10x more.
+        const w = (d) => { let s = 0; d.forEach((p, k) => s += p * Math.pow(TopItBase, k)); return s; };
+        out.w8 = w([0, 0, 0, 0, 0, 0, 0, 0, 1e-4]); out.w9 = w([0, 0, 0, 0, 0, 0, 0, 0, 0, 1e-4]);
+        // Upgrade breakdown: a Legendary carried by both nobles, upgraded
+        // on one side to its Mythical line.
+        let legId = null;
+        for (const id in TraitList) {
+            const t = TraitList[id];
+            if (t && t.Tier === TierQualityNumerical.Legendary && TraitList[id.replace('Legendary', 'Mythical')]) { legId = id; break; }
+        }
+        const mythId = legId.replace('Legendary', 'Mythical');
+        const X = { InheretedTraits: { [legId]: TraitList[legId] }, InnateTraits: {} };
+        const Y = { InheretedTraits: { [legId]: TraitList[legId] }, InnateTraits: {} };
+        out.effect = pairChangeEffect(X, Y, TraitList[legId], TraitList[mythId]);
+        out.fmt = [formatOneIn(3.27), formatOneIn(2345), formatOneIn(31234), formatOneIn(4.1e6)];
+        return out;
+    });
+    const p = 0.075;
+    const dAB = [(1 - p) * (1 - p), 2 * p * (1 - p), p * p];
+    const expAB = Math.log10(dAB[0] + dAB[1] * 10 + dAB[2] * 100);
+    const q = 1 - Math.pow(1 - p, 2); // A×C: one shared trait, two rolls
+    const expAC = Math.log10((1 - q) + q * 10);
+    check('TOPIT: A×B = log10(sum P(k)·10^k) over the 7.5% count distribution', near3(res.rows.AxB.top, expAB), res.rows.AxB.top + ' vs ' + expAB);
+    check('TOPIT: shared trait rolls once per parent (A×C)', near3(res.rows.AxC.top, expAC), res.rows.AxC.top + ' vs ' + expAC);
+    check('TOPIT: 1-in-10,000 at 9 IT weighs 10x the same chance at 8 IT', near(res.w9, 10 * res.w8));
+    check('TOPIT: ranked list is ordered by Top IT Score', res.order.every((v, i) => i === 0 || res.order[i - 1] >= v), JSON.stringify(res.order));
+    check('TOPIT: every scored pair is considered (no top-10% cut)', !res.topTenth && res.listed === res.pairs && res.tenthNoteHidden, JSON.stringify(res));
+    check('TOPIT: experimental note shows', res.noteShown);
+    check('TOPIT: summary line names it', /experimental/.test(res.summary), res.summary);
+    check('TOPIT: odds line lists the top IT tails', /^1\+ IT 1 in \d/.test(res.rows.AxB.odds) && /2\+ IT 1 in 178$/.test(res.rows.AxB.odds), res.rows.AxB.odds);
+    check('TOPIT: 1-in-N formatting', JSON.stringify(res.fmt) === JSON.stringify(['3.3', '2.3k', '31k', '4.1M']), JSON.stringify(res.fmt));
+    check('BREAKDOWN: upgrading a shared Legendary reads Unique +1, Matching -1, Mythic +1',
+        /^Unique Traits \+1, Matching -1, Mythic \+1/.test(res.effect.text) && !res.effect.worse, JSON.stringify(res.effect));
+    await ctx.close();
 }
 
 await browser.close();

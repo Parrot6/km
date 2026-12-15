@@ -71,6 +71,7 @@ const ResultsFilterOptions = {
     ScoreTotal: "Score Total",
     TotalTraits: "Total Traits",
     AvgIT: "Avg IT Baby",
+    TopIT: "Top IT Score",
     Uniques: "Unique Traits",
     Mythic: "Mythic Total"
 }
@@ -493,7 +494,9 @@ function renderNobleRankPop() {
         var metricValues = [];
         for (var mkey in ResultsFilterOptions) metricValues.push({ value: ResultsFilterOptions[mkey], label: ResultsFilterOptions[mkey] });
         fillRankSelect(document.getElementById('nobleRankMetricSelect'), metricValues, nobleView.rankMetric);
-        document.getElementById('nobleMetricNote').style.display = nobleView.rankMetric != "Breeding Score" ? '' : 'none';
+        document.getElementById('nobleMetricNote').style.display = rankMetricUsesTopTenth() ? '' : 'none';
+        var topItNote = document.getElementById('nobleTopItNote');
+        if (topItNote) topItNote.style.display = nobleView.rankMetric == ResultsFilterOptions.TopIT ? '' : 'none';
     } else {
         metricBlock.style.display = 'none';
     }
@@ -1241,6 +1244,17 @@ function rankNobles() {
                     score: avgIt,
                     ratio: null
                 }
+                // Experimental: IT-weighted score of the whole inherited
+                // count distribution (see topItScore).
+                var pairTop = topItScore(nobleTraitList(noble1), nobleTraitList(otherNoble));
+                scoreCatagories["Top IT Score"] = {
+                    score: pairTop.score.toFixed(3),
+                    ratio: null
+                }
+                scoreCatagories["Top IT Odds"] = {
+                    score: topItOddsText(pairTop.dist),
+                    ratio: null
+                }
 
                 scoreCatagories["Mythic Total"] = {
                     score: totalMythicTraits,
@@ -1267,6 +1281,7 @@ function rankNobles() {
                 // an all-Mythical noble has nothing to upgrade to, and an
                 // empty "X Upgrades" line just looks broken.
                 var noble1UpgradesMarked = markDuplicateValues(noble1ScoreUpgrades, otherNobleUpgrades);
+                annotateUpgradeEffects(noble1UpgradesMarked, noble1, otherNoble, pairTop.score);
                 if (Object.keys(noble1UpgradesMarked).length) {
                     scoreCatagories[noble1.Name + " Upgrades"] = {
                         html: createUpgradeSkillHtml(noble1UpgradesMarked),
@@ -1275,6 +1290,7 @@ function rankNobles() {
                     }
                 }
                 var otherUpgradesMarked = markDuplicateValues(otherNobleUpgrades, noble1ScoreUpgrades);
+                annotateUpgradeEffects(otherUpgradesMarked, otherNoble, noble1, pairTop.score);
                 if (Object.keys(otherUpgradesMarked).length) {
                     scoreCatagories[otherNoble.Name + " Upgrades"] = {
                         html: createUpgradeSkillHtml(otherUpgradesMarked),
@@ -1287,6 +1303,7 @@ function rankNobles() {
                 // consumables; see swapsThatHelp). Only listed when at
                 // least one swap actually helps.
                 var noble1Swaps = swapsThatHelp(noble1, otherNoble);
+                noble1Swaps.forEach(function (h) { h.effect = pairChangeEffect(noble1, otherNoble, h.sacrifice, TraitList[h.swap.appTraitId], pairTop.score); });
                 if (noble1Swaps.length) {
                     scoreCatagories[noble1.Name + " Swaps"] = {
                         html: createSwapSkillHtml(noble1Swaps),
@@ -1295,6 +1312,7 @@ function rankNobles() {
                     }
                 }
                 var otherSwaps = swapsThatHelp(otherNoble, noble1);
+                otherSwaps.forEach(function (h) { h.effect = pairChangeEffect(otherNoble, noble1, h.sacrifice, TraitList[h.swap.appTraitId], pairTop.score); });
                 if (otherSwaps.length) {
                     scoreCatagories[otherNoble.Name + " Swaps"] = {
                         html: createSwapSkillHtml(otherSwaps),
@@ -1365,6 +1383,19 @@ function rankNobles() {
                 return thisTotalSoFar;
             }
 
+            // Each upgrade row gains the pair-stat changes it causes
+            // (Unique Traits / Matching / Mythic and the Top IT Score
+            // shift), computed after duplicate marking so the marking
+            // still compares the bare upgrade.
+            function annotateUpgradeEffects(marked, owner, other, topBefore) {
+                for (var uk in marked) {
+                    var u = marked[uk];
+                    if (TraitList[u.from] && TraitList[u.to]) {
+                        u.effect = pairChangeEffect(owner, other, TraitList[u.from], TraitList[u.to], topBefore);
+                    }
+                }
+            }
+
             function markDuplicateValues(obj1, obj2) {
                 const result = structuredClone(obj1);
 
@@ -1425,12 +1456,12 @@ function rankNobles() {
                                 var scoUpgraded2 = getScoreFromTrait(upgradedTrait2, isMatchingUpgraded2);
                                 if (scoUpgraded2 > score) {
                                     upgrades[upgradedTrait2.ID] = {
-                                        description: thisTrait.ID + " to " + upgradedTrait.ID + " (+" + (scoUpgraded - score) + "pts) " + (!isMatchingUpgraded && matching ? " (Uniques +1)" : ""),
+                                        description: thisTrait.ID + " to " + upgradedTrait2.ID + " (+" + (scoUpgraded2 - score) + "pts) " + (!isMatchingUpgraded2 && matching ? " (Uniques +1)" : ""),
                                         from: thisTrait.ID,
                                         to: upgradedTrait2.ID,
                                         score: (scoUpgraded2 - score),
                                         addUniques: !isMatchingUpgraded2 && matching,
-                                        removeUniques: !matching && isMatchingUpgraded
+                                        removeUniques: !matching && isMatchingUpgraded2
                                     };
                                 }
                             }
@@ -1508,14 +1539,18 @@ function rankNobles() {
 
                     // Score text
                     var text = document.createElement('div');
-                    if (value.addUniques) {
-                        text.innerText = " (+" + value.score + " score & +1 uniques)";
+                    var scoreText = "+" + (Math.round(value.score * 1000) / 1000) + " score";
+                    if (value.effect) {
+                        text.innerText = " (" + scoreText + " · " + value.effect.text + ")";
+                        text.style.color = value.effect.worse ? '#ffb055' : '#77ffaa';
+                    } else if (value.addUniques) {
+                        text.innerText = " (" + scoreText + " & +1 uniques)";
                         text.style.color = '#77ffaa';
                     } else if (value.removeUniques) {
-                        text.innerText = " (+" + value.score + " score & -1 uniques)";
+                        text.innerText = " (" + scoreText + " & -1 uniques)";
                         text.style.color = '#ff5555';
                     } else {
-                        text.innerText = " (+" + value.score + " score)";
+                        text.innerText = " (" + scoreText + ")";
                         text.style.color = '#77ffaa';
                     }
 
@@ -1635,8 +1670,9 @@ function rankNobles() {
                     holder.appendChild(traitHtml);
 
                     var text = document.createElement('div');
-                    text.innerText = h.reason + " — net +" + (Math.round(h.delta * 1000) / 1000) + " score";
-                    text.style.color = '#77ffaa';
+                    text.innerText = h.reason + " — net +" + (Math.round(h.delta * 1000) / 1000) + " score"
+                        + (h.effect ? " · " + h.effect.text : "");
+                    text.style.color = h.effect && h.effect.worse ? '#ffb055' : '#77ffaa';
                     text.style.marginLeft = '2px';
                     text.style.fontWeight = '500';
                     holder.appendChild(text);
@@ -1706,10 +1742,148 @@ function recordedPairExpectation(a, b, scoreOf) {
     return out;
 }
 
+// ---------------------------------------------------------------------------
+// Experimental "Top IT Score" (Parrot6, 2026-12-15): the goal of breeding
+// is the highest IT baby possible, so a 1-in-10,000 chance of a 9 IT has to
+// count for far more than the same chance of an 8 IT. The score weights
+// every possible inherited-trait count k by TopItBase^k and reports
+//     log_base( sum over k of P(k) x base^k )
+// in IT units. Each extra IT is worth base (10) times the one below it, so
+// the sum is carried by the highest counts the pair can still roll at a
+// real (if tiny) chance: roughly its top three reachable IT values. Lower
+// counts barely move it. With base -> 1 it would collapse to the plain
+// average IT, which is why it tracks Avg IT Baby but rewards pairs whose
+// odds stretch further out. P(k) is the exact Poisson-binomial count
+// distribution under the selected inherit-chance model (Classic 7.5% per
+// trait entry, or Recorded rates by rarity), 'Other' markers skipped.
+var TopItBase = 10;
+
+function nobleTraitList(noble) {
+    var out = [];
+    [noble.InheretedTraits, noble.InnateTraits].forEach(function (map) {
+        for (var id in map) if (map[id]) out.push(map[id]);
+    });
+    return out;
+}
+
+function traitIsOtherCategory(t) {
+    return !!(t && t.Catagory && t.Catagory.includes && t.Catagory.includes('Other'));
+}
+
+// Per unique trait ID: its chance to land on the baby, one roll per
+// parent entry at the active model's rate.
+function pairItProbs(listA, listB) {
+    var recorded = breedingModelIsRecorded() && typeof multiSimRecordedChance === 'function';
+    var miss = {};
+    var order = [];
+    [listA, listB].forEach(function (list) {
+        var seen = {};
+        list.forEach(function (t) {
+            if (!t || seen[t.ID] || traitIsOtherCategory(t)) return;
+            seen[t.ID] = true;
+            var p = recorded ? multiSimRecordedChance(t.Tier) : TraitInheretChance / 100;
+            if (!(t.ID in miss)) { miss[t.ID] = 1; order.push(t.ID); }
+            miss[t.ID] *= (1 - p);
+        });
+    });
+    return order.map(function (id) { return 1 - miss[id]; });
+}
+
+function itCountDistribution(probs) {
+    var dist = [1];
+    probs.forEach(function (p) {
+        var next = new Array(dist.length + 1).fill(0);
+        for (var k = 0; k < dist.length; k++) {
+            next[k] += dist[k] * (1 - p);
+            next[k + 1] += dist[k] * p;
+        }
+        dist = next;
+    });
+    return dist;
+}
+
+function topItScore(listA, listB) {
+    var dist = itCountDistribution(pairItProbs(listA, listB));
+    var sum = 0;
+    for (var k = 0; k < dist.length; k++) sum += dist[k] * Math.pow(TopItBase, k);
+    return { score: sum > 0 ? Math.log(sum) / Math.log(TopItBase) : 0, dist: dist };
+}
+
+// "8+ IT 1 in 2.3k · 9+ IT 1 in 31k · 10+ IT 1 in 410k": the three
+// highest counts the pair reaches at better than one in a million.
+function topItOddsText(dist) {
+    var tail = new Array(dist.length + 1).fill(0);
+    for (var k = dist.length - 1; k >= 0; k--) tail[k] = tail[k + 1] + dist[k];
+    var ks = [];
+    for (var k = dist.length - 1; k >= 1 && ks.length < 3; k--) {
+        if (tail[k] >= 1e-6) ks.unshift(k);
+    }
+    if (!ks.length) return "";
+    return ks.map(function (k) { return k + "+ IT 1 in " + formatOneIn(1 / tail[k]); }).join(" · ");
+}
+
+function formatOneIn(n) {
+    if (n < 10) return (Math.round(n * 10) / 10).toString();
+    if (n < 1000) return Math.round(n).toString();
+    if (n < 1e6) return (n < 1e4 ? (Math.round(n / 100) / 10) : Math.round(n / 1000)) + "k";
+    return (n < 1e7 ? (Math.round(n / 1e5) / 10) : Math.round(n / 1e6)) + "M";
+}
+
+// The Compare All pair stats, counted the way the ranking counts them:
+// every trait entry of both nobles; Matching = the second noble's
+// traits the first also holds; Unique = Total - Matching.
+function pairCountStats(listA, listB) {
+    var idsA = {};
+    listA.forEach(function (t) { idsA[t.ID] = true; });
+    var matching = 0, mythic = 0;
+    listB.forEach(function (t) { if (idsA[t.ID]) matching++; });
+    listA.concat(listB).forEach(function (t) { if (t.Tier == TierQualityNumerical.Mythical) mythic++; });
+    var total = listA.length + listB.length;
+    return { total: total, matching: matching, unique: total - matching, mythic: mythic };
+}
+
+// What replacing `removeTrait` with `addTrait` on `owner` does to the
+// pair: "Unique Traits +1, Matching -1, Mythic +1 · Top IT +0.12".
+// worse = the change costs uniques or Top IT.
+function pairChangeEffect(owner, other, removeTrait, addTrait, topBefore) {
+    var before = nobleTraitList(owner);
+    var otherList = nobleTraitList(other);
+    var after = before.filter(function (t) { return t.ID !== removeTrait.ID; });
+    if (!after.some(function (t) { return t.ID === addTrait.ID; })) after.push(addTrait);
+    var s0 = pairCountStats(before, otherList);
+    var s1 = pairCountStats(after, otherList);
+    if (topBefore === undefined) topBefore = topItScore(before, otherList).score;
+    var topDelta = topItScore(after, otherList).score - topBefore;
+    var parts = [];
+    function d(label, v) { if (v) parts.push(label + " " + (v > 0 ? "+" : "") + v); }
+    d("Unique Traits", s1.unique - s0.unique);
+    d("Matching", s1.matching - s0.matching);
+    d("Mythic", s1.mythic - s0.mythic);
+    var text = parts.length ? parts.join(", ") : "trait counts unchanged";
+    var rounded = Math.round(topDelta * 100) / 100;
+    if (rounded) text += " · Top IT " + (rounded > 0 ? "+" : "") + rounded.toFixed(2);
+    return {
+        text: text,
+        unique: s1.unique - s0.unique,
+        matching: s1.matching - s0.matching,
+        mythic: s1.mythic - s0.mythic,
+        topDelta: topDelta,
+        worse: (s1.unique < s0.unique) || rounded < 0
+    };
+}
+
+// Metrics other than Breeding Score only rank the top 10% of pairs by
+// Breeding Score; Top IT Score ranks every scored pair, because it is
+// meant to find the best IT odds whatever their category score.
+function rankMetricUsesTopTenth() {
+    return nobleView.rankMetric != "Breeding Score" && nobleView.rankMetric != ResultsFilterOptions.TopIT;
+}
+
 // The ranked-mode summary line (also shown atop the Multi-Simulator).
 function nobleRankSummaryText() {
         var how;
-    if (nobleView.rankMetric != "Breeding Score") how = " ranked - (Only top 10% of scored pairs considered)";
+    if (nobleView.rankMetric == ResultsFilterOptions.TopIT) how = " ranked - experimental, weights the highest-IT rolls (every scored pair considered)";
+    else if (nobleView.rankMetric != "Breeding Score") how = " ranked - (Only top 10% of scored pairs considered)";
     else if (nobleView.compareAll && breedingModelIsRecorded()) how = " [avg of max roll and avg roll, Recorded chances by rarity]";
     else how = " [avg of max roll and avg min roll]";
     return 'Showing (best "' + nobleView.rankCategory + '" partner) ' + nobleView.rankMetric + how
@@ -1785,7 +1959,7 @@ function drawNobles() {
             if (count >= 50) continue;
             if (NoblesByRank[i].name2) { //SECOND NAME EXISTS ON SET
                 if (!nobleSearchMatches(NoblesByRank[i].name) && !nobleSearchMatches(NoblesByRank[i].name2)) continue;
-                if (nobleView.rankMetric != "Breeding Score") {
+                if (rankMetricUsesTopTenth()) {
                     if (NoblesByRank.length > 10 && NoblesByRank[i].rank > (NoblesByRank.length / 10)) {
                         continue;
                     }
