@@ -121,8 +121,12 @@ const statIconOf = (id) => {
     for (const [dir, set] of Object.entries(iconDirs)) if (s && set.has(s)) return dir + '/' + s;
     return null;
 };
+// Season 5 merged the seasonal runes into one Power Rune: same id and sprite
+// name, new blue-green crystal art (assets/ResourceIcons/powerrune_128x128).
+const MAT_ICON_FIX = { 'mat.s4.powerrune': 'powerrune_128x128' };
 const matIconOf = (id) => {
     if (id === 'silver') return 'silver_128x128';
+    if (MAT_ICON_FIX[id]) return MAT_ICON_FIX[id];
     const s = matSprite[id];
     if (!s) return null;
     const t = (id.match(/\.(\d)$/) || [])[1];
