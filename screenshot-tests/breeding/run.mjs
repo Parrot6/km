@@ -18,8 +18,8 @@
 //            Recorded.
 //   TOPIT    experimental Top IT Score = log10(sum P(k) x 10^k) over the
 //            exact inherited-count distribution; ranks every scored
-//            pair; upgrade/swap rows name their Unique/Matching/Mythic
-//            changes.
+//            pair; upgrade/swap rows name their Unique/Matching and
+//            per-IT odds changes.
 //
 // Run:
 //   npm i --prefix /tmp/rbdeps jquery@3.5.1 underscore@1.13.6 backbone@1.5.0 chart.js@2.9.4   # once
@@ -256,6 +256,8 @@ console.log('TOPIT: experimental score and upgrade breakdown');
         const X = { InheretedTraits: { [legId]: TraitList[legId] }, InnateTraits: {} };
         const Y = { InheretedTraits: { [legId]: TraitList[legId] }, InnateTraits: {} };
         out.effect = pairChangeEffect(X, Y, TraitList[legId], TraitList[mythId]);
+        out.chg = [itOddsChangeText(1e-4, 1.3e-4), itOddsChangeText(1e-4, 0.91e-4), itOddsChangeText(1e-4, 2.4e-4), itOddsChangeText(1e-4, 1.002e-4), itOddsChangeText(0, 1e-5)];
+        out.noMythic = NoblesByRank.every(e => !('Mythic Total' in e.breakdown) && !('Avg Mythic' in e.breakdown)) && Object.values(ResultsFilterOptions).indexOf('Mythic Total') < 0;
         out.fmt = [formatOneIn(3.27), formatOneIn(2345), formatOneIn(31234), formatOneIn(4.1e6)];
         return out;
     });
@@ -273,8 +275,10 @@ console.log('TOPIT: experimental score and upgrade breakdown');
     check('TOPIT: summary line names it', /experimental/.test(res.summary), res.summary);
     check('TOPIT: odds line lists the top IT tails', /^1\+ IT 1 in \d/.test(res.rows.AxB.odds) && /2\+ IT 1 in 178$/.test(res.rows.AxB.odds), res.rows.AxB.odds);
     check('TOPIT: 1-in-N formatting', JSON.stringify(res.fmt) === JSON.stringify(['3.3', '2.3k', '31k', '4.1M']), JSON.stringify(res.fmt));
-    check('BREAKDOWN: upgrading a shared Legendary reads Unique +1, Matching -1, Mythic +1',
-        /^Unique Traits \+1, Matching -1, Mythic \+1/.test(res.effect.text) && !res.effect.worse, JSON.stringify(res.effect));
+    check('BREAKDOWN: upgrading a shared Legendary reads Unique +1, Matching -1 and the per-IT odds change',
+        res.effect.text === 'Unique Traits +1, Matching -1 · 2+ IT new' && !res.effect.worse, JSON.stringify(res.effect));
+    check('BREAKDOWN: odds change wording', JSON.stringify(res.chg) === JSON.stringify(['+30%', '-9%', 'x2.4', '', 'new']), JSON.stringify(res.chg));
+    check('STATS: Mythic Total / Avg Mythic are gone from the pair stats and the metric list', res.noMythic, '');
     await ctx.close();
 }
 
