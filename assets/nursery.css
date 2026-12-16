@@ -183,7 +183,10 @@
 .breederPickCard.current {
     box-shadow: 0 0 0 3px yellowgreen;
 }
-#breederPickerList .traitIcon {
+/* Small-icon noble card: the picker's rows, and any card that wants the
+   same compact look (.smallNobleCard — the Trading Post's merchant). */
+#breederPickerList .traitIcon,
+.smallNobleCard .traitIcon {
     height: 30px;
     width: 30px;
 }
@@ -191,13 +194,20 @@
 #breederPickerList .traitIcon.TraitTier1,
 #breederPickerList .traitIcon.TraitTier2,
 #breederPickerList .traitIcon.TraitTier3,
-#breederPickerList .traitIcon.TraitTier4 {
+#breederPickerList .traitIcon.TraitTier4,
+.smallNobleCard .traitIcon.TraitTier0,
+.smallNobleCard .traitIcon.TraitTier1,
+.smallNobleCard .traitIcon.TraitTier2,
+.smallNobleCard .traitIcon.TraitTier3,
+.smallNobleCard .traitIcon.TraitTier4 {
     border-width: 2px;
 }
-#breederPickerList .traitIconHolder {
+#breederPickerList .traitIconHolder,
+.smallNobleCard .traitIconHolder {
     border-width: 2px;
 }
-#breederPickerList .mythic-badge {
+#breederPickerList .mythic-badge,
+.smallNobleCard .mythic-badge {
     width: 16px;
     height: 16px;
     font-size: 8px;

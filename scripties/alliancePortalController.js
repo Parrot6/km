@@ -1548,6 +1548,9 @@ function loadRankPoolSelection(force) {
 function renderBreederPickerPoolControls() {
     var block = document.getElementById('breederPickerPoolBlock');
     if (!block) return;
+    // A picker opened without the pool (the Trading Post's merchant swap).
+    var noPool = function () { return typeof breederPickTarget !== 'undefined' && breederPickTarget && breederPickTarget.noPool; };
+    if (noPool()) { block.style.display = 'none'; return; }
     if (AlliancePortalState.enabled === null) {
         block.style.display = 'none';
         if (AlliancePortalState.breederPoolInitWait || AlliancePortalState.breederPoolInitDone) return;
@@ -1561,7 +1564,7 @@ function renderBreederPickerPoolControls() {
     }
     if (!alliancePortalEnabled() || !allianceSignedIn()) { block.style.display = 'none'; return; }
     ensureAllianceMine().then(function (mine) {
-        if (!mine || !mine.length) { block.style.display = 'none'; return; }
+        if (!mine || !mine.length || noPool()) { block.style.display = 'none'; return; }
         block.style.display = '';
         var poolSwitch = document.getElementById('breederPoolSwitch');
         if (poolSwitch) poolSwitch.checked = !!nobleView.poolAlliance;

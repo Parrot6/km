@@ -985,6 +985,62 @@ ul li {
     border-end-start-radius: 20px;
 }
 
+/* Trading Post merchant + trade bonuses (Parrot6, 2026-12-16) */
+.tpMerchantRow {
+    margin: 0 0 6px 0;
+}
+.tpMerchantRow > div > .breederPairSlot > .nobleRow,
+.tpMerchantRow .breederPlaceholder {
+    margin-bottom: 0 !important;
+}
+.tpBonusPanel {
+    background: rgba(255, 255, 255, .06);
+    border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 12px;
+    padding: 8px 10px;
+    height: 100%;
+}
+.tpBonusTitle {
+    font-weight: 700;
+    font-size: 16px;
+}
+.tpBonusHelp {
+    font-size: 12px;
+    color: #cfd6ff;
+    line-height: 1.3;
+    margin-bottom: 6px;
+}
+.tpBonusGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+}
+.tpBonusField label {
+    display: block;
+    font-weight: 600;
+    font-size: 14px;
+    margin: 0;
+}
+.tpBonusInput {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+.tpBonusInput input {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+}
+.tpBonusInput span {
+    font-weight: 700;
+}
+.tpBonusMin {
+    font-size: 11px;
+    color: #b9c3f0;
+    line-height: 1.25;
+    min-height: 14px;
+}
+
 .userTip {
     color: whitesmoke;
     font-size: 12px;
