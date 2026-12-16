@@ -113,10 +113,16 @@
     padding: 6px;
     background: radial-gradient(circle at 50% 45%, #e9e4c9, #c9c2a0);
 }
+/* The art box stays square whatever the icon's shape: tall or wide
+   icons are fitted inside it instead of stretching the tile. */
 #craftPlannerContainer .craftTile .craftIcon {
-    width: 100%;
-    height: 100%;
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    width: calc(100% - 12px);
+    height: calc(100% - 12px);
     flex: none;
+    object-fit: contain;
 }
 #craftPlannerContainer .craftTileT2 .craftTileArt { background: radial-gradient(circle at 50% 45%, #9fd3a8, #5f9e6c); }
 #craftPlannerContainer .craftTileT3 .craftTileArt { background: radial-gradient(circle at 50% 45%, #9cc7ee, #4d82b8); }
@@ -260,9 +266,10 @@
     border: 2px solid #6fb4dc;
 }
 #craftPlannerContainer .craftPopArt .craftIcon {
-    width: 100%;
-    height: auto;
+    width: 80px;
+    height: 80px;
     flex: none;
+    object-fit: contain;
 }
 #craftPlannerContainer .craftPopArt.craftTileT2 { background: radial-gradient(circle at 50% 45%, #9fd3a8, #5f9e6c); }
 #craftPlannerContainer .craftPopArt.craftTileT3 { background: radial-gradient(circle at 50% 45%, #9cc7ee, #4d82b8); }
