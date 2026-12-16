@@ -924,6 +924,7 @@ function updateEventsDatatable() {
         Object.keys(event.Rewards || {}).forEach(function (k) { if (event.Rewards[k] > 0) pay[k] = event.Rewards[k]; });
         var info = tpEventInfo(event.Name);
         html += '<div class="tpPlanCard tpEventCard' + (event.isActive ? '' : ' inactive') + '">'
+            + tpEventArtHtml(info, 'tpEvArtShort')
             + '<div class="tpPlanHead">'
             + '<label class="kmSwitch" title="Count this event in Planned"><input type="checkbox"' + (event.isActive ? ' checked' : '') + ' onchange="toggleEvent(' + i + ')">'
             + '<span class="kmSwitchTrack"><span class="kmSwitchKnob"></span></span></label>'
@@ -1340,7 +1341,7 @@ function saveEventsState() {
 // dataset values, in exactly the shape the manual table uses, and the
 // values stay editable through the existing Edit dialog afterwards.
 var kmEventPayoutState = { loading: false, loaded: false, failed: false };
-var KM_EVENTS_DATA_URL = 'scripties/wikiData/events.json.gz?v=2';
+var KM_EVENTS_DATA_URL = 'scripties/wikiData/events.json.gz?v=3';
 
 async function kmEventsGunzip(buf) {
     var bytes = new Uint8Array(buf);
@@ -1391,8 +1392,8 @@ function loadKmEventPayouts() {
 // search and event-type chips at the top, then one card per game event
 // (the Planned tab's card style): type, the game's description, the
 // points per unit spent for the chosen level band, and that band's top
-// prize. Add fills the event's payout table exactly as before. The game
-// data has no event art, so cards are text and material icons.
+// prize. Add fills the event's payout table exactly as before. Cards lead
+// with the event's in-game banner when the client still ships it.
 function buildTpEventFillRow() {
     if (document.getElementById('tpEventFillRow')) return;
     var table = document.getElementById('tpEventsList');
@@ -1423,6 +1424,13 @@ var TP_EVENT_TYPE_LABELS = {
 // payout brackets), or null for a custom event / before the data loads.
 function tpEventInfo(name) {
     return (window.KmEventEntriesByName && window.KmEventEntriesByName[name]) || null;
+}
+// The event's in-game banner (assets/EventArt/<sprite>.webp, pulled from the
+// web client's asset bundles), or '' when the game no longer ships its art.
+function tpEventArtHtml(info, extraClass) {
+    if (!info || !info.img) return '';
+    return '<img class="tpEvArt' + (extraClass ? ' ' + extraClass : '') + '" src="assets/EventArt/' + encodeURIComponent(info.img) + '.webp"'
+        + ' alt="" loading="lazy" decoding="async" onerror="this.remove()">';
 }
 // The band a tile shows: the one picked this session, else the band the
 // saved event was filled from, else the first.
@@ -1534,6 +1542,7 @@ function renderTpEventGrid() {
         Object.keys(band.r || {}).forEach(function (k) { if (band.r[k] > 0) pay[k] = band.r[k]; });
         var prize = tpEventTopPrize(info, band.l);
         html += '<div class="tpPlanCard tpEvCard' + (added ? ' added' : '') + '">'
+            + tpEventArtHtml(info)
             + '<div class="tpPlanHead"><span class="tpPlanName">' + tpEsc(e.n) + '</span>'
             + '<span class="tpEvType">' + tpEsc(TP_EVENT_TYPE_LABELS[e.ty] || e.ty || 'Event') + '</span></div>'
             + (info && info.d ? '<div class="tpEventDesc">' + tpEsc(info.d) + '</div>' : '')

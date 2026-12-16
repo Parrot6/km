@@ -145,7 +145,7 @@ for (const r of evRecs) {
     if (!g) {
         g = {
             n: name, d: loc[r.id + '.desc'] || '', ty: r.type || '', bp: false,
-            inst: 0, ids: [], unnamed,
+            inst: 0, ids: [], unnamed, sprites: new Map(),
             ptsVars: new Map(),          // sig -> { rows, bands: Set, quests: Set }
             bands: new Map(),            // levelKey -> { lo, hi, prizes: Map(sig -> {n, listId}), quests: Map(sig -> n) }
         };
@@ -154,6 +154,7 @@ for (const r of evRecs) {
     if (unnamed) stats.unnamed++;
     g.inst++;
     if (g.ids.length < 4) g.ids.push(r.id);
+    if (r.sprite) { const sp = r.sprite.toLowerCase(); g.sprites.set(sp, (g.sprites.get(sp) || 0) + 1); }
     if (!g.d && loc[r.id + '.desc']) g.d = loc[r.id + '.desc'];
     if ((r.coding || []).includes('battlepass') || r.type === 'battle-pass') g.bp = true;
     for (const band of r.group || []) {
@@ -259,6 +260,23 @@ function bracketRows(listId) {
 
 // --- emit ----------------------------------------------------------------------
 const entries = [];
+// Event art (2026-12-16): each ev record names a banner sprite. The banners
+// were pulled from the web client's asset bundles and saved as 360px-wide
+// webp thumbnails in assets/EventArt/<sprite>.webp (see that folder's
+// README). An event gets the sprite its instances use most that has a
+// thumbnail; '' when none does (old art the client no longer ships).
+const eventArtDir = path.join(repoRoot, 'assets', 'EventArt');
+const eventArtFiles = new Set(fs.existsSync(eventArtDir)
+    ? fs.readdirSync(eventArtDir).filter(f => f.endsWith('.webp')).map(f => f.slice(0, -5)) : []);
+stats.withArt = 0; stats.namedSpriteNoArt = 0;
+function eventArtFor(g) {
+    const ranked = [...g.sprites.entries()].sort((a, b) => b[1] - a[1]);
+    const hit = ranked.find(([sp]) => eventArtFiles.has(sp));
+    if (hit) { stats.withArt++; return hit[0]; }
+    if (ranked.length) stats.namedSpriteNoArt++;
+    return '';
+}
+
 const tpOut = [];
 const sortedGroups = [...groups.values()].sort((a, b) => a.n.localeCompare(b.n));
 for (const g of sortedGroups) {
@@ -270,6 +288,7 @@ for (const g of sortedGroups) {
         bp: g.bp ? 1 : 0,
         inst: g.inst,
         ids: g.ids,
+        img: eventArtFor(g),
         pv: g.ptsVars.size,
         pts: [...g.ptsVars.values()]
             .sort((a, b) => b.bands.size - a.bands.size)
