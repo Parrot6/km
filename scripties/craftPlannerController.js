@@ -15,7 +15,7 @@
 var cpPlan = {};
 var cpOpen = {};
 var cpSel = null; // item whose card is open in the grid
-var cpFilter = { group: 'army', cat: 'Banners', q: '', plannedOnly: false, unit: '', el: '' };
+var cpFilter = { group: 'army', cat: 'Banners', q: '', plannedOnly: false, unit: '', el: '', season: '' };
 var cpById = null;
 var cpDataState = 'idle'; // idle | loading | ready | failed
 // Top-level groups, each with its own category pills. Noble gear comes
@@ -23,7 +23,7 @@ var cpDataState = 'idle'; // idle | loading | ready | failed
 // the pills.
 var CP_GROUPS = [
     { key: 'army', label: 'Army Banners', cats: ['Banners', 'Mining Banners'] },
-    { key: 'battalion', label: 'Battalion', cats: ['Weapons', 'Armor', 'Ammo', 'Shields', 'Machine Parts', 'Titan Gear'] },
+    { key: 'battalion', label: 'Battalion', cats: ['Weapons', 'Armor', 'Ammo', 'Shields', 'Machine Parts', 'Titan Gear', 'Seasonal'] },
     { key: 'noble', label: 'Noble', cats: ['Noble Helmets', 'Noble Weapons', 'Noble Armor'] }
 ];
 var cpLastCat = {}; // group key -> category last open in it
@@ -31,6 +31,19 @@ function cpGroup(key) {
     return CP_GROUPS.find(function (g) { return g.key === key; }) || CP_GROUPS[0];
 }
 function cpCatLabel(cat) { return cat.replace(/^Noble /, ''); }
+// Seasonal battalion gear: the game's item ids carry the season as
+// .s<season>m<set>. (e.g. beq.wpn.axe.t04.s5m1.gen2.frst is Season 5),
+// and the blueprints of the newest lines carry the same s4 / s5 tag.
+// Older event gear (Fearstrike, Flamewright, ...) has no season in the
+// data, so it is not listed as seasonal. "Seasonal" is a pseudo category
+// in the Battalion group that gathers these lines from every category.
+function cpSeason(it) {
+    var m = /\.s(\d+)m\d+\./.exec(it.id + '.');
+    return m ? parseInt(m[1], 10) : 0;
+}
+function cpInCat(it, cat) {
+    return cat === 'Seasonal' ? cpSeason(it) > 0 : it.cat === cat;
+}
 var CP_TIER_NAMES = { 1: 'Common', 2: 'Uncommon', 3: 'Rare', 4: 'Epic', 5: 'Legendary', 6: 'Mythical' };
 
 function initializeCraftPlanner() {
@@ -170,7 +183,7 @@ function cpRender() {
         return '<button type="button" role="tab" aria-selected="' + on + '" class="craftGroupTab' + (on ? ' active' : '') + '" onclick="cpSetGroup(\'' + g.key + '\')">' + g.label + '</button>';
     }).join('') + '</div>';
     html += '<div class="craftCats">' + group.cats.map(function (c) {
-        var n = CraftItems.filter(function (it) { return it.cat === c; }).length;
+        var n = CraftItems.filter(function (it) { return cpInCat(it, c); }).length;
         return '<button class="craftCatBtn' + (cpFilter.cat === c ? ' active' : '') + '" onclick="cpSetCat(\'' + c + '\')">' + cpCatLabel(c) + ' <span class="craftCount">' + n + '</span></button>';
     }).join('') + '</div>';
     html += cpSubFiltersHtml();
@@ -192,7 +205,7 @@ function cpRender() {
 // items in this category (from the game's unit equipment slots), and one
 // for elements. Each shows only when it has a choice to make.
 function cpSubFiltersHtml() {
-    var inCat = CraftItems.filter(function (it) { return it.cat === cpFilter.cat; });
+    var inCat = CraftItems.filter(function (it) { return cpInCat(it, cpFilter.cat); });
     var units = (typeof CraftUnitOrder !== 'undefined' ? CraftUnitOrder : []).filter(function (u) {
         return inCat.some(function (it) { return (it.u || []).indexOf(u) >= 0; });
     });
@@ -207,6 +220,15 @@ function cpSubFiltersHtml() {
             }).join('') + '</select>';
     }
     var parts = [];
+    var seasons = [];
+    if (cpFilter.cat === 'Seasonal') inCat.forEach(function (it) {
+        var sn = 'Season ' + cpSeason(it);
+        if (seasons.indexOf(sn) < 0) seasons.push(sn);
+    });
+    seasons.sort(function (a, b) { return parseInt(b.slice(7), 10) - parseInt(a.slice(7), 10); });
+    if (seasons.length > 1) parts.push(select('season', 'All seasons', seasons, function (sn) {
+        return inCat.filter(function (it) { return 'Season ' + cpSeason(it) === sn; }).length;
+    }));
     if (units.length) parts.push(select('unit', cpFilter.group === 'noble' ? 'All roles' : 'All units', units, function (u) {
         return inCat.filter(function (it) { return (it.u || []).indexOf(u) >= 0; }).length;
     }));
@@ -217,15 +239,23 @@ function cpSubFiltersHtml() {
 }
 function cpVisibleItems() {
     var q = cpFilter.q.trim().toLowerCase();
-    return CraftItems.filter(function (it) {
+    var list = CraftItems.filter(function (it) {
         var planned = cpPlan[it.id] && cpPlan[it.id].d > cpPlan[it.id].c;
         if (cpFilter.plannedOnly) return planned && (!q || it.name.toLowerCase().indexOf(q) >= 0);
         if (q) return it.name.toLowerCase().indexOf(q) >= 0;
-        if (it.cat !== cpFilter.cat) return false;
+        if (!cpInCat(it, cpFilter.cat)) return false;
+        if (cpFilter.season && 'Season ' + cpSeason(it) !== cpFilter.season) return false;
         if (cpFilter.unit && (it.u || []).indexOf(cpFilter.unit) < 0) return false;
         if (cpFilter.el && it.el !== cpFilter.el) return false;
         return true;
     });
+    // Seasonal: newest season first, then the usual category / tier order.
+    if (cpFilter.cat === 'Seasonal' && !q && !cpFilter.plannedOnly) {
+        var order = {};
+        CraftItems.forEach(function (it, i) { order[it.id] = i; });
+        list.sort(function (a, b) { return cpSeason(b) - cpSeason(a) || order[a.id] - order[b.id]; });
+    }
+    return list;
 }
 function cpRenderCards() {
     var list = cpVisibleItems();
@@ -252,6 +282,7 @@ function cpTileHtml(it) {
         '<span class="craftTileName">' + bcEsc(it.name) + '</span>' +
         '<span class="craftTileArt">' + cpIconHtml(it) +
         (CP_EL_BADGE[it.el] ? '<span class="craftTileEl craftEl' + it.el + '">' + CP_EL_BADGE[it.el] + '</span>' : '') +
+        (cpSeason(it) ? '<span class="craftTileSeason" title="Season ' + cpSeason(it) + '">S' + cpSeason(it) + '</span>' : '') +
         '<span class="craftTileBadge" id="cp-' + k + '-badge">' + cpBadge(it) + '</span></span></button>';
 }
 // Corner badge: current level, or current -> target when planned.
@@ -321,6 +352,7 @@ function cpCardHtml(it) {
         '<div class="craftPopInfo">' +
         '<div class="craftPopStrip"><span class="craftPopRarity craftRarityT' + tier + '">' + (CP_TIER_NAMES[tier] || 'Item') + '</span>' +
         '<span class="craftPopLvl" id="cp-' + k + '-lvl"></span></div>' +
+        (cpSeason(it) ? '<div class="craftPopSeason">Season ' + cpSeason(it) + ' gear</div>' : '') +
         (it.ds ? '<div class="craftPopDesc">' + cpDescHtml(it.ds) + '</div>' : '') +
         (it.u && it.u.length ? '<div class="craftPopUnits">' + (/^Noble /.test(it.cat) ? 'For: ' : 'Fits: ') + it.u.map(bcEsc).join(', ') + '</div>' : '') +
         (it.q ? '<div class="craftPopUnits">Level 1 comes from a quest; only its upgrades are crafted.</div>' : '') +
@@ -565,6 +597,7 @@ function cpSetCat(cat) {
     cpSel = null;
     cpFilter.unit = '';
     cpFilter.el = '';
+    cpFilter.season = '';
     cpRender();
 }
 function cpSetSub(kind, val) {
