@@ -249,11 +249,14 @@ function cpVisibleItems() {
         if (cpFilter.el && it.el !== cpFilter.el) return false;
         return true;
     });
-    // Seasonal: newest season first, then the usual category / tier order.
+    // Seasonal: rarest first (Mythical, Legendary, Epic, ...), then newest
+    // season, then the usual category / name order.
     if (cpFilter.cat === 'Seasonal' && !q && !cpFilter.plannedOnly) {
         var order = {};
         CraftItems.forEach(function (it, i) { order[it.id] = i; });
-        list.sort(function (a, b) { return cpSeason(b) - cpSeason(a) || order[a.id] - order[b.id]; });
+        list.sort(function (a, b) {
+            return (b.tier || 0) - (a.tier || 0) || cpSeason(b) - cpSeason(a) || order[a.id] - order[b.id];
+        });
     }
     return list;
 }
