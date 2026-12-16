@@ -81,6 +81,17 @@ function initializeTradingScreen() {
         terrainSel.onchange = function () { setTradeTerrain(this.value); };
     }
     if (terrainSel) terrainSel.value = tradeTerrain();
+    var guildSel = document.getElementById('tradeGuildSelect');
+    if (guildSel && !guildSel.options.length) {
+        TRADE_GUILDS.forEach(function (g) {
+            var o = document.createElement('option');
+            o.value = g.id;
+            o.textContent = g.label;
+            guildSel.appendChild(o);
+        });
+        guildSel.onchange = function () { setTradeGuild(this.value); };
+    }
+    if (guildSel) guildSel.value = tradeGuild().id;
 
     createEvents();
     loadEventsState();
@@ -185,7 +196,7 @@ var TRADE_BONUS_STATS = [
 // Terrain-only bonuses ("Trading Speed (Grass)" from the Agrarian talents,
 // "Trade Payout (Sand)" gear, ...) count only for the terrain picked here,
 // saved on the device. '' = none of them count.
-var TRADE_TERRAINS = [['', 'Not set'], ['grass', 'Grass'], ['sand', 'Sand'], ['snow', 'Snow'], ['lava', 'Lava']];
+var TRADE_TERRAINS = [['', 'Terrain not set'], ['grass', 'Grass'], ['sand', 'Sand'], ['snow', 'Snow'], ['lava', 'Lava']];
 function tradeTerrain() {
     var t = localStorage['TradeTerrain'] || '';
     return TRADE_TERRAINS.some(function (x) { return x[0] === t; }) ? t : '';
@@ -196,7 +207,40 @@ function setTradeTerrain(t) {
     updatePayout();
     updateTradeDatatables();
 }
-var TRADE_BONUS_SOURCES = [['traits', 'Traits'], ['talents', 'Talents'], ['level', 'Level'], ['gear', 'Gear'], ['research', 'Research']];
+// County guild buffs. A Merchants Guild held by an alliance member gives
+// every Trade Post in its county "County Trade Payout" and "County Trade
+// Speed" (mod.pl.ally.cou.trade.*). The game data names these mods but not
+// their size, which the server sets; +30% each is what the game's trade
+// Modifiers screen showed (Parrot6, 2026-12-16). Saved on the device.
+var TRADE_GUILDS = [
+    { id: '', label: 'No guild', mods: {} },
+    { id: 'merchants', label: 'Merchants Guild', mods: { payout: 30, speed: 30 } }
+];
+function tradeGuild() {
+    var id = localStorage['TradeGuild'] || '';
+    return TRADE_GUILDS.find(function (g) { return g.id === id; }) || TRADE_GUILDS[0];
+}
+function setTradeGuild(id) {
+    var before = tradeGuild();
+    localStorage['TradeGuild'] = id || '';
+    var after = tradeGuild();
+    // Totals typed before this picker existed already hold the county
+    // buff as "extra"; move it into the floor instead of counting it twice.
+    TRADE_BONUS_STATS.forEach(function (st) {
+        var gain = (after.mods[st.key] || 0) - (before.mods[st.key] || 0);
+        if (gain <= 0) return;
+        for (var name in NoblePayouts) {
+            var rec = NoblePayouts[name];
+            if (!rec || !rec.extra) continue;
+            var ex = parseFloat(rec.extra[st.key]) || 0;
+            rec.extra[st.key] = roundTradeBonus(Math.max(0, ex - gain));
+        }
+    });
+    updateTotalPayoutsDisplay();
+    updatePayout();
+    updateTradeDatatables();
+}
+var TRADE_BONUS_SOURCES = [['traits', 'Traits'], ['talents', 'Talents'], ['level', 'Level'], ['gear', 'Gear'], ['research', 'Research'], ['county', 'County']];
 
 function loadTradeBonusData(cb) {
     var pending = 2;
@@ -221,6 +265,7 @@ function tradeBonusFloors(noble) {
     var research = null;
     try { research = typeof researchPlanStats === 'function' ? researchPlanStats() : null; } catch (e) { research = null; }
     var terrain = tradeTerrain();
+    var guild = tradeGuild();
     TRADE_BONUS_STATS.forEach(function (st) {
         var parts = {};
         var names = st.names.slice();
@@ -235,6 +280,7 @@ function tradeBonusFloors(noble) {
             parts[src] = roundTradeBonus(sum);
         });
         parts.research = st.research && research && research[st.research] ? roundTradeBonus(research[st.research] * 100) : 0;
+        parts.county = noble ? (guild.mods[st.key] || 0) : 0;
         var total = 0;
         for (var k in parts) total += parts[k];
         out[st.key] = { total: roundTradeBonus(total), parts: parts };

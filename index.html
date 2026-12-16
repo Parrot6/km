@@ -34,7 +34,7 @@
     <link rel="manifest" href="manifest.json?v=4">
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
-    <link rel="stylesheet" href="assets/app.css?v=90">
+    <link rel="stylesheet" href="assets/app.css?v=91">
     <link rel="stylesheet" href="assets/tools.css?v=18">
     <link rel="stylesheet" href="assets/nursery.css?v=24">
     <link rel="stylesheet" href="assets/multiSim.css?v=13">
@@ -1114,12 +1114,14 @@
                     <div class="tpBonusTitle">Trade bonuses</div>
                     <div class="tpBonusHelp">Tap <b>[i]</b> on a trade in-game and copy the totals: payout and XP from
                         the Rewards tab, cost from the Cost tab. Each box can't go below what this merchant's
-                        traits, talents, level and gear give. County, boost and event bonuses (like County Trade
-                        Payout +30%) aren't counted, so add them on top.</div>
+                        traits, talents, level and gear give, plus the county's guild. Boost and event bonuses
+                        aren't counted, so add them on top.</div>
                     <div class="tpTerrainRow">
-                        <label for="tradeTerrainSelect">City terrain</label>
-                        <select id="tradeTerrainSelect"></select>
-                        <span class="tpTerrainHint">Counts terrain-only bonuses, like the Agrarian talents.</span>
+                        <label for="tradeTerrainSelect">County:</label>
+                        <select id="tradeTerrainSelect" aria-label="County terrain"></select>
+                        <select id="tradeGuildSelect" aria-label="County guild"></select>
+                        <span class="tpTerrainHint">Terrain counts terrain-only bonuses like the Agrarian talents. A
+                            Merchants Guild held by your alliance adds +30% County Trade Payout and Speed.</span>
                     </div>
                     <div class="tpBonusGrid">
                         <div class="tpBonusField">
@@ -2255,7 +2257,7 @@
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
 <script src="scripties/tradeData.js?v=3"></script>
-<script src="scripties/tradingPostController.js?v=13"></script>
+<script src="scripties/tradingPostController.js?v=14"></script>
 <script src="scripties/iconInfo.js?v=2"></script>
 <script src="scripties/allianceController.js"></script>
 <script src="scripties/nurseryController.js?v=83"></script>
