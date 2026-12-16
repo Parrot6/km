@@ -11,7 +11,8 @@
 // joined/ and extracted/). Item records (power, stats, tier, element)
 // come from data/gamedata/battle-equipment.json and banners.json.
 //
-// Costs: recipe inputs are formula:ceil(rmod(source,'craftcost',N)) —
+// Costs: recipe inputs are formula:ceil(rmod(source,'craftcost',N)) or,
+// for Power Rune upgrades since Season 5, formula:ceil(N*ifshardtag(…)) —
 // N is the base cost before research/event discounts, so totals are BASE
 // costs. Each line carries exactly one blueprint, at level 1; later
 // levels are recipe-only upgrades. Lines with soft-deleted records,
@@ -37,7 +38,9 @@ const itemById = Object.fromEntries(items.map((r) => [r.id, r]));
 
 const base = (v) => {
     if (typeof v === 'number') return v;
-    const m = String(v).match(/,\s*(-?[\d.]+)\)\)?\s*$/) || String(v).match(/^formula:\s*(-?[\d.]+)$/);
+    // Season 5 upgrade costs: formula:ceil(N*ifshardtag('s6m1',0.7,1)*…) —
+    // N is the full cost; each ifshardtag factor is a later-season discount.
+    const m = String(v).match(/^formula:ceil\((-?[\d.]+)\*ifshardtag\(/) || String(v).match(/,\s*(-?[\d.]+)\)\)?\s*$/) || String(v).match(/^formula:\s*(-?[\d.]+)$/);
     if (!m) throw new Error('unreadable value ' + v);
     return Number(m[1]);
 };
@@ -51,7 +54,7 @@ const lines = new Map();
 for (const r of recipes) {
     // A ".promo" recipe is a cheaper alternative level-1 craft offered by
     // a research unlock; the planner uses the regular recipe.
-    if (/\.promo\.\d+$/.test(r.recipe_id)) continue;
+    if (/\.promo(\.[a-z]+)?\.\d+$/.test(r.recipe_id)) continue;
     for (const out of Object.keys(r.outputs || {})) {
         if (!/^(aeq\.ban|beq)\./.test(out)) continue;
         const line = out.replace(/\.\d+$/, '');
@@ -206,7 +209,7 @@ const modInfo = Object.fromEntries(readJson(path.join(repoRoot, 'data/gamedata/m
 const statPct = {};
 const eeRecipe = {};
 for (const r of recipes) {
-    if (/\.promo\.\d+$/.test(r.recipe_id)) continue;
+    if (/\.promo(\.[a-z]+)?\.\d+$/.test(r.recipe_id)) continue;
     for (const o of Object.keys(r.outputs || {})) if (o.startsWith('ee.')) eeRecipe[o] = r;
 }
 const eeLines = new Map();

@@ -1194,7 +1194,7 @@ function armyGearData(cb) {
     function loadIcons() {
         if (typeof CraftIcons !== 'undefined') { done(); return; }
         var ic = document.createElement('script');
-        ic.src = 'scripties/craftIcons.js?v=2';
+        ic.src = 'scripties/craftIcons.js?v=4';
         ic.onload = done;
         ic.onerror = done;
         document.head.appendChild(ic);
@@ -1207,7 +1207,7 @@ function armyGearData(cb) {
     }
     if (typeof CraftItems !== 'undefined') { loadIcons(); return false; }
     var s = document.createElement('script');
-    s.src = 'scripties/craftData.js?v=7';
+    s.src = 'scripties/craftData.js?v=8';
     s.onload = loadIcons;
     s.onerror = function () { armyGearState = 'failed'; armyGearFlush(false); };
     document.head.appendChild(s);
@@ -2010,7 +2010,7 @@ function bannerIconUrl(type) {
     if (bannerIconsState === 'idle') {
         bannerIconsState = 'loading';
         var s = document.createElement('script');
-        s.src = 'scripties/craftIcons.js?v=2';
+        s.src = 'scripties/craftIcons.js?v=4';
         s.onload = function () { bannerIconsState = 'ready'; renderArmyTemplateCards(); };
         s.onerror = function () { bannerIconsState = 'failed'; };
         document.head.appendChild(s);

@@ -24235,7 +24235,7 @@
  {
   "id": "hero.hum.off.t05.cavl.gen1",
   "displayName": "Commander Terric",
-  "description": "Known throughout the land as the \"Crimson Terror,\" Commander Terric's forces are merciless in combat. With his brutal tactics, Cavalry units under his command strike with devastating power. His <b>Intimidating Cry</b> causes Fear, reducing enemy damage and defense.",
+  "description": "Known throughout the land as the \"Crimson Terror,\" Commander Terric's forces are merciless in combat. With his brutal tactics, Cavalry units under his command strike with devastating power. His <b>Intimidating Cry</b> causes Burning, reducing enemy damage and defense.",
   "race": "hum",
   "role": "tank",
   "coding": [
@@ -24756,7 +24756,7 @@
  {
   "id": "hero.hum.off.t05.xbwm.gen1",
   "displayName": "Commander Kaori",
-  "description": "Commander Kaori, the Stormbow, is a famed mercenary commander whose mastery of fear tactics is unmatched. She trains <b>Crossbowmen</b> in her army to devastating effect. Her <b>Sweeping Fusillade</b> applies <b><i>Fear</i></b> to her enemies, then ruthlessly executes them with overwhelming firepower.",
+  "description": "Commander Kaori, the Stormbow, is a famed mercenary commander whose mastery of fear tactics is unmatched. She trains <b>Crossbowmen</b> in her army to devastating effect. Her <b>Sweeping Fusillade</b> applies <b><i>Burning</i></b> to her enemies, then ruthlessly executes them with overwhelming firepower.",
   "race": "hum",
   "role": "dps",
   "coding": [
@@ -33808,6 +33808,266 @@
     "abilityId": "abl.hero.arcticfield.25",
     "req": [
      "bp.hero.und.off.t05.axem.gen1.25"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hero.und.off.t05.axem.gen2",
+  "displayName": "Skorvald Icemaw",
+  "description": "Skorvald Icemaw is a frost-bound fighter who rose again on a battlefield buried in endless snow. <b>Axemen</b> under his command grant additional health. His <b>Freezing Blow</b> is a powerful strike that sweeps through nearby enemies, applying <b><i>Chill</i></b> and slowing them down.",
+  "race": "und",
+  "role": "tank",
+  "coding": [
+   "hero",
+   "tank"
+  ],
+  "tier": 5,
+  "tags": [
+   "und",
+   "off",
+   "axem",
+   "gen2",
+   "t05",
+   "tank",
+   "_cmdr"
+  ],
+  "sprite": "championportrait_77-o_skorvald_1x",
+  "prefabName": "Champion_77-Oprefab-game",
+  "elementalType": "fire",
+  "typeIcon": "icon.rps.tanklight",
+  "slots": [
+   {
+    "id": "slot.army.hum.axe",
+    "num": 1
+   }
+  ],
+  "abilityBase": "abl.hero.freezingblow",
+  "abilityName": "Freezing Blow",
+  "levels": [
+   {
+    "level": 1,
+    "power": 10,
+    "points": 4000,
+    "abilityId": "abl.hero.freezingblow.1",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.1"
+    ]
+   },
+   {
+    "level": 2,
+    "power": 80,
+    "points": 1000,
+    "abilityId": "abl.hero.freezingblow.2",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.2"
+    ]
+   },
+   {
+    "level": 3,
+    "power": 500,
+    "points": 1000,
+    "abilityId": "abl.hero.freezingblow.3",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.3"
+    ]
+   },
+   {
+    "level": 4,
+    "power": 2990,
+    "points": 1000,
+    "abilityId": "abl.hero.freezingblow.4",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.4"
+    ]
+   },
+   {
+    "level": 5,
+    "power": 3740,
+    "points": 2000,
+    "abilityId": "abl.hero.freezingblow.5",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.5"
+    ]
+   },
+   {
+    "level": 6,
+    "power": 5240,
+    "points": 4000,
+    "abilityId": "abl.hero.freezingblow.6",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.6"
+    ]
+   },
+   {
+    "level": 7,
+    "power": 6740,
+    "points": 4000,
+    "abilityId": "abl.hero.freezingblow.7",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.7"
+    ]
+   },
+   {
+    "level": 8,
+    "power": 8240,
+    "points": 4000,
+    "abilityId": "abl.hero.freezingblow.8",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.8"
+    ]
+   },
+   {
+    "level": 9,
+    "power": 10490,
+    "points": 5500,
+    "abilityId": "abl.hero.freezingblow.9",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.9"
+    ]
+   },
+   {
+    "level": 10,
+    "power": 13490,
+    "points": 7500,
+    "abilityId": "abl.hero.freezingblow.10",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.10"
+    ]
+   },
+   {
+    "level": 11,
+    "power": 18740,
+    "points": 13000,
+    "abilityId": "abl.hero.freezingblow.11",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.11"
+    ]
+   },
+   {
+    "level": 12,
+    "power": 23990,
+    "points": 13000,
+    "abilityId": "abl.hero.freezingblow.12",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.12"
+    ]
+   },
+   {
+    "level": 13,
+    "power": 29240,
+    "points": 13000,
+    "abilityId": "abl.hero.freezingblow.13",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.13"
+    ]
+   },
+   {
+    "level": 14,
+    "power": 34490,
+    "points": 13000,
+    "abilityId": "abl.hero.freezingblow.14",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.14"
+    ]
+   },
+   {
+    "level": 15,
+    "power": 41990,
+    "points": 19000,
+    "abilityId": "abl.hero.freezingblow.15",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.15"
+    ]
+   },
+   {
+    "level": 16,
+    "power": 49490,
+    "points": 19000,
+    "abilityId": "abl.hero.freezingblow.16",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.16"
+    ]
+   },
+   {
+    "level": 17,
+    "power": 56990,
+    "points": 19000,
+    "abilityId": "abl.hero.freezingblow.17",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.17"
+    ]
+   },
+   {
+    "level": 18,
+    "power": 64490,
+    "points": 19000,
+    "abilityId": "abl.hero.freezingblow.18",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.18"
+    ]
+   },
+   {
+    "level": 19,
+    "power": 73490,
+    "points": 22500,
+    "abilityId": "abl.hero.freezingblow.19",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.19"
+    ]
+   },
+   {
+    "level": 20,
+    "power": 85490,
+    "points": 30000,
+    "abilityId": "abl.hero.freezingblow.20",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.20"
+    ]
+   },
+   {
+    "level": 21,
+    "power": 97490,
+    "points": 30000,
+    "abilityId": "abl.hero.freezingblow.21",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.21"
+    ]
+   },
+   {
+    "level": 22,
+    "power": 109490,
+    "points": 30000,
+    "abilityId": "abl.hero.freezingblow.22",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.22"
+    ]
+   },
+   {
+    "level": 23,
+    "power": 121490,
+    "points": 30000,
+    "abilityId": "abl.hero.freezingblow.23",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.23"
+    ]
+   },
+   {
+    "level": 24,
+    "power": 133490,
+    "points": 30000,
+    "abilityId": "abl.hero.freezingblow.24",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.24"
+    ]
+   },
+   {
+    "level": 25,
+    "power": 150000,
+    "points": 41500,
+    "abilityId": "abl.hero.freezingblow.25",
+    "req": [
+     "bp.hero.und.off.t05.axem.gen2.25"
     ]
    }
   ]

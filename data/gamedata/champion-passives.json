@@ -15702,6 +15702,231 @@
   ]
  },
  {
+  "championId": "hero.und.off.t05.axem.gen2",
+  "championName": "Skorvald Icemaw",
+  "passives": [
+   {
+    "slot": 1,
+    "passiveId": "bst.hero.all.def.fire.army",
+    "name": "Fiery Defender",
+    "description": "Increases Defense against Fire Damage for all Units in the Army",
+    "unlockRank": 5,
+    "ranks": [
+     {
+      "rank": 5,
+      "amount": 0.49
+     },
+     {
+      "rank": 6,
+      "amount": 0.61
+     },
+     {
+      "rank": 7,
+      "amount": 0.74
+     },
+     {
+      "rank": 8,
+      "amount": 0.87
+     },
+     {
+      "rank": 9,
+      "amount": 1
+     },
+     {
+      "rank": 10,
+      "amount": 1.12
+     },
+     {
+      "rank": 11,
+      "amount": 1.25
+     },
+     {
+      "rank": 12,
+      "amount": 1.38
+     },
+     {
+      "rank": 13,
+      "amount": 1.51
+     },
+     {
+      "rank": 14,
+      "amount": 1.64
+     },
+     {
+      "rank": 15,
+      "amount": 1.76
+     },
+     {
+      "rank": 16,
+      "amount": 1.89
+     },
+     {
+      "rank": 17,
+      "amount": 2.02
+     },
+     {
+      "rank": 18,
+      "amount": 2.15
+     },
+     {
+      "rank": 19,
+      "amount": 2.27
+     },
+     {
+      "rank": 20,
+      "amount": 2.4
+     },
+     {
+      "rank": 21,
+      "amount": 2.53
+     },
+     {
+      "rank": 22,
+      "amount": 2.66
+     },
+     {
+      "rank": 23,
+      "amount": 2.78
+     },
+     {
+      "rank": 24,
+      "amount": 2.91
+     },
+     {
+      "rank": 25,
+      "amount": 3.04
+     }
+    ]
+   },
+   {
+    "slot": 2,
+    "passiveId": "bst.hero.axem.def.blt.army",
+    "name": "Axemen Bolt Defender",
+    "description": "Increases Defense against Bolt Damage for Axemen in the Army",
+    "unlockRank": 10,
+    "ranks": [
+     {
+      "rank": 10,
+      "amount": 0.49
+     },
+     {
+      "rank": 11,
+      "amount": 0.66
+     },
+     {
+      "rank": 12,
+      "amount": 0.83
+     },
+     {
+      "rank": 13,
+      "amount": 1
+     },
+     {
+      "rank": 14,
+      "amount": 1.17
+     },
+     {
+      "rank": 15,
+      "amount": 1.34
+     },
+     {
+      "rank": 16,
+      "amount": 1.51
+     },
+     {
+      "rank": 17,
+      "amount": 1.68
+     },
+     {
+      "rank": 18,
+      "amount": 1.85
+     },
+     {
+      "rank": 19,
+      "amount": 2.02
+     },
+     {
+      "rank": 20,
+      "amount": 2.19
+     },
+     {
+      "rank": 21,
+      "amount": 2.36
+     },
+     {
+      "rank": 22,
+      "amount": 2.53
+     },
+     {
+      "rank": 23,
+      "amount": 2.7
+     },
+     {
+      "rank": 24,
+      "amount": 2.87
+     },
+     {
+      "rank": 25,
+      "amount": 3.04
+     }
+    ]
+   },
+   {
+    "slot": 3,
+    "passiveId": "mod.hero.axem.hp.army",
+    "name": "Axemen Master",
+    "description": "Increases Health for all Axemen in the Army",
+    "unlockRank": 15,
+    "ranks": [
+     {
+      "rank": 15,
+      "amount": 0.49
+     },
+     {
+      "rank": 16,
+      "amount": 0.74
+     },
+     {
+      "rank": 17,
+      "amount": 1
+     },
+     {
+      "rank": 18,
+      "amount": 1.25
+     },
+     {
+      "rank": 19,
+      "amount": 1.51
+     },
+     {
+      "rank": 20,
+      "amount": 1.76
+     },
+     {
+      "rank": 21,
+      "amount": 2.02
+     },
+     {
+      "rank": 22,
+      "amount": 2.27
+     },
+     {
+      "rank": 23,
+      "amount": 2.53
+     },
+     {
+      "rank": 24,
+      "amount": 2.78
+     },
+     {
+      "rank": 25,
+      "amount": 3.04
+     }
+    ]
+   }
+  ]
+ },
+ {
   "championId": "hero.und.off.t05.catp.gen1",
   "championName": "Cyrex Soulbane",
   "passives": [
