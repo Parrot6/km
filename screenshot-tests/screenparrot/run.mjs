@@ -170,6 +170,8 @@ console.log('IMPORT: every kind lands through the PWA\'s own paths');
     check('REVIEW: 4 new screens offered, the one before the watermark left out', offered.length === 5 && !offered.some(t => /Already imported/.test(t)), JSON.stringify(offered));
     check('REVIEW: oldest first', /Armies list/.test(offered[1]) && /Army detail/.test(offered[2]) && /Noble/.test(offered[3]) && /Resources/.test(offered[4]), JSON.stringify(offered));
     await page.evaluate(() => screenParrotApplyReview());
+    // The baby collect fetches /babies.json again before its popup opens.
+    await page.waitForFunction(() => document.getElementById('recordBabyCollectPopup').style.display === 'flex', null, { timeout: 10000 }).catch(() => {});
     const out = await page.evaluate(() => {
         const t = ArmyTemplates[ActiveArmyTemplate];
         const n = Nobles['Parrot Test'];
