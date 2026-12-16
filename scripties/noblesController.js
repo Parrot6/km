@@ -48,7 +48,7 @@ function ensureSwapData() {
     if (SwapDataLoading) return;
     SwapDataLoading = true;
     var s = document.createElement('script');
-    s.src = 'scripties/swapData.js?v=1';
+    s.src = 'scripties/swapData.js?v=2';
     s.onload = function () {
         SwapDataLoading = false;
         if (typeof SwapData !== 'undefined' && SwapData && SwapData.length) {
@@ -577,6 +577,7 @@ NobleFilterEfficiencies = {
                 "Infantry Unit Damage": .5,
                 "Machine Unit Damage": .5,
                 "DPS (Bldr) Damage": .5,
+                "DPS (Boulder) Damage": .5,
                 "DPS (Bldr) Health": .5,
                 "Tank (Light) Health": .5,
                 "Tank (Light) Damage": .5
