@@ -58,6 +58,8 @@ function bcLoadPlan() {
             d: bcClamp(p.d, 0, max),
             n: bcClamp(p.n == null ? 1 : p.n, 1, 99)
         };
+        // The target is never below what is already built.
+        if (bcPlan[key].d < bcPlan[key].c) bcPlan[key].d = bcPlan[key].c;
     });
 }
 function bcSavePlan() {
@@ -547,8 +549,6 @@ function bcRefreshCard(key) {
                 '<div class="bcPreTitle">Total with prerequisites</div><div class="bcSumCosts">' + bcCostsHtml(cc.withPre.costs) + '</div>' +
                 '<div class="bcMeta">' + cc.withPre.levels + ' upgrades &middot; &#9203; ' + bcTime(cc.withPre.time) + '</div></div>';
         }
-    } else if (p.d && p.d <= p.c) {
-        s += '<div class="bcMuted">Target is not above current level.</div>';
     }
     document.getElementById('bc-' + key + '-summary').innerHTML = s;
 
@@ -628,23 +628,26 @@ function bcRefreshTotals() {
 // ---------------------------------------------------------------------------
 function bcInput(key, field, input, commit) {
     var max = field === 'n' ? 99 : buildingData[key].length;
-    var min = field === 'n' ? 1 : 0;
+    var min = field === 'n' ? 1 : field === 'd' ? bcPlan[key].c : 0;
     if (input.value === '' && !commit) return; // mid-edit: wait for a number
+    // Mid-edit a target below current may be the first digit of a bigger one.
+    if (!commit && field === 'd' && parseInt(input.value, 10) < min) return;
     var v = bcClamp(input.value, min, max);
     if (commit || String(v) !== input.value) input.value = v;
     bcSet(key, field, v);
 }
 function bcStep(key, field, delta) {
     var max = field === 'n' ? 99 : buildingData[key].length;
-    var min = field === 'n' ? 1 : 0;
+    var min = field === 'n' ? 1 : field === 'd' ? bcPlan[key].c : 0;
     var v = bcClamp(bcPlan[key][field] + delta, min, max);
     document.getElementById('bc-' + key + '-' + field).value = v;
     bcSet(key, field, v);
 }
 function bcSet(key, field, v) {
     bcPlan[key][field] = v;
-    // Raising current past target drags the target along.
-    if (field === 'c' && bcPlan[key].d < v && bcPlan[key].d !== 0) {
+    // The target is always at least the current level: raising current
+    // past it drags the target along.
+    if (field === 'c' && bcPlan[key].d < v) {
         bcPlan[key].d = v;
         document.getElementById('bc-' + key + '-d').value = v;
     }
@@ -667,7 +670,7 @@ function bcFillImplied() {
             if (lo > p.c) { p.c = lo; changed = true; }
         } else if (a[0] > p.c) { p.c = a[0]; changed = true; }
         if (!changed) return;
-        if (p.d && p.d < p.c) p.d = p.c;
+        if (p.d < p.c) p.d = p.c;
         ['c', 'd', 'n'].forEach(function (f) {
             var el = document.getElementById('bc-' + key + '-' + f);
             if (el) el.value = p[f];
