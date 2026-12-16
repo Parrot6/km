@@ -173,7 +173,11 @@ function initializeTradingScreen() {
 // changes. NoblePayouts[name] keeps its old payout/cost/speed/xp totals
 // too, so an older build reading the same synced data still works.
 var TRADE_BONUS_STATS = [
-    { key: 'payout', input: 'additionalPayout', names: ['trade payout', 'trading payout'], terrain: 'trade payout' },
+    // noLevel: the Agent level stat "Trade Payout" (mod.elm.trade.payout)
+    // isn't on the game's trade Modifiers screen; the Reward tab's lines
+    // add up to its total without it (Parrot6's level 80 merchant,
+    // 2026-12-16). Cost and speed level stats do show there.
+    { key: 'payout', input: 'additionalPayout', names: ['trade payout', 'trading payout'], terrain: 'trade payout', noLevel: true },
     { key: 'cost', input: 'additionalCostEfficiency', names: ['trade cost efficiency', 'trading costs'] },
     { key: 'speed', input: 'additionalTradingSpeed', names: ['trading speed'], terrain: 'trading speed' },
     { key: 'xp', input: 'additionalXP', names: ['experience gain (trade)'], research: 'mod.re.nob.activity.trade' }
@@ -223,6 +227,7 @@ function tradeBonusFloors(noble) {
         if (terrain && st.terrain) names.push(st.terrain + ' (' + terrain + ')');
         ['traits', 'talents', 'level', 'gear'].forEach(function (src) {
             var sum = 0;
+            if (src === 'level' && st.noLevel) { parts[src] = 0; return; }
             (sources[src] || []).forEach(function (l) {
                 if (!l[2]) return;
                 if (names.indexOf(String(l[0]).trim().toLowerCase()) >= 0) sum += l[1];
