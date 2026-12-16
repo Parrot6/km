@@ -12,6 +12,27 @@ with the KM Companion code instead of only on a local machine.
   (asset `km-gamedata-2026-12-10.zip`). The zip is a release asset only —
   it is not committed to the repo.
 
+## 2026-12-16 refresh: v49.12.1 (Season 5)
+
+The committed family files were updated from the live game's client data
+packs, **v49.12.1+172447.14644** (published 2026-12-11). Only records that
+are new or whose values changed were rewritten; every other record is
+byte-identical to the v49.11.0 extraction. The release zip below is still
+the v49.11.0 package.
+
+- `battle-equipment.json`: 48 new records (the three Wraithfrost tier-5
+  pieces), 372 changed (Season 4 gear moved to tier 5, Fear bonuses became
+  Burning bonuses on bp32/33 gear, stat rebalances, new English names).
+- `upgrades.json`: 60 new, 513 changed. Season 2–5 upgrade costs now use
+  the shared Power Rune (`mat.gen.powerrune`) with
+  `formula:ceil(N*ifshardtag(...))` discounts in later seasons, plus new
+  `.promo.b` recipes.
+- `materials.json`: 21 new, 22 changed. `blueprints.json`: 37 new.
+- `heroes.jsonl` (25), `hero-levels.json` (40), `levels.jsonl` (40),
+  `champions.json` and `champion-passives.json`: the new mythic champion
+  Skorvald Icemaw (`hero.und.off.t05.axem.gen2`, Freezing Blow).
+- `abilities-full.jsonl`: 25 new (Freezing Blow), 100 changed.
+
 ## In this folder (committed)
 
 Enriched per-family files, generated from the raw prototype DB with names
