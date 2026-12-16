@@ -10,6 +10,11 @@
     <!-- Build stamp: the deploy replaces "dev" with the commit it ships and
          writes the same id to version.json; kmUpdate.js compares the two. -->
     <meta name="km-build" content="dev">
+    <!-- kmtest commit log: deploy.yml (kmtest only) replaces the [] with the
+         last 7 commits on main, newest first, as {sha, date, msg}. whatsNew.js
+         shows them in the What's New popup whenever the newest commit hasn't
+         been seen on this browser. Live /km keeps the [] and never shows it. -->
+    <script id="kmCommitLog" type="application/json">[]</script>
     <title>KM Companion</title>
     <script>
         // LIVE WIKI RULE (Matthew, 2026-12-03): the wiki must NEVER be public
@@ -2254,7 +2259,7 @@
 <script src="scripties/enemiesController.js?v=3"></script>
 <script src="scripties/kmUpdate.js?v=2"></script>
 <script src="scripties/mainController.js?v=342"></script>
-<script src="scripties/whatsNew.js?v=13"></script>
+<script src="scripties/whatsNew.js?v=14"></script>
 <script src="scripties/imageExample.js?v=5"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>

@@ -91,6 +91,41 @@ var WhatsNewNotes = {
 
 var WhatsNewSeenKey = 'kmWhatsNewSeenVersion';
 
+// ─── kmtest commit log ──────────────────────────────────────────────────────
+// kmtest only. The kmtest deploy (deploy.yml) bakes the last 7 commits on
+// main into index.html (<script id="kmCommitLog">), newest first. Whenever
+// the newest commit's sha differs from the one this browser last dismissed,
+// the What's New popup shows them with their times, so each kmtest update
+// lists what to check. Live /km ships the empty [] and never shows this.
+var WhatsNewSeenCommitKey = 'kmWhatsNewSeenCommit';
+var WhatsNewPendingCommit = null;
+
+function kmCommitLog() {
+    if (window.KmWikiPublic === false) return []; // live /km
+    try {
+        const el = document.getElementById('kmCommitLog');
+        const list = el ? JSON.parse(el.textContent || '[]') : [];
+        return Array.isArray(list) ? list.filter((c) => c && c.sha && c.msg) : [];
+    } catch (e) { return []; }
+}
+
+// The commits to show, or null when the newest one was already seen.
+function kmUnseenCommits() {
+    const commits = kmCommitLog();
+    if (!commits.length) return null;
+    let seen = null;
+    try { seen = localStorage.getItem(WhatsNewSeenCommitKey); } catch (e) { return null; }
+    if (seen === commits[0].sha) return null;
+    const seenAt = commits.findIndex((c) => c.sha === seen);
+    return { commits: commits, newCount: seenAt < 0 ? commits.length : seenAt };
+}
+
+function kmCommitTime(iso) {
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
 // The running build's version, from the same source the Tools version label
 // uses: the km-optimizer-vX.Y service-worker cache names, highest wins.
 function kmRunningVersion() {
@@ -126,26 +161,27 @@ function maybeShowWhatsNew() {
     var seen = null;
     try { seen = localStorage.getItem(WhatsNewSeenKey); } catch (e) { return; }
     kmRunningVersion().then((version) => {
-        if (!version) return;
-        if (seen === null) {
-            // First-ever run on this device: initialize silently, no popup.
-            kmSetWhatsNewSeen(version);
-            return;
-        }
-        if (kmVersionCmp(seen, version) >= 0) return;
-        // Newest entry in (seen, version] — skipped builds still surface
-        // the latest note exactly once; nothing qualifies -> no popup.
+        // Release note: newest entry in (seen, version] — skipped builds
+        // still surface the latest note exactly once.
         var best = null;
-        Object.keys(WhatsNewNotes).forEach((k) => {
-            if (kmVersionCmp(k, seen) > 0 && kmVersionCmp(k, version) <= 0 &&
-                (best === null || kmVersionCmp(k, best) > 0)) best = k;
-        });
-        if (best === null) return;
+        if (version && seen === null) {
+            // First-ever run on this device: initialize silently, no note.
+            kmSetWhatsNewSeen(version);
+        } else if (version && kmVersionCmp(seen, version) < 0) {
+            Object.keys(WhatsNewNotes).forEach((k) => {
+                if (kmVersionCmp(k, seen) > 0 && kmVersionCmp(k, version) <= 0 &&
+                    (best === null || kmVersionCmp(k, best) > 0)) best = k;
+            });
+        }
+        // kmtest: recent commits, when the newest hasn't been seen here.
+        var unseen = kmUnseenCommits();
+        if (best === null && !unseen) return;
         if (WhatsNewShownThisPage) return;
         WhatsNewShownThisPage = true;
-        WhatsNewPendingVersion = version;
-        showWhatsNewPopup(best, WhatsNewNotes[best]);
-        // Marker deliberately NOT written here — only Okay! writes it.
+        if (best !== null) WhatsNewPendingVersion = version;
+        if (unseen) WhatsNewPendingCommit = unseen.commits[0].sha;
+        showWhatsNewPopup(best, best !== null ? WhatsNewNotes[best] : null, unseen);
+        // Markers deliberately NOT written here — only Okay! writes them.
     });
 }
 
@@ -154,10 +190,16 @@ function maybeShowWhatsNew() {
 function dismissWhatsNew() {
     if (WhatsNewPendingVersion) kmSetWhatsNewSeen(WhatsNewPendingVersion);
     WhatsNewPendingVersion = null;
+    if (WhatsNewPendingCommit) {
+        try { localStorage.setItem(WhatsNewSeenCommitKey, WhatsNewPendingCommit); } catch (e) { /* storage unavailable */ }
+    }
+    WhatsNewPendingCommit = null;
     hideWhatsNewPopup();
 }
 
-function showWhatsNewPopup(version, entry) {
+// entry may be null when only the kmtest commit log (unseen) is shown.
+function showWhatsNewPopup(version, entry, unseen) {
+    if (!entry) entry = { title: 'kmtest updated', lines: [] };
     const lines = Array.isArray(entry) ? entry : (entry.lines || []);
     const entryTitle = Array.isArray(entry) ? null : entry.title;
     // The popup heading is the fixed "What's New" (#whatsNewHeading in
@@ -223,9 +265,40 @@ function showWhatsNewPopup(version, entry) {
             li.appendChild(Object.assign(document.createElement('span'), { textContent: line }));
             list.appendChild(li);
         });
+        if (unseen) whatsNewAppendCommits(list, unseen, lines.length > 0);
     }
     const popup = document.getElementById('whatsNewPopup');
     if (popup) popup.style.display = 'flex';
+}
+
+// The kmtest commit list: newest first, each with its local time and short
+// sha; commits this browser hasn't seen get the NEW badge.
+function whatsNewAppendCommits(list, unseen, afterNotes) {
+    const head = document.createElement('li');
+    head.className = 'whatsNewCommitsHead';
+    head.textContent = 'Recent commits';
+    head.style.cssText = 'border: none; border-radius: 0; font-weight: bold; color: #5a3a12; margin: ' + (afterNotes ? '12px' : '0') + ' 0 6px;';
+    list.appendChild(head);
+    unseen.commits.forEach((c, i) => {
+        const li = document.createElement('li');
+        li.className = 'whatsNewCommit';
+        li.style.cssText = 'display: flex; align-items: flex-start; margin-bottom: 8px; border: none; border-radius: 0;';
+        const badge = document.createElement('span');
+        badge.className = 'whatsNewBadge';
+        badge.textContent = 'NEW';
+        badge.style.cssText = 'flex: none; margin: 2px 8px 0 0; padding: 2px 6px; font-size: 9px; font-weight: 800; letter-spacing: 0.6px; line-height: 1.2; color: #ffffff; background: linear-gradient(180deg, #e2574c, #c0392b); border: 1px solid #96281b; border-radius: 8px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);';
+        if (i >= unseen.newCount) badge.style.visibility = 'hidden';
+        li.appendChild(badge);
+        const body = document.createElement('span');
+        body.appendChild(document.createTextNode(c.msg));
+        const meta = document.createElement('div');
+        meta.className = 'whatsNewCommitMeta';
+        meta.textContent = [kmCommitTime(c.date), String(c.sha).slice(0, 7)].filter(Boolean).join(' · ');
+        meta.style.cssText = 'font-size: 0.8em; opacity: 0.7;';
+        body.appendChild(meta);
+        li.appendChild(body);
+        list.appendChild(li);
+    });
 }
 
 // "Menu item: text" for an object line, the menu name in bold.
