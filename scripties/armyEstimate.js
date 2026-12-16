@@ -19,7 +19,7 @@
 // Assumed (not in the data): boosts combine as x(1+off)/(1+def); no
 // crits, abilities or splash; every unit attacks all the time.
 // ---------------------------------------------------------------------
-var ARMY_EST_DATA_SRC = 'scripties/armyCombatData.js?v=1';
+var ARMY_EST_DATA_SRC = 'scripties/armyCombatData.js?v=2';
 var ARMY_EST_GEAR_KEY = 'kmArmyEstimateGearTier';
 var ARMY_EST_EL_TAG = { Physical: 'nrml', Fire: 'fire', Ice: 'frst', Lightning: 'lightning' };
 var ARMY_EST_BASE_KEY = 'kmArmyEstimateGameBase';
@@ -487,8 +487,8 @@ function showArmyTargetEstimate(army) {
     pending++; armyEstLoad(ARMY_EST_RESEARCH_SRC, 'ResearchData', done);
     if (army.champions && Object.keys(army.champions).some(function (s) { return army.champions[s]; })) {
         pending += 2;
-        armyEstLoad('scripties/championCosts.js?v=6', 'ChampionCosts', done);
-        armyEstLoad('scripties/championDetails.js?v=2', 'ChampionDetails', done);
+        armyEstLoad('scripties/championCosts.js?v=7', 'ChampionCosts', done);
+        armyEstLoad('scripties/championDetails.js?v=3', 'ChampionDetails', done);
     }
     if (typeof nobleGearData === 'function') { pending++; nobleGearData(function () { done(); }); }
     // Troop gear and banner levels: the Blacksmith Planner's item data.

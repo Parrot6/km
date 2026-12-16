@@ -1583,7 +1583,7 @@ function armyChampGameInfo(name) {
     if (champCostsState === 'idle') {
         champCostsState = 'loading';
         var s = document.createElement('script');
-        s.src = 'scripties/championCosts.js?v=6';
+        s.src = 'scripties/championCosts.js?v=7';
         s.onload = function () { champCostsState = 'ready'; champGameByName = null; renderArmyTemplateCards(); };
         s.onerror = function () { champCostsState = 'failed'; };
         document.head.appendChild(s);

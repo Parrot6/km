@@ -3895,8 +3895,8 @@ function showNobleDetailsStats(noble, army) {
     }
     if (theArmy && theArmy.champions && Object.keys(theArmy.champions).some(function (s) { return theArmy.champions[s]; })) {
         pending += 2;
-        nobleDetailsLoadScript('scripties/championCosts.js?v=6', 'ChampionCosts', done);
-        nobleDetailsLoadScript('scripties/championDetails.js?v=2', 'ChampionDetails', done);
+        nobleDetailsLoadScript('scripties/championCosts.js?v=7', 'ChampionCosts', done);
+        nobleDetailsLoadScript('scripties/championDetails.js?v=3', 'ChampionDetails', done);
     }
     done();
 

@@ -151,7 +151,7 @@ for (const c of champions) {
 }
 if (problems.length) throw new Error('dataset problems:\n  ' + problems.join('\n  '));
 const ids = Object.keys(out);
-if (ids.length !== 107) throw new Error('roster assertion failed: ' + ids.length + ' (expected 107)');
+if (ids.length !== 108) throw new Error('roster assertion failed: ' + ids.length + ' (expected 108)');
 
 // --- Kalathar anchors (cross-validated against costs.py and the joined
 // champions table by two independent pipelines, 2026-12-03) ---

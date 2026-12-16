@@ -54,11 +54,11 @@ function loadChampionDetailsData() {
     if (championDetailsLoading || typeof ChampionDetails !== 'undefined') return;
     championDetailsLoading = true;
     var s = document.createElement('script');
-    s.src = 'scripties/championDetails.js?v=2';
+    s.src = 'scripties/championDetails.js?v=3';
     s.onload = s.onerror = function () {
         // Ability icons are optional: open the preview with or without them.
         var ic = document.createElement('script');
-        ic.src = 'scripties/abilityIcons.js?v=1';
+        ic.src = 'scripties/abilityIcons.js?v=2';
         ic.onload = ic.onerror = championDetailsLoaded;
         document.head.appendChild(ic);
     };
@@ -75,7 +75,7 @@ function loadChampionCostsData() {
     if (championCostsLoading) return;
     championCostsLoading = true;
     var s = document.createElement('script');
-    s.src = 'scripties/championCosts.js?v=6';
+    s.src = 'scripties/championCosts.js?v=7';
     s.onload = function () {
         championCostsLoading = false;
         // A fired load event is NOT proof the dataset arrived: the host's
