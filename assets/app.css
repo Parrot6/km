@@ -1236,75 +1236,65 @@ ul li {
     padding: 2px 8px;
     font-size: 13px;
 }
-.tpEvChips .resourceIcon {
-    width: 24px;
-    height: 24px;
-    margin: 0;
-}
 #tpEventGrid {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
     padding: 6px 10px 20px;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 0 8px;
     align-content: start;
 }
-.tpEvTile {
-    background: var(--NobleBackground, #1b2556);
-    border: 2px solid rgba(255, 255, 255, .25);
-    border-radius: 12px;
-    padding: 6px 8px;
-    cursor: pointer;
-}
-.tpEvTile:hover, .tpEvTile.open {
-    border-color: yellowgreen;
-}
-.tpEvTile.added {
-    box-shadow: inset 0 0 0 2px rgba(154, 205, 50, .5);
-}
-.tpEvTileTop {
-    display: flex;
-    justify-content: space-between;
-    font-size: 11px;
+.tpEvCard.added {
+    border-color: rgba(154, 205, 50, .8);
 }
 .tpEvType {
+    flex: 0 0 auto;
     background: #1a8db0;
     border-radius: 8px;
     padding: 0 6px;
+    font-size: 11px;
 }
 .tpEvAdded {
     color: yellowgreen;
     font-weight: 700;
+    align-self: center;
 }
-.tpEvName {
-    font-weight: 700;
-    font-size: 15px;
-    margin: 3px 0;
+.tpEvBandSel {
+    max-width: 60%;
 }
-.tpEvFams .resourceIcon {
-    width: 24px;
-    height: 24px;
-}
-.tpFamText {
-    font-size: 11px;
-    margin-right: 4px;
-}
-.tpEvBandsNote {
-    font-size: 11px;
-    color: #cfd6ff;
-}
-.tpEvBands {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 6px;
-}
-.tpEvBands button {
-    width: auto;
-    padding: 2px 8px;
+.tpEventDesc {
     font-size: 13px;
+    color: #dfe5ff;
+    margin: 3px 0 4px;
+    line-height: 1.3;
+}
+.tpEventSub {
+    font-size: 11px;
+    color: #b9c3f0;
+}
+.tpEventPer {
+    font-size: 11px;
+    color: #b9c3f0;
+}
+.tpEventPrize {
+    font-size: 12px;
+    line-height: 1.3;
+}
+.tpEventCard.inactive {
+    opacity: .6;
+}
+.tpEventCard .kmSwitch {
+    flex: 0 0 auto;
+}
+.tpEventCustom {
+    text-align: center;
+    margin: 4px 0 8px;
+}
+.tpEventCustom button {
+    width: auto;
+    padding: 3px 14px;
 }
 
 .userTip {

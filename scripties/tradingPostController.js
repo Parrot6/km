@@ -107,7 +107,7 @@ function initializeTradingScreen() {
     document.querySelectorAll('.tradeTableTab').forEach((tab, index) => {
         tab.addEventListener('click', () => {
             selectTradeTableTab(index);  // Your existing tab switcher
-            const tables = [null, null, eventsTable, null];  // Trades, Planned, Events, Resources
+            const tables = [null, null, null, null];  // Trades, Planned, Events, Resources (no DataTables)
             if (tables[index]) {
                 tables[index].columns.adjust().draw(false);  // Adjust columns, draw without reset (smooth)
             }
@@ -631,7 +631,6 @@ class Trade {
 //Trade Table Tab
 var tradePayoutTable;
 var tradeCostTable;
-var eventsTable;
 function populateTradeDatatable() {
     // Modern API: Use DataTable() with capital D/T
     if (!$.fn.DataTable.isDataTable("#modaltradeTable")) {
@@ -642,12 +641,6 @@ function populateTradeDatatable() {
     }
     if (!$.fn.DataTable.isDataTable("#modaltradeTableCost")) {
         tradeCostTable = $("#modaltradeTableCost").DataTable({
-            "ordering": false,
-            "searching": false
-        });
-    }
-    if (!$.fn.DataTable.isDataTable("#eventsTable")) {
-        eventsTable = $("#eventsTable").DataTable({
             "ordering": false,
             "searching": false
         });
@@ -666,14 +659,13 @@ function updateTradeDatatables() {
     costHeaders.push("Total Cost Efficiency %");
     //createTradeTableHeader('tradeTableCostHead', costHeaders);
     createTradeTableHeader('modaltradeTableCostHead', costHeaders);
-    createTradeTableHeader('eventHead', ["Active", "Name", "Payout Table", "Actions"]);
 
     populateTradeDatatable();
 
     updateTradePayoutDatatable(tradePayoutTable, SelectedTrade.Rewards[SelectedTrade.RewardPrimary], 100);
     updateTradeCostDatatable(tradeCostTable, SelectedTrade.Cost, 100);
     renderPlannedTrades();
-    updateEventsDatatable(eventsTable);
+    updateEventsDatatable();
 }
 
 function createTradeTableHeader(headId, columnNames) {
@@ -911,53 +903,45 @@ function updateTradeCostDatatable(table, costs, count) {
     }
     table.draw();  // At end
 }
-// Live search over the saved events list (v1.213): filters the rendered
-// rows by name/description. Rows keep their true Events[] index in every
-// row action, so toggling / editing / deleting from a filtered view
-// still hits the right record.
+// Your events (Parrot6, 2026-12-16): one card per saved event, in the
+// Planned tab's card style: active switch, name, the game event's
+// description, its points-per-unit table as material icons, Edit / Delete.
+// The search box above filters by name/description; every action keeps
+// the event's true Events[] index.
 var tpEventsSearchText = '';
-function updateEventsDatatable(dataTable) {
-    dataTable.clear();  // Modern clear (removes data, keeps table)
-    if (Events == null || Events.length === 0) {
-        dataTable.row.add(['No events available', '', '', '']).draw();
-        return;
-    }
-
+function updateEventsDatatable() {
+    var holder = document.getElementById('tpEventsList');
+    if (!holder) return;
+    var html = '';
     var shown = 0;
-    for (var i = 0; i < Events.length; i++) {
-        var event = Events[i];
+    (Events || []).forEach(function (event, i) {
         if (tpEventsSearchText) {
             var haystack = (event.Name + ' ' + (event.Description || '')).toLowerCase();
-            if (!haystack.includes(tpEventsSearchText)) continue;
+            if (!haystack.includes(tpEventsSearchText)) return;
         }
         shown++;
-        let rowData = [`<input type="checkbox" ${event.isActive ? 'checked' : ''} onclick="toggleEvent(${i})">`];
-        rowData.push(event.Name);
-
-        var rewardParts = [];
-        Object.keys(event.Rewards).forEach(key => {
-            if (event.Rewards[key] > 0) {
-                if (resourceToImage[key]) {
-                    rewardParts.push(GetResourceIconHTML(resourceToImage[key], key) + event.Rewards[key]);
-                } else {
-                    rewardParts.push(key + ": " + event.Rewards[key]);
-                }
-            }
-        });
-        var rewardString = rewardParts.join(", ");
-        rowData.push(rewardString || "No rewards");
-        rowData.push(`<button class="btn btn-sm btn-outline-primary" onclick="editEvent(${i})">Edit</button> <button class="btn btn-sm btn-outline-danger" onclick="deleteEvent(${i})">Delete</button>`);
-        dataTable.row.add(rowData);  // Modern: Add single row
-    }
-
-    if (tpEventsSearchText && shown === 0) {
-        dataTable.row.add(['', 'No events match your search', '', '']);
-    }
-
-    // Add new event row
-    dataTable.row.add(['', 'Add New Event', '', `<button class="btn btn-sm btn-success" onclick="addNewEvent()">Add</button>`]);
-
-    dataTable.draw();  // Redraw once (renders all)
+        var pay = {};
+        Object.keys(event.Rewards || {}).forEach(function (k) { if (event.Rewards[k] > 0) pay[k] = event.Rewards[k]; });
+        var info = tpEventInfo(event.Name);
+        html += '<div class="tpPlanCard tpEventCard' + (event.isActive ? '' : ' inactive') + '">'
+            + '<div class="tpPlanHead">'
+            + '<label class="kmSwitch" title="Count this event in Planned"><input type="checkbox"' + (event.isActive ? ' checked' : '') + ' onchange="toggleEvent(' + i + ')">'
+            + '<span class="kmSwitchTrack"><span class="kmSwitchKnob"></span></span></label>'
+            + '<span class="tpPlanName">' + tpEsc(event.Name) + '</span>'
+            + (info && info.ty ? '<span class="tpEvType">' + tpEsc(TP_EVENT_TYPE_LABELS[info.ty] || info.ty) + '</span>' : '')
+            + '</div>'
+            + (event.Description ? '<div class="tpEventSub">' + tpEsc(event.Description) + '</div>' : '')
+            + (info && info.d ? '<div class="tpEventDesc">' + tpEsc(info.d) + '</div>' : '')
+            + '<div class="tpPlanLine"><span class="tpPlanLbl">Points</span>'
+            + (Object.keys(pay).length ? tpAmountsHtml(pay) + '<span class="tpEventPer">per unit spent</span>' : '<span class="tpEventPer">No payout table yet. Tap Edit.</span>') + '</div>'
+            + '<div class="tpPlanActions"><button type="button" onclick="editEvent(' + i + ')">Edit</button>'
+            + '<button type="button" class="tpPlanClear" onclick="deleteEvent(' + i + ')">Delete</button></div>'
+            + '</div>';
+    });
+    if (!Events || !Events.length) html = '<div class="tpPlanEmpty">No events yet. Add a game event above.</div>';
+    else if (!shown) html = '<div class="tpPlanEmpty">No events match your search.</div>';
+    html += '<div class="tpEventCustom"><button type="button" onclick="addNewEvent()">+ Custom event</button></div>';
+    holder.innerHTML = html;
 }
 function computeEventPayouts(costObj) {
     let payouts = {};
@@ -1373,7 +1357,7 @@ async function kmEventsGunzip(buf) {
 }
 
 function loadKmEventPayouts() {
-    if (window.KmEventPayouts && window.KmEventPayouts.length) {
+    if (window.KmEventPayouts && window.KmEventPayouts.length && window.KmEventEntriesByName) {
         kmEventPayoutState.loaded = true;
         populateTpEventSelectors();
         return;
@@ -1387,6 +1371,10 @@ function loadKmEventPayouts() {
             var parsed = JSON.parse(text);
             if (!parsed || !Array.isArray(parsed.tp) || !parsed.tp.length) throw new Error('bad events payload');
             window.KmEventPayouts = parsed.tp;
+            // The wiki records too: descriptions and prize brackets for the cards.
+            window.KmEventEntriesByName = {};
+            (parsed.entries || []).forEach(function (en) { if (en && en.n && !window.KmEventEntriesByName[en.n]) window.KmEventEntriesByName[en.n] = en; });
+            window.KmEventItems = parsed.items || [];
             kmEventPayoutState.loaded = true;
             kmEventPayoutState.loading = false;
             populateTpEventSelectors();
@@ -1400,14 +1388,14 @@ function loadKmEventPayouts() {
 
 // Events tab (Parrot6, 2026-12-16): an "Add a game event" button opens a
 // full-screen visual picker (the same overlay look as the noble picker):
-// search, event-type chips and material chips at the top, then one tile
-// per game event showing its type and the materials it pays points for.
-// Tapping a tile picks it (or shows its level bands to pick from); the
-// band fills that event's payout table exactly as before. The game data
-// has no event art, so tiles use the material icons.
+// search and event-type chips at the top, then one card per game event
+// (the Planned tab's card style): type, the game's description, the
+// points per unit spent for the chosen level band, and that band's top
+// prize. Add fills the event's payout table exactly as before. The game
+// data has no event art, so cards are text and material icons.
 function buildTpEventFillRow() {
     if (document.getElementById('tpEventFillRow')) return;
-    var table = document.getElementById('eventsTable');
+    var table = document.getElementById('tpEventsList');
     if (!table) return;
     var row = document.createElement('div');
     row.id = 'tpEventFillRow';
@@ -1417,41 +1405,47 @@ function buildTpEventFillRow() {
     table.parentNode.insertBefore(row, table);
     document.getElementById('tpEventsSearch').addEventListener('input', function () {
         tpEventsSearchText = this.value.toLowerCase();
-        updateEventsDatatable(eventsTable);
+        updateEventsDatatable();
     });
     loadKmEventPayouts();
 }
 
 var tpEventSearchText = '';
 var tpEventTypeFilter = '';
-var tpEventFamilyFilter = '';
-var tpEventOpenIdx = -1;
+var tpEventBandPick = {};   // event index -> chosen band index (this session)
 var TP_EVENT_TYPE_LABELS = {
     'solo': 'Solo', 'solo-leaderboard': 'Solo Leaderboard',
     'alliance': 'Alliance', 'alliance-leaderboard': 'Alliance Leaderboard',
     'battle-pass': 'Battle Pass', 'realm-leaderboard': 'Realm Leaderboard',
     'realm-milestone': 'Realm Milestone'
 };
-// Material family of a trade resource name ("Uncommon Ruby" -> "Ruby").
-function tpEventFamily(resName) {
-    var m = /^(Common|Uncommon|Rare|Epic|Legendary)\s+(.+)$/.exec(resName);
-    return m ? m[2] : resName;
+// The wiki record for a game event name (description, scoring actions,
+// payout brackets), or null for a custom event / before the data loads.
+function tpEventInfo(name) {
+    return (window.KmEventEntriesByName && window.KmEventEntriesByName[name]) || null;
 }
-function tpEventFamilies(entry) {
-    var fams = [];
-    (entry.bands || []).forEach(function (b) {
-        Object.keys(b.r || {}).forEach(function (k) {
-            if (!(b.r[k] > 0)) return;
-            var f = tpEventFamily(k);
-            if (fams.indexOf(f) < 0) fams.push(f);
-        });
-    });
-    return fams;
+// The band a tile shows: the one picked this session, else the band the
+// saved event was filled from, else the first.
+function tpEventBandIdx(i, e) {
+    if (tpEventBandPick[i] != null) return tpEventBandPick[i];
+    var saved = Events.find(function (x) { return x.Name === e.n; });
+    if (saved && saved.Description) {
+        var bi = e.bands.findIndex(function (b) { return saved.Description === 'Game event · ' + b.l; });
+        if (bi >= 0) return bi;
+    }
+    return 0;
 }
-function tpFamilyIcon(f) {
-    var k = 'Common ' + f;
-    var icon = tradeResourceIconPath(k) || (resourceToImage && resourceToImage[k]) || (resourceToImage && resourceToImage[f]);
-    return icon ? GetResourceIconHTML(icon, f) : '<span class="tpFamText">' + tpEsc(f) + '</span>';
+// "Top prize at N pts: Silver ×60,000, …" for a wiki band record.
+function tpEventTopPrize(info, label) {
+    if (!info || !info.bands) return '';
+    var b = info.bands.find(function (x) { return x.l === label; }) || info.bands[0];
+    if (!b || !b.r || !b.r.length) return '';
+    var top = b.r[b.r.length - 1];
+    var items = window.KmEventItems || [];
+    var txt = (top[1] || []).slice(0, 4).map(function (rw) {
+        return (items[rw[0]] || '?') + (rw[1] > 0 ? ' ×' + Number(rw[1]).toLocaleString('en-US') : '');
+    }).join(', ');
+    return txt ? 'Top prize at ' + Number(top[0]).toLocaleString('en-US') + ' pts: ' + txt + ((top[1] || []).length > 4 ? ', …' : '') : '';
 }
 
 function ensureTpEventPicker() {
@@ -1465,33 +1459,30 @@ function ensureTpEventPicker() {
         + '<h3 class="mb-2">Add a Game Event</h3>'
         + '<input type="search" id="tpEventSearch" placeholder="Search events…" autocomplete="off">'
         + '<div class="tpEvChips" id="tpEventTypeChips"></div>'
-        + '<div class="tpEvChips" id="tpEventFamilyChips"></div>'
         + '</div><div id="tpEventGrid"></div>';
     document.body.appendChild(el);
     document.getElementById('tpEventSearch').addEventListener('input', function () {
         tpEventSearchText = this.value.toLowerCase();
         renderTpEventGrid();
     });
-    document.getElementById('tpEventGrid').addEventListener('click', function (e) {
-        var band = e.target.closest('[data-band]');
-        if (band) {
-            fillTpEventPayout(parseInt(band.getAttribute('data-ev')), parseInt(band.getAttribute('data-band')));
-            return;
-        }
-        var tile = e.target.closest('.tpEvTile');
-        if (!tile) return;
-        var idx = parseInt(tile.getAttribute('data-ev'));
-        var entry = (window.KmEventPayouts || [])[idx];
-        if (!entry) return;
-        if (entry.bands.length === 1) { fillTpEventPayout(idx, 0); return; }
-        tpEventOpenIdx = tpEventOpenIdx === idx ? -1 : idx;
+    var grid = document.getElementById('tpEventGrid');
+    grid.addEventListener('change', function (e) {
+        var sel = e.target.closest('select[data-ev]');
+        if (!sel) return;
+        tpEventBandPick[parseInt(sel.getAttribute('data-ev'))] = parseInt(sel.value);
         renderTpEventGrid();
+    });
+    grid.addEventListener('click', function (e) {
+        var add = e.target.closest('button[data-add]');
+        if (!add) return;
+        var i = parseInt(add.getAttribute('data-add'));
+        var entry = (window.KmEventPayouts || [])[i];
+        if (entry) fillTpEventPayout(i, tpEventBandIdx(i, entry));
     });
     return el;
 }
 function openTpEventPicker() {
     var el = ensureTpEventPicker();
-    tpEventOpenIdx = -1;
     var search = document.getElementById('tpEventSearch');
     search.value = '';
     tpEventSearchText = '';
@@ -1502,36 +1493,28 @@ function closeTpEventPicker() {
     var el = document.getElementById('tpEventPicker');
     if (el) el.style.display = 'none';
 }
-// Chips + grid (also called when the event data finishes loading).
+// Type chips + cards (also called when the event data finishes loading).
 function populateTpEventSelectors() {
     var el = document.getElementById('tpEventPicker');
-    if (!el || el.style.display === 'none') return;
-    var data = window.KmEventPayouts || [];
-    var chip = function (attr, val, label, on, html) {
-        return '<button type="button" class="nobleChip' + (on ? ' nobleBtnActive' : '') + '" ' + attr + '="' + tpEsc(val) + '" title="' + tpEsc(label) + '">' + (html || tpEsc(label)) + '</button>';
-    };
-    var types = [...new Set(data.map(e => e.ty).filter(Boolean))].sort();
-    var typeChips = document.getElementById('tpEventTypeChips');
-    typeChips.innerHTML = chip('data-ty', '', 'All types', !tpEventTypeFilter)
-        + types.map(t => chip('data-ty', t, TP_EVENT_TYPE_LABELS[t] || t, tpEventTypeFilter === t)).join('');
-    typeChips.onclick = function (e) {
-        var b = e.target.closest('[data-ty]');
-        if (!b) return;
-        tpEventTypeFilter = b.getAttribute('data-ty');
-        populateTpEventSelectors();
-    };
-    var fams = [];
-    data.forEach(function (e) { tpEventFamilies(e).forEach(function (f) { if (fams.indexOf(f) < 0) fams.push(f); }); });
-    var famChips = document.getElementById('tpEventFamilyChips');
-    famChips.innerHTML = chip('data-fam', '', 'Any material', !tpEventFamilyFilter)
-        + fams.map(f => chip('data-fam', f, f, tpEventFamilyFilter === f, tpFamilyIcon(f))).join('');
-    famChips.onclick = function (e) {
-        var b = e.target.closest('[data-fam]');
-        if (!b) return;
-        tpEventFamilyFilter = b.getAttribute('data-fam');
-        populateTpEventSelectors();
-    };
-    renderTpEventGrid();
+    if (el && el.style.display !== 'none') {
+        var data = window.KmEventPayouts || [];
+        var chip = function (val, label, on) {
+            return '<button type="button" class="nobleChip' + (on ? ' nobleBtnActive' : '') + '" data-ty="' + tpEsc(val) + '">' + tpEsc(label) + '</button>';
+        };
+        var types = [...new Set(data.map(e => e.ty).filter(Boolean))].sort();
+        var typeChips = document.getElementById('tpEventTypeChips');
+        typeChips.innerHTML = chip('', 'All types', !tpEventTypeFilter)
+            + types.map(t => chip(t, TP_EVENT_TYPE_LABELS[t] || t, tpEventTypeFilter === t)).join('');
+        typeChips.onclick = function (e) {
+            var b = e.target.closest('[data-ty]');
+            if (!b) return;
+            tpEventTypeFilter = b.getAttribute('data-ty');
+            populateTpEventSelectors();
+        };
+        renderTpEventGrid();
+    }
+    // Saved event cards gain descriptions once the data is in.
+    updateEventsDatatable();
 }
 function renderTpEventGrid() {
     var grid = document.getElementById('tpEventGrid');
@@ -1542,22 +1525,29 @@ function renderTpEventGrid() {
     var html = '';
     data.forEach(function (e, i) {
         if (tpEventTypeFilter && e.ty !== tpEventTypeFilter) return;
-        if (tpEventSearchText && e.n.toLowerCase().indexOf(tpEventSearchText) < 0) return;
-        var fams = tpEventFamilies(e);
-        if (tpEventFamilyFilter && fams.indexOf(tpEventFamilyFilter) < 0) return;
+        var info = tpEventInfo(e.n);
+        if (tpEventSearchText && (e.n + ' ' + ((info && info.d) || '')).toLowerCase().indexOf(tpEventSearchText) < 0) return;
         var added = Events.some(function (x) { return x.Name === e.n; });
-        html += '<div class="tpEvTile' + (added ? ' added' : '') + (tpEventOpenIdx === i ? ' open' : '') + '" data-ev="' + i + '">'
-            + '<div class="tpEvTileTop"><span class="tpEvType">' + tpEsc(TP_EVENT_TYPE_LABELS[e.ty] || e.ty || 'Event') + '</span>'
-            + (added ? '<span class="tpEvAdded">Added</span>' : '') + '</div>'
-            + '<div class="tpEvName">' + tpEsc(e.n) + '</div>'
-            + '<div class="tpEvFams">' + fams.map(tpFamilyIcon).join('') + '</div>'
-            + '<div class="tpEvBandsNote">' + (e.bands.length === 1 ? tpEsc(e.bands[0].l) : e.bands.length + ' level bands') + '</div>';
-        if (tpEventOpenIdx === i) {
-            html += '<div class="tpEvBands">' + e.bands.map(function (b, bi) {
-                return '<button type="button" data-ev="' + i + '" data-band="' + bi + '">' + tpEsc(b.l) + '</button>';
-            }).join('') + '</div>';
-        }
-        html += '</div>';
+        var bi = Math.min(tpEventBandIdx(i, e), e.bands.length - 1);
+        var band = e.bands[bi];
+        var pay = {};
+        Object.keys(band.r || {}).forEach(function (k) { if (band.r[k] > 0) pay[k] = band.r[k]; });
+        var prize = tpEventTopPrize(info, band.l);
+        html += '<div class="tpPlanCard tpEvCard' + (added ? ' added' : '') + '">'
+            + '<div class="tpPlanHead"><span class="tpPlanName">' + tpEsc(e.n) + '</span>'
+            + '<span class="tpEvType">' + tpEsc(TP_EVENT_TYPE_LABELS[e.ty] || e.ty || 'Event') + '</span></div>'
+            + (info && info.d ? '<div class="tpEventDesc">' + tpEsc(info.d) + '</div>' : '')
+            + '<div class="tpPlanLine"><span class="tpPlanLbl">Points</span>' + tpAmountsHtml(pay) + '<span class="tpEventPer">per unit spent</span></div>'
+            + (prize ? '<div class="tpPlanLine"><span class="tpPlanLbl">Prize</span><span class="tpEventPrize">' + tpEsc(prize) + '</span></div>' : '')
+            + '<div class="tpPlanActions">'
+            + (e.bands.length > 1
+                ? '<select class="tpEvBandSel" data-ev="' + i + '" aria-label="Your level band">' + e.bands.map(function (b, k) {
+                    return '<option value="' + k + '"' + (k === bi ? ' selected' : '') + '>' + tpEsc(b.l) + '</option>';
+                }).join('') + '</select>'
+                : '<span class="tpEventPer">' + tpEsc(band.l) + '</span>')
+            + '<button type="button" data-add="' + i + '">' + (added ? 'Update' : 'Add') + '</button>'
+            + (added ? '<span class="tpEvAdded">✓ Added</span>' : '')
+            + '</div></div>';
     });
     grid.innerHTML = html || '<div class="breederPickEmpty">No events match.</div>';
 }
