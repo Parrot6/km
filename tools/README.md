@@ -229,3 +229,31 @@ with a USD price).
   Sentinel's flat-100-ticket pin is 40 trait records / 17 lines (not the
   102 the combined-pool rows suggest), and Explorer2's pools equal
   Explorer's because its role records point at the same tables.
+
+## Live game data: bifdecode.py / bifdecode0.py / client-sprites.py
+
+Added 2026-12-16 so the next data refresh doesn't need the decoder rebuilt
+again. The web client loads its game data from versioned CDN packs:
+
+    https://global-cdn.km.globalworldwide.com/game-data/<major>/<minor>/<patch>/<change>/<build>/<pack>.zip
+
+(v49.13.0 is `game-data/49/13/0/172545/14683`). The current path and the
+current client build version are both in the game's dynamic config, which
+the client fetches from `config.km.globalworldwide.com` (visible in the
+page's network requests). Packs: `client-opt.zip`, `client-loot.zip`,
+`client-loot1.zip`, `loc.en-US.zip` (plain JSON loc table), `bloc.en-US.zip`.
+
+The prototype records are in a binary "BiF" format inside the client packs:
+
+    python3 -I tools/bifdecode.py  prototypes-client-opt.bin  <outdir>   # byte 4 != 0
+    python3 -I tools/bifdecode0.py prototypes-client-loot.bin <outdir>   # byte 4 == 0 (inline keys)
+
+Each writes one `<family>.jsonl` per prototype family in the same shape as
+`extracted/prototypes/` in the release zip. Check (v49.13.0): all 900
+trait records from the v49.11.0 extraction decode byte-for-byte equal.
+`client-loot` holds the superset (214 families, incl. `lt`, `con`, `erol`).
+
+`client-sprites.py` pulls named sprites (trait icons etc.) from the live web
+client build's asset bundles; its docstring says how to find the build URL
+and data file name. New trait icons can ship in a liveops bundle rather than
+`ui_core_lvls` (Ruthless is in `ui_liveops_images_persistent_2`).

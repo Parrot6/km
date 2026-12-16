@@ -104,6 +104,20 @@ window.SwapData = [
   "sprite": "icon_lg_traits_bright"
  },
  {
+  "id": "con.elite.trait.swap.brigh4",
+  "traitId": "etr.inn.cog.brigh.4",
+  "appTraitId": "BrightLegendary",
+  "traitName": "Bright",
+  "traitLevel": 4,
+  "tier": 4,
+  "storeTier": 4,
+  "roles": null,
+  "cost": {
+   "etr.inn.cog.brigh.4": 0
+  },
+  "sprite": "icon_lg_traits_bright"
+ },
+ {
   "id": "con.elite.trait.swap.brill3",
   "traitId": "etr.inn.cog.brill.3",
   "appTraitId": "BrilliantExceptional",
@@ -1322,6 +1336,54 @@ window.SwapData = [
    "etr.inn.char.persu.4": 0
   },
   "sprite": "icon_lg_traits_persuasive"
+ },
+ {
+  "id": "con.elite.trait.swap.ruthl3",
+  "traitId": "etr.inn.char.ruthl.3",
+  "appTraitId": "RuthlessExceptional",
+  "traitName": "Ruthless",
+  "traitLevel": 3,
+  "tier": 3,
+  "storeTier": 3,
+  "roles": [
+   "Captain",
+   "Conqueror",
+   "Justicar",
+   "Knight",
+   "Marshal",
+   "Paladin",
+   "Sentinel",
+   "Subjugator",
+   "Vanquisher"
+  ],
+  "cost": {
+   "etr.inn.char.ruthl.3": 0
+  },
+  "sprite": "icon_lg_traits_ruthless"
+ },
+ {
+  "id": "con.elite.trait.swap.ruthl4",
+  "traitId": "etr.inn.char.ruthl.4",
+  "appTraitId": "RuthlessLegendary",
+  "traitName": "Ruthless",
+  "traitLevel": 4,
+  "tier": 4,
+  "storeTier": 4,
+  "roles": [
+   "Captain",
+   "Conqueror",
+   "Justicar",
+   "Knight",
+   "Marshal",
+   "Paladin",
+   "Sentinel",
+   "Subjugator",
+   "Vanquisher"
+  ],
+  "cost": {
+   "etr.inn.char.ruthl.4": 0
+  },
+  "sprite": "icon_lg_traits_ruthless"
  },
  {
   "id": "con.elite.trait.swap.shrew3",

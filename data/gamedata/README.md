@@ -33,6 +33,22 @@ the v49.11.0 package.
   Skorvald Icemaw (`hero.und.off.t05.axem.gen2`, Freezing Blow).
 - `abilities-full.jsonl`: 25 new (Freezing Blow), 100 changed.
 
+## 2026-12-16 refresh: v49.13.0 traits (Ruthless)
+
+Trait data checked against the live client packs **v49.13.0+172545.14683**
+(decoded with `tools/bifdecode0.py`). All 900 existing trait records are
+unchanged; the only new traits are the 13 levels of **Ruthless**
+(`etr.inn.char.ruthl.1`–`.13`: Troop Damage, Machine Damage, DPS (Boulder)
+Damage, Tank (Light) Health; levels 5–13 Mythical). Added:
+
+- `traits.json`: the 13 Ruthless records.
+- `materials.json`: `mat.etr.inn.char.ruthl` (Ruthless Mythical Token).
+- `modifiers.json`: `mod.nob.army.mac.dmg`, `mod.nob.army.dps.bldr.dmg`,
+  `mod.nob.army.tank.l.hp` (the three mods Ruthless introduced).
+
+Ruthless is not in any `lt.traits` breeding table (it comes from swap coins
+and the trait shop); the trait loot tables and noble roles are unchanged.
+
 ## In this folder (committed)
 
 Enriched per-family files, generated from the raw prototype DB with names
