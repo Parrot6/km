@@ -17,6 +17,8 @@
 //   req   = prerequisites other than the Keep, as display strings
 //           ("3x Watchtower 9", "Research: Advanced Training I",
 //           "Alliance Temple role"); the Keep requirement stays in keepLevel.
+//   pre   = the game's building prerequisites (Keep included) as
+//           [appKey, level] or [appKey, level, howMany] — see preReqs().
 // buildingInfo gives each app key its in-game name and menu category.
 // Cost resolution mirrors ~/workspace/km-gamedata/tools/costs.py exactly:
 // a plain number is EXACT; a "formula:ceil(rmod(source,'buildcost',N))" (or
@@ -101,7 +103,7 @@ const COUNT_FN = {
     Platform: capAt('bld.plt'),
     WatchTower: capAt('bld.wt'),
 };
-const FIELD_ORDER = ['keepLevel', 'stone', 'common', 'metalType', 'uncommon', 'brick', 'block', 'slab', 'dragonEgg', 'enchantedMaterials', 'dungeonKey', 'count', 'time', 'power', 'req'];
+const FIELD_ORDER = ['keepLevel', 'stone', 'common', 'metalType', 'uncommon', 'brick', 'block', 'slab', 'dragonEgg', 'enchantedMaterials', 'dungeonKey', 'count', 'time', 'power', 'req', 'pre'];
 const COST_KEYS = ['stone', 'common', 'uncommon', 'metalType', 'brick', 'block', 'slab', 'dragonEgg', 'enchantedMaterials', 'dungeonKey'];
 
 // --- build entries -----------------------------------------------------------
@@ -132,6 +134,25 @@ function reqStrings(b, problems) {
     }
     return out;
 }
+// pre = the building prerequisites (Keep included) as app keys, exactly as
+// the game lists them: [key, level] or [key, level, howMany] — e.g.
+// ['WatchTower', 9, 3] = three Watchtowers at level 9 or higher. The
+// calculator rolls these into target costs and the build order. Unlike
+// keepLevel, a level with no Keep prerequisite in the game has no Keep entry.
+const appKeyOfLine = Object.fromEntries(LINE_MAP.map(([k, l]) => [l, k]));
+function preReqs(b) {
+    const counts = new Map();
+    for (const r of b.req || []) {
+        const m = /^(bld\..+)\.(\d+)$/.exec(r);
+        if (!m || !appKeyOfLine[m[1]]) continue;
+        const id = appKeyOfLine[m[1]] + '|' + m[2];
+        counts.set(id, (counts.get(id) || 0) + 1);
+    }
+    return [...counts].map(([id, n]) => {
+        const [k, lv] = id.split('|');
+        return n > 1 ? [k, parseInt(lv, 10), n] : [k, parseInt(lv, 10)];
+    });
+}
 const lines = {};
 for (const b of buildings) if (b.playerBuildable) (lines[b.name] ||= []).push(b);
 for (const n in lines) lines[n].sort((a, b) => a.level - b.level);
@@ -155,6 +176,8 @@ for (const [appKey, line] of LINE_MAP) {
         e.power = b.power || 0;
         const rq = reqStrings(b, problems);
         if (rq.length) e.req = rq;
+        const pr = preReqs(b);
+        if (pr.length) e.pre = pr;
         for (const [res, v] of Object.entries(b.cost || {})) {
             const { n, kind } = resolveCost(v);
             if (n === null) { problems.push(`${b.id}: unresolvable cost ${res} = ${JSON.stringify(v)}`); continue; }
@@ -236,7 +259,8 @@ const linesOut = [
     '// count (Housing/Platform/WatchTower) is not a cost: buildings of that type',
     '// allowed at that Keep level, from the game\'s player city caps (player-city.json).',
     '// time = base build seconds (before speed-ups); power = building power AT',
-    '// that level; req = prerequisites besides the Keep (display strings).',
+    '// that level; req = prerequisites besides the Keep (display strings);',
+    '// pre = building prerequisites incl. the Keep: [key, level(, howMany)].',
     'const buildingInfo = {',
     ...LINE_MAP.map(([appKey, line]) => {
         const b = lines[line][0];
