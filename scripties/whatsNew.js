@@ -29,6 +29,19 @@
 // silent marker write on a device's first-ever run, so a fresh install
 // never gets an "upgrade" popup.)
 var WhatsNewNotes = {
+    "1.380": {
+        title: "Nobles, Trading Post & Army Update",
+        lines: [
+            { icon: "assets/Icons/nobles.png?v=4", text: "Better compare nobles stats" },
+            { icon: "assets/Images/trade.png", text: "Better trading post/event images and details" },
+            { menu: "Army", icon: "assets/Images/army2.png", text: "Estimate damage against a target, visual banner picker" },
+            { menu: "Building Cost Planner", icon: "assets/Icons/Stoneicon.webp", text: "upgrade steps and costs" },
+            { icon: "assets/Icons/blacksmith.png", text: "Noble equipments and picker" },
+            { icon: "assets/Icons/researchPlanner.png?v=2", text: "Full stats and breakdowns available, applies research and all stats to trading post/army dps estimates" },
+            { icon: "assets/Images/km_parrot.png?v=2", text: "Sideloaded android app for easy army/nobles/baby collection" },
+            { icon: "assets/Icons/nobleBuilder.png?v=6", text: "New Trait Added (Ruthless)" }
+        ]
+    },
     "1.361": {
         title: "Enemies, Dungeons & More",
         lines: [
