@@ -10,7 +10,8 @@ const Combat = [
     "Chivalrous,+5% Charm Success & +5% Kiss Success,+5% Charm Success & +5% Kiss Success &+5% Boink Success,+10% Charm Success & +10% Kiss Success &+10% Boink Success & +5% Army Healing Speed,+10% Charm Success & +10% Kiss Success &+10% Boink Success & +10% Army Healing Speed",
     "Devoted,+5% Propose Success,+10% Propose Success & +5% Charm Success,+10% Propose Success & +5% Charm Success & +5% Army Deploy Cost Efficiency,+20% Propose Success & +10% Charm Success &+5% Army Deploy Cost Eff. & +5% Army Health",
     "Formidable,+5% Troop Health,+5% Troop Health & +5% Troop Damage,+5% Troop Damage & +5% DPS (Arrow) Damage & +10% Tank (Medium) Health,+10% Troop Damage & +10% DPS (Arrow) Damage & +10% Troop Health & +10% Tank (Medium) Health, +11% Troop Damage & +11% DPS (Arrow) Damage & +11% Troop Health & +11% Tank (Medium) Health",
-    "Bellicose,,,+12% DPS (Bolt) Damage & +5% Army Speed & +6% Tank (Heavy) Health,+10% Bonus Damage to Structures & +12% DPS (Bolt) Damage & +5% Army Speed & +12% Tank (Heavy) Health,+11% Bonus Damage to Structures & +14% DPS (Bolt) Damage & +5% Army Speed & +14% Tank (Heavy) Health"
+    "Bellicose,,,+12% DPS (Bolt) Damage & +5% Army Speed & +6% Tank (Heavy) Health,+10% Bonus Damage to Structures & +12% DPS (Bolt) Damage & +5% Army Speed & +12% Tank (Heavy) Health,+11% Bonus Damage to Structures & +14% DPS (Bolt) Damage & +5% Army Speed & +14% Tank (Heavy) Health",
+    "Ruthless,+5% Troop Damage,+5% Troop Damage & +5% Machine Unit Damage,+10% Troop Damage & +10% Machine Unit Damage & +10% Tank (Light) Health,+10% Troop Damage & +10% Machine Unit Damage & +10% DPS (Boulder) Damage & +10% Tank (Light) Health,+11% Troop Damage & +11% Machine Unit Damage & +11% DPS (Boulder) Damage & +11% Tank (Light) Health"
 ];
 const Interaction = [
     "Affectionate,+5% Kiss Success,+10% Kiss Success,+10% Kiss Success & +5% Boink Success,+20% Kiss Success & +10% Boink Success",
@@ -236,6 +237,16 @@ const Ultras = [
     +17% Bonus Damage to Structures & +22% DPS (Bolt) Damage & +10% Army Speed & +2% Tank (Heavy) Health,
     +18% Bonus Damage to Structures & +23% DPS (Bolt) Damage & +10% Army Speed & +23% Tank (Heavy) Health,
     +20% Bonus Damage to Structures & +25% DPS (Bolt) Damage & +12% Army Speed & +25% Tank (Heavy) Health`,
+    `Ruthless,
+    +11% Troop Damage & +11% Machine Unit Damage & +11% DPS (Boulder) Damage & +11% Tank (Light) Health,
+    +12% Troop Damage & +12% Machine Unit Damage & +12% DPS (Boulder) Damage & +12% Tank (Light) Health,
+    +13% Troop Damage & +13% Machine Unit Damage & +13% DPS (Boulder) Damage & +13% Tank (Light) Health,
+    +14% Troop Damage & +14% Machine Unit Damage & +14% DPS (Boulder) Damage & +14% Tank (Light) Health,
+    +15% Troop Damage & +15% Machine Unit Damage & +15% DPS (Boulder) Damage & +15% Tank (Light) Health,
+    +16% Troop Damage & +16% Machine Unit Damage & +16% DPS (Boulder) Damage & +16% Tank (Light) Health,
+    +17% Troop Damage & +17% Machine Unit Damage & +17% DPS (Boulder) Damage & +17% Tank (Light) Health,
+    +18% Troop Damage & +18% Machine Unit Damage & +18% DPS (Boulder) Damage & +18% Tank (Light) Health,
+    +20% Troop Damage & +20% Machine Unit Damage & +20% DPS (Boulder) Damage & +20% Tank (Light) Health`,
     `Brilliant,
     +21% Heist Success & +21% Jailbreak &+21% Trading Costs & +21% Trade Payout & Non-stacking Room Boost Effectiveness bonus,
     +22% Heist Success & +22% Jailbreak &+22% Trading Costs & +22% Trade Payout & Non-stacking Room Boost Effectiveness bonus,

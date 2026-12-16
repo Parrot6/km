@@ -182,7 +182,8 @@ var ResourceCatalog = { sections: [
   {"id":"mat.etr.inn.cog.excav.min","key":"Excavator (Mineral) Mythical Token","colour":"none","pos":true,"icon":"Icons/icon_lg_traits_excavator_mineral_mRes.png"},
   {"id":"mat.etr.inn.pys.formi","key":"Formidable Mythical Token","colour":"none","pos":true,"icon":"Icons/icon_lg_traits_formidable_mRes.png"},
   {"id":"mat.etr.inn.char.belli","key":"Bellicose Mythical Token","colour":"none","pos":true,"icon":"Icons/icon_lg_traits_bellicose_mRes.png"},
-  {"id":"mat.etr.inn.char.likea","key":"Likeable Mythical Token","colour":"none","pos":true,"icon":"Icons/icon_lg_traits_likeable_mRes.png"}
+  {"id":"mat.etr.inn.char.likea","key":"Likeable Mythical Token","colour":"none","pos":true,"icon":"Icons/icon_lg_traits_likeable_mRes.png"},
+  {"id":"mat.etr.inn.char.ruthl","key":"Ruthless Mythical Token","colour":"none","pos":false,"icon":"Icons/icon_lg_traits_ruthless_mRes.png"}
  ] },
  { name: "Temporary Resources", positional: false, manual: [], items: [
   {"id":"mat.tok.bp41.relic.token","key":"Relic Token (S4)","colour":"purple","pos":false},
