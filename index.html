@@ -34,7 +34,7 @@
     <link rel="manifest" href="manifest.json?v=4">
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
-    <link rel="stylesheet" href="assets/app.css?v=87">
+    <link rel="stylesheet" href="assets/app.css?v=88">
     <link rel="stylesheet" href="assets/tools.css?v=18">
     <link rel="stylesheet" href="assets/nursery.css?v=24">
     <link rel="stylesheet" href="assets/multiSim.css?v=13">
@@ -1115,6 +1115,11 @@
                     <div class="tpBonusHelp">Tap <b>[i]</b> on a trade in-game and copy the totals: payout and XP from
                         the Rewards tab, cost from the Cost tab. Each box can't go below what this merchant's
                         traits, talents, level and gear give.</div>
+                    <div class="tpTerrainRow">
+                        <label for="tradeTerrainSelect">City terrain</label>
+                        <select id="tradeTerrainSelect"></select>
+                        <span class="tpTerrainHint">Counts terrain-only bonuses, like the Agrarian talents.</span>
+                    </div>
                     <div class="tpBonusGrid">
                         <div class="tpBonusField">
                             <label for="additionalPayout">Trade payout</label>
@@ -1144,16 +1149,16 @@
                 </div>
             </div>
         </div>
-        <div class="row">
+        <div class="row tpTabsRow">
             <div class="col-sm-0 col-lg"></div>
             <div class="col text-center tradeTableTab selected" onclick="selectTradeTableTab(0)">
-                Trades [+]
+                Trades
             </div>
             <div class="col text-center tradeTableTab" onclick="selectTradeTableTab(1)">
-                Planned Trades [+-]
+                Planned <span id="tpPlannedCount" class="tpTabCount"></span>
             </div>
             <div class="col text-center tradeTableTab" onclick="selectTradeTableTab(2)">
-                Event Payout
+                Events
             </div>
             <div class="col text-center tradeTableTab" onclick="selectTradeTableTab(3)">
                 Resources
@@ -1172,21 +1177,9 @@
                 </div>
             </div>
             <div class="row tradeTableHolder">
-                <table id="currentTradesTable" class="table table-striped" style="width:100%">
-                    <thead id="currentTradesHead">
-                    </thead>
-                    <tbody id="currentTradesBody">
-
-                    </tbody>
-                </table>
-                <div class="col-12">
-                    <div class="row">
-                        <div class="col-auto ms-auto" style="font-size: small;">
-                            *[Apply Trades] to update your Resources. This will subtract the total cost from your
-                            resources, and add the total payout.
-                        </div>
-                    </div>
-                </div>
+                <!-- Planned trades (Parrot6, 2026-12-16): one card per trade with
+                     its quantity and merchant editable; totals card last. -->
+                <div class="col-12" id="tpPlannedList"></div>
             </div>
             <div class="row tradeTableHolder">
                 <table id="eventsTable" class="table table-striped" style="width:100%">
@@ -2267,7 +2260,7 @@
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
 <script src="scripties/tradeData.js?v=3"></script>
-<script src="scripties/tradingPostController.js?v=9"></script>
+<script src="scripties/tradingPostController.js?v=10"></script>
 <script src="scripties/iconInfo.js?v=2"></script>
 <script src="scripties/allianceController.js"></script>
 <script src="scripties/nurseryController.js?v=83"></script>
