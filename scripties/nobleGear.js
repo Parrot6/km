@@ -199,12 +199,7 @@ function buildNobleDataStatsExpander(noble, titleText, compute, emptyText) {
             body.appendChild(empty);
             return;
         }
-        lines.forEach(l => {
-            var line = document.createElement('div');
-            line.classList = "talentStatsLine";
-            line.innerText = formatTalentStat(l);
-            body.appendChild(line);
-        });
+        lines.forEach(l => { body.appendChild(nobleStatPreviewRow(l)); });
     };
     return { expander, refresh };
 }
@@ -213,6 +208,27 @@ function buildNobleLevelStatsExpander(noble) {
 }
 function buildNobleGearStatsExpander(noble) {
     return buildNobleDataStatsExpander(noble, "Gear Stats", computeNobleGearStats, "No gear equipped.");
+}
+// Trait lines: the summed trait stats, then each non-stacking ability
+// (no number) as a "Non Stacking" row, as the old trait summary showed.
+function nobleTraitStatLines(noble) {
+    var lines = typeof computeNobleTraitStats === 'function' ? computeNobleTraitStats(noble) : [];
+    var seen = {};
+    lines.forEach(function (l) { seen[l[0]] = 1; });
+    [noble && noble.InheretedTraits, noble && noble.InnateTraits].forEach(function (pool) {
+        for (var k in (pool || {})) {
+            ((pool[k] && pool[k].TraitAbilityList) || []).forEach(function (a) {
+                var name = String(a.EffectType || '').replace(/[`\s]+$/, '').trim();
+                if (!name || seen[name]) return;
+                seen[name] = 1;
+                lines.push([name, 'Non Stacking', false]);
+            });
+        }
+    });
+    return lines;
+}
+function buildNobleTraitStatsExpander(noble) {
+    return buildNobleDataStatsExpander(noble, "Trait Stats", nobleTraitStatLines, "No trait stats.");
 }
 
 // Icon for a stat line by its name (talent lines carry no stat id):
@@ -235,15 +251,15 @@ function nobleStatPreviewRow(l) {
     row.className = 'armyGearStat nobleStatPreviewRow';
     row.innerHTML = nobleStatIconByName(l[0]) +
         '<span class="armyGearStatName">' + nobleGearEsc(l[0]) + '</span>' +
-        '<span class="armyGearStatVal">' + (l[1] > 0 ? '+' : '') + l[1] + (l[2] ? '%' : '') + '</span>';
+        '<span class="armyGearStatVal"' + (typeof l[1] === 'number' && l[1] < 0 ? ' style="color:#ff8a80;"' : '') + '>' + (typeof l[1] === 'string' ? nobleGearEsc(l[1]) : (l[1] > 0 ? '+' : '') + l[1] + (l[2] ? '%' : '')) + '</span>';
     return row;
 }
 
-// Details window Stats foldable (Parrot6, 2026-12-15): one list of
-// talent + level + gear stats summed (same stat name and unit = one
+// Stats foldable (Details window, Parrot6 2026-12-15; Nobles screen
+// card too, 2026-12-16): one list of trait + talent + level + gear stats summed (same stat name and unit = one
 // line), shown like the army gear preview (icon / stat / bonus), then
-// a collapsed Breakdown foldable holding the Talent / Level / Gear
-// Stats foldables. Loads the gear data on first open.
+// a collapsed Breakdown foldable holding the Trait / Talent / Level /
+// Gear Stats foldables (same icon / stat / bonus rows). Loads the gear data on first open.
 function buildNobleFoldable(titleText, extraClass) {
     var expander = document.createElement('div');
     expander.classList = "col-12 g-0 nobleTalentStatsExpander" + (extraClass ? ' ' + extraClass : '');
@@ -272,8 +288,8 @@ function buildNobleFoldable(titleText, extraClass) {
     };
     return fold;
 }
-function buildNobleCombinedStatsExpander(noble) {
-    var outer = buildNobleFoldable("Stats", "nobleCombinedStatsExpander");
+function buildNobleCombinedStatsExpander(noble, extraClass) {
+    var outer = buildNobleFoldable("Stats", "nobleCombinedStatsExpander" + (extraClass ? ' ' + extraClass : ''));
     var expander = outer.expander, body = outer.body;
     var list = document.createElement('div');
     list.className = 'nobleCombinedStatsList';
@@ -283,6 +299,7 @@ function buildNobleCombinedStatsExpander(noble) {
     bd.expander.style.marginTop = '8px';
     body.appendChild(bd.expander);
     var parts = [
+        buildNobleTraitStatsExpander(noble),
         buildTalentStatsExpander(noble),
         buildNobleLevelStatsExpander(noble),
         buildNobleGearStatsExpander(noble)
@@ -303,7 +320,9 @@ function buildNobleCombinedStatsExpander(noble) {
             return;
         }
         var totals = new Map();
-        [computeTalentStatTotals(noble).lines, computeNobleLevelStats(noble), computeNobleGearStats(noble)].forEach(function (lines) {
+        var traitLines = nobleTraitStatLines(noble);
+        var nonStacking = traitLines.filter(function (l) { return typeof l[1] === 'string'; });
+        [traitLines.filter(function (l) { return typeof l[1] !== 'string'; }), computeTalentStatTotals(noble).lines, computeNobleLevelStats(noble), computeNobleGearStats(noble)].forEach(function (lines) {
             (lines || []).forEach(function (l) {
                 var k = l[0] + '|' + (l[2] ? 1 : 0);
                 if (!totals.has(k)) totals.set(k, [l[0], 0, !!l[2]]);
@@ -312,7 +331,8 @@ function buildNobleCombinedStatsExpander(noble) {
         });
         var lines = Array.from(totals.values())
             .map(function (l) { return [l[0], Math.round(l[1] * 100) / 100, l[2]]; })
-            .filter(function (l) { return l[1] !== 0; });
+            .filter(function (l) { return l[1] !== 0; })
+            .concat(nonStacking);
         list.innerHTML = '';
         if (!lines.length) {
             var empty = document.createElement('div');
