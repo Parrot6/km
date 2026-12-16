@@ -3,9 +3,9 @@ var CurrentTradeCosts = 0;
 var CurrentTradeSpeed = 0;
 var CurrentTradePayoutOffset = 0;
 var CurrentXPBonus = 0;
-var CurrentTradeFilter = "Sapphire Gem";
+// The trade filter is remembered on the device (Parrot6, 2026-12-16).
+var CurrentTradeFilter = localStorage['TradeFilter'] ?? "Sapphire Gem";
 var SelectedTrade = null;
-var isTuningActive = false;
 var tradingScreenInitialized = false;
 var Trades = {};
 
@@ -70,6 +70,17 @@ function renderTradingMerchant() {
 
 function initializeTradingScreen() {
     renderTradingMerchant();
+    var terrainSel = document.getElementById('tradeTerrainSelect');
+    if (terrainSel && !terrainSel.options.length) {
+        TRADE_TERRAINS.forEach(function (t) {
+            var o = document.createElement('option');
+            o.value = t[0];
+            o.textContent = t[1];
+            terrainSel.appendChild(o);
+        });
+        terrainSel.onchange = function () { setTradeTerrain(this.value); };
+    }
+    if (terrainSel) terrainSel.value = tradeTerrain();
 
     createEvents();
     loadEventsState();
@@ -78,6 +89,7 @@ function initializeTradingScreen() {
     for (key in AvailableTrades) {
         Trades[key] = new Trade(key, AvailableTrades[key].Cost, AvailableTrades[key].Payout, AvailableTrades[key].Description, AvailableTrades[key].Icon, AvailableTrades[key].PayoutPrimary, 1, AvailableTrades[key].Type ?? "", AvailableTrades[key].Kind ?? "");
     }
+    loadPlannedTrades();
     resetLayout();
     updateTotalPayoutsDisplay();
     updatePayout();
@@ -91,11 +103,11 @@ function initializeTradingScreen() {
         updateTradeDatatables();
     });
 
-    // Modern tab adjust on click (for all tables) - now 5 tabs (0-4)
+    // Re-measure the Events DataTable when its tab opens
     document.querySelectorAll('.tradeTableTab').forEach((tab, index) => {
         tab.addEventListener('click', () => {
             selectTradeTableTab(index);  // Your existing tab switcher
-            const tables = [tradePayoutTable, tradeCostTable, currentTradesTable, eventsTable, null];  // Index 4 for resources (no DataTable)
+            const tables = [null, null, eventsTable, null];  // Trades, Planned, Events, Resources
             if (tables[index]) {
                 tables[index].columns.adjust().draw(false);  // Adjust columns, draw without reset (smooth)
             }
@@ -120,6 +132,7 @@ function initializeTradingScreen() {
         // Add onchange event to set TradeFilter
         select.addEventListener('change', function () {
             CurrentTradeFilter = this.value; // Set global TradeFilter to selected value
+            localStorage['TradeFilter'] = CurrentTradeFilter;
             refreshTradeCards();
         });
 
@@ -131,6 +144,11 @@ function initializeTradingScreen() {
             select.appendChild(option);
         });
         select.value = CurrentTradeFilter ?? "";
+        // A saved filter that no longer exists falls back to the first option.
+        if (select.value !== CurrentTradeFilter) {
+            select.selectedIndex = 0;
+            CurrentTradeFilter = select.value;
+        }
 
         row.appendChild(comboLabel);
         row.appendChild(select);
@@ -155,11 +173,25 @@ function initializeTradingScreen() {
 // changes. NoblePayouts[name] keeps its old payout/cost/speed/xp totals
 // too, so an older build reading the same synced data still works.
 var TRADE_BONUS_STATS = [
-    { key: 'payout', input: 'additionalPayout', names: ['trade payout', 'trading payout'] },
+    { key: 'payout', input: 'additionalPayout', names: ['trade payout', 'trading payout'], terrain: 'trade payout' },
     { key: 'cost', input: 'additionalCostEfficiency', names: ['trade cost efficiency', 'trading costs'] },
-    { key: 'speed', input: 'additionalTradingSpeed', names: ['trading speed'] },
+    { key: 'speed', input: 'additionalTradingSpeed', names: ['trading speed'], terrain: 'trading speed' },
     { key: 'xp', input: 'additionalXP', names: ['experience gain (trade)'], research: 'mod.re.nob.activity.trade' }
 ];
+// Terrain-only bonuses ("Trading Speed (Grass)" from the Agrarian talents,
+// "Trade Payout (Sand)" gear, ...) count only for the terrain picked here,
+// saved on the device. '' = none of them count.
+var TRADE_TERRAINS = [['', 'Not set'], ['grass', 'Grass'], ['sand', 'Sand'], ['snow', 'Snow'], ['lava', 'Lava']];
+function tradeTerrain() {
+    var t = localStorage['TradeTerrain'] || '';
+    return TRADE_TERRAINS.some(function (x) { return x[0] === t; }) ? t : '';
+}
+function setTradeTerrain(t) {
+    localStorage['TradeTerrain'] = t || '';
+    updateTotalPayoutsDisplay();
+    updatePayout();
+    updateTradeDatatables();
+}
 var TRADE_BONUS_SOURCES = [['traits', 'Traits'], ['talents', 'Talents'], ['level', 'Level'], ['gear', 'Gear'], ['research', 'Research']];
 
 function loadTradeBonusData(cb) {
@@ -184,13 +216,16 @@ function tradeBonusFloors(noble) {
     }
     var research = null;
     try { research = typeof researchPlanStats === 'function' ? researchPlanStats() : null; } catch (e) { research = null; }
+    var terrain = tradeTerrain();
     TRADE_BONUS_STATS.forEach(function (st) {
         var parts = {};
+        var names = st.names.slice();
+        if (terrain && st.terrain) names.push(st.terrain + ' (' + terrain + ')');
         ['traits', 'talents', 'level', 'gear'].forEach(function (src) {
             var sum = 0;
             (sources[src] || []).forEach(function (l) {
                 if (!l[2]) return;
-                if (st.names.indexOf(String(l[0]).trim().toLowerCase()) >= 0) sum += l[1];
+                if (names.indexOf(String(l[0]).trim().toLowerCase()) >= 0) sum += l[1];
             });
             parts[src] = roundTradeBonus(sum);
         });
@@ -293,8 +328,23 @@ function updatePayout(refresh = true) {
     CurrentTradeSpeed = totals.speed + 100;
     CurrentXPBonus = totals.xp + 100;
 
-    if (refresh) refreshTradeCards();
+    if (refresh) {
+        refreshTradeCards();
+        renderPlannedTrades();
+    }
     saveTradingState();
+}
+
+// The four totals (floor + saved extra) for any merchant; zeros without one.
+function tradeBonusTotals(noble) {
+    var out = { payout: 0, cost: 0, speed: 0, xp: 0 };
+    if (!noble) return out;
+    var floors = tradeBonusFloors(noble);
+    var rec = tradeBonusRecord(noble, floors);
+    TRADE_BONUS_STATS.forEach(function (st) {
+        out[st.key] = roundTradeBonus(floors[st.key].total + (parseFloat(rec.extra[st.key]) || 0));
+    });
+    return out;
 }
 
 function drawTradeCards(parent) {
@@ -325,29 +375,6 @@ function drawTradeCards(parent) {
     while (temp.firstChild) {
         parent.appendChild(temp.firstChild);
     }
-}
-
-// Calculate multiples of rewards and costs
-function updateTradeRewardsWithMultipliers(Rewards, quantity) {
-    for (key in Rewards) {
-        if (key == "Barter Merit") {
-            Rewards["Barter Merit"] = parseInt(Rewards["Barter Merit"]) * quantity;
-            continue;
-        }
-        if (key == "Noble XP") {
-            Rewards["Noble XP"] = getTradeRewardsWithMultipliers(Rewards[key], CurrentXPBonus, 0, quantity);
-            continue;
-        }
-        Rewards[key] = getTradeRewardsWithMultipliers(Rewards[key], CurrentTradePayout, -CurrentTradePayoutOffset, quantity);
-    }
-    return Rewards;
-}
-function updateTradeCostsWithMultipliers(Cost, quantity) {
-    for (var key in Cost) {
-        if (key == "Time") continue;
-        Cost[key] = getCostWithMultipliers(Cost[key], CurrentTradeCosts, 0, quantity);
-    }
-    return Cost;
 }
 
 // Make string printouts for Trade card htmls
@@ -399,7 +426,6 @@ function getTimeWithMultipliers(quant, quantity = 1) {
     return Math.round(parseFloat((parseInt(quant) * (100 / Math.max(parseFloat(CurrentTradeSpeed), 1)) * quantity)));
 }
 
-var CurrentTrades = [];
 class Trade {
     Name = "Undefined Trade";
     Description = "Undefined Description";
@@ -431,38 +457,6 @@ class Trade {
         this.Kind = kind;
         this.createTradeHTML();
     }
-    copy() {
-        // Deep copy the entire instance by serializing and deserializing
-        const tradeData = JSON.parse(JSON.stringify({
-            Name: this.Name,
-            Cost: this.Cost,
-            Rewards: this.Rewards,
-            Description: this.Description,
-            Icon: this.Icon,
-            RewardPrimary: this.RewardPrimary,
-            Quantity: this.Quantity,
-            Type: this.Type,
-            Kind: this.Kind
-        }));
-
-        // Create new Trade instance with deep-copied properties
-        const trade = new Trade(
-            tradeData.Name,
-            tradeData.Cost,
-            tradeData.Rewards,
-            tradeData.Description,
-            tradeData.Icon,
-            tradeData.RewardPrimary,
-            tradeData.Quantity,
-            tradeData.Type,
-            tradeData.Kind
-        );
-
-        trade.Cost = updateTradeCostsWithMultipliers(trade.Cost, this.Quantity);
-        trade.Rewards = updateTradeRewardsWithMultipliers(trade.Rewards, this.Quantity);
-        trade.Cost.Time = getTimeWithMultipliers(trade.Cost.Time, this.Quantity);
-        return trade;
-    }
     refreshDisplay() {
         var element = $(this.TradeHTML);
         $(element).after(this.createTradeHTML());
@@ -490,9 +484,13 @@ class Trade {
         addButton.innerHTML = "+";
         addButton.setAttribute('data-id', this.Name);
         addButton.onclick = (e) => {
-            CurrentTrades.push(Trades[e.target.dataset.id].copy());
-            updateTradeDatatables();
-            alert("Added " + Trades[e.target.dataset.id].Quantity + " " + Trades[e.target.dataset.id].Name + " to planned trades!");
+            e.stopPropagation();
+            var key = e.target.dataset.id;
+            addPlannedTrade(key, Trades[key].Quantity);
+            // Brief confirmation on the button itself (was an alert()).
+            addButton.innerHTML = "✓";
+            addButton.classList.add('added');
+            setTimeout(() => { addButton.innerHTML = "+"; addButton.classList.remove('added'); }, 900);
         }
         var input = document.createElement('input');
         input.type = "Number";
@@ -592,7 +590,7 @@ class Trade {
         row6.style.bottom = "0";
 
         try {
-            row6.innerHTML = `<div class="row g-0"><div class="ms-2 col-12 mt-1">${secondsToHoursMinutes(getTimeWithMultipliers(this.Cost.Time, this.Quantity))} seconds</div></div>`
+            row6.innerHTML = `<div class="row g-0"><div class="ms-2 col-12 mt-1">${secondsToHoursMinutes(getTimeWithMultipliers(this.Cost.Time, this.Quantity))}</div></div>`
         } catch (e) {
             row6.innerText = "??:??:??";
         }
@@ -630,29 +628,9 @@ class Trade {
     }
 }
 
-function getTradeRewardsAdditionalFromFinal(startingValue, finalValue) {
-    if (isNaN(finalValue)) { return 0; };
-    return parseInt(((parseInt(finalValue) * 100) / startingValue) - 100);
-}
-function getXPAdditionalFromFinal(startingValue, finalValue) {
-    if (isNaN(finalValue)) { return 0; };
-    return parseInt(((parseInt(finalValue) * 100) / startingValue) - 100);
-}
-function getCostAdditionalFromFinal(startingValue, finalValue) {
-    if (isNaN(finalValue)) { return 0; };
-    return parseInt(((-100 * (finalValue / startingValue)) + 100) * (startingValue / finalValue));
-}
-function getTimeAdditionalWithMultipliers(startingValue, finalValue) {
-    if (isNaN(finalValue)) { return 0; };
-    return parseInt(((-100 * (finalValue / startingValue)) + 100) * (startingValue / finalValue));
-}
-
-
-
 //Trade Table Tab
 var tradePayoutTable;
 var tradeCostTable;
-var currentTradesTable;
 var eventsTable;
 function populateTradeDatatable() {
     // Modern API: Use DataTable() with capital D/T
@@ -668,25 +646,12 @@ function populateTradeDatatable() {
             "searching": false
         });
     }
-    if (!$.fn.DataTable.isDataTable("#currentTradesTable")) {
-        currentTradesTable = $("#currentTradesTable").DataTable({
-            "ordering": false,
-            "searching": false
-        });
-    }
     if (!$.fn.DataTable.isDataTable("#eventsTable")) {
         eventsTable = $("#eventsTable").DataTable({
             "ordering": false,
             "searching": false
         });
     }
-
-    // Delegate delete click (modern, efficient—attaches once)
-    $('#currentTradesTable tbody').off('click', '.delete-trade').on('click', '.delete-trade', function () {
-        const tradeKey = $(this).attr('data-trade-key');
-        CurrentTrades.splice(parseInt(tradeKey), 1);
-        updateTradeDatatables();
-    });
 
     // No else-block clears here—handle in update functions
 }
@@ -701,14 +666,13 @@ function updateTradeDatatables() {
     costHeaders.push("Total Cost Efficiency %");
     //createTradeTableHeader('tradeTableCostHead', costHeaders);
     createTradeTableHeader('modaltradeTableCostHead', costHeaders);
-    createTradeTableHeader('currentTradesHead', ["Trade", "Total Payout", "Total Cost", "Time (sec)", "Event Payout", "Actions"]);
     createTradeTableHeader('eventHead', ["Active", "Name", "Payout Table", "Actions"]);
 
     populateTradeDatatable();
 
     updateTradePayoutDatatable(tradePayoutTable, SelectedTrade.Rewards[SelectedTrade.RewardPrimary], 100);
     updateTradeCostDatatable(tradeCostTable, SelectedTrade.Cost, 100);
-    updateCurrentTradesDatatable(currentTradesTable);
+    renderPlannedTrades();
     updateEventsDatatable(eventsTable);
 }
 
@@ -729,129 +693,6 @@ function createTradeTableHeader(headId, columnNames) {
     // Append the row to the table head
     tableHead.appendChild(headRow);
 }
-function updateCurrentTradesDatatable(table) {
-    table.clear();
-    let totalsEventPayouts = {};
-    totals = {
-        Name: "All Trades Combined",
-        Cost: {},
-        Rewards: {},
-        Quantity: 0
-    }
-    for (let trade in CurrentTrades) {
-        totals.Quantity++;
-        const thisTrade = CurrentTrades[trade];
-        addTradeToTable(thisTrade);
-    }
-
-    if (CurrentTrades[0]) addTradeToTable(totals, false);
-
-    table.draw();  // At end
-
-    function addTradeToTable(thisTrade, isNotTotal = true) {
-        var costString = "";
-        var costParts = [];
-        Object.keys(thisTrade.Cost).forEach(key => {
-            if (key != "Time") {
-                if (resourceToImage[key]) {
-                    costParts.push(GetResourceIconHTML(resourceToImage[key], key) + thisTrade.Cost[key]);
-                } else {
-                    costParts.push(key + ": " + thisTrade.Cost[key]);
-                }
-            }
-            if (isNotTotal) {
-                if (totals.Cost[key]) {
-                    totals.Cost[key] = totals.Cost[key] + thisTrade.Cost[key];
-                } else {
-                    totals.Cost[key] = thisTrade.Cost[key];
-                }
-            }
-        });
-        costString = costParts.join(", ");
-        const timeString = secondsToHoursMinutes(thisTrade.Cost["Time"]);
-        var rewardString = "";
-        var rewardParts = [];
-        Object.keys(thisTrade.Rewards).forEach(key => {
-            if (resourceToImage[key]) {
-                rewardParts.push(GetResourceIconHTML(resourceToImage[key], key) + thisTrade.Rewards[key]);
-            } else {
-                rewardParts.push(key + ": " + thisTrade.Rewards[key]);
-            }
-            if (isNotTotal) {
-                if (totals.Rewards[key]) {
-                    totals.Rewards[key] = totals.Rewards[key] + thisTrade.Rewards[key];
-                } else {
-                    totals.Rewards[key] = thisTrade.Rewards[key];
-                }
-            }
-        });
-        rewardString = rewardParts.join(", ");
-        var actionsString = "";
-        var actionParts = [];
-        if (isNotTotal !== false) {
-            // Add delete button with trade key as data attribute
-            actionParts.push(`<button class="delete-trade deleteBtn" data-trade-key="${totals.Quantity - 1}">X</button>`);
-        } else {
-            // Add Apply Trades button for totals row
-            actionParts.push(`<button class="apply-trades-btn" onclick="applyTradesToResources()">Apply Trades</button>`);
-        }
-        actionsString = actionParts.join(", ");
-
-        let eventPayouts = computeEventPayouts(thisTrade.Cost);
-        let eventString = Object.entries(eventPayouts).map(([name, pts]) => `${name}: ${pts.toLocaleString()}`).join(", ");
-        if (isNotTotal) {
-            // Accumulate for totals
-            Object.entries(eventPayouts).forEach(([name, pts]) => {
-                totalsEventPayouts[name] = (totalsEventPayouts[name] || 0) + pts;
-            });
-        } else {
-            // For totals row, use accumulated
-            eventString = Object.entries(totalsEventPayouts).map(([name, pts]) => `${name}: ${pts.toLocaleString()}`).join(", ");
-        }
-
-        // Add a vertical border between Total Payout and Total Cost columns (columns 1 and 2)
-        // DataTables renders <td>, so we inject a style on the 3rd column (costString)
-        const rowData = [
-            `${isNotTotal ? thisTrade.Quantity + "x" : ""} ${thisTrade.Name}`,
-            `<div style='border-right:2px solid #888;padding-right:6px;'>${rewardString}</div>`,
-            `<div>${costString}</div>`,
-            timeString,
-            eventString,
-            actionsString
-        ];
-        table.row.add(rowData);  // Modern add
-    }
-}
-
-function applyTradesToResources() {
-    if (!CurrentTrades.length) return;
-    // Calculate totals
-    let totalRewards = {};
-    let totalCosts = {};
-    for (let trade of CurrentTrades) {
-        Object.keys(trade.Rewards).forEach(key => {
-            totalRewards[key] = (totalRewards[key] || 0) + trade.Rewards[key];
-        });
-        Object.keys(trade.Cost).forEach(key => {
-            if (key !== "Time") {
-                totalCosts[key] = (totalCosts[key] || 0) + trade.Cost[key];
-            }
-        });
-    }
-    // Apply rewards (add to existing value)
-    Object.entries(totalRewards).forEach(([key, value]) => {
-        let current = getResource(key) || 0;
-        saveResource(key, current + value);
-    });
-    // Subtract costs (subtract from existing value)
-    Object.entries(totalCosts).forEach(([key, value]) => {
-        let current = getResource(key) || 0;
-        saveResource(key, current - value);
-    });
-    // loadResourcesState();
-    alert("Trades applied to resources!");
-}
-
 function secondsToHoursMinutes(seconds) {
     const hours = Math.floor(seconds / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
@@ -860,51 +701,164 @@ function secondsToHoursMinutes(seconds) {
         ? `${hours}h${minutes}m${remainingSeconds}s`
         : `${minutes}m${remainingSeconds}s`;
 }
-function totalListOfTrades(listOfTrades) {
-    var totalTradeSoFar = { costs: {}, rewards: {} };
-    for (var trade in listOfTrades) {
-        console.log(trade);
-        var thisTrade = listOfTrades[trade];
-        Object.keys(thisTrade.Rewards).forEach(key => {
-            if (totalTradeSoFar.rewards[key]) {
-                totalTradeSoFar.rewards[key] += thisTrade.Rewards[key];
-            } else {
-                totalTradeSoFar.rewards[key] = thisTrade.Rewards[key];
-            }
-        });
-        Object.keys(thisTrade.Cost).forEach(key => {
-            if (totalTradeSoFar.costs[key]) {
-                totalTradeSoFar.costs[key] += thisTrade.Cost[key];
-            } else {
-                totalTradeSoFar.costs[key] = thisTrade.Cost[key];
-            }
-        });
-    }
-    return totalTradeSoFar;
+// ---- Planned trades (Parrot6, 2026-12-16) ----
+// Each planned trade is { trade, qty, merchant }: the trade's key, how
+// many, and which merchant runs it. Amounts are worked out when drawn,
+// from that merchant's current bonuses, so editing the quantity or the
+// merchant (or the merchant's gear) updates the plan. Saved on the device
+// as localStorage['PlannedTrades'].
+var PlannedTrades = [];
+function loadPlannedTrades() {
+    try { PlannedTrades = JSON.parse(localStorage['PlannedTrades'] || '[]') || []; } catch (e) { PlannedTrades = []; }
+    PlannedTrades = PlannedTrades.filter(function (p) { return p && Trades[p.trade]; });
 }
-function calculatePayoutTimesQuantity(trade) {
-    var payouts = {};
-    console.log(trade.Rewards);
-    for (var key in trade.Rewards) {
-        console.log(key);
-        var thisPayout = trade.Rewards[key];
-        payouts[key] = thisPayout * trade.Quantity;
-    }
-    console.log(payouts);
-    return payouts;
+function savePlannedTrades() {
+    localStorage['PlannedTrades'] = JSON.stringify(PlannedTrades);
 }
-function calculateCostTimesQuantity(trade) {
-    var costs = {};
-    for (var key in trade.Cost) {
-        var thisCost = parseInt(trade.Cost[key]);
-        if (thisCost) {
-            costs[key] = thisCost * trade.Quantity;
-        } else {
-            costs[key] = trade.Cost[key];
-        }
-    }
-    return costs;
+function addPlannedTrade(key, qty) {
+    PlannedTrades.push({ trade: key, qty: Math.max(1, parseInt(qty) || 1), merchant: TradingMerchant ? TradingMerchant.Name : '' });
+    savePlannedTrades();
+    renderPlannedTrades();
 }
+function plannedTradeMerchant(p) {
+    var n = p.merchant && Nobles[p.merchant];
+    return isTradingMerchant(n) ? n : resolveTradingMerchant();
+}
+// { rewards, costs, time } for one planned trade at its merchant's bonuses.
+function plannedTradeResult(p, totalsCache) {
+    var t = Trades[p.trade];
+    var noble = plannedTradeMerchant(p);
+    var key = noble ? noble.Name : '';
+    if (!totalsCache[key]) totalsCache[key] = tradeBonusTotals(noble);
+    var b = totalsCache[key];
+    var qty = Math.max(1, parseInt(p.qty) || 1);
+    var rewards = {}, costs = {};
+    Object.keys(t.Rewards).forEach(function (k) {
+        if (k == "Barter Merit") rewards[k] = (parseInt(t.Rewards[k]) || 0) * qty;
+        else if (k == "Noble XP") rewards[k] = getTradeRewardsWithMultipliers(t.Rewards[k], b.xp + 100, 0, qty);
+        else rewards[k] = getTradeRewardsWithMultipliers(t.Rewards[k], b.payout + 100, 0, qty);
+    });
+    Object.keys(t.Cost).forEach(function (k) {
+        if (k == "Time") return;
+        costs[k] = getCostWithMultipliers(t.Cost[k], b.cost + 100, 0, qty);
+    });
+    var time = Math.round((parseInt(t.Cost.Time) || 0) * (100 / Math.max(b.speed + 100, 1)) * qty);
+    return { rewards: rewards, costs: costs, time: time, merchant: key };
+}
+function tpAmountsHtml(map) {
+    return Object.keys(map).map(function (k) {
+        var icon = tradeResourceIconPath(k) || (resourceToImage && resourceToImage[k]);
+        var v = Number(map[k]).toLocaleString('en-US');
+        return '<span class="tpAmt">' + (icon ? GetResourceIconHTML(icon, k) : tpEsc(k) + ': ') + v + '</span>';
+    }).join('');
+}
+function tpEsc(t) {
+    return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function renderPlannedTrades() {
+    var countEl = document.getElementById('tpPlannedCount');
+    if (countEl) countEl.textContent = PlannedTrades.length ? '(' + PlannedTrades.length + ')' : '';
+    var holder = document.getElementById('tpPlannedList');
+    if (!holder) return;
+    if (!PlannedTrades.length) {
+        holder.innerHTML = '<div class="tpPlanEmpty">No planned trades yet. Tap <b>+</b> on a trade to add it here.</div>';
+        return;
+    }
+    var merchants = tradingMerchantList();
+    var cache = {};
+    var totals = { rewards: {}, costs: {}, events: {}, time: {} };
+    var html = '';
+    PlannedTrades.forEach(function (p, i) {
+        var t = Trades[p.trade];
+        var r = plannedTradeResult(p, cache);
+        Object.keys(r.rewards).forEach(function (k) { totals.rewards[k] = (totals.rewards[k] || 0) + r.rewards[k]; });
+        Object.keys(r.costs).forEach(function (k) { totals.costs[k] = (totals.costs[k] || 0) + r.costs[k]; });
+        totals.time[r.merchant] = (totals.time[r.merchant] || 0) + r.time;
+        var ev = computeEventPayouts(r.costs);
+        Object.keys(ev).forEach(function (k) { totals.events[k] = (totals.events[k] || 0) + ev[k]; });
+        var opts = merchants.map(function (n) {
+            return '<option value="' + tpEsc(n.Name) + '"' + (n.Name === r.merchant ? ' selected' : '') + '>' + tpEsc(n.Name) + '</option>';
+        }).join('');
+        html += '<div class="tpPlanCard">'
+            + '<div class="tpPlanHead">' + (t.Icon ? '<img class="tpPlanIcon" src="' + tpEsc(t.Icon) + '" alt="">' : '')
+            + '<span class="tpPlanName">' + tpEsc(t.Name) + '</span>'
+            + '<button type="button" class="tpPlanDel" title="Remove" onclick="removePlannedTrade(' + i + ')">✕</button></div>'
+            + '<div class="tpPlanControls">'
+            + '<span class="tpQty"><button type="button" onclick="stepPlannedTrade(' + i + ',-1)">−</button>'
+            + '<input type="number" min="1" inputmode="numeric" value="' + (parseInt(p.qty) || 1) + '" onchange="setPlannedTradeQty(' + i + ',this.value)">'
+            + '<button type="button" onclick="stepPlannedTrade(' + i + ',1)">+</button></span>'
+            + (merchants.length ? '<select class="tpPlanMerchant" onchange="setPlannedTradeMerchant(' + i + ',this.value)">' + opts + '</select>' : '')
+            + '<span class="tpPlanTime">⏱ ' + secondsToHoursMinutes(r.time) + '</span>'
+            + '</div>'
+            + '<div class="tpPlanLine"><span class="tpPlanLbl">Get</span>' + tpAmountsHtml(r.rewards) + '</div>'
+            + '<div class="tpPlanLine"><span class="tpPlanLbl">Pay</span>' + tpAmountsHtml(r.costs) + '</div>'
+            + (Object.keys(ev).length ? '<div class="tpPlanLine tpPlanEvents"><span class="tpPlanLbl">Events</span>'
+                + Object.keys(ev).map(function (k) { return '<span class="tpAmt">' + tpEsc(k) + ' ' + ev[k].toLocaleString('en-US') + '</span>'; }).join('') + '</div>' : '')
+            + '</div>';
+    });
+    var timeHtml = Object.keys(totals.time).map(function (k) {
+        return '<span class="tpAmt">' + tpEsc(k || 'No merchant') + ' ⏱ ' + secondsToHoursMinutes(totals.time[k]) + '</span>';
+    }).join('');
+    html += '<div class="tpPlanCard tpPlanTotal">'
+        + '<div class="tpPlanHead"><span class="tpPlanName">All planned trades</span></div>'
+        + '<div class="tpPlanLine"><span class="tpPlanLbl">Get</span>' + tpAmountsHtml(totals.rewards) + '</div>'
+        + '<div class="tpPlanLine"><span class="tpPlanLbl">Pay</span>' + tpAmountsHtml(totals.costs) + '</div>'
+        + (Object.keys(totals.events).length ? '<div class="tpPlanLine tpPlanEvents"><span class="tpPlanLbl">Events</span>'
+            + Object.keys(totals.events).map(function (k) { return '<span class="tpAmt">' + tpEsc(k) + ' ' + totals.events[k].toLocaleString('en-US') + '</span>'; }).join('') + '</div>' : '')
+        + '<div class="tpPlanLine"><span class="tpPlanLbl">Time</span>' + timeHtml + '</div>'
+        + '<div class="tpPlanActions"><button type="button" class="apply-trades-btn" onclick="applyTradesToResources()">Apply Trades</button>'
+        + '<button type="button" class="tpPlanClear" onclick="clearPlannedTrades()">Clear all</button></div>'
+        + '<div class="tpPlanHint">Apply Trades takes the total cost from your Resources and adds the total payout.</div>'
+        + '</div>';
+    holder.innerHTML = html;
+}
+function removePlannedTrade(i) {
+    PlannedTrades.splice(i, 1);
+    savePlannedTrades();
+    renderPlannedTrades();
+}
+function setPlannedTradeQty(i, v) {
+    if (!PlannedTrades[i]) return;
+    PlannedTrades[i].qty = Math.max(1, parseInt(v) || 1);
+    savePlannedTrades();
+    renderPlannedTrades();
+}
+function stepPlannedTrade(i, d) {
+    if (!PlannedTrades[i]) return;
+    setPlannedTradeQty(i, (parseInt(PlannedTrades[i].qty) || 1) + d);
+}
+function setPlannedTradeMerchant(i, name) {
+    if (!PlannedTrades[i]) return;
+    PlannedTrades[i].merchant = name;
+    savePlannedTrades();
+    renderPlannedTrades();
+}
+function clearPlannedTrades() {
+    if (!PlannedTrades.length || !confirm('Remove all planned trades?')) return;
+    PlannedTrades = [];
+    savePlannedTrades();
+    renderPlannedTrades();
+}
+function applyTradesToResources() {
+    if (!PlannedTrades.length) return;
+    var cache = {};
+    var totalRewards = {}, totalCosts = {};
+    PlannedTrades.forEach(function (p) {
+        var r = plannedTradeResult(p, cache);
+        Object.keys(r.rewards).forEach(function (k) { totalRewards[k] = (totalRewards[k] || 0) + r.rewards[k]; });
+        Object.keys(r.costs).forEach(function (k) { totalCosts[k] = (totalCosts[k] || 0) + r.costs[k]; });
+    });
+    Object.entries(totalRewards).forEach(([key, value]) => {
+        let current = getResource(key) || 0;
+        saveResource(key, current + value);
+    });
+    Object.entries(totalCosts).forEach(([key, value]) => {
+        let current = getResource(key) || 0;
+        saveResource(key, current - value);
+    });
+    alert("Trades applied to resources!");
+}
+
 function updateTradePayoutDatatable(table, value, count) {
     table.clear();
     if (value == null) {
@@ -1056,168 +1010,6 @@ function selectModalTradeTableTab(tabIndex) {
     $('.modaltradeTableTab').eq(tabIndex).addClass('selected');
     $('.modaltradeTableHolder').removeClass('selected');
     $('.modaltradeTableHolder').eq(tabIndex).addClass('selected');
-}
-function calcCostTest(costEffBonus, offset) {
-    return getCostWithMultipliers(100, costEffBonus, offset);
-}
-function calcPayoutTest(payoutBonus, offset) {
-    return getTradeRewardsWithMultipliers(100, payoutBonus, offset);
-}
-function testSim(payoutOffset, costOffset) {
-    var result = "";
-    result += "n" + ", "
-    result += "payout" + ", "
-    result += "cost" + ", "
-    result += "efficiency" + "\n"
-    for (var i = 0; i <= 200; i++) {
-        console.log(calcPayoutTest(i, payoutOffset), calcCostTest(i, costOffset), (calcPayoutTest(i, payoutOffset) / calcCostTest(i, costOffset)) / (100 / 100))
-        result += i + ", "
-        result += calcPayoutTest(i, payoutOffset) + ", "
-        result += calcCostTest(i, costOffset) + ", "
-        result += ((calcPayoutTest(i, payoutOffset) / calcCostTest(i, costOffset)) / (100 / 100)) + "\n"
-    }
-    console.log(result);
-}
-
-function findBaseQuant(result, bonus, offset = 0, quantity = 1) {
-    bonus = parseInt(bonus);
-    offset = parseInt(offset);
-    quantity = parseInt(quantity);
-    let m = (bonus + offset) / 100.0;
-    let inner = result / quantity;
-    if (inner !== Math.floor(inner)) return null;
-    let quant = Math.floor(inner / m);
-    while (quant > 0) {
-        let computed = getTradeRewardsWithMultipliers(quant, bonus, offset, quantity);
-        if (computed === result) return quant;
-        quant--;
-    }
-    return null;
-}
-
-function findBaseQuantCost(result, bonus, offset = 0, quantity = 1) {
-    bonus = parseInt(bonus);
-    offset = parseInt(offset);
-    quantity = parseInt(quantity);
-    result = parseInt(result); let denom = offset + bonus;
-    if (denom === 0) return null; // Avoid division by zero
-
-    let m = 100 / denom;
-
-    let inner = result / quantity;
-    if (inner !== Math.floor(inner)) return null; // Result must be divisible by quantity
-
-    // Start from an upper bound for quant and decrement until we find a match or reach 0
-    let quant = Math.ceil(inner / m) + 1; // Slightly above estimated max to be safe
-    while (quant > 0) {
-        let computed = getCostWithMultipliers(quant, bonus, offset, quantity);
-        if (computed === result) return quant;
-        quant--;
-    }
-    return null;
-}
-function findQuantTime(time, quantity = 1) {
-    time = parseInt(time);
-    quantity = parseInt(quantity);
-    const speed = Math.max(parseInt(CurrentTradeSpeed), 1);
-    const m = 100 / speed;
-    if (speed === 0 || quantity === 0) return null; // Avoid invalid cases
-    const inner = time / quantity;
-    let quant = Math.ceil(inner / m) + 1; // Start with margin
-    while (quant > 0) {
-        const computed = Math.round(parseFloat((parseInt(quant) * m * quantity)));
-        if (computed === time) return quant;
-        quant--;
-    }
-    return null;
-}
-
-function findBaseQuantR(result, bonus, offset = 0, quantity = 1) {
-    bonus = parseInt(bonus);
-    offset = parseInt(offset);
-    quantity = parseInt(quantity);
-    result = parseInt(result);
-    let denom = bonus + offset;
-    if (denom === 0) return null; // Avoid division by zero
-    let m = denom / 100.0;
-    let inner = result / quantity;
-    if (inner !== Math.floor(inner)) return null;
-    let maxEstimate = Math.ceil(inner / m) + 10; // Margin
-    let maxQuant = null;
-    let minQuant = null;
-    for (let quant = maxEstimate; quant > 0; quant--) {
-        let computed = getTradeRewardsWithMultipliers(quant, bonus, offset, quantity);
-        if (computed === result) {
-            if (maxQuant === null) {
-                maxQuant = quant;
-            }
-            minQuant = quant;
-        } else if (minQuant !== null) {
-            break;
-        }
-    }
-    if (minQuant === null) return null;
-    return [minQuant, maxQuant];
-}
-
-function findBaseQuantCostR(result, bonus, offset = 0, quantity = 1) {
-    bonus = parseInt(bonus);
-    offset = parseInt(offset);
-    quantity = parseInt(quantity);
-    result = parseInt(result);
-    let denom = offset + bonus;
-    if (denom === 0) return null; // Avoid division by zero
-    let m = 100 / denom;
-    let inner = result / quantity;
-    if (inner !== Math.floor(inner)) return null; // Result must be divisible by quantity
-    // Start from an upper bound for quant and decrement until we find a match or reach 0
-    let maxEstimate = Math.ceil(inner / m) + 10; // Margin
-    let maxQuant = null;
-    let minQuant = null;
-    for (let quant = maxEstimate; quant > 0; quant--) {
-        let computed = getCostWithMultipliers(quant, bonus, offset, quantity);
-        if (computed === result) {
-            if (maxQuant === null) {
-                maxQuant = quant;
-            }
-            minQuant = quant;
-        } else if (minQuant !== null) {
-            break;
-        }
-    }
-    if (minQuant === null) return null;
-    return [minQuant, maxQuant];
-}
-
-function findQuantTimeR(time, quantity = 1) {
-    time = parseInt(time);
-    quantity = parseInt(quantity);
-    const speed = Math.max(parseInt(CurrentTradeSpeed), 1);
-    const m = 100 / speed;
-    if (speed === 0 || quantity === 0) return null; // Avoid invalid cases
-    const inner = time / quantity;
-    let maxEstimate = Math.ceil(inner / m) + 10; // Margin
-    let maxQuant = null;
-    let minQuant = null;
-    for (let quant = maxEstimate; quant > 0; quant--) {
-        const computed = getTimeWithMultipliers(quant, quantity);
-        if (computed === time) {
-            if (maxQuant === null) {
-                maxQuant = quant;
-            }
-            minQuant = quant;
-        } else if (minQuant !== null) {
-            break;
-        }
-    }
-    if (minQuant === null) return null;
-    return [minQuant, maxQuant];
-}
-function getOriginal(reward, cost1, cost2, time) {
-    console.log(findBaseQuant(reward, CurrentTradePayout), findBaseQuantCost(cost1, CurrentTradeCosts), findBaseQuantCost(cost2, CurrentTradeCosts), findQuantTime(time));
-}
-function getOriginalR(reward, cost1, cost2, time) {
-    console.log(findBaseQuantR(reward, CurrentTradePayout), findBaseQuantCostR(cost1, CurrentTradeCosts), findBaseQuantCostR(cost2, CurrentTradeCosts), findQuantTimeR(time));
 }
 var WMTradeCatagories = {
     "Show All": "",
@@ -1606,30 +1398,23 @@ function loadKmEventPayouts() {
         });
 }
 
+// Events tab (Parrot6, 2026-12-16): an "Add a game event" button opens a
+// full-screen visual picker (the same overlay look as the noble picker):
+// search, event-type chips and material chips at the top, then one tile
+// per game event showing its type and the materials it pays points for.
+// Tapping a tile picks it (or shows its level bands to pick from); the
+// band fills that event's payout table exactly as before. The game data
+// has no event art, so tiles use the material icons.
 function buildTpEventFillRow() {
     if (document.getElementById('tpEventFillRow')) return;
     var table = document.getElementById('eventsTable');
     if (!table) return;
     var row = document.createElement('div');
     row.id = 'tpEventFillRow';
-    row.className = 'row g-1 mb-2';
-    row.innerHTML = '<div class="col-12">Fill payout table from a game event:</div>'
-        + '<div class="col-7"><input type="search" id="tpEventSearch" class="form-control form-control-sm" placeholder="Search game events..."></div>'
-        + '<div class="col-5"><select id="tpEventType" class="form-select form-select-sm"><option value="">All Types</option></select></div>'
-        + '<div class="col-7"><select id="tpEventSelect" class="form-select form-select-sm"><option value="">Loading events…</option></select></div>'
-        + '<div class="col-5"><select id="tpEventBandSelect" class="form-select form-select-sm" disabled><option value="">Band…</option></select></div>'
-        + '<div class="col-12"><input type="search" id="tpEventsSearch" class="form-control form-control-sm" placeholder="Search your events by name or description..."></div>';
+    row.className = 'tpEventFillRow';
+    row.innerHTML = '<button type="button" id="tpEventBrowseBtn" onclick="openTpEventPicker()">+ Add a game event</button>'
+        + '<input type="search" id="tpEventsSearch" class="form-control form-control-sm" placeholder="Search your events…">';
     table.parentNode.insertBefore(row, table);
-    document.getElementById('tpEventSelect').addEventListener('change', populateTpBandSelector);
-    document.getElementById('tpEventBandSelect').addEventListener('change', fillTpEventPayout);
-    document.getElementById('tpEventSearch').addEventListener('input', function () {
-        tpEventSearchText = this.value.toLowerCase();
-        populateTpEventSelectors();
-    });
-    document.getElementById('tpEventType').addEventListener('change', function () {
-        tpEventTypeFilter = this.value;
-        populateTpEventSelectors();
-    });
     document.getElementById('tpEventsSearch').addEventListener('input', function () {
         tpEventsSearchText = this.value.toLowerCase();
         updateEventsDatatable(eventsTable);
@@ -1637,84 +1422,163 @@ function buildTpEventFillRow() {
     loadKmEventPayouts();
 }
 
-// Picker search + classification filter (v1.213). The classification is
-// the game data's own event `type` (the ev family's type field, carried
-// into the dataset by gen-wiki-events.mjs) — only the types actually
-// present among the TP-representable events are offered. Filtered-out
-// events keep their dataset index as the option value, so band lookup
-// and filling are unaffected by filtering.
 var tpEventSearchText = '';
 var tpEventTypeFilter = '';
+var tpEventFamilyFilter = '';
+var tpEventOpenIdx = -1;
 var TP_EVENT_TYPE_LABELS = {
     'solo': 'Solo', 'solo-leaderboard': 'Solo Leaderboard',
     'alliance': 'Alliance', 'alliance-leaderboard': 'Alliance Leaderboard',
     'battle-pass': 'Battle Pass', 'realm-leaderboard': 'Realm Leaderboard',
     'realm-milestone': 'Realm Milestone'
 };
+// Material family of a trade resource name ("Uncommon Ruby" -> "Ruby").
+function tpEventFamily(resName) {
+    var m = /^(Common|Uncommon|Rare|Epic|Legendary)\s+(.+)$/.exec(resName);
+    return m ? m[2] : resName;
+}
+function tpEventFamilies(entry) {
+    var fams = [];
+    (entry.bands || []).forEach(function (b) {
+        Object.keys(b.r || {}).forEach(function (k) {
+            if (!(b.r[k] > 0)) return;
+            var f = tpEventFamily(k);
+            if (fams.indexOf(f) < 0) fams.push(f);
+        });
+    });
+    return fams;
+}
+function tpFamilyIcon(f) {
+    var k = 'Common ' + f;
+    var icon = tradeResourceIconPath(k) || (resourceToImage && resourceToImage[k]) || (resourceToImage && resourceToImage[f]);
+    return icon ? GetResourceIconHTML(icon, f) : '<span class="tpFamText">' + tpEsc(f) + '</span>';
+}
+
+function ensureTpEventPicker() {
+    var el = document.getElementById('tpEventPicker');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'tpEventPicker';
+    el.style.display = 'none';
+    el.innerHTML = '<div class="tpEvHead">'
+        + '<div class="nobleViewPopClose" onclick="closeTpEventPicker()">X</div>'
+        + '<h3 class="mb-2">Add a Game Event</h3>'
+        + '<input type="search" id="tpEventSearch" placeholder="Search events…" autocomplete="off">'
+        + '<div class="tpEvChips" id="tpEventTypeChips"></div>'
+        + '<div class="tpEvChips" id="tpEventFamilyChips"></div>'
+        + '</div><div id="tpEventGrid"></div>';
+    document.body.appendChild(el);
+    document.getElementById('tpEventSearch').addEventListener('input', function () {
+        tpEventSearchText = this.value.toLowerCase();
+        renderTpEventGrid();
+    });
+    document.getElementById('tpEventGrid').addEventListener('click', function (e) {
+        var band = e.target.closest('[data-band]');
+        if (band) {
+            fillTpEventPayout(parseInt(band.getAttribute('data-ev')), parseInt(band.getAttribute('data-band')));
+            return;
+        }
+        var tile = e.target.closest('.tpEvTile');
+        if (!tile) return;
+        var idx = parseInt(tile.getAttribute('data-ev'));
+        var entry = (window.KmEventPayouts || [])[idx];
+        if (!entry) return;
+        if (entry.bands.length === 1) { fillTpEventPayout(idx, 0); return; }
+        tpEventOpenIdx = tpEventOpenIdx === idx ? -1 : idx;
+        renderTpEventGrid();
+    });
+    return el;
+}
+function openTpEventPicker() {
+    var el = ensureTpEventPicker();
+    tpEventOpenIdx = -1;
+    var search = document.getElementById('tpEventSearch');
+    search.value = '';
+    tpEventSearchText = '';
+    el.style.display = 'flex';
+    populateTpEventSelectors();
+}
+function closeTpEventPicker() {
+    var el = document.getElementById('tpEventPicker');
+    if (el) el.style.display = 'none';
+}
+// Chips + grid (also called when the event data finishes loading).
 function populateTpEventSelectors() {
-    var sel = document.getElementById('tpEventSelect');
-    if (!sel) return;
-    if (kmEventPayoutState.failed) {
-        sel.innerHTML = '<option value="">Event data unavailable</option>';
-        sel.disabled = true;
-        return;
-    }
+    var el = document.getElementById('tpEventPicker');
+    if (!el || el.style.display === 'none') return;
     var data = window.KmEventPayouts || [];
-    var typeSel = document.getElementById('tpEventType');
-    if (typeSel && typeSel.options.length <= 1 && data.length) {
-        var types = [...new Set(data.map(e => e.ty).filter(Boolean))].sort();
-        typeSel.innerHTML = '<option value="">All Types</option>' + types.map(t =>
-            `<option value="${t}">${TP_EVENT_TYPE_LABELS[t] || t}</option>`).join('');
-        typeSel.value = tpEventTypeFilter;
-    }
-    var prev = sel.value;
-    sel.innerHTML = '<option value="">Choose an event…</option>' + data.map((e, i) => [e, i])
-        .filter(([e]) => (!tpEventTypeFilter || e.ty === tpEventTypeFilter)
-            && (!tpEventSearchText || e.n.toLowerCase().includes(tpEventSearchText)))
-        .map(([e, i]) => `<option value="${i}">${e.n}</option>`).join('');
-    if (prev !== '' && [...sel.options].some(o => o.value === prev)) sel.value = prev;
-    sel.disabled = false;
-    populateTpBandSelector();
+    var chip = function (attr, val, label, on, html) {
+        return '<button type="button" class="nobleChip' + (on ? ' nobleBtnActive' : '') + '" ' + attr + '="' + tpEsc(val) + '" title="' + tpEsc(label) + '">' + (html || tpEsc(label)) + '</button>';
+    };
+    var types = [...new Set(data.map(e => e.ty).filter(Boolean))].sort();
+    var typeChips = document.getElementById('tpEventTypeChips');
+    typeChips.innerHTML = chip('data-ty', '', 'All types', !tpEventTypeFilter)
+        + types.map(t => chip('data-ty', t, TP_EVENT_TYPE_LABELS[t] || t, tpEventTypeFilter === t)).join('');
+    typeChips.onclick = function (e) {
+        var b = e.target.closest('[data-ty]');
+        if (!b) return;
+        tpEventTypeFilter = b.getAttribute('data-ty');
+        populateTpEventSelectors();
+    };
+    var fams = [];
+    data.forEach(function (e) { tpEventFamilies(e).forEach(function (f) { if (fams.indexOf(f) < 0) fams.push(f); }); });
+    var famChips = document.getElementById('tpEventFamilyChips');
+    famChips.innerHTML = chip('data-fam', '', 'Any material', !tpEventFamilyFilter)
+        + fams.map(f => chip('data-fam', f, f, tpEventFamilyFilter === f, tpFamilyIcon(f))).join('');
+    famChips.onclick = function (e) {
+        var b = e.target.closest('[data-fam]');
+        if (!b) return;
+        tpEventFamilyFilter = b.getAttribute('data-fam');
+        populateTpEventSelectors();
+    };
+    renderTpEventGrid();
+}
+function renderTpEventGrid() {
+    var grid = document.getElementById('tpEventGrid');
+    if (!grid) return;
+    if (kmEventPayoutState.failed) { grid.innerHTML = '<div class="breederPickEmpty">Event data unavailable. Check your connection and try again.</div>'; return; }
+    if (!kmEventPayoutState.loaded) { grid.innerHTML = '<div class="breederPickEmpty">Loading events…</div>'; return; }
+    var data = window.KmEventPayouts || [];
+    var html = '';
+    data.forEach(function (e, i) {
+        if (tpEventTypeFilter && e.ty !== tpEventTypeFilter) return;
+        if (tpEventSearchText && e.n.toLowerCase().indexOf(tpEventSearchText) < 0) return;
+        var fams = tpEventFamilies(e);
+        if (tpEventFamilyFilter && fams.indexOf(tpEventFamilyFilter) < 0) return;
+        var added = Events.some(function (x) { return x.Name === e.n; });
+        html += '<div class="tpEvTile' + (added ? ' added' : '') + (tpEventOpenIdx === i ? ' open' : '') + '" data-ev="' + i + '">'
+            + '<div class="tpEvTileTop"><span class="tpEvType">' + tpEsc(TP_EVENT_TYPE_LABELS[e.ty] || e.ty || 'Event') + '</span>'
+            + (added ? '<span class="tpEvAdded">Added</span>' : '') + '</div>'
+            + '<div class="tpEvName">' + tpEsc(e.n) + '</div>'
+            + '<div class="tpEvFams">' + fams.map(tpFamilyIcon).join('') + '</div>'
+            + '<div class="tpEvBandsNote">' + (e.bands.length === 1 ? tpEsc(e.bands[0].l) : e.bands.length + ' level bands') + '</div>';
+        if (tpEventOpenIdx === i) {
+            html += '<div class="tpEvBands">' + e.bands.map(function (b, bi) {
+                return '<button type="button" data-ev="' + i + '" data-band="' + bi + '">' + tpEsc(b.l) + '</button>';
+            }).join('') + '</div>';
+        }
+        html += '</div>';
+    });
+    grid.innerHTML = html || '<div class="breederPickEmpty">No events match.</div>';
 }
 
-function populateTpBandSelector() {
-    var eventSel = document.getElementById('tpEventSelect');
-    var bandSel = document.getElementById('tpEventBandSelect');
-    if (!eventSel || !bandSel) return;
-    var data = window.KmEventPayouts || [];
-    var entry = data[parseInt(eventSel.value)];
-    if (!entry) {
-        bandSel.innerHTML = '<option value="">Band…</option>';
-        bandSel.disabled = true;
-        return;
-    }
-    bandSel.innerHTML = '<option value="">Choose a level band…</option>' + entry.bands.map((b, i) =>
-        `<option value="${i}">${b.l}</option>`).join('');
-    bandSel.disabled = false;
-    if (entry.bands.length === 1) {
-        bandSel.value = '0';
-        fillTpEventPayout();
-    }
-}
-
-function fillTpEventPayout() {
-    var eventSel = document.getElementById('tpEventSelect');
-    var bandSel = document.getElementById('tpEventBandSelect');
-    if (!eventSel || !bandSel || bandSel.value === '') return;
-    var entry = (window.KmEventPayouts || [])[parseInt(eventSel.value)];
-    var band = entry && entry.bands[parseInt(bandSel.value)];
+function fillTpEventPayout(idx, bandIdx) {
+    var entry = (window.KmEventPayouts || [])[idx];
+    var band = entry && entry.bands[bandIdx];
     if (!entry || !band) return;
     var existing = Events.find(e => e.Name === entry.n);
     if (existing) {
         // Rebuild Rewards through the Event constructor so every resource
         // not in the dataset map is zeroed, exactly like a manual save.
         existing.Rewards = new Event(entry.n, band.r, existing.Description).Rewards;
+        existing.Description = 'Game event · ' + band.l;
         existing.isActive = true;
     } else {
         Events.push(new Event(entry.n, band.r, 'Game event · ' + band.l));
     }
     saveEventsState();
     updateTradeDatatables();
+    closeTpEventPicker();
 }
 
 // RESOURCES
