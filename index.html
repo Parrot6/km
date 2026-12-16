@@ -1547,6 +1547,20 @@
                                 </div>
             </div>
             <div class="col-12 text-center">
+                <h6 class="mb-0 mt-3">Import from Screen Parrot</h6>
+            </div>
+            <div class="col-12 px-2 mt-2 text-center" id="screenParrotImportRow">
+                <img src="assets/Images/km_parrot.png?v=2" alt="Screen Parrot" class="recordBabyCollectIcon" />
+                <label for="screenParrotPort">Port:</label>
+                <input id="screenParrotPort" type="number" min="1" max="65535" value="8765"
+                    style="width: 5.5em;" class="text-center" onchange="recordBabyCollectPortChanged()" />
+                <button type="button" id="screenParrotImportBtn" onclick="importFromScreenParrot()">Import from Screen Parrot</button>
+                <div style="opacity: 0.75; font-size: 0.9em;">Babies, armies, army details, nobles and resources the parrot has read on this phone.</div>
+                <div id="screenParrotImportStatus" style="opacity: 0.75;"></div>
+                <div id="recordBabyCollectStatus" style="opacity: 0.75;"></div>
+                <div id="screenParrotImportReview"></div>
+            </div>
+            <div class="col-12 text-center">
                 <h6 class="mb-0 mt-3">Parrot6 Apps</h6>
             </div>
             <div class="col-12 px-2 mt-2">
@@ -1760,14 +1774,7 @@
     <div class="sheet container-fluid" id="recordBabiesSheet">
         <h1 class="text-center mb-1 pb-1 toolTitleRow">Record Babies</h1>
         <div class="col-12 text-center">
-            <div class="py-1" id="screenParrotRow">
-                <img src="assets/Images/km_parrot.png?v=2" alt="Screen Parrot" class="recordBabyCollectIcon" />
-                <label for="screenParrotPort">Port:</label>
-                <input id="screenParrotPort" type="number" min="1" max="65535" value="8765"
-                    style="width: 5.5em;" class="text-center" onchange="recordBabyCollectPortChanged()" />
-                <button type="button" id="collectBabiesBtn" onclick="collectBabiesFromParrot()">Collect Babies</button>
-                <div id="recordBabyCollectStatus" style="opacity: 0.75;"></div>
-            </div>
+            <div class="py-1" style="opacity: 0.8;">Babies read by Screen Parrot are collected from <a href="#tools">Tools &gt; Import from Screen Parrot</a>.</div>
             <div class="row">
                 <div class="col-12 col-md-6">
                     <h5>Breeder 1</h5>
@@ -2261,20 +2268,22 @@
 <script src="scripties/iconInfo.js?v=2"></script>
 <script src="scripties/allianceController.js"></script>
 <script src="scripties/nurseryController.js?v=83"></script>
-<script src="scripties/recordBabiesController.js?v=35"></script>
+<script src="scripties/recordBabiesController.js?v=36"></script>
 <script src="scripties/baseDesignData.js?v=1"></script>
 <script src="scripties/baseDesignController.js?v=4"></script>
 <script src="scripties/armyController.js?v=14"></script>
     <script src="scripties/unitStatsData.js?v=1"></script>
     <script src="scripties/armyTemplates.js?v=36"></script>
     <script src="scripties/armyEstimate.js?v=6"></script>
-    <script src="scripties/armyImport.js?v=7"></script>
+    <script src="scripties/armyImport.js?v=8"></script>
+    <script src="scripties/armyDetailImport.js?v=1"></script>
     <script src="scripties/resourceCatalog.js?v=4"></script>
     <script src="scripties/resourceAtlas.js?v=2"></script>
     <script src="scripties/resourceImport.js?v=5"></script>
 <script src="scripties/discordWebHook.js"></script>
 <script src="scripties/upload.js?v=3"></script>
 <script src="scripties/toolsController.js?v=7"></script>
+<script src="scripties/screenParrotImport.js?v=1"></script>
 <script src="scripties/researchController.js?v=9"></script>
 <script src="scripties/championInventoryController.js?v=13"></script>
 <script src="scripties/kmAuth.js?v=45"></script>
