@@ -22,6 +22,8 @@ var bcOpen = {};          // key -> per-level table expanded
 var bcPlannedOnly = false;
 var bcTab = 'calc';       // 'calc' | 'order'
 var bcCache = null;       // per-refresh plan maths (bcCompute)
+// Setting a Current level also fills in the Current levels it implies on
+// other buildings (bcFillImplied, v1.363).
 
 var BC_GROUPS = [
     ['core', 'Core'],
@@ -646,8 +648,31 @@ function bcSet(key, field, v) {
         bcPlan[key].d = v;
         document.getElementById('bc-' + key + '-d').value = v;
     }
+    if (field === 'c' || field === 'n') bcFillImplied();
     bcSavePlan();
     bcRefreshAll(); // prerequisites tie every card to every other
+}
+// A current level means its prerequisites are already built: raise every
+// other building's Current (and How many) to what your levels require, so
+// Keep 35 fills in the Watchtowers, Academy etc. it needed. Only raises.
+function bcFillImplied() {
+    var I = bcInitialState();
+    Object.keys(bcPlan).forEach(function (key) {
+        var p = bcPlan[key], a = I[key].filter(function (lv) { return lv > 0; });
+        if (!a.length) return;
+        var changed = false;
+        if (bcHasCount(key)) {
+            if (a.length > p.n) { p.n = Math.min(99, a.length); changed = true; }
+            var lo = Math.min.apply(null, a.slice(0, p.n).concat(a.length < p.n ? [p.c] : []));
+            if (lo > p.c) { p.c = lo; changed = true; }
+        } else if (a[0] > p.c) { p.c = a[0]; changed = true; }
+        if (!changed) return;
+        if (p.d && p.d < p.c) p.d = p.c;
+        ['c', 'd', 'n'].forEach(function (f) {
+            var el = document.getElementById('bc-' + key + '-' + f);
+            if (el) el.value = p[f];
+        });
+    });
 }
 function bcSetMax(key) {
     var max = buildingData[key].length;
