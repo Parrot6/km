@@ -215,19 +215,44 @@ function buildNobleGearStatsExpander(noble) {
     return buildNobleDataStatsExpander(noble, "Gear Stats", computeNobleGearStats, "No gear equipped.");
 }
 
+// Icon for a stat line by its name (talent lines carry no stat id):
+// the army gear preview's damage / health / speed / range sprites, or
+// none when the stat is none of those.
+function nobleStatIconByName(name) {
+    var n = String(name || '').toLowerCase();
+    var f = null;
+    if (/speed/.test(n)) f = 'staticon_speed';
+    else if (/range/.test(n)) f = 'staticon_range';
+    else if (/resist|defen[cs]e|health|\bhp\b|protect|armor/.test(n)) f = 'staticon_health';
+    else if (/damage|offen[cs]e|attack|\bdmg\b|slayer/.test(n)) f = 'staticon_damage';
+    return f ? '<img class="craftStatIcon" src="assets/PassiveIcons/' + f + '.webp" alt="" loading="lazy">'
+        : '<span class="craftStatIcon" style="display:inline-block;"></span>';
+}
+// One [name, value, isPct] line as an army-gear-preview row:
+// icon / stat / bonus.
+function nobleStatPreviewRow(l) {
+    var row = document.createElement('div');
+    row.className = 'armyGearStat nobleStatPreviewRow';
+    row.innerHTML = nobleStatIconByName(l[0]) +
+        '<span class="armyGearStatName">' + nobleGearEsc(l[0]) + '</span>' +
+        '<span class="armyGearStatVal">' + (l[1] > 0 ? '+' : '') + l[1] + (l[2] ? '%' : '') + '</span>';
+    return row;
+}
+
 // Details window Stats foldable (Parrot6, 2026-12-15): one list of
 // talent + level + gear stats summed (same stat name and unit = one
-// line), then a Breakdown with the Talent / Level / Gear Stats
-// foldables. Loads the gear data on first open.
-function buildNobleCombinedStatsExpander(noble) {
+// line), shown like the army gear preview (icon / stat / bonus), then
+// a collapsed Breakdown foldable holding the Talent / Level / Gear
+// Stats foldables. Loads the gear data on first open.
+function buildNobleFoldable(titleText, extraClass) {
     var expander = document.createElement('div');
-    expander.classList = "col-12 g-0 nobleTalentStatsExpander nobleCombinedStatsExpander";
+    expander.classList = "col-12 g-0 nobleTalentStatsExpander" + (extraClass ? ' ' + extraClass : '');
     var header = document.createElement('button');
     header.type = "button";
     header.classList = "upgradeExpanderHeader";
     header.style.cssText = "background:none;border:none;width:100%;color:inherit;";
     var title = document.createElement('span');
-    title.innerText = "Stats";
+    title.innerText = titleText;
     var chevron = document.createElement('span');
     chevron.classList = "upgradeExpanderChevron";
     chevron.innerText = "▸";
@@ -236,17 +261,27 @@ function buildNobleCombinedStatsExpander(noble) {
     var body = document.createElement('div');
     body.classList = "upgradeExpanderBody nobleTalentStatsExpanderBody";
     body.style.display = 'none';
+    expander.appendChild(header);
+    expander.appendChild(body);
+    var fold = { expander: expander, header: header, body: body, onOpen: null };
+    header.onclick = () => {
+        var collapsed = body.style.display === 'none';
+        body.style.display = collapsed ? '' : 'none';
+        chevron.innerText = collapsed ? '▾' : '▸';
+        if (collapsed && fold.onOpen) fold.onOpen();
+    };
+    return fold;
+}
+function buildNobleCombinedStatsExpander(noble) {
+    var outer = buildNobleFoldable("Stats", "nobleCombinedStatsExpander");
+    var expander = outer.expander, body = outer.body;
     var list = document.createElement('div');
     list.className = 'nobleCombinedStatsList';
+    list.style.cssText = 'text-align:left;';
     body.appendChild(list);
-    var breakdown = document.createElement('div');
-    breakdown.className = 'nobleStatsBreakdown';
-    breakdown.style.cssText = 'margin-top:10px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.2);';
-    var bdTitle = document.createElement('div');
-    bdTitle.className = 'nobleStatsBreakdownTitle';
-    bdTitle.innerText = 'Breakdown';
-    bdTitle.style.cssText = 'font-size:0.85em;opacity:0.75;margin-bottom:4px;';
-    breakdown.appendChild(bdTitle);
+    var bd = buildNobleFoldable("Breakdown", "nobleStatsBreakdown");
+    bd.expander.style.marginTop = '8px';
+    body.appendChild(bd.expander);
     var parts = [
         buildTalentStatsExpander(noble),
         buildNobleLevelStatsExpander(noble),
@@ -254,33 +289,8 @@ function buildNobleCombinedStatsExpander(noble) {
     ];
     parts.forEach(function (p) {
         p.expander.style.marginBottom = '6px';
-        breakdown.appendChild(p.expander);
+        bd.body.appendChild(p.expander);
     });
-    body.appendChild(breakdown);
-    header.onclick = () => {
-        var collapsed = body.style.display === 'none';
-        body.style.display = collapsed ? '' : 'none';
-        chevron.innerText = collapsed ? '▾' : '▸';
-        if (collapsed) refresh();
-    };
-    expander.appendChild(header);
-    expander.appendChild(body);
-    var showList = function (lines, emptyText) {
-        list.innerHTML = '';
-        if (!lines.length) {
-            var empty = document.createElement('div');
-            empty.classList = "talentStatsEmpty";
-            empty.innerText = emptyText;
-            list.appendChild(empty);
-            return;
-        }
-        lines.forEach(l => {
-            var line = document.createElement('div');
-            line.classList = "talentStatsLine";
-            line.innerText = formatTalentStat(l);
-            list.appendChild(line);
-        });
-    };
     var refresh = () => {
         parts.forEach(function (p) { p.refresh(); });
         if (body.style.display === 'none') return;
@@ -303,8 +313,18 @@ function buildNobleCombinedStatsExpander(noble) {
         var lines = Array.from(totals.values())
             .map(function (l) { return [l[0], Math.round(l[1] * 100) / 100, l[2]]; })
             .filter(function (l) { return l[1] !== 0; });
-        showList(lines, "No stats yet.");
+        list.innerHTML = '';
+        if (!lines.length) {
+            var empty = document.createElement('div');
+            empty.classList = "talentStatsEmpty";
+            empty.innerText = "No stats yet.";
+            list.appendChild(empty);
+            return;
+        }
+        lines.forEach(function (l) { list.appendChild(nobleStatPreviewRow(l)); });
     };
+    outer.onOpen = refresh;
+    bd.onOpen = function () { parts.forEach(function (p) { p.refresh(); }); };
     return { expander, refresh };
 }
 
