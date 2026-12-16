@@ -1357,7 +1357,7 @@ var WikiEventActions = [];
 async function wikiLoadEventsData(def) {
     var st = wikiSecSt(def.id);
     try {
-        var res = await fetch('scripties/wikiData/events.json.gz?v=2');
+        var res = await fetch('scripties/wikiData/events.json.gz?v=3');
         if (!res.ok) throw new Error('HTTP ' + res.status);
         var text = await wikiFamGunzip(await res.arrayBuffer());
         var parsed = JSON.parse(text);
