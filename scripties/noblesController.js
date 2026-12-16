@@ -2444,56 +2444,16 @@ class Noble {
         mainCard.appendChild(buttonRow);
         mainCard.appendChild(hr);
 
-        //Stats expander (v1.189): the stats panel moved from the side
-        //column into a collapsed-by-default expander at the BOTTOM of
-        //the sheet (Matthew's standing rule: secondary sections start
-        //collapsed). Same upgradeExpander pattern as the Compare All
-        //sections; the content is the same StatSummaryHTML the side
-        //panel used to show. Copies (pair previews) hide it entirely.
-        var statsExpander = document.createElement('div');
-        statsExpander.classList = "col-12 g-0 nobleStatsExpander";
-        // The header is a real <button>: the compact list's deselect
-        // branch swallows taps on non-button elements inside a selected
-        // row, so a div header would deselect the noble instead of
-        // toggling (every other sheet control is a button for the same
-        // reason). Button chrome is neutralised inline; the
-        // upgradeExpanderHeader class carries the look.
-        var statsHeader = document.createElement('button');
-        statsHeader.type = "button";
-        statsHeader.classList = "upgradeExpanderHeader";
-        statsHeader.style.cssText = "background:none;border:none;width:100%;color:inherit;";
-        var statsTitle = document.createElement('span');
-        statsTitle.innerText = "Stats";
-        var statsChevron = document.createElement('span');
-        statsChevron.classList = "upgradeExpanderChevron";
-        statsChevron.innerText = "▸";
-        statsHeader.appendChild(statsTitle);
-        statsHeader.appendChild(statsChevron);
-        var statsBody = document.createElement('div');
-        statsBody.classList = "upgradeExpanderBody nobleStatsExpanderBody";
-        statsBody.style.display = 'none';
-        statsBody.appendChild(statsRow);
-        statsHeader.onclick = () => {
-            var collapsed = statsBody.style.display === 'none';
-            statsBody.style.display = collapsed ? '' : 'none';
-            statsChevron.innerText = collapsed ? '▾' : '▸';
-        };
-        statsExpander.appendChild(statsHeader);
-        statsExpander.appendChild(statsBody);
+        //Stats expander (v1.189, one foldable since 2026-12-16): the
+        //collapsed-by-default Stats foldable at the bottom of the sheet,
+        //the same one the Details window shows — every trait, talent,
+        //level and gear stat summed into icon / stat / bonus rows, with a
+        //Breakdown foldable holding the Trait / Talent / Level / Gear
+        //Stats foldables (Parrot6). Its header is a real <button>, which
+        //the compact list's deselect branch needs. Copies hide it.
+        var statsFold = buildNobleCombinedStatsExpander(this, "nobleStatsExpander");
+        var statsExpander = statsFold.expander;
         row.appendChild(statsExpander);
-
-        //Talent Stats expander (v1.202): the second foldable, directly
-        //under Stats — the totalled stats from this noble's unlocked
-        //talents at its saved rank/class. Starts collapsed like every
-        //secondary section; copies hide it along with the Stats expander.
-        var talentStats = buildTalentStatsExpander(this);
-        row.appendChild(talentStats.expander);
-        // Level Stats / Gear Stats (2026-12-12): same pattern, under
-        // Talent Stats; copies hide them too.
-        var levelStats = buildNobleLevelStatsExpander(this);
-        row.appendChild(levelStats.expander);
-        var gearStats = buildNobleGearStatsExpander(this);
-        row.appendChild(gearStats.expander);
 
         if (!copy) {
             row.onmousemove = () => { };
@@ -2502,9 +2462,6 @@ class Noble {
             buttonRow.innerHTML = "";
             statsRow.innerHTML = "";
             statsExpander.style.display = "none";
-            talentStats.expander.style.display = "none";
-            levelStats.expander.style.display = "none";
-            gearStats.expander.style.display = "none";
             //return noble copy and do not overwrite nobles
             return row;
         }
@@ -3672,12 +3629,7 @@ function buildTalentStatsExpander(noble) {
             empty.innerText = "No talents unlocked yet.";
             body.appendChild(empty);
         } else {
-            lines.forEach(l => {
-                var line = document.createElement('div');
-                line.classList = "talentStatsLine";
-                line.innerText = formatTalentStat(l);
-                body.appendChild(line);
-            });
+            lines.forEach(l => { body.appendChild(nobleStatPreviewRow(l)); });
         }
     };
     refresh();
@@ -3953,7 +3905,7 @@ function showNobleDetailsStats(noble, army) {
         var parts = {};
         var lines = computeNobleCombinedStats(noble, parts);
         if (!lines.length) nb.appendChild(lineEl('No bonuses yet.', 'talentStatsEmpty'));
-        lines.forEach(function (l) { nb.appendChild(lineEl(formatTalentStat(l))); });
+        lines.forEach(function (l) { nb.appendChild(nobleStatPreviewRow(l)); });
         // Where they come from: talents, traits, level and gear.
         var nbs = section('Noble Bonuses by Source', 'nobleDetailsStatsNobleSources');
         [['Talents', parts.talents], ['Traits', parts.traits], ['Level', parts.level], ['Gear', parts.gear]].forEach(function (p) {
@@ -3963,7 +3915,7 @@ function showNobleDetailsStats(noble, army) {
             nbs.appendChild(head);
             var ls = (p[1] || []).filter(function (l) { return l[1] !== 0; });
             if (!ls.length) nbs.appendChild(lineEl('None.', 'talentStatsEmpty'));
-            ls.forEach(function (l) { nbs.appendChild(lineEl(formatTalentStat(l))); });
+            ls.forEach(function (l) { nbs.appendChild(nobleStatPreviewRow(l)); });
         });
         var cb = section('Champion Buffs', 'nobleDetailsStatsChampions');
         var bb = section('Banner Buffs', 'nobleDetailsStatsBanners');
