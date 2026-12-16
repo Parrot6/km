@@ -1130,6 +1130,21 @@ async function handleArmyImportFile(file) {
             img.src = url;
         });
         if (!img.naturalWidth) { alert('That image could not be loaded.'); return; }
+        // One army's own screen ("<name>'s Army": troops with gear,
+        // champions, banners) goes to the detail reader instead.
+        if (typeof parseArmyDetailImage === 'function') {
+            var probe = document.createElement('canvas');
+            probe.width = img.naturalWidth; probe.height = img.naturalHeight;
+            probe.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0);
+            if (await armyDetailLooksLike(probe)) {
+                armyImportSpinner(true, 'Reading the army&hellip;');
+                await new Promise(function (res) { armyGearData(function () { res(); }); });
+                var detail = await parseArmyDetailImage(probe);
+                URL.revokeObjectURL(url);
+                renderArmyDetailReport(armyDetailImportRecord(detail));
+                return;
+            }
+        }
         var result = await parseArmyListImage(img);
         URL.revokeObjectURL(url);
         if (!result.panels.length) {

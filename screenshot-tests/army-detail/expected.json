@@ -1,0 +1,255 @@
+{
+ "note": "Transcribed from the screenshots and checked by eye (2026-12-16): counts, tiers, gear levels, element icons, champion levels and stars, banner levels; gear/champion/banner art compared side by side with assets/.",
+ "fixtures": {
+  "army-detail-lorie-1.jpg": {
+   "name": "Lorie's Army",
+   "power": 193940000,
+   "troops": {
+    "Level0Slot1": {
+     "unit": "cavalry-6",
+     "count": 701,
+     "weaponElement": "Lightning",
+     "armorElement": "Fire",
+     "gear": {
+      "weapon": {
+       "icon": "itemicon_weapon_t04_saber_light",
+       "lv": 16
+      },
+      "armor": {
+       "icon": "itemicon_armor_t04_plate09",
+       "lv": 16
+      },
+      "extra": {
+       "icon": "itemicon_shield_t04_shield06",
+       "lv": 16
+      }
+     }
+    },
+    "Level0Slot2": {
+     "unit": "crossbowmen-6",
+     "count": 2166,
+     "weaponElement": "Physical",
+     "armorElement": "Fire",
+     "gear": {
+      "weapon": {
+       "icon": "itemicon_weapon_t04_crossbow04",
+       "lv": 16
+      },
+      "armor": {
+       "icon": "itemicon_armor_t04_leather09",
+       "lv": 16
+      },
+      "extra": {
+       "icon": "itemicon_ammo_t04_arrow10",
+       "lv": 16
+      }
+     }
+    },
+    "Level0Slot3": {
+     "unit": "cavalry-6",
+     "count": 722,
+     "weaponElement": "Ice",
+     "armorElement": "Fire",
+     "gear": {
+      "weapon": {
+       "icon": "itemicon_weapon_t04_frostshordsword01",
+       "lv": 16
+      },
+      "armor": {
+       "icon": "itemicon_armor_t04_plate09",
+       "lv": 16
+      },
+      "extra": {
+       "icon": "itemicon_shield_t04_shield04",
+       "lv": 16
+      }
+     }
+    },
+    "Level25": {
+     "unit": "cavalry-6",
+     "count": 822,
+     "weaponElement": "Physical",
+     "armorElement": "Physical",
+     "gear": {
+      "weapon": {
+       "icon": "itemicon_weapon_t04_flail_s3m3_bp40",
+       "lv": 15
+      },
+      "armor": {
+       "icon": "itemicon_armor_t04_bp29_heavyarmor",
+       "lv": 16
+      },
+      "extra": {
+       "icon": "itemicon_shield_t04_s4m1_bp41",
+       "lv": 4
+      }
+     }
+    },
+    "Level40": {
+     "unit": "cavalry-6",
+     "count": 954,
+     "weaponElement": "Physical",
+     "armorElement": "Lightning",
+     "gear": {
+      "weapon": {
+       "icon": "itemicon_weapon_t04_flail_s3m3_bp40",
+       "lv": 16
+      },
+      "armor": {
+       "icon": "itemicon_armor_t04_plate_s4m1_bp41",
+       "lv": 16
+      },
+      "extra": {
+       "icon": "itemicon_shield_t04_s4m1_bp41",
+       "lv": 4
+      }
+     }
+    }
+   },
+   "champions": {
+    "Level25": {
+     "name": "Alyssia",
+     "level": 40,
+     "stars": 5
+    },
+    "Level40": {
+     "name": "Uzkhal Direhide",
+     "level": 34,
+     "stars": 4
+    }
+   },
+   "banners": {
+    "Level45": {
+     "icon": "epic_steel_fist_banner",
+     "type": "Steel Fist Banner",
+     "lv": 15
+    },
+    "Level100": {
+     "icon": "epic_steel_fist_banner",
+     "type": "Steel Fist Banner",
+     "lv": 16
+    }
+   }
+  },
+  "army-detail-lorie-2.jpg": {
+   "name": "Lorie's Army",
+   "power": 193940000,
+   "troops": {
+    "Level25": {
+     "unit": "cavalry-6",
+     "count": 822,
+     "weaponElement": "Physical",
+     "armorElement": "Physical",
+     "gear": {
+      "weapon": {
+       "icon": "itemicon_weapon_t04_flail_s3m3_bp40",
+       "lv": 15
+      },
+      "armor": {
+       "icon": "itemicon_armor_t04_bp29_heavyarmor",
+       "lv": 16
+      },
+      "extra": {
+       "icon": "itemicon_shield_t04_s4m1_bp41",
+       "lv": 4
+      }
+     }
+    },
+    "Level40": {
+     "unit": "cavalry-6",
+     "count": 954,
+     "weaponElement": "Physical",
+     "armorElement": "Lightning",
+     "gear": {
+      "weapon": {
+       "icon": "itemicon_weapon_t04_flail_s3m3_bp40",
+       "lv": 16
+      },
+      "armor": {
+       "icon": "itemicon_armor_t04_plate_s4m1_bp41",
+       "lv": 16
+      },
+      "extra": {
+       "icon": "itemicon_shield_t04_s4m1_bp41",
+       "lv": 4
+      }
+     }
+    },
+    "Level60": {
+     "unit": "crossbowmen-6",
+     "count": 2946,
+     "weaponElement": "Physical",
+     "armorElement": "Fire",
+     "gear": {
+      "weapon": {
+       "icon": "itemicon_weapon_t04_crossbow04",
+       "lv": 16
+      },
+      "armor": {
+       "icon": "itemicon_armor_t04_leather11",
+       "lv": 7
+      },
+      "extra": {
+       "icon": "itemicon_ammo_t04_arrow10",
+       "lv": 16
+      }
+     }
+    },
+    "Level80": {
+     "unit": "cavalry-6",
+     "count": 822,
+     "weaponElement": "Ice",
+     "armorElement": "Lightning",
+     "gear": {
+      "weapon": {
+       "icon": "itemicon_weapon_t04_frostshordsword01",
+       "lv": 16
+      },
+      "armor": {
+       "icon": "itemicon_armor_t04_heavyarmor_light",
+       "lv": 16
+      },
+      "extra": {
+       "icon": "itemicon_shield_t04_shield04",
+       "lv": 16
+      }
+     }
+    }
+   },
+   "champions": {
+    "Level25": {
+     "name": "Alyssia",
+     "level": 40,
+     "stars": 5
+    },
+    "Level40": {
+     "name": "Uzkhal Direhide",
+     "level": 34,
+     "stars": 4
+    },
+    "Level60": {
+     "name": "Zulra Dreadquiver",
+     "level": 35,
+     "stars": 2
+    },
+    "Level80": {
+     "name": "Terric",
+     "level": 40,
+     "stars": 5
+    }
+   },
+   "banners": {
+    "Level45": {
+     "icon": "epic_steel_fist_banner",
+     "type": "Steel Fist Banner",
+     "lv": 15
+    },
+    "Level100": {
+     "icon": "epic_steel_fist_banner",
+     "type": "Steel Fist Banner",
+     "lv": 16
+    }
+   }
+  }
+ }
+}
