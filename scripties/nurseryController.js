@@ -847,7 +847,7 @@ function renderBreederPairSlot(control, slot, holder) {
     var noble = control.get(slot);
     holder.innerHTML = '';
     if (noble) noble.copy().DrawNoble(holder, true);
-    else holder.innerHTML = '<div class="breederPlaceholder"><div class="breederPlaceholderTitle">' + (slot == 'XX' ? 'Breeder 1' : 'Breeder 2') + '</div><div>Tap to select a breeder</div></div>';
+    else holder.innerHTML = '<div class="breederPlaceholder"><div class="breederPlaceholderTitle">' + (control.placeholderTitle || (slot == 'XX' ? 'Breeder 1' : 'Breeder 2')) + '</div><div>' + (control.placeholderText || 'Tap to select a breeder') + '</div></div>';
     // Borrowed (alliance) breeders carry owner attribution on the preview;
     // a borrowed breeder that could not be re-fetched leaves a note
     // (Nursery instance only — its notes are load-time state).
@@ -873,18 +873,25 @@ function renderBreederPairSlot(control, slot, holder) {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'breederSwapBtn';
-    btn.title = 'Swap breeder';
-    btn.setAttribute('aria-label', 'Swap breeder');
-    btn.innerHTML = '<img src="assets/Icons/swap.png?v=1" alt="Swap breeder">';
+    var swapLabel = control.swapLabel || 'Swap breeder';
+    btn.title = swapLabel;
+    btn.setAttribute('aria-label', swapLabel);
+    btn.innerHTML = '<img src="assets/Icons/swap.png?v=1" alt="' + swapLabel + '">';
     btn.onclick = function (e) { e.stopPropagation(); openBreederPickerFor(control, slot); };
     holder.appendChild(btn);
 }
 
 function openBreederPicker(slot) {
     breederPickSlot = slot;
-    document.getElementById('breederPickerTitle').innerText = slot == 'XX' ? 'Select Breeder 1' : 'Select Breeder 2';
+    // A control may retitle the picker and narrow it (the Trading Post's
+    // merchant control: merchants only, no alliance pool).
+    var control = breederPickTarget || NurseryPairControl;
+    document.getElementById('breederPickerTitle').innerText = control.pickerTitle || (slot == 'XX' ? 'Select Breeder 1' : 'Select Breeder 2');
     var search = document.getElementById('breederPickerSearch');
-    if (search) search.value = '';
+    if (search) {
+        search.value = '';
+        search.placeholder = control.searchPlaceholder || 'Search nobles…';
+    }
     if (!breederPickerWired) {
         breederPickerWired = true;
         search.addEventListener('input', renderBreederPickerList);
@@ -895,7 +902,6 @@ function openBreederPicker(slot) {
             else pickBreeder(row.getAttribute('data-name'));
         });
     }
-    if (typeof renderBreederPickerPoolControls === 'function') renderBreederPickerPoolControls();
     renderBreederPickerList();
     document.getElementById('breederPicker').style.display = 'flex';
 }
@@ -906,13 +912,17 @@ var breederPickerRenderToken = 0;
 function renderBreederPickerList() {
     var list = document.getElementById('breederPickerList');
     if (!list) return;
-    if (typeof renderBreederPickerPoolControls === 'function') renderBreederPickerPoolControls();
+    if ((breederPickTarget || NurseryPairControl).noPool) {
+        var poolBlock = document.getElementById('breederPickerPoolBlock');
+        if (poolBlock) poolBlock.style.display = 'none';
+    } else if (typeof renderBreederPickerPoolControls === 'function') renderBreederPickerPoolControls();
     // The pool appends happen in a promise callback; only the newest
     // render may append, so a stale pool load never mixes into a list
     // that has since been re-filtered or switched back to Mine only.
     var token = ++breederPickerRenderToken;
     var q = (document.getElementById('breederPickerSearch').value || '').toLowerCase();
     var control = breederPickTarget || NurseryPairControl;
+    var emptyText = control.emptyText && !q ? control.emptyText : 'No nobles match.';
     var current = control.get(breederPickSlot);
     var other = control.get(breederPickSlot == 'XX' ? 'XY' : 'XX');
     list.innerHTML = '';
@@ -946,14 +956,15 @@ function renderBreederPickerList() {
     }
     Object.keys(Nobles).reverse().forEach(function (name) {
         var n = Nobles[name];
+        if (control.filter && !control.filter(n)) return;
         if (q && name.toLowerCase().indexOf(q) == -1) return;
         shown++;
         appendCard(n, null);
     });
-    var poolOn = typeof nobleView !== 'undefined' && nobleView.poolAlliance && nobleView.poolAllianceId
+    var poolOn = !control.noPool && typeof nobleView !== 'undefined' && nobleView.poolAlliance && nobleView.poolAllianceId
         && typeof ensureAlliancePool === 'function';
     if (!poolOn) {
-        if (!shown) list.innerHTML = '<div class="breederPickEmpty">No nobles match.</div>';
+        if (!shown) list.innerHTML = '<div class="breederPickEmpty">' + emptyText + '</div>';
         return;
     }
     var allianceId = nobleView.poolAllianceId;

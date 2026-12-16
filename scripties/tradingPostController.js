@@ -9,46 +9,67 @@ var isTuningActive = false;
 var tradingScreenInitialized = false;
 var Trades = {};
 
+// ---- Selected merchant (Parrot6, 2026-12-16) ----
+// The trading post's merchant is its own selection (it used to borrow
+// and overwrite the Nobles page's SelectedNoble with a copy). It shows
+// as the Nursery's small-icon noble card with the Nursery's swap button
+// over its top right; the swap opens the shared noble picker
+// (nurseryController.js) filtered to merchants. Agents are merchants
+// past level 40 (TalentTiers.Merchant = Merchant, Agent), so the one
+// role filter covers both.
+var TradingMerchant = null;
+var TRADING_MERCHANT_KEY = 'TradingMerchant';
+
+function isTradingMerchant(noble) {
+    return !!noble && noble.Role === Roles.Merchant;
+}
+function tradingMerchantList() {
+    return Object.keys(Nobles).map(function (k) { return Nobles[k]; }).filter(isTradingMerchant);
+}
+// The selected merchant: the one picked last (saved by name), else the
+// first merchant in the roster, else null.
+function resolveTradingMerchant() {
+    if (TradingMerchant && Nobles[TradingMerchant.Name] === TradingMerchant && isTradingMerchant(TradingMerchant)) return TradingMerchant;
+    var saved = localStorage[TRADING_MERCHANT_KEY];
+    if (saved && isTradingMerchant(Nobles[saved])) TradingMerchant = Nobles[saved];
+    else TradingMerchant = tradingMerchantList()[0] || null;
+    return TradingMerchant;
+}
+
+// A one-slot instance of the Nursery's pair control (renderBreederPairSlot
+// / openBreederPickerFor): same card, swap button and picker, with the
+// picker limited to merchants and without the alliance pool.
+var TradingMerchantControl = {
+    showNotes: false,
+    noPool: true,
+    pickerTitle: 'Select Merchant',
+    searchPlaceholder: 'Search merchants…',
+    emptyText: 'No merchant nobles yet. Add one on the Nobles page.',
+    placeholderTitle: 'Merchant',
+    placeholderText: 'Tap to select a merchant',
+    swapLabel: 'Swap merchant',
+    filter: isTradingMerchant,
+    get: function (slot) { return slot == 'TP' ? TradingMerchant : null; },
+    set: function (slot, noble) {
+        if (slot != 'TP') return;
+        TradingMerchant = noble;
+        localStorage[TRADING_MERCHANT_KEY] = noble ? noble.Name : '';
+    },
+    onPicked: function () {
+        renderTradingMerchant();
+        updateTotalPayoutsDisplay();
+        updatePayout();
+        updateTradeDatatables();
+    }
+};
+
+function renderTradingMerchant() {
+    resolveTradingMerchant();
+    renderBreederPairSlot(TradingMerchantControl, 'TP', document.getElementById('tradingPostMerchant'));
+}
+
 function initializeTradingScreen() {
-    var noblePreview = document.getElementById('tradingPostNoblePreview');
-
-    noblePreview.innerHTML = '';
-
-    var merchantExists = false;
-    for (noble in Nobles) {
-        noble = Nobles[noble]
-        if (noble.Role === Roles.Merchant) {
-            merchantExists = true;
-            let merchHolder = document.createElement('div');
-            merchHolder.classList = "col-12 col-md-6 merchTrader px-1";
-            if (SelectedNoble === null) {
-                SelectedNoble = noble;
-            }
-            if (SelectedNoble === noble) {
-                merchHolder.classList.add('merchSelected');
-            }
-
-            let thisNoble = noble.copy();
-            thisNoble.DrawNoble(merchHolder, true);
-            merchHolder.onclick = (e) => {
-                // Remove 'selected' class from all other merchHolders
-                document.querySelectorAll('.merchTrader.merchSelected').forEach(el => el.classList.remove('merchSelected'));
-                // Add 'selected' class to the clicked element
-                merchHolder.classList.add('merchSelected');
-                $("#showAllMerchants").show()
-                document.querySelectorAll('.merchTrader:not(.merchSelected)').forEach(el => el.classList.add('d-none'));
-                SelectedNoble = thisNoble;
-                resetLayout();
-                updateTotalPayoutsDisplay();
-                updatePayout();
-                updateTradeDatatables();
-            };
-            noblePreview.appendChild(merchHolder);
-        }
-    }
-    if (!merchantExists) {
-        alert("You have no merchant nobles yet, go create one first!")
-    }
+    renderTradingMerchant();
 
     createEvents();
     loadEventsState();
@@ -62,6 +83,13 @@ function initializeTradingScreen() {
     updatePayout();
     Trades['Common Emerald Trade Down'].selectThisTrade();
     updateTradeDatatables();
+    // Gear and research data load on demand; once they're in, the
+    // merchant's minimums are complete — re-apply them.
+    loadTradeBonusData(function () {
+        updateTotalPayoutsDisplay();
+        updatePayout();
+        updateTradeDatatables();
+    });
 
     // Modern tab adjust on click (for all tables) - now 5 tabs (0-4)
     document.querySelectorAll('.tradeTableTab').forEach((tab, index) => {
@@ -73,15 +101,6 @@ function initializeTradingScreen() {
             }
         });
     });
-
-
-
-    document.querySelectorAll('.merchTrader:not(.merchSelected)').forEach(el => el.classList.add('d-none'));
-    var button = document.getElementById("showAllMerchants");
-    button.onclick = () => {
-        $("#showAllMerchants").hide();
-        document.querySelectorAll('.merchTrader:not(.merchSelected)').forEach(el => el.classList.remove('d-none'));
-    };
 
     if (!tradingScreenInitialized) {
         var TradeFilterHolder = document.getElementById('TradeFilterHolder');
@@ -125,21 +144,113 @@ function initializeTradingScreen() {
     tradingScreenInitialized = true;
 }
 
-function updateTotalPayoutsDisplay() {
-    const nobleName = SelectedNoble?.Name ?? "default";   // or any fallback key you want
-    const data = NoblePayouts[nobleName] ?? {};           // fallback to empty object
+// ---- Trade bonuses (Parrot6, 2026-12-16) ----
+// Four totals, each the % a trade's [i] shows in-game. Each has a floor:
+// what the merchant alone gives — traits, talents, level stats and gear
+// (computeNobleCombinedStats, the Details window's Noble Bonuses), plus,
+// for XP, the "Activity Bonus: Trading" research planned in the Research
+// Tree Planner. What the player enters above the floor (county, alliance,
+// event and other buffs the app can't see) is kept per merchant as
+// "extra", so the total follows the merchant when its gear or level
+// changes. NoblePayouts[name] keeps its old payout/cost/speed/xp totals
+// too, so an older build reading the same synced data still works.
+var TRADE_BONUS_STATS = [
+    { key: 'payout', input: 'additionalPayout', names: ['trade payout', 'trading payout'] },
+    { key: 'cost', input: 'additionalCostEfficiency', names: ['trade cost efficiency', 'trading costs'] },
+    { key: 'speed', input: 'additionalTradingSpeed', names: ['trading speed'] },
+    { key: 'xp', input: 'additionalXP', names: ['experience gain (trade)'], research: 'mod.re.nob.activity.trade' }
+];
+var TRADE_BONUS_SOURCES = [['traits', 'Traits'], ['talents', 'Talents'], ['level', 'Level'], ['gear', 'Gear'], ['research', 'Research']];
 
-    document.getElementById('additionalCostEfficiency').value = data.cost ?? "0";
-    document.getElementById('additionalPayout').value = data.payout ?? "0";
-    document.getElementById('additionalTradingSpeed').value = data.speed ?? "0";
-    document.getElementById('additionalXP').value = data.xp ?? "0";
+function loadTradeBonusData(cb) {
+    var pending = 2;
+    var done = function () { if (--pending === 0 && cb) cb(); };
+    if (typeof nobleGearData === 'function') nobleGearData(function () { done(); });
+    else done();
+    if (typeof nobleDetailsLoadScript === 'function') nobleDetailsLoadScript('scripties/researchData.js?v=1', 'ResearchData', done);
+    else done();
+}
+
+function roundTradeBonus(v) {
+    return Math.round((parseFloat(v) || 0) * 10) / 10;
+}
+
+// { payout: { total, parts: { traits, talents, level, gear, research } }, ... }
+function tradeBonusFloors(noble) {
+    var out = {};
+    var sources = {};
+    if (noble && typeof computeNobleCombinedStats === 'function') {
+        try { computeNobleCombinedStats(noble, sources); } catch (e) { console.error(e); sources = {}; }
+    }
+    var research = null;
+    try { research = typeof researchPlanStats === 'function' ? researchPlanStats() : null; } catch (e) { research = null; }
+    TRADE_BONUS_STATS.forEach(function (st) {
+        var parts = {};
+        ['traits', 'talents', 'level', 'gear'].forEach(function (src) {
+            var sum = 0;
+            (sources[src] || []).forEach(function (l) {
+                if (!l[2]) return;
+                if (st.names.indexOf(String(l[0]).trim().toLowerCase()) >= 0) sum += l[1];
+            });
+            parts[src] = roundTradeBonus(sum);
+        });
+        parts.research = st.research && research && research[st.research] ? roundTradeBonus(research[st.research] * 100) : 0;
+        var total = 0;
+        for (var k in parts) total += parts[k];
+        out[st.key] = { total: roundTradeBonus(total), parts: parts };
+    });
+    return out;
+}
+
+var TradeBonusFloors = null;
+
+// The saved record for a merchant, migrated to { extra: {...} }. An old
+// record held totals only; whatever it had above today's floor is extra.
+function tradeBonusRecord(noble, floors) {
+    if (!noble) return null;
+    var rec = NoblePayouts[noble.Name];
+    if (!rec || typeof rec !== 'object') rec = NoblePayouts[noble.Name] = {};
+    if (!rec.extra) {
+        rec.extra = {};
+        TRADE_BONUS_STATS.forEach(function (st) {
+            var old = parseFloat(rec[st.key]);
+            rec.extra[st.key] = isFinite(old) ? Math.max(0, roundTradeBonus(old - floors[st.key].total)) : 0;
+        });
+    }
+    return rec;
+}
+
+function updateTotalPayoutsDisplay() {
+    var noble = resolveTradingMerchant();
+    TradeBonusFloors = tradeBonusFloors(noble);
+    var rec = tradeBonusRecord(noble, TradeBonusFloors);
+    TRADE_BONUS_STATS.forEach(function (st) {
+        var input = document.getElementById(st.input);
+        var floor = TradeBonusFloors[st.key];
+        var extra = rec ? (parseFloat(rec.extra[st.key]) || 0) : 0;
+        input.min = floor.total;
+        input.value = roundTradeBonus(floor.total + extra);
+        input.disabled = !noble;
+        var minEl = document.getElementById(st.input + 'Min');
+        if (minEl) {
+            var bits = TRADE_BONUS_SOURCES.filter(function (s) { return floor.parts[s[0]]; })
+                .map(function (s) { return s[1] + ' ' + (floor.parts[s[0]] > 0 ? '+' : '') + floor.parts[s[0]] + '%'; });
+            minEl.innerText = noble ? 'Min +' + floor.total + '%' + (bits.length ? ' (' + bits.join(', ') + ')' : ' from this merchant') : '';
+        }
+    });
+}
+
+// Raise a box that was left below its floor back to the floor.
+function clampTradeBonus(input) {
+    var min = parseFloat(input.min) || 0;
+    var v = parseFloat(input.value);
+    if (!isFinite(v) || v < min) {
+        input.value = min;
+        updatePayout();
+    }
 }
 
 function loadTradingState() {
-    document.getElementById('additionalPayout').value = localStorage['CurrentTradePayout'] ?? CurrentTradePayout;
-    document.getElementById('additionalCostEfficiency').value = localStorage['CurrentTradeCosts'] ?? CurrentTradeCosts;
-    document.getElementById('additionalXP').value = localStorage['CurrentXPBonus'] ?? CurrentXPBonus;
-    document.getElementById('additionalTradingSpeed').value = localStorage['CurrentTradeSpeed'] ?? CurrentTradeSpeed;
     NoblePayouts = JSON.parse(localStorage['NoblePayouts'] ?? "{}");
 }
 function saveTradingState() {
@@ -159,39 +270,31 @@ function refreshTradeCards() {
 function resetLayout() {
     loadTradingState();
 }
-var NoblePayouts = {
-    "nameofsomemerch": {
-        payout: 100,
-        cost: 100,
-        speed: 100,
-    }
-}
+var NoblePayouts = {};
+// Read the four boxes (never below the merchant's floors) into the
+// Current* multipliers and save them on the merchant's record.
 function updatePayout(refresh = true) {
-    if (!SelectedNoble) return;
-    var thisNoblesStats = NoblePayouts[SelectedNoble.Name];
-    if (!thisNoblesStats) {
-        NoblePayouts[SelectedNoble.Name] = {
-            payout: SelectedNoble.GetStatTotal("Trade Payout"),
-            cost: SelectedNoble.GetStatTotal("Trading Costs"),
-            speed: SelectedNoble.GetStatTotal("Trading Speed"),
-            xp: 0
+    var noble = resolveTradingMerchant();
+    if (!TradeBonusFloors) TradeBonusFloors = tradeBonusFloors(noble);
+    var rec = tradeBonusRecord(noble, TradeBonusFloors);
+    var totals = {};
+    TRADE_BONUS_STATS.forEach(function (st) {
+        var floor = TradeBonusFloors[st.key].total;
+        var v = parseFloat(document.getElementById(st.input).value);
+        if (!isFinite(v) || v < floor) v = floor;
+        totals[st.key] = roundTradeBonus(v);
+        if (rec) {
+            rec.extra[st.key] = roundTradeBonus(v - floor);
+            rec[st.key] = totals[st.key];
         }
-        thisNoblesStats = NoblePayouts[SelectedNoble.Name];
-        updateTotalPayoutsDisplay();
-    } else {
-        thisNoblesStats.cost = document.getElementById('additionalCostEfficiency').value;
-        thisNoblesStats.payout = document.getElementById('additionalPayout').value;
-        thisNoblesStats.speed = document.getElementById('additionalTradingSpeed').value;
-        thisNoblesStats.xp = document.getElementById('additionalXP').value;
-    }
-    CurrentTradePayout = parseInt(thisNoblesStats.payout) + 100;
-    CurrentTradeCosts = parseInt(thisNoblesStats.cost) + 100;
-    CurrentTradeSpeed = parseInt(thisNoblesStats.speed) + 100;
-    CurrentXPBonus = parseInt(thisNoblesStats.xp) + 100;
+    });
+    CurrentTradePayout = totals.payout + 100;
+    CurrentTradeCosts = totals.cost + 100;
+    CurrentTradeSpeed = totals.speed + 100;
+    CurrentXPBonus = totals.xp + 100;
 
     if (refresh) refreshTradeCards();
     saveTradingState();
-    if (isTuningActive) showOptimizeInputs(true);
 }
 
 function drawTradeCards(parent) {
@@ -287,13 +390,13 @@ function printTradeCostsWithMultipliers(Cost, Quantity) {
 
 // Calcuate the COST/PAYOUT/TIME
 function getTradeRewardsWithMultipliers(quant, bonus, offset = 0, quantity = 1) {
-    return Math.ceil(parseFloat((parseInt(quant) * (parseInt(bonus) + parseInt(offset)) / 100))) * quantity;
+    return Math.ceil(parseFloat((parseInt(quant) * (parseFloat(bonus) + parseFloat(offset)) / 100))) * quantity;
 }
 function getCostWithMultipliers(quant, bonus, offset = 0, quantity = 1) {
-    return Math.ceil(parseFloat(parseInt(quant) * (100 / (parseInt(offset) + parseInt(bonus))))) * quantity;
+    return Math.ceil(parseFloat(parseInt(quant) * (100 / (parseFloat(offset) + parseFloat(bonus))))) * quantity;
 }
 function getTimeWithMultipliers(quant, quantity = 1) {
-    return Math.round(parseFloat((parseInt(quant) * (100 / Math.max(parseInt(CurrentTradeSpeed), 1)) * quantity)));
+    return Math.round(parseFloat((parseInt(quant) * (100 / Math.max(parseFloat(CurrentTradeSpeed), 1)) * quantity)));
 }
 
 var CurrentTrades = [];
