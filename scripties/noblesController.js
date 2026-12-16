@@ -3536,9 +3536,9 @@ class Noble {
 // TalentRankStats (scripties/talentStatsData.js, generated from the game
 // extraction by screenshot-tests/gen-talent-stats.mjs) maps
 // class -> talent -> rank -> [[statName, value, isPct], ...]. Each rank's
-// list is what THAT rank adds (the in-game talent card shows these per
-// level, and they stack additively), and percent values are pre-scaled
-// (10 means +10%). A talent at rank r therefore gives ranks 1..r summed.
+// list is the talent's whole effect at that rank (not what the rank
+// adds), and percent values are pre-scaled (10 means +10%). A talent at
+// rank r gives rank r's list.
 
 // The noble's current talent class, resolved exactly the way the Level
 // Up planner resolves it (level band over TalentTiers[Role]'s keys).
@@ -3583,11 +3583,9 @@ function formatTalentStat(stat) {
 // and every talent of the current band counts at least at the rank
 // below the current TalentRank (ranks already promoted through). The
 // recorded TalentRanks / current selection can only raise that floor.
-// Each rank's stats are only that rank's own bonus (see above), so a
-// talent at rank r adds ranks 1..r together, and every talent of every
-// band stacks additively (a maxed Agent = Merchant ranks 1-4 of every
-// talent + Agent ranks 1-4 of every talent). Before v1.362 only the
-// highest rank was counted, which under-reported every talent.
+// A talent counts at its top rank only (each rank's list is its whole
+// effect, see above), and the bands add up: a maxed Agent = every
+// Merchant talent at rank 4 + every Agent talent at its rank.
 function computeTalentStatTotals(noble) {
     const classKey = talentClassKeyFor(noble);
     const totals = new Map();
@@ -3616,14 +3614,18 @@ function computeTalentStatTotals(noble) {
                     rank = Math.max(rank || 0, noble.TalentRank || 0);
                 }
                 if (!rank || rank < 1) continue;
-                for (let r = 1; r <= Math.min(rank, 4); r++) {
-                    const stats = getTalentRankStats(bandKey, talentName, r);
-                    if (!stats) continue;
-                    for (const stat of stats) {
-                        const key = stat[0] + '|' + stat[2];
-                        if (!totals.has(key)) totals.set(key, [stat[0], 0, stat[2]]);
-                        totals.get(key)[1] += stat[1];
-                    }
+                // Each rank's record is the talent's whole effect at that
+                // rank, so only the top rank counts. Checked against the
+                // game's trade Modifiers screen (Parrot6, 2026-12-16): a
+                // rank-4 Proficient (Trading) shows +5% payout and +5%
+                // speed, rank 4's record exactly. Summing ranks 1..4, as
+                // #92 did, gave +10% and +15%.
+                const stats = getTalentRankStats(bandKey, talentName, Math.min(rank, 4));
+                if (!stats) continue;
+                for (const stat of stats) {
+                    const key = stat[0] + '|' + stat[2];
+                    if (!totals.has(key)) totals.set(key, [stat[0], 0, stat[2]]);
+                    totals.get(key)[1] += stat[1];
                 }
             }
         }

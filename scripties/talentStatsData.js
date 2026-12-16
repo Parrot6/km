@@ -2,7 +2,7 @@
    Per-talent per-rank elite talent stats from the game extraction:
    TalentRankStats[class][talent][rank] = [[statName, value, isPct], ...].
    Percent values are pre-scaled (10 means +10%). Each rank's list is the
-   talent's cumulative effect at that rank. */
+   talent's whole effect at that rank (only the top rank counts). */
 var TalentRankStats = {
  "Captain": {
   "Fundamental Enforcer": {
