@@ -2554,17 +2554,39 @@ function recordBabyExpectedLongestRun(N, q) {
     return Math.max(1, Math.log(N * (1 - q)) / Math.log(1 / q));
 }
 
+// Rolling-window size for the drift chart. Unset = auto
+// (a sixth of the babies, between 10 and 40); a set value is used
+// exactly, clamped to 5..N so the chart always has a window.
+var RecordBabyStreakWindowKey = 'RecordBabyStreakWindow';
+function recordBabyStreakWindowSetting() {
+    try {
+        var v = parseInt(localStorage.getItem(RecordBabyStreakWindowKey), 10);
+        return isFinite(v) && v > 0 ? v : null;
+    } catch (e) { return null; }
+}
+function recordBabySetStreakWindow(v) {
+    try {
+        if (v === null) localStorage.removeItem(RecordBabyStreakWindowKey);
+        else localStorage.setItem(RecordBabyStreakWindowKey, String(v));
+    } catch (e) { /* storage unavailable: window just won't persist */ }
+}
+
 function recordBabyStreakDrift(pairKey) {
     var babies = recordBabyPerBaby(pairKey);
     var N = babies.length, K = 0, M = 0;
     babies.forEach(function (b) { K += b.k; M += b.n; });
-    var out = { N: N, rate: M ? K / M : null, window: 0, labels: [], rolling: [], lo: [], hi: [], outside: 0 };
+    var out = { N: N, rate: M ? K / M : null, window: 0, windowAuto: true, labels: [], rolling: [], lo: [], hi: [], outside: 0 };
     if (!M || N < 2) return out;
     var p = K / M;
-    // Drift: rolling window.
-    var W = Math.max(10, Math.min(40, Math.round(N / 6)));
+    // Drift: rolling window — Matthew's set size when he has chosen
+    // one, else auto (a sixth of the babies, 10..40).
+    var setW = recordBabyStreakWindowSetting();
+    var W = setW === null
+        ? Math.max(10, Math.min(40, Math.round(N / 6)))
+        : Math.max(5, Math.min(N, setW));
     out.window = W;
-    if (N >= W + 5) {
+    out.windowAuto = setW === null;
+    if (N >= W) {
         var wk = 0, wn = 0;
         for (var i = 0; i < N; i++) {
             wk += babies[i].k; wn += babies[i].n;
@@ -2613,15 +2635,80 @@ function recordBabyFmtP(p) {
 }
 
 function renderRecordBabyChart(holder, pairKey) {
+    // Re-rendering (window change) replaces the previous section in
+    // place instead of stacking a second one.
+    var prior = document.getElementById('recordBabyChartWrap');
+    if (prior && prior.parentNode === holder) holder.removeChild(prior);
     var wrap = document.createElement('div');
     wrap.className = 'recordBabyChartWrap';
+    wrap.id = 'recordBabyChartWrap';
+    var head = document.createElement('div');
+    head.className = 'recordBabyChartHead';
     var title = document.createElement('div');
     title.className = 'recordBabyChartTitle';
     title.textContent = 'Streaks and drift';
-    wrap.appendChild(title);
+    head.appendChild(title);
+    wrap.appendChild(head);
     holder.appendChild(wrap);
     if (recordBabyChart) { try { recordBabyChart.destroy(); } catch (e) { /* ignore */ } recordBabyChart = null; }
     var d = recordBabyStreakDrift(pairKey);
+    if (d.N >= 20 && d.rate !== null) {
+        // Compact window control on the title row: Window [-][40][+]
+        // babies, plus a quiet "auto" to hand the size back. The
+        // input always shows the effective window.
+        var ctl = document.createElement('div');
+        ctl.className = 'recordBabyWindowCtl';
+        var lab = document.createElement('label');
+        lab.htmlFor = 'recordBabyWindowInput';
+        lab.textContent = 'Window';
+        ctl.appendChild(lab);
+        function stepBtn(text, delta, label) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'recordBabyWindowStep';
+            b.textContent = text;
+            b.setAttribute('aria-label', label);
+            b.addEventListener('click', function () {
+                recordBabySetStreakWindow(Math.max(5, d.window + delta));
+                renderRecordBabyChart(holder, pairKey);
+            });
+            return b;
+        }
+        ctl.appendChild(stepBtn('\u2212', -5, 'Smaller window'));
+        var input = document.createElement('input');
+        input.id = 'recordBabyWindowInput';
+        input.type = 'number';
+        input.min = '5';
+        input.max = String(Math.max(5, d.N));
+        input.step = '1';
+        input.value = String(d.window);
+        input.setAttribute('aria-label', 'Rolling window, in babies');
+        input.title = d.windowAuto
+            ? 'Auto: a sixth of the babies, between 10 and 40. Type a size to fix it; clear it to return to auto.'
+            : 'Fixed window. Clear it (or tap auto) to return to auto.';
+        input.addEventListener('change', function () {
+            var v = parseInt(input.value, 10);
+            recordBabySetStreakWindow(isFinite(v) && v > 0 ? Math.max(5, v) : null);
+            renderRecordBabyChart(holder, pairKey);
+        });
+        ctl.appendChild(input);
+        ctl.appendChild(stepBtn('+', 5, 'Larger window'));
+        var unit = document.createElement('span');
+        unit.textContent = 'babies';
+        ctl.appendChild(unit);
+        var auto = document.createElement('button');
+        auto.type = 'button';
+        auto.className = 'recordBabyWindowAuto' + (d.windowAuto ? ' recordBabyWindowAutoOn' : '');
+        auto.textContent = 'auto';
+        auto.disabled = d.windowAuto;
+        auto.title = 'Let the window size itself (a sixth of the babies, between 10 and 40)';
+        auto.addEventListener('click', function () {
+            recordBabySetStreakWindow(null);
+            renderRecordBabyChart(holder, pairKey);
+        });
+        ctl.appendChild(auto);
+        head.appendChild(ctl);
+    }
     function line(text, id) {
         var div = document.createElement('div');
         div.className = 'recordBabyBreakdownRules';

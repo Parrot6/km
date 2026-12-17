@@ -999,6 +999,66 @@
     font-weight: 600;
     margin-bottom: 4px;
 }
+.recordBabyChartHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+}
+.recordBabyWindowCtl {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.85em;
+    opacity: 0.9;
+    margin-bottom: 4px;
+}
+.recordBabyWindowCtl input {
+    width: 3.4em;
+    padding: 2px 4px;
+    text-align: center;
+    color: inherit;
+    background: transparent;
+    border: 1px solid rgba(128,128,128,0.55);
+    border-radius: 6px;
+    font: inherit;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+.recordBabyWindowCtl input::-webkit-outer-spin-button,
+.recordBabyWindowCtl input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+.recordBabyWindowStep {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    color: inherit;
+    background: transparent;
+    border: 1px solid rgba(128,128,128,0.55);
+    border-radius: 6px;
+    font: inherit;
+    line-height: 1;
+    cursor: pointer;
+}
+.recordBabyWindowAuto {
+    padding: 2px 6px;
+    color: inherit;
+    background: transparent;
+    border: none;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+    opacity: 0.75;
+}
+.recordBabyWindowAutoOn {
+    text-decoration: none;
+    font-weight: 700;
+    opacity: 1;
+    cursor: default;
+}
 .recordBabyChartBox {
     position: relative;
     height: 300px;
