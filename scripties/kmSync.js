@@ -3061,6 +3061,8 @@
         });
     }
 
+    var lastSignedIn = null;
+
     function renderPanel() {
         var panel = document.getElementById('kmAccountPanel');
         if (!panel) return;
@@ -3070,6 +3072,11 @@
         var signedIn = !!authToken();
         var html = '';
         if (!signedIn) {
+            // The Google button measures its container, so the Account /
+            // Nobles expander is opened for signed-out visitors.
+            var accountDetails = document.getElementById('kmAccountDetails');
+            if (accountDetails && lastSignedIn !== false) accountDetails.open = true;
+            lastSignedIn = false;
             html += '<div class="kmAccountText">Sign in to back up your nobles and settings, and sync them across devices.</div>';
             html += '<div id="kmGoogleBtnHost" class="kmGoogleBtnHost"></div>';
             if (statusText) html += '<div class="kmAccountStatus">' + esc(statusText) + '</div>';
@@ -3086,6 +3093,7 @@
             }
             return;
         }
+        lastSignedIn = true;
         html += '<div class="kmAccountText">Signed in as <b>' + esc(email || '…') + '</b></div>';
         html += '<div class="kmAccountStatus">' + esc(statusText) + '</div>';
         if (summaryText) {
@@ -3140,6 +3148,12 @@
                 invalidateDeletedPanel();
                 renderPanel();
             }
+        });
+        // The sign-in button can't be measured while the expander is
+        // closed; mount it again when the visitor opens it.
+        var accountDetailsEl = document.getElementById('kmAccountDetails');
+        if (accountDetailsEl) accountDetailsEl.addEventListener('toggle', function () {
+            if (accountDetailsEl.open && !authToken()) renderPanel();
         });
         renderPanel();
         if (authToken()) onAuthChanged();
