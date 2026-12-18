@@ -218,8 +218,8 @@
      white border on the left and right. */
   background: linear-gradient(rgb(131, 131, 194) 0%, rgb(255, 255, 255) 30%, rgb(255, 255, 255) 70%, rgb(131, 131, 194) 100%);
   border: 0;
-  border-left: 4px solid white;
-  border-right: 4px solid white;
+  border-left: 4px solid var(--menuAccent, white);
+  border-right: 4px solid var(--menuAccent, white);
   border-radius: 16px;
   height: 100%;
   min-height: 0;

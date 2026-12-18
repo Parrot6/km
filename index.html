@@ -53,7 +53,7 @@
     <link rel="stylesheet" href="assets/baseDesign.css?v=2">
     <link rel="stylesheet" href="assets/contactMe.css">
     <link rel="stylesheet" href="assets/alliance.css">
-    <link rel="stylesheet" href="assets/navigation.css?v=51">
+    <link rel="stylesheet" href="assets/navigation.css?v=52">
     <link rel="stylesheet" href="assets/imageDetection.css?v=3">
     <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/ms-dropdown@4.0.3/dist/css/dd.min.css" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
@@ -79,141 +79,141 @@
 <body>
     <ul class="menu">
         <h6 class="hrAbove menuSectionTitle" style="--menuAccent: #7cc4ff;">Nobles</h6>
-        <li><a class="fullscreenMenuItem" href="#icons">
+        <li style="--menuAccent: #7cc4ff;"><a class="fullscreenMenuItem" href="#icons">
                 <span class="menuItemIcon"><img id="builderIcon" src="assets/Icons/nobleBuilder.png?v=6"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Noble Builder</span><span class="menuItemDesc">Build a noble and see their stats</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#icons" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#nobles">
+        <li style="--menuAccent: #7cc4ff;"><a class="fullscreenMenuItem" href="#nobles">
                 <span class="menuItemIcon"><img id="groupIcon" src="assets/Icons/nobles.png?v=4"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Saved Nobles</span><span class="menuItemDesc">Your noble roster: sort, filter and rank</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#nobles" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#uploadScreenshot">
+        <li style="--menuAccent: #7cc4ff;"><a class="fullscreenMenuItem" href="#uploadScreenshot">
                 <span class="menuItemIcon"><img id="groupIcon" src="assets/Icons/uploadScreenshot.svg"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Create Nobles From Screenshot</span><span class="menuItemDesc">Snap a noble in game, add it instantly</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#uploadScreenshot" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#nursery">
+        <li style="--menuAccent: #7cc4ff;"><a class="fullscreenMenuItem" href="#nursery">
                 <span class="menuItemIcon"><img id="sexIcon" src="assets/Images/sex.png" /></span>
                 <span class="menuItemText"><span class="menuItemTitle">Nursery</span><span class="menuItemDesc">Find the best pairs and preview babies</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#nursery" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#multiSim">
+        <li style="--menuAccent: #7cc4ff;"><a class="fullscreenMenuItem" href="#multiSim">
                 <span class="menuItemIcon"><img id="multiSimIcon" src="assets/Icons/multiSim.png?v=1" /></span>
                 <span class="menuItemText"><span class="menuItemTitle">Multi-Simulator</span><span class="menuItemDesc">Compare many pairings side by side</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#multiSim" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#noblesOnline">
+        <li style="--menuAccent: #7cc4ff;"><a class="fullscreenMenuItem" href="#noblesOnline">
                 <span class="menuItemIcon"><img id="alliancePortalIcon" src="assets/Icons/alliancePortal.png?v=4"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Alliance Portal</span><span class="menuItemDesc">See your alliance members' nobles and armies</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#noblesOnline" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#advancedSettings">
+        <li style="--menuAccent: #7cc4ff;"><a class="fullscreenMenuItem" href="#advancedSettings">
                 <span class="menuItemIcon"><img id="builderIcon" src="assets/Images/edit-info.png"><img width="15" height="15" style="margin: -18px 0px 0px -20px;" src="assets/Images/settings2.png?v=1"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Advanced</span><span class="menuItemDesc">Fine-tune your bonuses and settings</span></span>
             </a></li>
         <h6 class="hrAbove d-none">Shard (Under Development)</h6>
-        <li class="d-none"><a class="fullscreenMenuItem" href="#shardStats">
+        <li class="d-none" style="--menuAccent: #7cc4ff;"><a class="fullscreenMenuItem" href="#shardStats">
                 <span class="menuItemIcon"><img id="groupIcon" src="assets/Icons/globe.png?v=1"></span>
                 <span class="menuItemText"><span class="menuItemTitle">View Player Stats</span><span class="menuItemDesc">See player stats on your shard</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#shardStats" />
             </a></li>
-        <li class="d-none"><a class="fullscreenMenuItem" href="#uploadProfile">
+        <li class="d-none" style="--menuAccent: #7cc4ff;"><a class="fullscreenMenuItem" href="#uploadProfile">
                 <span class="menuItemIcon"><img id="groupIcon" src="assets/Icons/globe.png?v=1"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Update Profiles From Screenshot/Video</span><span class="menuItemDesc">Update player profiles from a screenshot or video</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#uploadProfile" />
             </a></li>
         <h6 class="hrAbove menuSectionTitle" style="--menuAccent: #ff7c7c;">Combat</h6>
-        <li><a class="fullscreenMenuItem" href="#base">
+        <li style="--menuAccent: #ff7c7c;"><a class="fullscreenMenuItem" href="#base">
                 <span class="menuItemIcon"><img id="armyIcon" src="assets/Icons/icon_lg_traits_wallhpbuff_mRes.png"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Base Design (WIP)</span><span class="menuItemDesc">Lay out and plan your base</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#base" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#army">
+        <li style="--menuAccent: #ff7c7c;"><a class="fullscreenMenuItem" href="#army">
                 <span class="menuItemIcon"><img id="armyIcon" src="assets/Images/army2.png"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Your Armies</span><span class="menuItemDesc">Build armies and compare their power</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#army" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#champions">
+        <li style="--menuAccent: #ff7c7c;"><a class="fullscreenMenuItem" href="#champions">
                 <span class="menuItemIcon"><img id="championInventoryIcon" src="assets/Icons/championInventory.png?v=3"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Champion Inventory</span><span class="menuItemDesc">Track your champions' levels and costs</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#champions" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#enemies">
+        <li style="--menuAccent: #ff7c7c;"><a class="fullscreenMenuItem" href="#enemies">
                 <span class="menuItemIcon"><img id="enemiesIcon" src="assets/Icons/horde-orc.png?v=2"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Enemies</span><span class="menuItemDesc">Look up any enemy and its strengths</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#enemies" />
             </a></li>
         <h6 class="hrAbove menuSectionTitle" style="--menuAccent: #ffd166;">Materials</h6>
-        <li><a class="fullscreenMenuItem" href="#trading">
+        <li style="--menuAccent: #ffd166;"><a class="fullscreenMenuItem" href="#trading">
                 <span class="menuItemIcon"><img id="tradeIcon" src="assets/Images/trade.png"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Trading Calculator</span><span class="menuItemDesc">Work out the best trades and event points</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#trading" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#buildingCosts">
+        <li style="--menuAccent: #ffd166;"><a class="fullscreenMenuItem" href="#buildingCosts">
                 <span class="menuItemIcon"><img id="buildingCostsIcon" src="assets/Icons/Stoneicon.webp"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Building Cost Calculator</span><span class="menuItemDesc">See and plan upgrade costs</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#buildingCosts" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#craftPlanner">
+        <li style="--menuAccent: #ffd166;"><a class="fullscreenMenuItem" href="#craftPlanner">
                 <span class="menuItemIcon"><img id="craftPlannerIcon" src="assets/Icons/blacksmith.png"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Blacksmith Planner</span><span class="menuItemDesc">Plan banners, gear and what to craft</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#craftPlanner" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#dungeons">
+        <li style="--menuAccent: #ffd166;"><a class="fullscreenMenuItem" href="#dungeons">
                 <span class="menuItemIcon"><img id="dungeonsIcon" src="assets/Icons/icon_lg_traits_lgdungeoncooldown_mRes.png"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Dungeons</span><span class="menuItemDesc">Find dungeons and their rewards</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#dungeons" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#researchTree">
+        <li style="--menuAccent: #ffd166;"><a class="fullscreenMenuItem" href="#researchTree">
                 <span class="menuItemIcon"><img id="researchPlannerIcon" src="assets/Icons/researchPlanner.png?v=2"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Research Tree Planner</span><span class="menuItemDesc">Plan research and its total cost</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#researchTree" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#myResources">
+        <li style="--menuAccent: #ffd166;"><a class="fullscreenMenuItem" href="#myResources">
                 <span class="menuItemIcon"><span class="menuItemEmoji" aria-hidden="true">💰</span></span>
                 <span class="menuItemText"><span class="menuItemTitle">My Resources</span><span class="menuItemDesc">Keep track of what you have</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#myResources" />
             </a></li>
         <h6 class="hrAbove d-none">Alliance</h6>
-        <li class="d-none"><a class="fullscreenMenuItem" href="#alliance">
+        <li class="d-none" style="--menuAccent: #ffd166;"><a class="fullscreenMenuItem" href="#alliance">
                 <span class="menuItemIcon"><img id="mapIcon" src="assets/Images/army.png"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Power Chart</span><span class="menuItemDesc">Compare alliance power</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#alliance" />
             </a></li>
         <h6 class="hrAbove menuSectionTitle" style="--menuAccent: #8be28b;">Other</h6>
-        <li><a class="fullscreenMenuItem" href="news/">
+        <li style="--menuAccent: #8be28b;"><a class="fullscreenMenuItem" href="news/">
                 <span class="menuItemIcon"><img id="newsIcon" src="assets/Icons/news.webp" width="30" height="30" alt=""></span>
                 <span class="menuItemText"><span class="menuItemTitle">News</span><span class="menuItemDesc">Latest news and updates</span></span>
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#wiki">
+        <li style="--menuAccent: #8be28b;"><a class="fullscreenMenuItem" href="#wiki">
                 <span class="menuItemIcon"><img id="wikiIcon" src="assets/Icons/globe.png?v=1"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Wiki</span><span class="menuItemDesc">Game guides and reference</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#wiki" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#map">
+        <li style="--menuAccent: #8be28b;"><a class="fullscreenMenuItem" href="#map">
                 <span class="menuItemIcon"><img id="mapIcon" src="assets/Images/mapIcon.png?v=1"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Interactive Map</span><span class="menuItemDesc">Explore the map and find locations</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#map" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#recordBabies">
+        <li style="--menuAccent: #8be28b;"><a class="fullscreenMenuItem" href="#recordBabies">
                 <span class="menuItemIcon"><img id="recordBabiesIcon" src="assets/Icons/recordBabies.png?v=1"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Record Babies</span><span class="menuItemDesc">Log your babies and see your odds</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#recordBabies" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#coloredText">
+        <li style="--menuAccent: #8be28b;"><a class="fullscreenMenuItem" href="#coloredText">
                 <span class="menuItemIcon"><img id="coloredTextIcon" src="assets/Icons/coloredText.svg?v=1"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Colored Text Generator</span><span class="menuItemDesc">Make colorful text for chat</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#coloredText" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#tools">
+        <li style="--menuAccent: #8be28b;"><a class="fullscreenMenuItem" href="#tools">
                 <span class="menuItemIcon"><img id="mapIcon" src="assets/Images/settings2.png?v=1"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Tools</span><span class="menuItemDesc">Back up, restore and import your data</span></span>
             </a></li>
 
         <h6 class="hrAbove menuSectionTitle" style="--menuAccent: #c9a3ff;">Parrot6</h6>
-        <li><a class="fullscreenMenuItem" href="#contactMe">
+        <li style="--menuAccent: #c9a3ff;"><a class="fullscreenMenuItem" href="#contactMe">
                 <span class="menuItemIcon"><img id="mapIcon" src="parrot.ico"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Links / Contact Me</span><span class="menuItemDesc">Links, feedback and ways to reach me</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#contactMe" />
