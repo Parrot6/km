@@ -28,7 +28,9 @@ var TabRouter = Backbone.Router.extend({
         "shardStats": "shardStats",
         "contactMe": "contactMe",
         "advancedSettings": "advancedSettings",
-        "resourcePlanner": "resourcePlanner"
+        "resourcePlanner": "resourcePlanner",
+        "myResources": "myResources",
+        "coloredText": "coloredText"
     },
     icons: function () {
         resetButtons();
@@ -170,6 +172,8 @@ var TabRouter = Backbone.Router.extend({
         // old #tools/recordBabies links land on its own route instead.
         // The Research Tree Planner and Building Cost Calculator followed
         // (v1.352): same redirect for their old #tools/<id> links.
+        if(tool === 'myResources') { document.location.href = BaseUrl('#myResources'); return; }
+        if(tool === 'textDecoration') { document.location.href = BaseUrl('#coloredText'); return; }
         if(tool === 'recordBabies' || tool === 'researchTree' || tool === 'buildingCosts') {
             document.location.href = BaseUrl('#' + tool);
             return;
@@ -240,6 +244,20 @@ var TabRouter = Backbone.Router.extend({
         document.getElementById('advancedSettings').classList.add("active");
         document.getElementById('advancedSettingsSheet').style.display = "block";
         document.getElementById('advancedSettingsSheet').classList.add("active");
+    },
+    myResources: function(){
+        resetButtons();
+        if (typeof initializeMyResources === 'function') initializeMyResources();
+        document.getElementById('myResources').classList.add("active");
+        document.getElementById('myResourcesSheet').style.display = "block";
+        document.getElementById('myResourcesSheet').classList.add("active");
+    },
+    coloredText: function(){
+        resetButtons();
+        if (typeof initializeColoredText === 'function') initializeColoredText();
+        document.getElementById('coloredText').classList.add("active");
+        document.getElementById('coloredTextSheet').style.display = "block";
+        document.getElementById('coloredTextSheet').classList.add("active");
     },
     resourcePlanner: function(){
         resetButtons();

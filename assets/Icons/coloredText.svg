@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <g font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="28" text-anchor="middle" stroke="#1b1b1b" stroke-width="1.6" paint-order="stroke">
+    <text x="13" y="44" fill="#e53935">A</text>
+    <text x="32" y="44" fill="#fbc02d">B</text>
+    <text x="51" y="44" fill="#1e88e5">C</text>
+  </g>
+</svg>

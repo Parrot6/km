@@ -15,9 +15,6 @@ function initializeToolsScreen() {
     // The Tools-sheet Shard input + Known Shards select were removed
     // (superseded by the Alliance Portal, whose shard combo reads the
     // KnownShards list in data.js directly).
-    drawColors();
-    drawKeywords();
-
     refreshParrotAds();
 }
 
@@ -30,7 +27,6 @@ function showTool(id) {
     document.getElementById('toolSheetOptions').style.display = "none";
     $('.toolSheet').hide();
     document.getElementById(id).style.display = "flex";
-    if (id === 'myResources' && typeof initializeMyResources === 'function') initializeMyResources();
 }
 
 function uploadPlayerUserData(){
@@ -296,17 +292,6 @@ function TextDecorator(inputString, colorStringArray = null) {
     return final;
 }
 
-function generateRainbowText(){
-    var input = document.getElementById('rainbowTextInput').value;
-    var output = TextDecorator(input);
-    document.getElementById('rainbowTextOutput').value = output;
-    $('#rainbowTextOutput').height(0);
-    $('#rainbowTextOutput').height($('#rainbowTextOutput')[0].scrollHeight);
-}
-function copyRainbowText(){
-    var text = document.getElementById('rainbowTextOutput').value;
-    copyTextToClipboard(text);
-}
 var keywordColoringDic = {
     Legendary: "purple",
     Exceptional: "blue",
@@ -317,67 +302,6 @@ var keywordColoringDic = {
     Available: "green",
     Attack: "red",
     Mythic: "gold"
-}
-function drawKeywords(){
-    var holder = document.getElementById('keywordList');
-    holder.innerHTML = "";
-    for(var key in keywordColoringDic){
-        var span = document.createElement('span');
-        span.classList = "col-auto"
-        span.style.color = keywordColoringDic[key];
-        span.innerText = key;
-        holder.appendChild(span);
-    }
-}
-function drawColors(){
-    var holder = document.getElementById('colorList');
-    holder.innerHTML = "";
-    for(var color in colors){
-        var thisColor = document.createElement('input');
-        thisColor.classList = "rainbowColor col p-0"
-        thisColor.type = "color";
-        thisColor.value = colors[color];
-        thisColor.oninput = () => {updateColors();};
-        holder.appendChild(thisColor);
-    }
-}
-function updateColors(){
-    var newList = [];
-    $('.rainbowColor').each((input, item) => {
-        newList.push(item.value)
-    });
-    colors = newList;
-    console.log(colors);
-}
-function generateKeywordColoredText(){
-    var value = document.getElementById('keywordColoringInput').value;
-    for(var key in keywordColoringDic){
-        var regEx = new RegExp(key, "ig");
-        var newString = value.replaceAll(regEx, `<color=${keywordColoringDic[key]}>${key}</color>`);
-        if(newString.length < 512){
-            value = newString;
-        }
-    }
-    document.getElementById('keywordColoringOutput').value = value;
-    $('#keywordColoringOutput').height(0);
-    $('#keywordColoringOutput').height($('#keywordColoringOutput')[0].scrollHeight);
-}
-function copyKeywordColoredText(){
-    var text = document.getElementById('keywordColoringOutput').value;
-    copyTextToClipboard(text);
-}
-function addKeyword(){
-    var key = document.getElementById('addKeywordKey').value;
-    var color = document.getElementById('addKeywordColor').value;
-    if(color == ""){
-        if(keywordColoringDic[key] != undefined) delete(keywordColoringDic[key]);
-    } else {
-        keywordColoringDic[key] = color;
-    }
-    saveToolsState();
-    drawKeywords();
-    document.getElementById('addKeywordKey').value = "";
-    document.getElementById('addKeywordColor').value = "";
 }
 
 //save tools tab states - load in from loadState()

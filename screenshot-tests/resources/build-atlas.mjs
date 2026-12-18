@@ -13,7 +13,7 @@ import { HERE, ROOT, serve, openApp } from './lib.mjs';
 
 const labels = JSON.parse(fs.readFileSync(path.join(HERE, 'atlas-labels.json'), 'utf8'));
 const server = await serve(8951);
-const { browser, page } = await openApp(8951, '#tools/myResources');
+const { browser, page } = await openApp(8951, '#myResources');
 const SIZE = 48, COLS = 16;
 const ids = [], tiles = [];
 for (const fx of labels.fixtures) {
