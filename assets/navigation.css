@@ -269,7 +269,10 @@
   max-height: 15px;
 }
 .menuItemEmoji { font-size: 22px; line-height: 1; }
-.navEmojiIcon { font-size: 24px; line-height: 35px; }
+/* The pinned My Resources emoji sits inside a link; without this the link's
+   blue underline shows under it. */
+.sheetNavigationButton > a { text-decoration: none; }
+.navEmojiIcon { display: inline-block; font-size: 24px; line-height: 35px; text-decoration: none; }
 .menu:not(.compactMenu) .menuItemText {
   display: flex;
   flex-direction: column;
