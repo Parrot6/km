@@ -1111,7 +1111,7 @@
 #myResourcesSheet { color: #e8eef7; padding-top: 8px; }
 
 /* ---- Tools page: top buttons and help row ---- */
-.toolsTopButtons {
+.toolsIconRow .toolsTopButtons {
     display: flex;
     gap: 8px;
     padding: 0 10px;
@@ -1162,3 +1162,25 @@
 }
 .toolsHelpRow .toolsHelpJoin img { height: 30px; width: auto; }
 .toolsHelpRow .toolsHelpErrorLog { flex: 0 0 auto; white-space: nowrap; }
+
+/* Account / Nobles expander (Tools page) */
+#kmAccountDetails { padding: 0 10px; }
+#kmAccountDetails > summary.kmAccountSummaryToggle {
+    list-style: none;
+    cursor: pointer;
+    text-align: center;
+    font-weight: 700;
+    padding: 8px 4px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .25);
+    background: rgba(255, 255, 255, .06);
+}
+#kmAccountDetails > summary.kmAccountSummaryToggle::-webkit-details-marker { display: none; }
+#kmAccountDetails > summary.kmAccountSummaryToggle::after { content: " \25B8"; }
+#kmAccountDetails[open] > summary.kmAccountSummaryToggle::after { content: " \25BE"; }
+#kmAccountDetails[open] > summary.kmAccountSummaryToggle { margin-bottom: 8px; }
+
+/* Backup / Discord buttons: one per line on phones */
+@media (max-width: 600px) {
+    .toolsIconRow .toolsTopButtons { flex-direction: column; }
+}

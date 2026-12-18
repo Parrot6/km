@@ -34,8 +34,8 @@
     <link rel="manifest" href="manifest.json?v=4">
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
-    <link rel="stylesheet" href="assets/app.css?v=92">
-    <link rel="stylesheet" href="assets/tools.css?v=21">
+    <link rel="stylesheet" href="assets/app.css?v=93">
+    <link rel="stylesheet" href="assets/tools.css?v=22">
     <link rel="stylesheet" href="assets/nursery.css?v=24">
     <link rel="stylesheet" href="assets/multiSim.css?v=13">
     <link rel="stylesheet" href="assets/noblesOnline.css">
@@ -1518,23 +1518,7 @@
     <div class="sheet container-fluid g-0" id="toolsSheet">
         <div id="toolSheetOptions" class="row g-0">
             <div class="col-12 text-center">
-                <h6 class="mb-0 mt-1">Settings</h6>
-            </div>
-            <div class="row toolsIconRow mt-2 g-0 text-center ">
-                <div class="col-12 toolsTopButtons">
-                    <button type="button" id="showUserDataButton" onclick="showUserDataPopup()"><img
-                            src="assets/Images/cloud-storage.png" alt="" /><span>Backup / Restore</span></button>
-                    <button type="button" onclick="showSaveDiscordWebhook()"><img
-                            src="assets/Icons/discord.png" alt="" /><span>Discord Webhook</span></button>
-                </div>
-                
-            </div>
-            <div class="col-12 text-center">
-                <h6 class="mb-0 mt-3">Account</h6>
-            </div>
-            <div class="col-12 account-panel text-center mt-2">
-                <div id="kmAccountPanel"></div>
-                <div id="kmDeletedNoblesPanel"></div>
+                <h6 class="mb-0 mt-1">Account</h6>
             </div>
             <div class="row g-0">
                 <div class="col-12 p-0 g-0 toolsUserInputs mt-1 mx-auto">
@@ -1548,19 +1532,29 @@
                                     </div>
                                 </div>
             </div>
+            <details class="col-12 account-panel text-center mt-2" id="kmAccountDetails">
+                <summary class="kmAccountSummaryToggle">Account / Nobles</summary>
+                <div id="kmAccountPanel"></div>
+                <div id="kmDeletedNoblesPanel"></div>
+            </details>
             <div class="col-12 text-center">
-                <h6 class="mb-0 mt-3">Import from Screen Parrot</h6>
+                <h6 class="mb-0 mt-3">Version</h6>
             </div>
-            <div class="col-12 px-2 mt-2 text-center" id="screenParrotImportRow">
-                <img src="assets/Images/km_parrot.png?v=2" alt="Screen Parrot" class="recordBabyCollectIcon" />
-                <label for="screenParrotPort">Port:</label>
-                <input id="screenParrotPort" type="number" min="1" max="65535" value="8765"
-                    style="width: 5.5em;" class="text-center" onchange="recordBabyCollectPortChanged()" />
-                <button type="button" id="screenParrotImportBtn" onclick="importFromScreenParrot()">Import from Screen Parrot</button>
-                <div style="opacity: 0.75; font-size: 0.9em;">Babies, armies, army details, nobles and resources the parrot has read on this phone.</div>
-                <div id="screenParrotImportStatus" style="opacity: 0.75;"></div>
-                <div id="recordBabyCollectStatus" style="opacity: 0.75;"></div>
-                <div id="screenParrotImportReview"></div>
+            <div class="col-12 mx-0 g-0 text-center mt-2"><button
+                    style="white-space: nowrap; font-size: 14px !important" class="toolOptionButton"
+                    onclick="userHardReload()"><span id="kmVersionLabel">v1.44 - Click To Clear Cache</span>
+                </button></div>
+            <div class="col-12 text-center">
+                <h6 class="mb-0 mt-3">Settings</h6>
+            </div>
+            <div class="row toolsIconRow mt-2 g-0 text-center ">
+                <div class="col-12 toolsTopButtons">
+                    <button type="button" id="showUserDataButton" onclick="showUserDataPopup()"><img
+                            src="assets/Images/cloud-storage.png" alt="" /><span>Backup / Restore</span></button>
+                    <button type="button" onclick="showSaveDiscordWebhook()"><img
+                            src="assets/Icons/discord.png" alt="" /><span>Discord Webhook</span></button>
+                </div>
+                
             </div>
             <div class="col-12 text-center">
                 <h6 class="mb-0 mt-3">Parrot6 Apps</h6>
@@ -1569,13 +1563,6 @@
                 <parrot6-app-strip current-app="KM Companion"></parrot6-app-strip>
             </div>
             <script src="https://parrot6.com/app-strip/app-strip.js?v=9" defer></script>
-            <div class="col-12 text-center mt-3">
-                <h6 class="mb-0">Version</h6>
-            </div>
-            <div class="col-12 mx-0 g-0 text-center mt-2"><button
-                    style="white-space: nowrap; font-size: 14px !important" class="toolOptionButton"
-                    onclick="userHardReload()"><span id="kmVersionLabel">v1.44 - Click To Clear Cache</span>
-                </button></div>
             <div class="col-12 text-center">
                 <h6 class="mb-0 mt-3">Bugs / Suggestions / Help</h6>
             </div>
@@ -1621,6 +1608,20 @@
                     <a id="parrot6adCatagories" style="color: white" target="_blank"
                         href="https://parrot6.com/shop/#product/58">Sale Of The Day</a>
                 </h6>
+            </div>
+            <div class="col-12 text-center">
+                <h6 class="mb-0 mt-3">Import from Screen Parrot</h6>
+            </div>
+            <div class="col-12 px-2 mt-2 text-center" id="screenParrotImportRow">
+                <img src="assets/Images/km_parrot.png?v=2" alt="Screen Parrot" class="recordBabyCollectIcon" />
+                <label for="screenParrotPort">Port:</label>
+                <input id="screenParrotPort" type="number" min="1" max="65535" value="8765"
+                    style="width: 5.5em;" class="text-center" onchange="recordBabyCollectPortChanged()" />
+                <button type="button" id="screenParrotImportBtn" onclick="importFromScreenParrot()">Import from Screen Parrot</button>
+                <div style="opacity: 0.75; font-size: 0.9em;">Babies, armies, army details, nobles and resources the parrot has read on this phone.</div>
+                <div id="screenParrotImportStatus" style="opacity: 0.75;"></div>
+                <div id="recordBabyCollectStatus" style="opacity: 0.75;"></div>
+                <div id="screenParrotImportReview"></div>
             </div>
         </div>
 
@@ -2238,7 +2239,7 @@
 <script src="scripties/researchController.js?v=9"></script>
 <script src="scripties/championInventoryController.js?v=13"></script>
 <script src="scripties/kmAuth.js?v=45"></script>
-<script src="scripties/kmSync.js?v=106"></script>
+<script src="scripties/kmSync.js?v=107"></script>
 <script src="scripties/navigationLogic.js?v=15"></script>
 <script src="scripties/countyNotes.js?v=13"></script>
 <script src="scripties/mapBiomes.js?v=1"></script>
