@@ -3088,7 +3088,14 @@
         }
         html += '<div class="kmAccountText">Signed in as <b>' + esc(email || '…') + '</b></div>';
         html += '<div class="kmAccountStatus">' + esc(statusText) + '</div>';
-        if (summaryText) html += '<div class="kmAccountSummary">' + esc(summaryText) + '</div>';
+        if (summaryText) {
+            // "last changed ..." sits on its own line on narrow screens.
+            var cut = summaryText.indexOf(' \u00b7 last changed ');
+            if (cut < 0) html += '<div class="kmAccountSummary">' + esc(summaryText) + '</div>';
+            else html += '<div class="kmAccountSummary">' + esc(summaryText.slice(0, cut)) +
+                '<span class="kmSummarySep"> \u00b7 </span><span class="kmSummaryWhen">' +
+                esc(summaryText.slice(cut + 3)) + '</span></div>';
+        }
         var note = currentSyncNote();
         if (note) html += '<div class="kmAccountSummary">' + esc(note) + '</div>';
         if (claimNote) html += '<div class="kmAccountSummary">' + esc(claimNote) + '</div>';

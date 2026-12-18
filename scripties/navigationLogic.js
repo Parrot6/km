@@ -378,24 +378,3 @@ function refreshQuickBar(){
         el.classList.remove('active');
     });
 }
-// Menu layout (trial, 2026-12-18): the detailed menu (icon, name, description,
-// quickbar checkbox) is the default. Tools > Settings > "Compact menu"
-// brings back the old small pill buttons; the choice is kept on this
-// browser only.
-var COMPACT_MENU_KEY = 'kmCompactMenu';
-function isCompactMenu() {
-    try { return localStorage.getItem(COMPACT_MENU_KEY) === '1'; } catch (e) { return false; }
-}
-function applyCompactMenu(on) {
-    if (menu) menu.classList.toggle('compactMenu', !!on);
-    var box = document.getElementById('compactMenuToggle');
-    if (box) box.checked = !!on;
-}
-function setCompactMenu(on) {
-    try {
-        if (on) localStorage.setItem(COMPACT_MENU_KEY, '1');
-        else localStorage.removeItem(COMPACT_MENU_KEY);
-    } catch (e) { /* private mode: still apply for this visit */ }
-    applyCompactMenu(on);
-}
-applyCompactMenu(isCompactMenu());

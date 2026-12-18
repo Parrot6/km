@@ -164,15 +164,10 @@
 .quickbarVisible {
     display: block;
   }
-/* ---- Menu layout (trial, 2026-12-18) ----
-   Default: the detailed menu, one row per page with its icon, name, a short
-   description and the quickbar checkbox on the right, grouped in sections
-   like the features infographic. Tools > Settings > "Compact menu" puts
-   class .compactMenu on the menu and brings back the old pill buttons. */
+/* ---- Menu layout ----
+   One row per page: icon, name, a short description and the quickbar
+   checkbox on the right, grouped in coloured sections. */
 .menuItemDesc { display: none; }
-.menu.compactMenu .menuItemIcon,
-.menu.compactMenu .menuItemText,
-.menu.compactMenu .menuItemTitle { display: contents; }
 
 .menu:not(.compactMenu) {
   background: linear-gradient(180deg, #0f1b2d 0%, #16243a 100%);
@@ -268,7 +263,6 @@
   max-height: 15px;
 }
 .menuItemEmoji { font-size: 22px; line-height: 1; }
-.menu.compactMenu .menuItemEmoji { font-size: 20px; }
 .navEmojiIcon { font-size: 24px; line-height: 35px; }
 .menu:not(.compactMenu) .menuItemText {
   display: flex;
@@ -295,13 +289,3 @@
   accent-color: rgb(0, 200, 230);
   cursor: pointer;
 }
-.compactMenuToggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 44px;
-  vertical-align: middle;
-  font-weight: 600;
-  cursor: pointer;
-}
-.compactMenuToggle input { width: 18px; height: 18px; }
