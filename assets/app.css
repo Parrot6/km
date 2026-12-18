@@ -2186,37 +2186,37 @@ input[type=number]::-webkit-outer-spin-button {
 }
 
 /* KM Cloud account panel (tools page, settings section) */
-#kmAccountPanel {
+:is(#kmAccountPanel, #kmAccountDetailPanel) {
     color: white;
     font-size: 0.9rem;
 }
-#kmAccountPanel .kmAccountText {
+:is(#kmAccountPanel, #kmAccountDetailPanel) .kmAccountText {
     margin-bottom: 6px;
 }
-#kmAccountPanel .kmAccountStatus {
+:is(#kmAccountPanel, #kmAccountDetailPanel) .kmAccountStatus {
     margin-bottom: 6px;
     font-weight: 600;
 }
-#kmAccountPanel .kmAccountSummary {
+:is(#kmAccountPanel, #kmAccountDetailPanel) .kmAccountSummary {
     margin-bottom: 6px;
     font-size: 0.8rem;
     opacity: 0.85;
 }
 @media (max-width: 600px) {
-    #kmAccountPanel .kmSummarySep { display: none; }
-    #kmAccountPanel .kmSummaryWhen { display: block; }
+    :is(#kmAccountPanel, #kmAccountDetailPanel) .kmSummarySep { display: none; }
+    :is(#kmAccountPanel, #kmAccountDetailPanel) .kmSummaryWhen { display: block; }
 }
-#kmAccountPanel .kmGoogleBtnHost {
+:is(#kmAccountPanel, #kmAccountDetailPanel) .kmGoogleBtnHost {
     display: block;
     width: 300px;
     max-width: calc(100% - 32px);
     margin: 6px auto;
 }
-#kmAccountPanel .kmGoogleBtnHost iframe {
+:is(#kmAccountPanel, #kmAccountDetailPanel) .kmGoogleBtnHost iframe {
     display: block;
     margin: 0 auto;
 }
-#kmAccountPanel .kmSignOutBtn {
+:is(#kmAccountPanel, #kmAccountDetailPanel) .kmSignOutBtn {
     margin-left: 8px;
 }
 
