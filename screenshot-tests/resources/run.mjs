@@ -32,7 +32,7 @@ const check = (name, ok, detail) => {
 const server = await serve(8952);
 let browser, page;
 try {
-    ({ browser, page } = await openApp(8952, '#tools/myResources'));
+    ({ browser, page } = await openApp(8952, '#myResources'));
 } catch (e) {
     console.log('  NOT RUN all — ' + String(e.message || e).slice(0, 200));
     server.close();
@@ -166,7 +166,7 @@ try {
     check('D: research id resolves to a stock key', await page.evaluate(() => resourceStockKeyForResearch('mat.mineral.b.1')) === 'Common Sulphur');
     if (process.env.SHOT) {
         await page.evaluate(() => { document.querySelectorAll('ul.menu, .menuButton, #menuButton').forEach(e => e.style.display = 'none'); });
-        const el = await page.$('#myResources');
+        const el = await page.$('#myResourcesSheet');
         await el.screenshot({ path: process.env.SHOT });
         console.log('  screenshot: ' + process.env.SHOT);
     }

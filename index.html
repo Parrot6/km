@@ -35,7 +35,7 @@
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
     <link rel="stylesheet" href="assets/app.css?v=91">
-    <link rel="stylesheet" href="assets/tools.css?v=19">
+    <link rel="stylesheet" href="assets/tools.css?v=20">
     <link rel="stylesheet" href="assets/nursery.css?v=24">
     <link rel="stylesheet" href="assets/multiSim.css?v=13">
     <link rel="stylesheet" href="assets/noblesOnline.css">
@@ -53,7 +53,7 @@
     <link rel="stylesheet" href="assets/baseDesign.css?v=2">
     <link rel="stylesheet" href="assets/contactMe.css">
     <link rel="stylesheet" href="assets/alliance.css">
-    <link rel="stylesheet" href="assets/navigation.css?v=48">
+    <link rel="stylesheet" href="assets/navigation.css?v=49">
     <link rel="stylesheet" href="assets/imageDetection.css?v=3">
     <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/ms-dropdown@4.0.3/dist/css/dd.min.css" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
@@ -106,7 +106,7 @@
             </a></li>
         <li><a class="fullscreenMenuItem" href="#noblesOnline">
                 <span class="menuItemIcon"><img id="alliancePortalIcon" src="assets/Icons/alliancePortal.png?v=4"></span>
-                <span class="menuItemText"><span class="menuItemTitle">Alliance Portal</span><span class="menuItemDesc">See your alliance members' nobles and share armies in your alliance</span></span>
+                <span class="menuItemText"><span class="menuItemTitle">Alliance Portal</span><span class="menuItemDesc">See your alliance members' nobles and armies</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#noblesOnline" />
             </a></li>
         <li><a class="fullscreenMenuItem" href="#advancedSettings">
@@ -137,7 +137,7 @@
             </a></li>
         <li><a class="fullscreenMenuItem" href="#champions">
                 <span class="menuItemIcon"><img id="championInventoryIcon" src="assets/Icons/championInventory.png?v=3"></span>
-                <span class="menuItemText"><span class="menuItemTitle">Champion Inventory</span><span class="menuItemDesc">Track your champions and their gear</span></span>
+                <span class="menuItemText"><span class="menuItemTitle">Champion Inventory</span><span class="menuItemDesc">Track your champions' levels and costs</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#champions" />
             </a></li>
         <li><a class="fullscreenMenuItem" href="#enemies">
@@ -148,7 +148,7 @@
         <h6 class="hrAbove menuSectionTitle" style="--menuAccent: #ffd166;">Materials</h6>
         <li><a class="fullscreenMenuItem" href="#trading">
                 <span class="menuItemIcon"><img id="tradeIcon" src="assets/Images/trade.png"></span>
-                <span class="menuItemText"><span class="menuItemTitle">Trading Calculator</span><span class="menuItemDesc">Work out the best trades and event points from them</span></span>
+                <span class="menuItemText"><span class="menuItemTitle">Trading Calculator</span><span class="menuItemDesc">Work out the best trades and event points</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#trading" />
             </a></li>
         <li><a class="fullscreenMenuItem" href="#buildingCosts">
@@ -171,9 +171,10 @@
                 <span class="menuItemText"><span class="menuItemTitle">Research Tree Planner</span><span class="menuItemDesc">Plan research and its total cost</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#researchTree" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#tools/myResources">
+        <li><a class="fullscreenMenuItem" href="#myResources">
                 <span class="menuItemIcon"><span class="menuItemEmoji" aria-hidden="true">💰</span></span>
                 <span class="menuItemText"><span class="menuItemTitle">My Resources</span><span class="menuItemDesc">Keep track of what you have</span></span>
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#myResources" />
             </a></li>
         <h6 class="hrAbove d-none">Alliance</h6>
         <li class="d-none"><a class="fullscreenMenuItem" href="#alliance">
@@ -201,9 +202,10 @@
                 <span class="menuItemText"><span class="menuItemTitle">Record Babies</span><span class="menuItemDesc">Log your babies and see your odds</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#recordBabies" />
             </a></li>
-        <li><a class="fullscreenMenuItem" href="#tools/textDecoration">
-                <span class="menuItemIcon"><span class="menuItemEmoji" aria-hidden="true">🌈</span></span>
+        <li><a class="fullscreenMenuItem" href="#coloredText">
+                <span class="menuItemIcon"><img id="coloredTextIcon" src="assets/Icons/coloredText.svg?v=1"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Colored Text Generator</span><span class="menuItemDesc">Make colorful text for chat</span></span>
+                <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#coloredText" />
             </a></li>
         <li><a class="fullscreenMenuItem" href="#tools">
                 <span class="menuItemIcon"><img id="mapIcon" src="assets/Images/settings2.png?v=1"></span>
@@ -291,6 +293,12 @@
             </div>
             <div id="resourcePlanner" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a
                     href="#resourcePlanner"><img id="tradeIcon" src="assets/Images/settings2.png?v=1"></a>
+            </div>
+            <div id="myResources" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#myResources"
+                    title="My Resources" aria-label="My Resources"><span class="navEmojiIcon" aria-hidden="true">💰</span></a>
+            </div>
+            <div id="coloredText" class="sheetNavigationButton p-0 col mx-0 me-1 text-center"><a href="#coloredText"
+                    title="Colored Text Generator" aria-label="Colored Text Generator"><img id="coloredTextIcon" src="assets/Icons/coloredText.svg?v=1"></a>
             </div>
             <div id="nobles" class="sheetNavigationButton col-auto mx-0 me-1 no-gutters text-center d-none"
                 onclick="displayHelp(this)" onmouseenter="displayHelp(this)" onmouseleave="hideHelp(this)">Help</div>
@@ -1625,113 +1633,7 @@
                 </h6>
             </div>
         </div>
-        <div class="toolSheet row g-0" id="myResources">
-            <button class="toolSheetClose" onclick="window.location='#tools'">X</button>
-            <h1 class="text-center mb-1 pb-1 toolTitleRow">My Resources</h1>
-            <div class="col-12 text-center">
-                <div id="resourceStockAsOf" class="mb-2"></div>
-                <div>
-                    <button type="button" class="imageExampleBtn imageExampleBtnText" title="Import Resources"
-                        onclick="showImageExample('resources')"><img src="assets/Icons/uploadScreenshot.svg" alt="">Import Resources</button>
-                    <input type="file" id="resourceImportInput" accept="image/*" multiple style="display: none;">
-                </div>
-                <div class="resImportHint">Scroll the game's Resources screen and take a screenshot per section, with the
-                    section title (e.g. "Mined Resources") in view. Pick them all at once.</div>
-                <div id="resourceImportStatus" class="mt-2"></div>
-                <div id="resourceReviewContainer"></div>
-                <div id="resourceStockContainer" class="mt-2"></div>
-            </div>
-        </div>
-        <div class="toolSheet row g-0" id="textDecoration">
-            <div id="rainbowColoringToolBlock" class="col-12">
-                <h2 id="rainbowTitle" class="text-center col-auto mx-auto">Rainbow Text Generator</h2>
-                <div class="row mt-2 g-0">
-                    <div class="col-auto ms-auto">
-                        <label>Text To Color: </label>
-                        <input onchange="generateRainbowText()" oninput="generateRainbowText()" id="rainbowTextInput"
-                            placeholder="Some Text To Color" type="text" class="text-center"></input>
-                    </div>
-                    <div class="col-auto g-0 me-auto">
-                        <button class="deleteBtn"
-                            onclick="document.getElementById('rainbowTextInput').value = ''; generateRainbowText();">X</button>
-                    </div>
-                </div>
-                <div class="row mt-1">
-                    <div class="col"></div>
-                    <div class="col-auto">
-                        <button onclick="copyRainbowText(); ">Copy To Clipboard</button>
-                    </div>
 
-                    <div class="col"></div>
-                </div>
-                <div class="row mt-2">
-                    <div class="col-4"></div>
-                    <div class="col">
-                        <textarea id="rainbowTextOutput" class="text-center w-100"></textarea>
-                    </div>
-                    <div class="col-4"></div>
-                </div>
-                <hr class="w-50 mx-auto mt-2 mb-1" />
-                <h6 class="text-center">Color/Order:</h6>
-                <div class="row">
-                    <div class="col"></div>
-                    <div class="col-6">
-                        <div class="row text-center justify-content-around" id="colorList">
-
-                        </div>
-                    </div>
-                    <div class="col"></div>
-                </div>
-            </div>
-            <hr class="mt-4 mb-3 mx-auto" style="height: 3px; width: 95%;">
-            <div id="keywordColoringToolBlock" class="col-12">
-                <h2 class="text-center">Keyword Text Coloring</h2>
-                <div class="row mt-2 g-0">
-                    <div class="col-auto ms-auto">
-                        <label>Text To Color: </label>
-                        <input id="keywordColoringInput" oninput="generateKeywordColoredText()"
-                            onchange="generateKeywordColoredText()" placeholder="Some Text To Color" type="text"
-                            class="text-center"></input>
-                    </div>
-                    <div class="col-auto g-0 me-auto">
-                        <button class="deleteBtn"
-                            onclick="document.getElementById('keywordColoringInput').value = ''; generateKeywordColoredText();">X</button>
-                    </div>
-                </div>
-                <div class="row mt-1">
-                    <div class="col"></div>
-                    <div class="col-auto">
-                        <button>Copy To Clipboard</button>
-                    </div>
-                    <div class="col"></div>
-                </div>
-                <div class="row mt-2">
-                    <div class="col-4"></div>
-                    <div class="col">
-                        <textarea id="keywordColoringOutput" class="text-center w-100"></textarea>
-                    </div>
-                    <div class="col-4"></div>
-                </div>
-                <hr class="w-50 mx-auto mt-2 mb-1" />
-                <h6 class="text-center">Keywords will be colored as seen below (case insensitive):</h6>
-                <div class="row">
-                    <div class="col"></div>
-                    <div class="col-6">
-                        <div class="row text-center justify-content-around" id="keywordList">
-
-                        </div>
-                    </div>
-                    <div class="col"></div>
-                </div>
-                <div class="row mt-1 justify-content-center">
-                    <div class="col-8 col-sm-auto text-center">
-                        <input id="addKeywordKey" type="text" class="text-center" placeholder="Exceptional" />
-                        <input id="addKeywordColor" type="text" placeholder="blue" class="text-center mx-auto" />
-                        <button onclick="addKeyword()">Add Keyword</button>
-                    </div>
-                </div>
-            </div>
-        </div>
     </div>
     </div>
     </div>
@@ -1768,6 +1670,66 @@
     <div class="sheet container-fluid g-0" id="dungeonsSheet">
         <h1 class="text-center mb-1 pb-1 toolTitleRow">Dungeons</h1>
         <div id="dungeonsContainer"></div>
+    </div>
+    <!-- My Resources: its own pinnable sheet (was #tools/myResources; old
+         links redirect). No title row or close button: it is a top-level
+         page like the others. Rendered by scripties/resourceImport.js. -->
+    <div class="sheet container-fluid g-0" id="myResourcesSheet">
+        <div class="row g-0" id="myResourcesContent">
+            <div class="col-12 text-center">
+                <div id="resourceStockAsOf" class="mb-2"></div>
+                <div>
+                    <button type="button" class="imageExampleBtn imageExampleBtnText" title="Import Resources"
+                        onclick="showImageExample('resources')"><img src="assets/Icons/uploadScreenshot.svg" alt="">Import Resources</button>
+                    <input type="file" id="resourceImportInput" accept="image/*" multiple style="display: none;">
+                </div>
+                <div class="resImportHint">Scroll the game's Resources screen and take a screenshot per section, with the
+                    section title (e.g. "Mined Resources") in view. Pick them all at once.</div>
+                <div id="resourceImportStatus" class="mt-2"></div>
+                <div id="resourceReviewContainer"></div>
+                <div id="resourceStockContainer" class="mt-2"></div>
+            </div>
+        </div>
+    </div>
+    <!-- Colored Text Generator: its own pinnable sheet (was the
+         #tools/textDecoration panel; old links redirect). Logic in
+         scripties/coloredText.js. -->
+    <div class="sheet container-fluid g-0" id="coloredTextSheet">
+        <h1 class="text-center mb-1 pb-1 toolTitleRow">Colored Text Generator</h1>
+        <div class="ctWrap">
+            <div class="ctModes" role="tablist">
+                <button type="button" id="ctModeRainbow" class="ctMode active" onclick="setColoredTextMode('rainbow')">Rainbow</button>
+                <button type="button" id="ctModeKeywords" class="ctMode" onclick="setColoredTextMode('keywords')">Keywords</button>
+            </div>
+            <div class="ctHint" id="ctModeHint"></div>
+            <label for="ctInput" class="ctLabel">Your text</label>
+            <textarea id="ctInput" class="ctInput" rows="3" placeholder="Type or paste text here" oninput="renderColoredText()"></textarea>
+            <div class="ctRow">
+                <button type="button" onclick="clearColoredText()">Clear</button>
+                <span class="ctCount" id="ctCount"></span>
+            </div>
+            <div class="ctLabel">Preview</div>
+            <div class="ctPreview" id="ctPreview"></div>
+            <div class="ctLabel">Code to paste in game</div>
+            <textarea id="ctOutput" class="ctOutput" rows="3" readonly onclick="this.select()"></textarea>
+            <button type="button" id="ctCopyBtn" class="ctCopy" onclick="copyColoredText()">Copy</button>
+
+            <div id="ctRainbowPanel" class="ctPanel">
+                <div class="ctLabel">Rainbow colors, in order</div>
+                <div class="ctPresets" id="ctPresets"></div>
+                <div class="ctColors" id="ctColors"></div>
+            </div>
+            <div id="ctKeywordPanel" class="ctPanel" style="display: none;">
+                <div class="ctLabel">Keywords (any capitalisation) get these colors. Tap one to remove it.</div>
+                <div class="ctKeywords" id="ctKeywords"></div>
+                <div class="ctAddRow">
+                    <input id="ctAddKey" type="text" placeholder="New keyword" autocomplete="off" />
+                    <input id="ctAddColor" type="color" value="#ff0000" />
+                    <button type="button" onclick="addColoredKeyword()">Add</button>
+                </div>
+                <button type="button" class="ctReset" onclick="resetColoredKeywords()">Reset keywords to defaults</button>
+            </div>
+        </div>
     </div>
     <div class="sheet container-fluid" id="recordBabiesSheet">
         <h1 class="text-center mb-1 pb-1 toolTitleRow">Record Babies</h1>
@@ -2280,13 +2242,14 @@
     <script src="scripties/resourceImport.js?v=5"></script>
 <script src="scripties/discordWebHook.js"></script>
 <script src="scripties/upload.js?v=3"></script>
-<script src="scripties/toolsController.js?v=7"></script>
+<script src="scripties/toolsController.js?v=8"></script>
+<script src="scripties/coloredText.js?v=1"></script>
 <script src="scripties/screenParrotImport.js?v=3"></script>
 <script src="scripties/researchController.js?v=9"></script>
 <script src="scripties/championInventoryController.js?v=13"></script>
 <script src="scripties/kmAuth.js?v=45"></script>
 <script src="scripties/kmSync.js?v=105"></script>
-<script src="scripties/navigationLogic.js?v=13"></script>
+<script src="scripties/navigationLogic.js?v=14"></script>
 <script src="scripties/countyNotes.js?v=13"></script>
 <script src="scripties/mapBiomes.js?v=1"></script>
 <script src="scripties/mapController.js?v=64"></script>
