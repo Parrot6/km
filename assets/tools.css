@@ -1114,8 +1114,9 @@
 .toolsIconRow .toolsTopButtons {
     display: flex;
     gap: 8px;
-    padding: 0 10px;
-    margin-top: 4px;
+    padding: 0;
+    width: 80%;
+    margin: 4px 10% 0;
 }
 .toolsTopButtons button {
     flex: 1 1 0;
@@ -1142,7 +1143,9 @@
 .toolsHelpRow {
     display: flex;
     gap: 8px;
-    padding: 0 10px;
+    padding: 0;
+    width: 80%;
+    margin: 0 auto;
 }
 .toolsHelpRow .toolsHelpJoin {
     flex: 1 1 auto;
@@ -1164,7 +1167,8 @@
 .toolsHelpRow .toolsHelpErrorLog { flex: 0 0 auto; white-space: nowrap; }
 
 /* Account / Nobles expander (Tools page) */
-#kmAccountDetails { padding: 0 10px; }
+/* Same width as the Version button (80%, centered). */
+#kmAccountDetails.col-12 { width: 80%; margin-left: 10%; margin-right: 10%; padding: 0; }
 #kmAccountDetails > summary.kmAccountSummaryToggle {
     list-style: none;
     cursor: pointer;

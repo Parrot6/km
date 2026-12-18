@@ -3061,8 +3061,6 @@
         });
     }
 
-    var lastSignedIn = null;
-
     function renderPanel() {
         var panel = document.getElementById('kmAccountPanel');
         if (!panel) return;
@@ -3072,11 +3070,10 @@
         var signedIn = !!authToken();
         var html = '';
         if (!signedIn) {
-            // The Google button measures its container, so the Account /
-            // Nobles expander is opened for signed-out visitors.
-            var accountDetails = document.getElementById('kmAccountDetails');
-            if (accountDetails && lastSignedIn !== false) accountDetails.open = true;
-            lastSignedIn = false;
+            // Signed out: the sign-in box sits in the always-visible area
+            // and the Account / Nobles expander stays hidden.
+            var detailsHost = document.getElementById('kmAccountDetails');
+            if (detailsHost) detailsHost.style.display = 'none';
             html += '<div class="kmAccountText">Sign in to back up your nobles and settings, and sync them across devices.</div>';
             html += '<div id="kmGoogleBtnHost" class="kmGoogleBtnHost"></div>';
             if (statusText) html += '<div class="kmAccountStatus">' + esc(statusText) + '</div>';
@@ -3093,9 +3090,10 @@
             }
             return;
         }
-        lastSignedIn = true;
-        html += '<div class="kmAccountText">Signed in as <b>' + esc(email || '…') + '</b></div>';
-        html += '<div class="kmAccountStatus">' + esc(statusText) + '</div>';
+        // "Signed in as" and the sync status stay outside the expander;
+        // the rest of the account panel lives inside Account / Nobles.
+        var topHtml = '<div class="kmAccountText">Signed in as <b>' + esc(email || '…') + '</b></div>';
+        topHtml += '<div class="kmAccountStatus">' + esc(statusText) + '</div>';
         if (summaryText) {
             // "last changed ..." sits on its own line on narrow screens.
             var cut = summaryText.indexOf(' \u00b7 last changed ');
@@ -3119,9 +3117,14 @@
         html += '<button class="kmSignOutBtn" onclick="kmAuth.signOut()">Sign out</button>';
         // Rewriting innerHTML with identical content still repaints the
         // panel (a visible flicker on the Tools page). Skip no-op renders.
-        if (html === lastPanelHtml) return;
-        lastPanelHtml = html;
-        panel.innerHTML = html;
+        var key = topHtml + '\u0001' + html;
+        if (key === lastPanelHtml) return;
+        lastPanelHtml = key;
+        panel.innerHTML = topHtml;
+        var detailPanel = document.getElementById('kmAccountDetailPanel');
+        if (detailPanel) detailPanel.innerHTML = html;
+        var details = document.getElementById('kmAccountDetails');
+        if (details) details.style.display = '';
     }
 
     function init() {
@@ -3148,12 +3151,6 @@
                 invalidateDeletedPanel();
                 renderPanel();
             }
-        });
-        // The sign-in button can't be measured while the expander is
-        // closed; mount it again when the visitor opens it.
-        var accountDetailsEl = document.getElementById('kmAccountDetails');
-        if (accountDetailsEl) accountDetailsEl.addEventListener('toggle', function () {
-            if (accountDetailsEl.open && !authToken()) renderPanel();
         });
         renderPanel();
         if (authToken()) onAuthChanged();
