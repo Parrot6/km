@@ -164,3 +164,131 @@
 .quickbarVisible {
     display: block;
   }
+/* ---- Menu layout (trial, 2026-12-18) ----
+   Default: the detailed menu, one row per page with its icon, name, a short
+   description and the quickbar checkbox on the right, grouped in sections
+   like the features infographic. Tools > Settings > "Compact menu" puts
+   class .compactMenu on the menu and brings back the old pill buttons. */
+.menuItemDesc { display: none; }
+.menu.compactMenu .menuItemIcon,
+.menu.compactMenu .menuItemText,
+.menu.compactMenu .menuItemTitle { display: contents; }
+
+.menu:not(.compactMenu) {
+  background: linear-gradient(180deg, #0f1b2d 0%, #16243a 100%);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  column-gap: 12px;
+  align-content: start;
+  padding: 3.5rem 12px 16px;
+  text-align: left;
+}
+@media (min-width: 1000px) {
+  .menu:not(.compactMenu) { padding-left: calc(50% - 560px); padding-right: calc(50% - 560px); }
+}
+.menu:not(.compactMenu) > h6 { grid-column: 1 / -1; }
+.menu:not(.compactMenu) > h6.menuSectionTitle {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 2px solid var(--menuAccent, #7cc4ff);
+  color: var(--menuAccent, #7cc4ff);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  font-size: 14px;
+  font-weight: 700;
+  margin: 14px 0 6px;
+  padding: 0 2px 5px;
+}
+.menu:not(.compactMenu) > h6.menuFootnote { text-align: center; opacity: .6; }
+.menu:not(.compactMenu) > li {
+  display: block;
+  border: 0;
+  padding: 0;
+  margin: 0 0 6px !important;
+  min-width: 0;
+}
+.menu:not(.compactMenu) .fullscreenMenuItem {
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 12px;
+  height: auto;
+  min-height: 56px;
+  padding: 7px 10px;
+  gap: 11px;
+  color: #e8eef7;
+  font-weight: 400;
+  text-align: left;
+}
+.menu:not(.compactMenu) .fullscreenMenuItem:hover {
+  border: 1px solid rgb(0, 230, 222);
+  background: rgba(0, 230, 222, .08);
+}
+.menu:not(.compactMenu) .fullscreenMenuItem.active,
+.menu:not(.compactMenu) .fullscreenMenuItem.active:hover {
+  background: rgba(0, 230, 222, .16);
+  border: 1px solid rgb(0, 230, 230);
+  color: #e8eef7;
+}
+.menu:not(.compactMenu) .menuItemIcon {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.menu:not(.compactMenu) .menuItemIcon img {
+  width: auto !important;
+  height: auto !important;
+  max-width: 32px;
+  max-height: 32px;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+/* Advanced: the small gear sits on the corner of the person icon. */
+.menu:not(.compactMenu) .menuItemIcon img + img {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  max-width: 15px;
+  max-height: 15px;
+}
+.menuItemEmoji { font-size: 22px; line-height: 1; }
+.menu.compactMenu .menuItemEmoji { display: none; }
+.menu:not(.compactMenu) .menuItemText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.menu:not(.compactMenu) .menuItemTitle {
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.25;
+  color: #e8eef7;
+}
+.menu:not(.compactMenu) .menuItemDesc {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: rgba(232, 238, 247, .8);
+}
+.menu:not(.compactMenu) .fullscreenMenuItem .quickbarOption {
+  width: 20px;
+  height: 20px;
+  accent-color: rgb(0, 200, 230);
+  cursor: pointer;
+}
+.compactMenuToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  vertical-align: middle;
+  font-weight: 600;
+  cursor: pointer;
+}
+.compactMenuToggle input { width: 18px; height: 18px; }
