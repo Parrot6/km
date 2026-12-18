@@ -34,8 +34,8 @@
     <link rel="manifest" href="manifest.json?v=4">
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
-    <link rel="stylesheet" href="assets/app.css?v=91">
-    <link rel="stylesheet" href="assets/tools.css?v=20">
+    <link rel="stylesheet" href="assets/app.css?v=92">
+    <link rel="stylesheet" href="assets/tools.css?v=21">
     <link rel="stylesheet" href="assets/nursery.css?v=24">
     <link rel="stylesheet" href="assets/multiSim.css?v=13">
     <link rel="stylesheet" href="assets/noblesOnline.css">
@@ -53,7 +53,7 @@
     <link rel="stylesheet" href="assets/baseDesign.css?v=2">
     <link rel="stylesheet" href="assets/contactMe.css">
     <link rel="stylesheet" href="assets/alliance.css">
-    <link rel="stylesheet" href="assets/navigation.css?v=52">
+    <link rel="stylesheet" href="assets/navigation.css?v=53">
     <link rel="stylesheet" href="assets/imageDetection.css?v=3">
     <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/ms-dropdown@4.0.3/dist/css/dd.min.css" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
@@ -1521,15 +1521,11 @@
                 <h6 class="mb-0 mt-1">Settings</h6>
             </div>
             <div class="row toolsIconRow mt-2 g-0 text-center ">
-                <div class="col-12 ms-auto me-2">
-                    <label class="px-2 compactMenuToggle" for="compactMenuToggle" title="Show the menu as small buttons without descriptions"><input
-                            type="checkbox" id="compactMenuToggle" onchange="setCompactMenu(this.checked)" /> Compact menu</label>
-                    <button class="px-1 settingsGearHoverHolder" onclick="showSaveDiscordWebhook()"><img
-                            class="settingsGearHover" src="assets/Images/settings3.png" /><img
-                            style="height: 40px !important;" src="assets/Icons/discord.png" /></button>
-                    <button class="px-1" id="showUserDataButton" onclick="showUserDataPopup()"
-                        style="background: transparent;"><img style="height: 40px !important;"
-                            src="assets/Images/cloud-storage.png" /></button>
+                <div class="col-12 toolsTopButtons">
+                    <button type="button" id="showUserDataButton" onclick="showUserDataPopup()"><img
+                            src="assets/Images/cloud-storage.png" alt="" /><span>Backup / Restore</span></button>
+                    <button type="button" onclick="showSaveDiscordWebhook()"><img
+                            src="assets/Icons/discord.png" alt="" /><span>Discord Webhook</span></button>
                 </div>
                 
             </div>
@@ -1584,18 +1580,12 @@
                 <h6 class="mb-0 mt-3">Bugs / Suggestions / Help</h6>
             </div>
             <div class="col-12 mt-2">
-                <div class="row toolOptionButton">
-                    <div class="col-10">
-                        <a href="https://discord.gg/CwSt9vuzD9" class="row g-0" target="_blank">
-                            <button style="height: 40px !important; padding-top: 0px; "><img
-                                    src="assets/Icons/discord.png" style="height: 35px !important">
-                                Join On Discord!</button>
-                        </a>
-                    </div>
-                    <div class="col-2 g-0">
-                        <button style="height: 40px !important; padding-top: 4px;" onclick="showErrorLog();">
-                            Error Log</button>
-                    </div>
+                <div class="toolsHelpRow">
+                    <a href="https://discord.gg/CwSt9vuzD9" target="_blank" class="toolsHelpJoin">
+                        <button type="button"><img src="assets/Icons/discord.png" alt="" />
+                            <span>Join On Discord!</span></button>
+                    </a>
+                    <button type="button" class="toolsHelpErrorLog" onclick="showErrorLog();">Error Log</button>
                 </div>
                 <div class="row" style="position: relative;" id="errorLogHolder">
                     <textarea class="col-12" id="errorLog"></textarea>
@@ -2248,8 +2238,8 @@
 <script src="scripties/researchController.js?v=9"></script>
 <script src="scripties/championInventoryController.js?v=13"></script>
 <script src="scripties/kmAuth.js?v=45"></script>
-<script src="scripties/kmSync.js?v=105"></script>
-<script src="scripties/navigationLogic.js?v=14"></script>
+<script src="scripties/kmSync.js?v=106"></script>
+<script src="scripties/navigationLogic.js?v=15"></script>
 <script src="scripties/countyNotes.js?v=13"></script>
 <script src="scripties/mapBiomes.js?v=1"></script>
 <script src="scripties/mapController.js?v=64"></script>

@@ -1109,3 +1109,56 @@
 
 /* My Resources is a top-level sheet now (no title row), so it sets its own text color and top gap. */
 #myResourcesSheet { color: #e8eef7; padding-top: 8px; }
+
+/* ---- Tools page: top buttons and help row ---- */
+.toolsTopButtons {
+    display: flex;
+    gap: 8px;
+    padding: 0 10px;
+    margin-top: 4px;
+}
+.toolsTopButtons button {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 8px;
+    font-weight: 700;
+    font-size: 14px;
+}
+.toolsTopButtons button img {
+    height: 30px;
+    width: auto;
+    flex: 0 0 auto;
+}
+.toolsTopButtons button span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.toolsHelpRow {
+    display: flex;
+    gap: 8px;
+    padding: 0 10px;
+}
+.toolsHelpRow .toolsHelpJoin {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: block;
+}
+.toolsHelpRow button {
+    height: 40px;
+    padding: 0 10px;
+}
+.toolsHelpRow .toolsHelpJoin button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.toolsHelpRow .toolsHelpJoin img { height: 30px; width: auto; }
+.toolsHelpRow .toolsHelpErrorLog { flex: 0 0 auto; white-space: nowrap; }
