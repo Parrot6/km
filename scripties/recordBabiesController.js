@@ -3497,7 +3497,11 @@ function recordBabyCollectNormalize(raw) {
         var rarity = RecordedBabyRarities.indexOf(t.rarity) !== -1 ? t.rarity : null;
         var name = t.traitName || t.name || '';
         var id = t.traitId || (name && rarity ? name + rarity : '');
-        if (!id || seenIds[id]) return;
+        if (!id) return;
+        // Screen Parrot v1.15 counts a detected-but-unidentified card
+        // as traitId "Unknown<Rarity>": two of them share that id and
+        // both count, so they are never deduped away.
+        if (seenIds[id] && !/^Unknown/.test(id)) return;
         seenIds[id] = true;
         traits.push({ id: String(id), name: String(name || id), rarity: rarity });
     });
@@ -3717,7 +3721,10 @@ function recordBabyCollectConfirm() {
             pair,
             baby.counts,
             baby.name,
-            baby.traits.map(function (t) { return t.id; }),
+            // Unidentified cards keep their rarity count (baby.counts)
+            // but no fake "Unknown<Rarity>" trait id is stored.
+            baby.traits.filter(function (t) { return !/^Unknown/.test(t.id); })
+                .map(function (t) { return t.id; }),
             baby.lastSeen
         );
     });

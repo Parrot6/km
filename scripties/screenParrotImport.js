@@ -6,8 +6,22 @@
 //                  { id, kind, capturedAt, data, bubble }
 //     kind armyList   -> armies added to the active army template
 //     kind armyDetail -> one army's troops/gear/champions/banners
-//     kind noble      -> a new noble (same path as the screenshot upload)
+//     kind noble      -> a new noble (same path as the screenshot upload);
+//                        may carry an equipment half (see below)
+//     kind nobleEquipment -> equipment strip only, no traits half yet
 //     kind resources  -> merged into My Resources
+//
+// Parrot v1.13+ merges consecutive captures of one subject into ONE
+// record carrying data.assembly {state, parts, ...}: resources and
+// armies-list records stay "partial" (more panels may follow) and are
+// imported as the merged whole; an armyDetail "partial" is part 1
+// only and an "unreconciled" one has slots that read differently in
+// its two parts (part 1 kept, conflicts listed) — neither is ticked
+// by default, so neither imports silently as a complete army.
+// "superseded"/"expired" records were replaced by a newer capture
+// and are never imported. A noble's equipment half has no KM field
+// to land in yet: it is listed and reported, never silently dropped
+// and never stored as guessed gear (item=null slots stay unnamed).
 // Each record's data is the same shape the PWA's own reader returns for
 // that screenshot (the parrot's readers are ports of these, tested
 // against the same fixtures), so it goes through the same apply code.
@@ -21,6 +35,7 @@ var ScreenParrotKindLabels = {
     armyList: 'Armies list',
     armyDetail: 'Army detail',
     noble: 'Noble',
+    nobleEquipment: 'Noble equipment',
     resources: 'Resources'
 };
 var screenParrotImportBusy = false;
@@ -65,6 +80,53 @@ function screenParrotNewScreens(raw, watermark) {
     });
     out.sort(function (a, b) { return a.at - b.at; });
     return out;
+}
+
+function screenParrotAssemblyState(data) {
+    var a = data && data.assembly;
+    return a && typeof a.state === 'string' ? a.state : null;
+}
+
+// Short state label for the review list; '' when nothing to warn about.
+function screenParrotStateNote(s) {
+    var state = screenParrotAssemblyState(s.data);
+    if (state === 'superseded' || state === 'expired') return 'replaced by a newer capture — will not import';
+    if (s.kind === 'armyDetail' && state === 'partial') return 'PARTIAL — part 1 only, lower slots not captured yet';
+    if (s.kind === 'armyDetail' && state === 'unreconciled') {
+        var n = s.data.assembly && Array.isArray(s.data.assembly.conflicts) ? s.data.assembly.conflicts.length : 0;
+        return 'UNRECONCILED — ' + n + ' slot(s) read differently in the two parts';
+    }
+    if (s.kind === 'nobleEquipment') return 'equipment only — KM has no equipment field to store it in yet';
+    if (s.kind === 'noble' && state === 'partial') return 'traits only — equipment half not captured';
+    if ((s.kind === 'resources' || s.kind === 'armyList') && state === 'partial') {
+        var parts = s.data.assembly && s.data.assembly.parts;
+        return parts > 1 ? 'merged from ' + parts + ' captures' : '';
+    }
+    return '';
+}
+
+// Records that must not import on a blind "Import ticked": replaced
+// records, incomplete/conflicting armies, equipment with nowhere to go.
+function screenParrotDefaultTick(s) {
+    var state = screenParrotAssemblyState(s.data);
+    if (state === 'superseded' || state === 'expired') return false;
+    if (s.kind === 'armyDetail' && (state === 'partial' || state === 'unreconciled')) return false;
+    if (s.kind === 'nobleEquipment') return false;
+    return true;
+}
+
+// One line describing an equipment half: named items only where the
+// parrot was confident (item set); item=null slots are reported by
+// level/colour as unidentified, the guess is never presented as gear.
+function screenParrotEquipmentSummary(data) {
+    var slots = data && data.equipment && Array.isArray(data.equipment.slots) ? data.equipment.slots : [];
+    if (!slots.length) return '';
+    var parts = slots.map(function (slot) {
+        var lv = slot.level != null ? ' Lv ' + slot.level : '';
+        var colour = slot.colour ? ' ' + slot.colour : '';
+        return slot.slot + lv + colour + (slot.item ? ' (' + slot.item + ')' : ' (item not identified)');
+    });
+    return 'Equipment read: ' + parts.join(', ') + ' — not stored, KM nobles have no equipment field yet.';
 }
 
 function screenParrotNewBabyCount(raw) {
@@ -128,8 +190,12 @@ function renderScreenParrotReview() {
     }
     offer.screens.forEach(function (s, i) {
         var when = new Date(s.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-        html += '<label class="d-block text-start"><input type="checkbox" data-sp-screen="' + i + '" checked> '
-            + '<b>' + ScreenParrotKindLabels[s.kind] + '</b> · ' + screenParrotEscape(s.bubble || '') + ' <span style="opacity:.7">' + when + '</span></label>';
+        var note = screenParrotStateNote(s);
+        html += '<label class="d-block text-start"><input type="checkbox" data-sp-screen="' + i + '"'
+            + (screenParrotDefaultTick(s) ? ' checked' : '') + '> '
+            + '<b>' + ScreenParrotKindLabels[s.kind] + '</b> · ' + screenParrotEscape(s.bubble || '')
+            + (note ? ' · <b>' + screenParrotEscape(note) + '</b>' : '')
+            + ' <span style="opacity:.7">' + when + '</span></label>';
     });
     html += '<div class="text-center mt-2"><button type="button" onclick="screenParrotApplyReview()">Import ticked</button> '
         + '<button type="button" onclick="screenParrotCancelReview()">Cancel</button></div></div>';
@@ -150,23 +216,61 @@ function screenParrotApplyArmyList(data, ctx) {
     var template = armyImportEnsureTemplate(data.suggestedName);
     if (!template) return 'Armies list: you already have the maximum of ' + ARMY_TEMPLATE_MAX_TEMPLATES + ' templates.';
     var room = ARMY_TEMPLATE_MAX_ARMIES - template.armies.length;
-    var added = 0, overflow = 0;
+    var added = 0, updated = 0, overflow = 0;
     armies.forEach(function (panel) {
-        if (added >= room) { overflow++; return; }
-        template.armies.push(armyImportToTemplateArmy({
+        // A merged list re-imported after more panels were captured
+        // carries armies already in the template: refresh those in
+        // place (keeping their champions/banners/commander) instead
+        // of appending duplicates.
+        var existing = null;
+        template.armies.forEach(function (a) {
+            if (!existing && panel.name && String(a.name || '').toLowerCase() === String(panel.name).toLowerCase()) existing = a;
+        });
+        var fresh = armyImportToTemplateArmy({
             name: panel.name, power: panel.power, troops: Array.isArray(panel.troops) ? panel.troops : []
-        }));
+        });
+        if (existing) {
+            existing.power = fresh.power;
+            existing.troops = fresh.troops;
+            updated++;
+            return;
+        }
+        if (added >= room) { overflow++; return; }
+        template.armies.push(fresh);
         added++;
     });
     template.updatedAt = Date.now();
     ctx.armies = true;
     return 'Armies list: ' + added + (added === 1 ? ' army' : ' armies') + ' added to "' + template.name + '"'
+        + (updated ? ', ' + updated + ' already there updated' : '')
         + (overflow ? ' (' + overflow + ' did not fit)' : '') + '.';
 }
 
 function screenParrotApplyArmyDetail(data, ctx) {
+    var state = screenParrotAssemblyState(data);
+    if (state === 'superseded' || state === 'expired') {
+        return 'Army detail: not imported — replaced by a newer capture.';
+    }
     ctx.armies = true;
-    return armyDetailImportRecord(data);
+    var lines = [];
+    if (state === 'partial') {
+        lines.push('⚠ PARTIAL army — only part 1 was captured; the lower slots are missing. '
+            + 'Scroll the army screen down, tap the parrot again, then import the completed record.');
+    } else if (state === 'unreconciled') {
+        lines.push('⚠ UNRECONCILED army — its two captures disagreed; part 1 was kept for:');
+        ((data.assembly && data.assembly.conflicts) || []).forEach(function (c) { lines.push('  ' + c); });
+    }
+    lines.push(armyDetailImportRecord(data));
+    var unverified = 0;
+    Object.keys(data.troops || {}).forEach(function (slot) {
+        var gear = (data.troops[slot] || {}).gear || {};
+        Object.keys(gear).forEach(function (gs) { if (gear[gs] && gear[gs].colourMatch === false) unverified++; });
+    });
+    if (unverified) {
+        lines.push('⚠ ' + unverified + ' gear item(s) named from art alone — slot background colour '
+            + 'could not be read, so the colour version is unverified.');
+    }
+    return lines.join('\n');
 }
 
 function screenParrotApplyNoble(data) {
@@ -189,9 +293,23 @@ function screenParrotApplyNoble(data) {
     Nobles[name] = new Noble(name, tier, inh.traits, inn.traits, role, null, null, null, null, null, null);
     if (Nobles[name].OnlineTags && Nobles[name].OnlineTags.Online && typeof delistNoble === 'function') delistNoble(Nobles[name], true);
     var missing = inh.missing.concat(inn.missing);
-    return 'Noble ' + name + ' (' + tier + ' ' + role + ') added with '
+    var line = 'Noble ' + name + ' (' + tier + ' ' + role + ') added with '
         + Object.keys(inh.traits).length + ' inherited and ' + Object.keys(inn.traits).length + ' innate traits'
         + (missing.length ? '; unknown traits skipped: ' + missing.join(', ') : '') + '.';
+    var equipment = screenParrotEquipmentSummary(data);
+    if (equipment) line += '\n' + equipment;
+    else if (screenParrotAssemblyState(data) === 'partial') {
+        line += '\nTraits only — capture the Equipment/Details tab to read the gear half.';
+    }
+    return line;
+}
+
+function screenParrotApplyNobleEquipment(data) {
+    var name = String(data.name || '').trim();
+    var equipment = screenParrotEquipmentSummary(data);
+    return 'Noble equipment' + (name ? ' for ' + name : '') + ': nothing stored — KM nobles have no '
+        + 'equipment field yet, and no noble is created from equipment alone.'
+        + (equipment ? '\n' + equipment : '');
 }
 
 function screenParrotApplyResources(data, ctx) {
@@ -206,15 +324,22 @@ function screenParrotApplyResources(data, ctx) {
     });
     saveMyResources(store);
     ctx.resources = true;
-    var unread = Array.isArray(data.unread) ? data.unread.length : 0;
+    // Unread cells are never applied, even when the parrot has a
+    // key/guess and a quantity for them: an unread value must not
+    // overwrite a stored one.
+    var unread = Array.isArray(data.unread) ? data.unread : [];
+    var unreadNames = unread.map(function (u) {
+        return (u && (u.key || u.guess)) || (u && u.section) || '?';
+    });
     return 'Resources: ' + n + ' saved to My Resources'
-        + (unread ? ' (' + unread + ' not read — import that screenshot on My Resources to name them)' : '') + '.';
+        + (unread.length ? ' (' + unread.length + ' not read, left unchanged: ' + unreadNames.join(', ') + ')' : '') + '.';
 }
 
 var ScreenParrotAppliers = {
     armyList: screenParrotApplyArmyList,
     armyDetail: screenParrotApplyArmyDetail,
     noble: screenParrotApplyNoble,
+    nobleEquipment: screenParrotApplyNobleEquipment,
     resources: screenParrotApplyResources
 };
 
@@ -228,6 +353,11 @@ function screenParrotApplyReview() {
         var tick = document.querySelector('[data-sp-screen="' + i + '"]');
         if (tick && !tick.checked) return;
         try {
+            var state = screenParrotAssemblyState(s.data);
+            if (state === 'superseded' || state === 'expired') {
+                lines.push(ScreenParrotKindLabels[s.kind] + ': not imported — replaced by a newer capture.');
+                return;
+            }
             lines.push(ScreenParrotAppliers[s.kind](s.data, ctx));
             if (s.kind === 'noble') nobles = true;
         } catch (ex) {
