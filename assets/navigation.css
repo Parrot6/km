@@ -212,6 +212,12 @@
   /* Same look as the old pill buttons: silver top and bottom gradient,
      white border on the left and right. */
   background: linear-gradient(rgb(131, 131, 194) 0%, rgb(255, 255, 255) 30%, rgb(255, 255, 255) 70%, rgb(131, 131, 194) 100%);
+  /* Light tint of the section color over the silver (falls back to plain silver). */
+  background: linear-gradient(
+    color-mix(in srgb, var(--menuAccent, #8383c2) 40%, rgb(131, 131, 194)) 0%,
+    color-mix(in srgb, var(--menuAccent, #ffffff) 22%, #ffffff) 30%,
+    color-mix(in srgb, var(--menuAccent, #ffffff) 22%, #ffffff) 70%,
+    color-mix(in srgb, var(--menuAccent, #8383c2) 40%, rgb(131, 131, 194)) 100%);
   border: 0;
   border-left: 4px solid var(--menuAccent, white);
   border-right: 4px solid var(--menuAccent, white);
