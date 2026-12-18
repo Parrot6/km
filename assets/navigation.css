@@ -180,13 +180,19 @@
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   column-gap: 12px;
   align-content: start;
-  padding: 3.5rem 12px 16px;
+  padding: 4px 12px 16px;
   text-align: left;
 }
 @media (min-width: 1000px) {
   .menu:not(.compactMenu) { padding-left: calc(50% - 560px); padding-right: calc(50% - 560px); }
 }
 .menu:not(.compactMenu) > h6 { grid-column: 1 / -1; }
+/* Nobles sits almost flush with the top; stop its line short of the
+   fixed close button in the top-right corner. */
+.menu:not(.compactMenu) > h6.menuSectionTitle:first-of-type { margin-top: 10px; }
+@media (max-width: 999px) {
+  .menu:not(.compactMenu) > h6.menuSectionTitle:first-of-type { margin-right: 62px; }
+}
 .menu:not(.compactMenu) > h6.menuSectionTitle {
   border: 0;
   border-radius: 0;
@@ -196,24 +202,24 @@
   letter-spacing: 1.5px;
   font-size: 14px;
   font-weight: 700;
-  margin: 14px 0 6px;
-  padding: 0 2px 5px;
+  margin: 8px 0 4px;
+  padding: 0 2px 3px;
 }
 .menu:not(.compactMenu) > h6.menuFootnote { text-align: center; opacity: .6; }
 .menu:not(.compactMenu) > li {
   display: block;
   border: 0;
   padding: 0;
-  margin: 0 0 6px !important;
+  margin: 0 0 4px !important;
   min-width: 0;
 }
 .menu:not(.compactMenu) .fullscreenMenuItem {
   background: rgba(255, 255, 255, .05);
   border: 1px solid rgba(255, 255, 255, .08);
   border-radius: 12px;
-  height: auto;
-  min-height: 56px;
-  padding: 7px 10px;
+  height: 100%;
+  min-height: 0;
+  padding: 0 10px 0 0;
   gap: 11px;
   color: #e8eef7;
   font-weight: 400;
