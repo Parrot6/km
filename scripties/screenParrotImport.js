@@ -19,9 +19,18 @@
 // its two parts (part 1 kept, conflicts listed) — neither is ticked
 // by default, so neither imports silently as a complete army.
 // "superseded"/"expired" records were replaced by a newer capture
-// and are never imported. A noble's equipment half has no KM field
-// to land in yet: it is listed and reported, never silently dropped
-// and never stored as guessed gear (item=null slots stay unnamed).
+// and are never imported. A noble's equipment half lands in the
+// noble's own Equipped field (2026-12-18, per noble — head/hand/
+// body), separate from the Level Up planner's planned Gear, which
+// import never touches. Equipment-only records attach to the
+// existing noble of that name and never create one; an unknown or
+// ambiguous name is reported, not guessed. A slot is stored as an
+// identified item only when the parrot was confident (item set,
+// colourMatch not false) AND the icon maps to exactly one KM gear
+// item (slot background colour breaks tier ties); seasonal icons
+// with no KM item and ambiguous icons keep their raw icon/colour/
+// level, and unidentified slots keep colour/level only — the guess
+// is never stored or presented as gear.
 // Each record's data is the same shape the PWA's own reader returns for
 // that screenshot (the parrot's readers are ports of these, tested
 // against the same fixtures), so it goes through the same apply code.
@@ -96,7 +105,7 @@ function screenParrotStateNote(s) {
         var n = s.data.assembly && Array.isArray(s.data.assembly.conflicts) ? s.data.assembly.conflicts.length : 0;
         return 'UNRECONCILED — ' + n + ' slot(s) read differently in the two parts';
     }
-    if (s.kind === 'nobleEquipment') return 'equipment only — KM has no equipment field to store it in yet';
+    if (s.kind === 'nobleEquipment') return 'equipment only — attaches to the existing noble of that name';
     if (s.kind === 'noble' && state === 'partial') return 'traits only — equipment half not captured';
     if ((s.kind === 'resources' || s.kind === 'armyList') && state === 'partial') {
         var parts = s.data.assembly && s.data.assembly.parts;
@@ -106,27 +115,99 @@ function screenParrotStateNote(s) {
 }
 
 // Records that must not import on a blind "Import ticked": replaced
-// records, incomplete/conflicting armies, equipment with nowhere to go.
+// records and incomplete/conflicting armies.
 function screenParrotDefaultTick(s) {
     var state = screenParrotAssemblyState(s.data);
     if (state === 'superseded' || state === 'expired') return false;
     if (s.kind === 'armyDetail' && (state === 'partial' || state === 'unreconciled')) return false;
-    if (s.kind === 'nobleEquipment') return false;
     return true;
 }
 
-// One line describing an equipment half: named items only where the
-// parrot was confident (item set); item=null slots are reported by
-// level/colour as unidentified, the guess is never presented as gear.
-function screenParrotEquipmentSummary(data) {
+// ---- noble equipment -> noble.Equipped --------------------------------
+// Parrot slot names are the strip's hat/weapon/armor; KM gear slots
+// are head/hand/body. Slot background colour is the item tier
+// version (grey/green/blue/purple/orange = tier 1/2/3/4/5-6).
+var ScreenParrotEquipmentSlots = { hat: 'head', weapon: 'hand', armor: 'body' };
+var ScreenParrotColourTiers = { grey: [1], green: [2], blue: [3], purple: [4], orange: [5, 6] };
+
+// One parrot slot -> the Equipped entry to store plus a report
+// phrase. Identified only on a confident parrot read whose icon
+// maps to exactly one KM item for that slot (colour breaks tier
+// ties, e.g. the surveyor chest/pickaxe icons span tiers 2-4).
+// Anything else keeps the raw read: icon+colour+level when the
+// icon itself was confident (seasonal / ambiguous), colour+level
+// only when it wasn't (the guess is dropped, never stored).
+function screenParrotResolveEquipmentSlot(slot, capturedAt) {
+    var key = ScreenParrotEquipmentSlots[slot && slot.slot];
+    if (!key) return null;
+    var lv = typeof slot.level === 'number' && slot.level > 0 ? Math.round(slot.level) : null;
+    var colour = typeof slot.colour === 'string' && slot.colour ? slot.colour : null;
+    var entry = { lv: lv, colour: colour, capturedAt: capturedAt };
+    var lvText = lv != null ? ' Lv ' + lv : '';
+    if (!slot.item || slot.colourMatch === false) {
+        entry.unidentified = true;
+        return { key: key, entry: entry, identified: false,
+            text: key + ': unidentified' + (colour ? ' ' + colour : '') + lvText + ' (stored raw)' };
+    }
+    entry.icon = String(slot.item);
+    if (typeof NobleGearItems === 'undefined') {
+        return { key: key, entry: entry, identified: false,
+            text: key + ': ' + entry.icon + lvText + ' (stored raw — gear data not loaded)' };
+    }
+    var candidates = NobleGearItems.filter(function (it) { return it.icon === entry.icon && it.slot === key; });
+    if (candidates.length > 1) {
+        var tiers = ScreenParrotColourTiers[colour] || [];
+        var byTier = candidates.filter(function (it) { return tiers.indexOf(it.tier) >= 0; });
+        if (byTier.length === 1) candidates = byTier;
+    }
+    if (candidates.length === 1) {
+        var it = candidates[0];
+        entry.id = it.id;
+        if (lv != null) entry.lv = Math.max(1, Math.min(lv, it.lv.length));
+        return { key: key, entry: entry, identified: true,
+            text: key + ': ' + it.name + (entry.lv != null ? ' Lv ' + entry.lv : '') };
+    }
+    return { key: key, entry: entry, identified: false,
+        text: key + ': ' + entry.icon + lvText + ' (stored raw — '
+            + (candidates.length ? 'icon matches ' + candidates.length + ' KM items' : 'no KM gear item for this icon') + ')' };
+}
+
+// Write an equipment half into one noble's Equipped. An identified
+// slot already stored is never downgraded by a later raw read of
+// the same slot (reported as kept); everything else takes the
+// newest read. Returns report lines.
+function screenParrotApplyEquipment(noble, data, capturedAt) {
     var slots = data && data.equipment && Array.isArray(data.equipment.slots) ? data.equipment.slots : [];
-    if (!slots.length) return '';
-    var parts = slots.map(function (slot) {
-        var lv = slot.level != null ? ' Lv ' + slot.level : '';
-        var colour = slot.colour ? ' ' + slot.colour : '';
-        return slot.slot + lv + colour + (slot.item ? ' (' + slot.item + ')' : ' (item not identified)');
+    if (!slots.length) return [];
+    if (!noble.Equipped || typeof noble.Equipped !== 'object' || Array.isArray(noble.Equipped)) noble.Equipped = {};
+    var lines = [];
+    slots.forEach(function (slot) {
+        var r = screenParrotResolveEquipmentSlot(slot, capturedAt);
+        if (!r) return;
+        var before = noble.Equipped[r.key];
+        if (before && before.id && !r.identified) {
+            lines.push(r.text + ' — kept the identified item already stored');
+            return;
+        }
+        noble.Equipped[r.key] = r.entry;
+        lines.push(r.text);
     });
-    return 'Equipment read: ' + parts.join(', ') + ' — not stored, KM nobles have no equipment field yet.';
+    return lines;
+}
+
+// The existing noble an equipment record belongs to, by name.
+// Nobles are keyed by name but conflict copies can share a Name:
+// more than one distinct noble matching is ambiguous — report it,
+// never guess which one the equipment belongs to.
+function screenParrotFindNobleByName(name) {
+    var want = String(name || '').trim().toLowerCase();
+    var found = [];
+    Object.keys(typeof Nobles !== 'undefined' ? Nobles : {}).forEach(function (k) {
+        var n = Nobles[k];
+        if (!n) return;
+        if (String(n.Name || k).trim().toLowerCase() === want && found.indexOf(n) < 0) found.push(n);
+    });
+    return found;
 }
 
 function screenParrotNewBabyCount(raw) {
@@ -159,6 +240,18 @@ async function importFromScreenParrot() {
         if (!screens.length && !newBabies) {
             screenParrotSetStatus('Nothing new — everything Screen Parrot has read was already imported.');
             return;
+        }
+        // Equipment mapping needs the gear item data; load it before
+        // the review so applying is synchronous. A failed load still
+        // imports — slots then store their raw icon read.
+        if (screens.some(function (s) { return s.kind === 'noble' || s.kind === 'nobleEquipment'; })
+            && typeof nobleGearData === 'function') {
+            await new Promise(function (resolve) {
+                var done = false;
+                var finish = function () { if (!done) { done = true; resolve(); } };
+                setTimeout(finish, 8000);
+                nobleGearData(finish);
+            });
         }
         screenParrotOffer = {
             screens: screens,
@@ -273,10 +366,11 @@ function screenParrotApplyArmyDetail(data, ctx) {
     return lines.join('\n');
 }
 
-function screenParrotApplyNoble(data) {
+function screenParrotApplyNoble(data, ctx) {
     var name = String(data.name || '').trim();
     if (!name) return 'Noble: no name read — import that one from a screenshot instead.';
-    if (Nobles[name] !== undefined && !confirm('Do you want to overwrite ' + name + '?')) return 'Noble ' + name + ': kept the existing one.';
+    var existing = Nobles[name];
+    if (existing !== undefined && !confirm('Do you want to overwrite ' + name + '?')) return 'Noble ' + name + ': kept the existing one.';
     var make = function (list) {
         var out = {}, missing = [];
         (Array.isArray(list) ? list : []).forEach(function (traitName) {
@@ -291,25 +385,39 @@ function screenParrotApplyNoble(data) {
     var tier = data.tier || 'Normal';
     var role = data.role || 'Explorer';
     Nobles[name] = new Noble(name, tier, inh.traits, inn.traits, role, null, null, null, null, null, null);
+    // An overwrite keeps the replaced noble's planned Gear and
+    // Equipped; the capture's equipment half then updates Equipped.
+    if (existing && existing.Gear) Nobles[name].Gear = existing.Gear;
+    if (existing && existing.Equipped) Nobles[name].Equipped = existing.Equipped;
+    if (ctx) ctx.nobles = true;
     if (Nobles[name].OnlineTags && Nobles[name].OnlineTags.Online && typeof delistNoble === 'function') delistNoble(Nobles[name], true);
     var missing = inh.missing.concat(inn.missing);
     var line = 'Noble ' + name + ' (' + tier + ' ' + role + ') added with '
         + Object.keys(inh.traits).length + ' inherited and ' + Object.keys(inn.traits).length + ' innate traits'
         + (missing.length ? '; unknown traits skipped: ' + missing.join(', ') : '') + '.';
-    var equipment = screenParrotEquipmentSummary(data);
-    if (equipment) line += '\n' + equipment;
+    var equipmentLines = screenParrotApplyEquipment(Nobles[name], data, ctx && ctx.capturedAt);
+    if (equipmentLines.length) line += '\nEquipped updated:\n  ' + equipmentLines.join('\n  ');
     else if (screenParrotAssemblyState(data) === 'partial') {
         line += '\nTraits only — capture the Equipment/Details tab to read the gear half.';
     }
     return line;
 }
 
-function screenParrotApplyNobleEquipment(data) {
+function screenParrotApplyNobleEquipment(data, ctx) {
     var name = String(data.name || '').trim();
-    var equipment = screenParrotEquipmentSummary(data);
-    return 'Noble equipment' + (name ? ' for ' + name : '') + ': nothing stored — KM nobles have no '
-        + 'equipment field yet, and no noble is created from equipment alone.'
-        + (equipment ? '\n' + equipment : '');
+    if (!name) return 'Noble equipment: no name read — nothing stored.';
+    var found = screenParrotFindNobleByName(name);
+    if (!found.length) {
+        return 'Noble equipment for ' + name + ': no noble of that name in KM — nothing stored, '
+            + 'and no noble is created from equipment alone. Import the noble first, then re-capture.';
+    }
+    if (found.length > 1) {
+        return 'Noble equipment for ' + name + ': ' + found.length + ' nobles share that name — '
+            + 'nothing stored rather than guess which one it belongs to.';
+    }
+    var lines = screenParrotApplyEquipment(found[0], data, ctx && ctx.capturedAt);
+    if (ctx) ctx.nobles = true;
+    return 'Noble equipment for ' + found[0].Name + ' — Equipped updated:\n  ' + lines.join('\n  ');
 }
 
 function screenParrotApplyResources(data, ctx) {
@@ -358,6 +466,7 @@ function screenParrotApplyReview() {
                 lines.push(ScreenParrotKindLabels[s.kind] + ': not imported — replaced by a newer capture.');
                 return;
             }
+            ctx.capturedAt = new Date(s.at).toISOString();
             lines.push(ScreenParrotAppliers[s.kind](s.data, ctx));
             if (s.kind === 'noble') nobles = true;
         } catch (ex) {
@@ -369,7 +478,7 @@ function screenParrotApplyReview() {
         if (typeof renderArmyTemplateBar === 'function') renderArmyTemplateBar();
         if (typeof renderArmyTemplateCards === 'function') renderArmyTemplateCards();
     }
-    if (nobles && typeof saveState === 'function') saveState();
+    if ((nobles || ctx.nobles) && typeof saveState === 'function') saveState();
     if (ctx.resources && typeof resourceRenderStock === 'function') resourceRenderStock();
     if (offer.newest) localStorage.setItem(ScreenParrotScreensWatermarkKey, new Date(offer.newest).toISOString());
     var babiesTick = document.getElementById('screenParrotBabiesTick');

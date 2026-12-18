@@ -86,7 +86,7 @@ function mainControllerEngage() {
         // URL the host has never served and the worker always updates.
         // Bump v together with the cache name inside sw.js.
         const kmBuild = (window.kmUpdate && kmUpdate.runningBuild()) || 'dev';
-        const swUrl = new URL('sw.js?v=382&b=' + encodeURIComponent(kmBuild), window.location.href);
+        const swUrl = new URL('sw.js?v=383&b=' + encodeURIComponent(kmBuild), window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
             kmRefreshVersionLabel();
@@ -950,6 +950,7 @@ function rehydrateNobleJson(thisNoble) {
     if (plain(thisNoble.TalentsUpraded)) noble.TalentsUpraded = thisNoble.TalentsUpraded;
     if (plain(thisNoble.TalentRanks)) noble.TalentRanks = thisNoble.TalentRanks;
     if (plain(thisNoble.Gear)) noble.Gear = thisNoble.Gear;
+    if (plain(thisNoble.Equipped)) noble.Equipped = thisNoble.Equipped;
     return noble;
 }
 // True once loadState has read the stored roster into Nobles. Cloud sync

@@ -179,6 +179,11 @@
         // content tag they had before the field existed.
         var gear = noble.Gear;
         if (gear && typeof gear === 'object' && !Array.isArray(gear) && Object.keys(gear).length) proj.gear = gear;
+        // Actually-equipped gear read by Screen Parrot (2026-12-18),
+        // separate from the planner's planned Gear above. Same
+        // only-when-present rule so existing tags do not move.
+        var equipped = noble.Equipped;
+        if (equipped && typeof equipped === 'object' && !Array.isArray(equipped) && Object.keys(equipped).length) proj.equipped = equipped;
         return proj;
     }
 
@@ -202,10 +207,10 @@
     var MERGE_FIELDS = {
         name: 'Name', tier: 'Tier', level: 'Level', role: 'Role', gender: 'Gender',
         talentRank: 'TalentRank', talentsUpgraded: 'TalentsUpraded', talentRanks: 'TalentRanks',
-        inherited: 'InheretedTraits', innate: 'InnateTraits', tags: 'OnlineTags', gear: 'Gear'
+        inherited: 'InheretedTraits', innate: 'InnateTraits', tags: 'OnlineTags', gear: 'Gear', equipped: 'Equipped'
     };
-    var MERGE_MAP_FIELDS = { talentsUpgraded: true, talentRanks: true, tags: true, gear: true };
-    var OPTIONAL_MERGE_FIELDS = { gear: true };
+    var MERGE_MAP_FIELDS = { talentsUpgraded: true, talentRanks: true, tags: true, gear: true, equipped: true };
+    var OPTIONAL_MERGE_FIELDS = { gear: true, equipped: true };
     function mergeNobleRecords(base, localRec, cloudRec) {
         function eq(x, y) { return stableStringify(x === undefined ? null : x) === stableStringify(y === undefined ? null : y); }
         function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }

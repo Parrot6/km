@@ -348,7 +348,26 @@ function buildNobleCombinedStatsExpander(noble, extraClass) {
     return { expander, refresh };
 }
 
-// The Gear tab: three squares (helmet, weapon, armor). onChange runs
+// One Equipped slot as display text: identified items by name,
+// raw reads honestly (icon name for seasonal/ambiguous, plain
+// "unidentified" otherwise) — never a guess dressed as gear.
+function nobleEquippedSlotText(noble, slotKey) {
+    var e = noble && noble.Equipped && noble.Equipped[slotKey];
+    if (!e) return null;
+    var lv = e.lv != null ? ' Lv ' + e.lv : '';
+    if (e.id) {
+        var it = nobleGearItem(e.id);
+        return (it ? it.name : e.id) + lv;
+    }
+    if (e.icon) return e.icon + lv + (e.colour ? ' (' + e.colour + ')' : '');
+    return 'unidentified' + (e.colour ? ' ' + e.colour : '') + lv;
+}
+
+// The Gear tab: three squares (helmet, weapon, armor) for the
+// planner's planned Gear, with the noble's actually-equipped gear
+// (noble.Equipped, read by Screen Parrot) listed under it. The two
+// are separate fields; picking planned gear never changes Equipped
+// and importing equipment never changes the plan. onChange runs
 // after a pick so the planner can refresh its stats.
 function buildNobleGearPanel(noble, onChange) {
     var wrap = document.createElement('div');
@@ -358,8 +377,29 @@ function buildNobleGearPanel(noble, onChange) {
     wrap.appendChild(row);
     var note = document.createElement('div');
     note.className = 'nobleGearNote';
-    note.innerText = 'Tap a slot to pick gear.';
+    note.innerText = 'Planned gear — tap a slot to pick.';
     wrap.appendChild(note);
+    var equippedBox = document.createElement('div');
+    equippedBox.className = 'nobleEquippedBox';
+    wrap.appendChild(equippedBox);
+    function refreshEquipped() {
+        var parts = [];
+        NOBLE_GEAR_SLOTS.forEach(function (s) {
+            var t = nobleEquippedSlotText(noble, s.key);
+            if (t) parts.push(s.label + ': ' + t);
+        });
+        equippedBox.innerHTML = '';
+        var head = document.createElement('div');
+        head.className = 'nobleGearNote';
+        head.innerText = parts.length ? 'Equipped (read by Screen Parrot)' : 'Equipped: nothing read yet — capture the equipment strip with Screen Parrot and import it in Tools.';
+        equippedBox.appendChild(head);
+        parts.forEach(function (p) {
+            var line = document.createElement('div');
+            line.className = 'nobleEquippedLine';
+            line.innerText = p;
+            equippedBox.appendChild(line);
+        });
+    }
     function refresh() {
         row.innerHTML = '';
         NOBLE_GEAR_SLOTS.forEach(function (s) {
@@ -398,8 +438,9 @@ function buildNobleGearPanel(noble, onChange) {
     }
     wrap.refresh = refresh;
     refresh();
+    refreshEquipped();
     // Saved gear needs the item data for its art and names.
-    if (!nobleGearData(null)) nobleGearData(function (ok) { if (ok) refresh(); });
+    if (!nobleGearData(null)) nobleGearData(function (ok) { if (ok) { refresh(); refreshEquipped(); } });
     return wrap;
 }
 
