@@ -32,7 +32,16 @@ jobs:
           KMU_OLD_REF: origin/${{ github.base_ref || 'main' }}
         run: node screenshot-tests/updates/run.mjs
 
+      # The Screen Parrot import test only runs when something it covers
+      # changed (import code, the Tools sheet, menu/navigation code, the
+      # suite or this workflow). A skipped step still lets the check pass.
+      # A manual run of this workflow always runs it.
+      - name: Does this change touch the Screen Parrot import?
+        id: sp
+        run: node screenshot-tests/screenparrot/needed.mjs origin/${{ github.base_ref || 'main' }} >> "$GITHUB_OUTPUT"
+
       - name: Import from Screen Parrot (Tools sheet)
+        if: github.event_name == 'workflow_dispatch' || steps.sp.outputs.run == 'true'
         env:
           RB_DEPS: /tmp/kmdeps/node_modules
           NODE_PATH: /tmp/kmdeps/node_modules
