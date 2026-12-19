@@ -561,9 +561,6 @@
 .settingsGearHoverHolder {
     position: relative;
 }
-#showUserDataButton:hover {
-    background-image: linear-gradient(rgb(0, 255, 255), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0), rgb(0, 255, 255)) !important;
-}
 #rainbowTitle {
     background: red;
     background: -webkit-linear-gradient(left, orange , yellow, green, cyan, blue, violet, orange , yellow, green, cyan, blue, violet, orange , yellow, green, cyan, blue, violet);
