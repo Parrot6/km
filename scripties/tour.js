@@ -172,7 +172,10 @@ var KmTour = (function () {
         b.querySelector('.kmTourBack').style.visibility = index === 0 ? 'hidden' : 'visible';
         var last = index === steps.length - 1;
         b.querySelector('.kmTourNext').textContent = last ? 'Done' : 'Next';
-        b.querySelector('.kmTourSkip').style.visibility = last ? 'hidden' : 'visible';
+        // Page tours (opened from the parrot) close with the × only; the
+        // welcome tour keeps its "Skip tour" button.
+        var isPageTour = !!(tours()[tourName] && tours()[tourName].page);
+        b.querySelector('.kmTourSkip').style.visibility = (last || isPageTour) ? 'hidden' : 'visible';
         b.style.display = 'block';
         els.blocker.style.display = 'block';
         place();
