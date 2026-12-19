@@ -5,7 +5,7 @@
 //
 // FLAG GATING: everything here is inert until an alliance endpoint answers
 // without 503 {"error":"disabled"} (KM_ALLIANCES_ENABLED on the server, the
-// kmSync/kmAuth pattern). While disabled the sheet renders a "coming soon"
+// kmSync/kmAuth pattern). While disabled the sheet renders an "unavailable"
 // state and the Rank / Nursery integrations stay hidden.
 var AlliancePortalState = {
     enabled: null,          // null = not probed yet, true/false after probe
@@ -522,7 +522,7 @@ function renderAlliancePortalDisabled(root) {
     root.innerHTML = '';
     var box = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');
     box.appendChild(allianceEl('h3', '', 'Alliance Portal'));
-    box.appendChild(allianceEl('div', 'text-center', 'Alliances are coming soon — check back after the next update!'));
+    box.appendChild(allianceEl('div', 'text-center', "The Alliance Portal can't be reached right now. Please try again later."));
     root.appendChild(box);
 }
 
