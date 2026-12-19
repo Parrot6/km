@@ -17,7 +17,10 @@ var KmDiscordShare = {
     cache: {},              // alliance_id -> { at, rows, canManage } | { at, missing: true }
     CACHE_MS: 5 * 60 * 1000,
     KIND_LABELS: { nobles: 'Nobles', armies: 'Armies', bases: 'Bases' },
-    MAX_PIXELS: 2500000     // keeps the PNG under the 5 MB upload cap
+    MAX_PIXELS: 2500000,    // keeps the PNG under the 5 MB upload cap
+    // Army shares are drawn as on a wide screen (two armies a row), not
+    // squeezed into the phone's single column (Parrot6, 2026-12-19).
+    CAPTURE_WIDTH: 1300
 };
 
 function kmShareEl(tag, cls, text) {
@@ -229,11 +232,12 @@ function kmShareBackground() {
     return (!bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') ? '#1d2230' : bg;
 }
 
-function kmCaptureElement(el) {
+function kmCaptureElement(el, opts) {
     return html2canvas(el, {
         useCORS: true,
         backgroundColor: kmShareBackground(),
         scale: Math.min(window.devicePixelRatio || 1, 2),
+        windowWidth: opts && opts.windowWidth ? opts.windowWidth : undefined,
         ignoreElements: function (node) {
             return !!(node.classList && (node.classList.contains('kmShareHideOnCapture') || node.classList.contains('deleteBtn')));
         }
@@ -258,7 +262,7 @@ function showShareArmyTemplateDiscord() {
         showMessage: true,
         capture: function () {
             var holder = document.getElementById('armyTemplateHolder');
-            return holder ? kmCaptureElement(holder) : null;
+            return holder ? kmCaptureElement(holder, { windowWidth: KmDiscordShare.CAPTURE_WIDTH }) : null;
         }
     });
 }
@@ -272,7 +276,7 @@ function showShareArmyDiscord(template, armyIdx) {
         showMessage: true,
         capture: function () {
             var card = document.querySelector('#armyTemplateHolder [data-template-army="' + armyIdx + '"]');
-            return card ? kmCaptureElement(card) : null;
+            return card ? kmCaptureElement(card, { windowWidth: KmDiscordShare.CAPTURE_WIDTH }) : null;
         }
     });
 }
@@ -378,15 +382,25 @@ function renderAllianceWebhooksSection(root, view) {
         var test = kmShareEl('button', '', 'Test');
         test.type = 'button';
         test.onclick = function () {
-            if (!w.url) return;
+            if (!w.url || test.disabled) return;
             test.disabled = true;
+            test.textContent = 'Sending…';
+            test.classList.remove('allianceWebhookTestOk', 'allianceWebhookTestFail');
             fetch(w.url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ content: 'Test from ' + (view.name || 'your alliance') + ' on Parrot6.com/km — Nobles, Armies and Bases shared to "' + w.label + '" will appear here.' })
             }).then(function (r) { return r.ok; }).catch(function () { return false; }).then(function (ok) {
-                test.disabled = false;
-                allianceMsg(root, ok ? 'Test message sent to ' + w.label + '.' : 'Discord did not accept the test. Check the webhook still exists.');
+                test.textContent = ok ? 'Sent ✓' : 'Failed ✗';
+                test.classList.add(ok ? 'allianceWebhookTestOk' : 'allianceWebhookTestFail');
+                testStatus.textContent = ok ? 'Test message sent to ' + w.label + '. Check the channel in Discord.' : 'Discord did not accept the test. Check the webhook still exists.';
+                testStatus.className = 'allianceWebhookTestStatus ' + (ok ? 'allianceWebhookTestOk' : 'allianceWebhookTestFail');
+                // Stays disabled a few seconds so it can't be fired repeatedly.
+                setTimeout(function () {
+                    test.disabled = false;
+                    test.textContent = 'Test';
+                    test.classList.remove('allianceWebhookTestOk', 'allianceWebhookTestFail');
+                }, 4000);
             });
         };
         var edit = kmShareEl('button', '', 'Edit');
@@ -403,6 +417,8 @@ function renderAllianceWebhooksSection(root, view) {
         };
         [test, edit, del].forEach(function (b) { actions.appendChild(b); });
         row.appendChild(actions);
+        var testStatus = kmShareEl('div', 'allianceWebhookTestStatus');
+        row.appendChild(testStatus);
         return row;
     }
 
