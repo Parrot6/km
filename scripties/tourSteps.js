@@ -14,6 +14,7 @@
 //     {
 //         page:   "#trading",               // go to this page first
 //         menu:   true,                      // show the side menu for this step
+//         click:  '[onclick="selectTradeTableTab(2)"]', // tap this first (open a tab…)
 //         target: "#tradeCategorySelect",    // CSS selector to spotlight
 //         title:  "Filter trades",
 //         placement: "right",                // optional: bubble beside the target, not below
@@ -72,7 +73,14 @@ var KmTourSteps = {
                 placement: "right",
                 target: '.menu a[href="#map"]',
                 title: "Other",
-                text: "The <b>Interactive Map</b>, <b>Record Babies</b> to log your breeding results, the <b>Colored Text Generator</b> for chat, and game <b>News</b>."
+                text: "The <b>Interactive Map</b>, <b>Record Babies</b> to log your breeding results, the <b>Wiki</b> of game data, and the <b>Colored Text Generator</b> for chat."
+            },
+            {
+                menu: true,
+                placement: "right",
+                target: '.menu a[href="news/"]',
+                title: "News",
+                text: "Game news and season updates, on their own page. Tap <b>Back to KM</b> there to return."
             },
             {
                 menu: true,
@@ -118,6 +126,21 @@ var KmTourSteps = {
                 text: "All traits are listed below by rarity. They work the same way: tap to read, double-tap to add."
             },
             {
+                target: "#iconsSheet .mythic-badge",
+                title: "Mythical tiers",
+                text: "Mythical traits show their tier, like <b>1-1</b>. On a trait you've added, tap the badge to pick the tier your noble has."
+            },
+            {
+                target: '#iconsSheet button[onclick^="toggleTraitRanking"]',
+                title: "Rank By Score or Tier",
+                text: "Switch the trait lists between sorting by score for this role and sorting by tier."
+            },
+            {
+                target: "#iconsSheet .builderSettingsBtn",
+                title: "Builder settings",
+                text: "Choose whether class traits and common traits are shown apart or in one list, and open the Trait Efficiency Settings that drive the scores."
+            },
+            {
                 target: "#statsbutton",
                 title: "Stats",
                 text: "Hover or tap to see the noble's total stats. Double-click to copy them for chat."
@@ -126,6 +149,11 @@ var KmTourSteps = {
                 target: '#iconsSheet button[onclick="saveNoble()"]',
                 title: "Save your noble",
                 text: "Type a name in the box above, then <b>Save Noble</b>. Saving again with the same name updates it. Saved nobles appear in <b>Saved Nobles</b>."
+            },
+            {
+                target: '#iconsSheet .resetIconBtn',
+                title: "Start over",
+                text: "Clears the builder for a fresh noble. Your saved nobles aren't touched."
             },
             {
                 target: ".builderScreenshotLink",
@@ -150,13 +178,15 @@ var KmTourSteps = {
             },
             {
                 target: "#nobleFilterBtn",
-                title: "Filter",
-                text: "Only show certain roles, rarities or genders."
+                title: "Sort and filter",
+                text: "Sort by newest, oldest or name, show only males or females, and show only Combat, Trading, Mining or Exploring nobles."
             },
             {
                 target: "#nobleRankBtn",
                 title: "Rank",
-                text: "Sort your nobles by a score or stat to see who is best at a job."
+                text: "Rank your nobles for Combat, Trading, Mining or Exploring, with an optional sub-filter. " +
+                      "You can also rank <b>breeding pairs</b> by score, restrict which classes count, and include your alliance's nobles. " +
+                      "A pairs ranking is what the <b>Multi-Simulator</b> uses."
             },
             {
                 target: "#nobleSettingsBtn",
@@ -207,8 +237,9 @@ var KmTourSteps = {
             },
             {
                 target: "#nurseryFilterBtn",
-                title: "Filter the results",
-                text: "Only show babies with the traits you're hoping for."
+                title: "Filter and odds model",
+                text: "Only show babies with the inherited traits you're hoping for. " +
+                      "Here you also pick the <b>Simulation model</b>: <b>Classic</b> uses the standard trait odds, and <b>Recorded</b> uses the odds from babies players have recorded."
             },
             {
                 target: "#showBabySummaryButton",
@@ -238,10 +269,11 @@ var KmTourSteps = {
             },
             {
                 target: ".tpTabsRow",
-                title: "Trades, Planned, Events, Resources",
-                text: "<b>Trades</b> lists every trade. <b>Planned</b> adds up the trades you plan to run. <b>Events</b> counts points for game events, and <b>Resources</b> tracks what you have."
+                title: "Four tabs",
+                text: "<b>Trades</b> lists every trade, <b>Planned</b> adds up the trades you plan to run, <b>Events</b> counts points for game events, and <b>Resources</b> tracks what you have."
             },
             {
+                click: '.tpTabsRow [onclick="selectTradeTableTab(0)"]',
                 target: "#tradeCategorySelect",
                 title: "Filter trades",
                 text: "Pick a material to see only its trades."
@@ -250,6 +282,29 @@ var KmTourSteps = {
                 target: "#TradesHolder .tradeCard, #TradesHolder > div",
                 title: "Trade cards",
                 text: "Each card shows what the trade costs, what it pays and how long it takes. Use <b>+</b> to add it to your plan, and <b>info</b> for the full numbers."
+            },
+            {
+                click: '.tpTabsRow [onclick="selectTradeTableTab(1)"]',
+                target: "#tpPlannedList",
+                title: "Planned",
+                text: "The trades you added with <b>+</b>, with how many of each. It totals what they cost, what they pay, the event points they earn and the time each merchant needs."
+            },
+            {
+                click: '.tpTabsRow [onclick="selectTradeTableTab(2)"]',
+                target: "#tpEventBrowseBtn",
+                title: "Add a game event",
+                text: "Pick the events running in game, filtered by type, festival or when they ran. Their points are counted in your Planned totals."
+            },
+            {
+                target: "#tpEventsList",
+                title: "Your events",
+                text: "Switch an event on or off to count it in Planned, edit its points, or add a <b>Custom event</b> of your own."
+            },
+            {
+                click: '.tpTabsRow [onclick="selectTradeTableTab(0)"]',
+                target: ".tpTabsRow",
+                title: "That's it",
+                text: "Back to <b>Trades</b>. Tap the parrot any time to see this again."
             }
         ]
     },
@@ -273,6 +328,21 @@ var KmTourSteps = {
                 text: "Fill a template from a screenshot of your armies in game."
             },
             {
+                target: ".armyCard .row.px-2.pb-1 > select",
+                title: "Commander",
+                text: "Pick one of your saved nobles to lead the army. The army uses that noble's level."
+            },
+            {
+                target: ".armyCard .armyBannerTile",
+                title: "Banners",
+                text: "Tap a banner slot to choose a banner from the visual picker."
+            },
+            {
+                target: ".armyCard .armyTargetEstBtn",
+                title: "Damage estimate",
+                text: "Estimate the army's damage and health against one of its targets. Your research and gear are counted."
+            },
+            {
                 target: '#armyTemplateBar button[title="View your alliance members\' armies"]',
                 title: "Alliance armies",
                 text: "Browse your alliance members' armies and copy them."
@@ -291,7 +361,13 @@ var KmTourSteps = {
             {
                 target: "#championsSheet .ciAddBtn",
                 title: "Add to your champions",
-                text: "Tap <b>Add</b> to put a champion in <b>Your Champions</b>. Tap it there to set its rank and level and see what upgrades cost."
+                text: "Tap <b>Add</b> to put a champion in <b>Your Champions</b>."
+            },
+            {
+                target: "#championsSheet .ciSectionTitle",
+                title: "Rank, level and costs",
+                text: "Tap a champion in Your Champions to set its <b>rank</b> (0 to 25, from shards) and <b>hero level</b> (0 to 40, from XP), and a target for each. " +
+                      "The totals at the top show what you've spent and what your targets will cost."
             }
         ]
     },
@@ -316,14 +392,20 @@ var KmTourSteps = {
         page: "#buildingCosts",
         steps: [
             {
-                target: "#bcTab-calc",
-                title: "Calculator and Build Order",
-                text: "The <b>Calculator</b> totals the cost of your upgrades. <b>Build Order</b> lists them step by step."
-            },
-            {
                 target: "#bc-Keep-c",
                 title: "Current and target level",
                 text: "For each building, set the level you have now and the level you want. Use <b>Max</b> to aim for the top level."
+            },
+            {
+                target: "#bcTab-calc",
+                title: "Prerequisites are included",
+                text: "A target also pulls in every building it needs first, like the Keep level, so the <b>Calculator</b> total is the real cost. " +
+                      "Levels you already have are never charged."
+            },
+            {
+                target: "#bcTab-order",
+                title: "Build Order",
+                text: "Every upgrade, prerequisites included, laid out one at a time in the order to build them."
             },
             {
                 target: "#bc-Keep-detailsBtn",
@@ -397,7 +479,7 @@ var KmTourSteps = {
             {
                 target: "#myResourcesSheet .resQtyInput",
                 title: "Or type it in",
-                text: "Enter how much of each resource you have. Planners like Building Costs and Research use it to show what you're missing."
+                text: "Enter how much of each resource you have. When you have any here, the planners (Building Costs, Research and the Blacksmith) use it to show what you're missing."
             }
         ]
     },
@@ -408,12 +490,12 @@ var KmTourSteps = {
             {
                 target: "#worldMapCanvas",
                 title: "The world map",
-                text: "Drag to move and pinch or scroll to zoom. Tap a county or tile to see what's there."
+                text: "Drag to move and pinch or scroll to zoom. Tap a county to see its details, like its enemy zone."
             },
             {
                 target: "#mapMenuBtn",
                 title: "Layers",
-                text: "Switch continents and choose what the map shows."
+                text: "Switch continents, and turn layers on or off: county borders and names, state capitals, parcels, ores, <b>Enemy Zones</b>, the legend and the zoom level."
             },
             {
                 target: "#mapSheetClose",
@@ -467,6 +549,65 @@ var KmTourSteps = {
                 target: "#baseSheet .bdChip",
                 title: "Place buildings",
                 text: "Pick a building and place it on the grid below. The counts show how many you have placed out of your limit."
+            }
+        ]
+    },
+
+    multiSim: {
+        page: "#multiSim",
+        steps: [
+            {
+                title: "Multi-Simulator",
+                text: "Compares the baby odds of up to 50 breeding pairs at once, so you can see which couple is most likely to give the babies you want."
+            },
+            {
+                target: "#multiSimNoRanking",
+                title: "Start from a pairs ranking",
+                text: "It uses your breeding pairs ranking. In <b>Saved Nobles</b>, open <b>Rank</b> and rank by a breeding pairs score, then come back here."
+            },
+            {
+                target: "#multiSimSheet button",
+                title: "Modify Pairs",
+                text: "Takes you to Saved Nobles with Rank open at <b>All Breeding Combinations</b>, which decides the pairs compared here."
+            }
+        ]
+    },
+
+    alliancePortal: {
+        page: "#noblesOnline",
+        steps: [
+            {
+                target: "#alliancePortalRoot",
+                title: "Alliance Portal",
+                text: "Join or found your alliance to see your members' nobles and armies. Alliance nobles can then be used in Rank and as Nursery breeders. " +
+                      "You need to be signed in (Tools > Account). If it says coming soon, alliances aren't open yet."
+            }
+        ]
+    },
+
+    advanced: {
+        page: "#advancedSettings",
+        steps: [
+            {
+                target: "#efficiencyInputsContainer",
+                title: "Trait Efficiency Settings",
+                text: "How much each stat counts when the site scores traits and ranks nobles, for Exploring, Combat, Trading and Mining. Open a group to change its weights."
+            },
+            {
+                target: "#resetEfficiencySettings",
+                title: "Reset",
+                text: "Put every weight back to the defaults."
+            }
+        ]
+    },
+
+    wiki: {
+        page: "#wiki",
+        steps: [
+            {
+                target: "#wikiSections",
+                title: "Game reference",
+                text: "Everything from the game's data: champions, units, buildings, equipment, banners, traits, breeding pools, talents, materials, dungeons, enemy armies and quests. Tap a section to open it."
             }
         ]
     },

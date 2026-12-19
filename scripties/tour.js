@@ -7,7 +7,8 @@
 // How a step runs:
 //   1. step.page   — go to that page first (e.g. "#trading").
 //   2. step.menu   — true opens the side menu for the step; otherwise the
-//                    menu is closed.
+//                    menu is closed. step.click — tap this element first
+//                    (open a tab, expand a section).
 //   3. step.target — wait up to ~1.5 s for the element to show. If it never
 //                    shows (the page changed, it's hidden on phones, the
 //                    user has no data yet…) the step is SKIPPED, so a stale
@@ -138,6 +139,13 @@ var KmTour = (function () {
         if (navigated) await sleep(350);
         else if (step.menu !== undefined) await sleep(250);
         if (id !== runId) return;
+        // step.click: tap something first (e.g. open a tab) — skipped quietly
+        // if it isn't there.
+        if (step.click) {
+            var c = await waitFor(step.click, id);
+            if (id !== runId) return;
+            if (c) { c.click(); await sleep(250); }
+        }
         var el = null;
         if (step.target) {
             el = await waitFor(step.target, id);
