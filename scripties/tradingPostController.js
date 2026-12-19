@@ -1463,7 +1463,37 @@ function buildTpEventFillRow() {
 }
 
 var tpEventSearchText = '';
-var tpEventTypeFilter = '';
+var tpEventFilter = '';   // '' | 'sort:new' | 'ty:<type>' | 'th:<festival>' | 'age:<new|year|undated>'
+// Festival / age filters (v1.399). The event data's th (festivals), yr
+// ([first, last] year from the event ids) and nv (game-data version it first
+// appeared in) come from gen-wiki-events.mjs; see the wiki Events section.
+var TP_EVENT_THEMES = [
+    ['winter', 'Winterholm (Christmas)'], ['lunar', 'Lunar New Year'], ['valentine', 'Passion Faire'],
+    ['stpat', 'Fortune\'s Jubilee'], ['spring', 'Springfirth'], ['midsommer', 'Midsommer'],
+    ['fishing', 'Fishing Season'], ['worldcup', 'World Cup'], ['skyfire', 'Skyfire'],
+    ['shield', 'Tournament of Shield'], ['tradesman', 'Tradesman\'s Faire'], ['hunt', 'Hunt Festival'],
+    ['souls', 'Festival of Souls'], ['harvest', 'Harvest Faire'], ['blackfriday', 'Black Friday']
+];
+function tpEventLatestNv() {
+    var best = '';
+    var by = window.KmEventEntriesByName || {};
+    Object.keys(by).forEach(function (k) {
+        var nv = by[k].nv;
+        if (nv && (!best || nv.localeCompare(best, undefined, { numeric: true }) > 0)) best = nv;
+    });
+    return best;
+}
+function tpEventLastYear(info) { return info && info.yr && info.yr.length ? info.yr[1] : 0; }
+function tpEventPassesFilter(e, info, latest) {
+    var f = tpEventFilter, c = f.indexOf(':'), kind = f.slice(0, c), val = f.slice(c + 1);
+    if (kind === 'ty') return e.ty === val;
+    if (kind === 'th') return ((info && info.th) || []).indexOf(val) >= 0;
+    if (kind !== 'age') return true;
+    if (val === 'new') return !!latest && !!info && info.nv === latest;
+    var y = tpEventLastYear(info);
+    if (val === 'undated') return !y;
+    return val === '2023' ? (y > 0 && y <= 2023) : String(y) === val;
+}
 var tpEventBandPick = {};   // event index -> chosen band index (this session)
 var TP_EVENT_TYPE_LABELS = {
     'solo': 'Solo', 'solo-leaderboard': 'Solo Leaderboard',
@@ -1517,7 +1547,7 @@ function ensureTpEventPicker() {
         + '<div class="nobleViewPopClose" onclick="closeTpEventPicker()">X</div>'
         + '<h3 class="mb-2">Add a Game Event</h3>'
         + '<input type="search" id="tpEventSearch" placeholder="Search events…" autocomplete="off">'
-        + '<div class="tpEvChips" id="tpEventTypeChips"></div>'
+        + '<select id="tpEventFilterSel" class="tpEvFilterSel" aria-label="Filter events"></select>'
         + '</div><div id="tpEventGrid"></div>';
     document.body.appendChild(el);
     document.getElementById('tpEventSearch').addEventListener('input', function () {
@@ -1557,19 +1587,40 @@ function populateTpEventSelectors() {
     var el = document.getElementById('tpEventPicker');
     if (el && el.style.display !== 'none') {
         var data = window.KmEventPayouts || [];
-        var chip = function (val, label, on) {
-            return '<button type="button" class="nobleChip' + (on ? ' nobleBtnActive' : '') + '" data-ty="' + tpEsc(val) + '">' + tpEsc(label) + '</button>';
+        // One combo box (Parrot6, 2026-12-19): event type, festival and when
+        // it ran, each option with its count over the events this list holds.
+        var typeN = {}, themeN = {}, yearN = {}, undated = 0, newN = 0, latest = tpEventLatestNv();
+        data.forEach(function (e) {
+            if (e.ty) typeN[e.ty] = (typeN[e.ty] || 0) + 1;
+            var info = tpEventInfo(e.n);
+            ((info && info.th) || []).forEach(function (t) { themeN[t] = (themeN[t] || 0) + 1; });
+            var y = tpEventLastYear(info);
+            if (y) { var yk = y <= 2023 ? '2023' : String(y); yearN[yk] = (yearN[yk] || 0) + 1; } else undated++;
+            if (latest && info && info.nv === latest) newN++;
+        });
+        var opt = function (val, label, n) {
+            return '<option value="' + tpEsc(val) + '">' + tpEsc(label) + (n != null ? ' (' + n + ')' : '') + '</option>';
         };
-        var types = [...new Set(data.map(e => e.ty).filter(Boolean))].sort();
-        var typeChips = document.getElementById('tpEventTypeChips');
-        typeChips.innerHTML = chip('', 'All types', !tpEventTypeFilter)
-            + types.map(t => chip(t, TP_EVENT_TYPE_LABELS[t] || t, tpEventTypeFilter === t)).join('');
-        typeChips.onclick = function (e) {
-            var b = e.target.closest('[data-ty]');
-            if (!b) return;
-            tpEventTypeFilter = b.getAttribute('data-ty');
-            populateTpEventSelectors();
-        };
+        var html = opt('', 'All events (' + data.length + ')')
+            + opt('sort:new', 'All events, newest first')
+            + '<optgroup label="Type">' + Object.keys(typeN).sort().map(function (t) {
+                return opt('ty:' + t, TP_EVENT_TYPE_LABELS[t] || t, typeN[t]);
+            }).join('') + '</optgroup>'
+            + '<optgroup label="Festival">' + TP_EVENT_THEMES.filter(function (t) { return themeN[t[0]]; }).map(function (t) {
+                return opt('th:' + t[0], t[1], themeN[t[0]]);
+            }).join('') + '</optgroup>'
+            + '<optgroup label="When it ran">'
+            + (newN ? opt('age:new', 'New in the latest update (' + latest + ')', newN) : '')
+            + Object.keys(yearN).sort().reverse().map(function (y) {
+                return opt('age:' + y, y === '2023' ? 'Last ran 2023 or earlier' : 'Last ran in ' + y, yearN[y]);
+            }).join('')
+            + (undated ? opt('age:undated', 'Unknown date', undated) : '')
+            + '</optgroup>';
+        var sel = document.getElementById('tpEventFilterSel');
+        sel.innerHTML = html;
+        sel.value = tpEventFilter;
+        if (sel.value !== tpEventFilter) { tpEventFilter = ''; sel.value = ''; }
+        sel.onchange = function () { tpEventFilter = this.value; renderTpEventGrid(); };
         renderTpEventGrid();
     }
     // Saved event cards gain descriptions once the data is in.
@@ -1582,10 +1633,30 @@ function renderTpEventGrid() {
     if (!kmEventPayoutState.loaded) { grid.innerHTML = '<div class="breederPickEmpty">Loading events…</div>'; return; }
     var data = window.KmEventPayouts || [];
     var html = '';
-    data.forEach(function (e, i) {
-        if (tpEventTypeFilter && e.ty !== tpEventTypeFilter) return;
+    var latest = tpEventLatestNv();
+    var order = data.map(function (e, i) { return i; });
+    // Newest first for the "newest first" and "When it ran" choices.
+    if (tpEventFilter === 'sort:new' || tpEventFilter.indexOf('age:') === 0) {
+        // Newest first: last year seen, events new in the latest data on top;
+        // undated events last. Stable for ties (the A–Z order).
+        var key = function (i) {
+            var info = tpEventInfo(data[i].n);
+            return tpEventLastYear(info) * 10 + (latest && info && info.nv === latest ? 5 : 0);
+        };
+        order.sort(function (a, b) { return key(b) - key(a) || a - b; });
+    }
+    order.forEach(function (i) {
+        var e = data[i];
         var info = tpEventInfo(e.n);
+        if (!tpEventPassesFilter(e, info, latest)) return;
         if (tpEventSearchText && (e.n + ' ' + ((info && info.d) || '')).toLowerCase().indexOf(tpEventSearchText) < 0) return;
+        var tags = [];
+        if (latest && info && info.nv === latest) tags.push('New in ' + latest);
+        ((info && info.th) || []).forEach(function (t) {
+            var hit = TP_EVENT_THEMES.find(function (x) { return x[0] === t; });
+            if (hit) tags.push(hit[1].replace(/ \(.*\)$/, ''));
+        });
+        if (info && info.yr && info.yr.length) tags.push(info.yr[0] === info.yr[1] ? '' + info.yr[0] : info.yr[0] + '–' + info.yr[1]);
         var added = Events.some(function (x) { return x.Name === e.n; });
         var bi = Math.min(tpEventBandIdx(i, e), e.bands.length - 1);
         var band = e.bands[bi];
@@ -1596,6 +1667,7 @@ function renderTpEventGrid() {
             + tpEventArtHtml(info)
             + '<div class="tpPlanHead"><span class="tpPlanName">' + tpEsc(e.n) + '</span>'
             + '<span class="tpEvType">' + tpEsc(TP_EVENT_TYPE_LABELS[e.ty] || e.ty || 'Event') + '</span></div>'
+            + (tags.length ? '<div class="tpEvTags">' + tags.map(function (t) { return '<span class="tpEvType">' + tpEsc(t) + '</span>'; }).join('') + '</div>' : '')
             + (info && info.d ? '<div class="tpEventDesc">' + tpEsc(info.d) + '</div>' : '')
             + '<div class="tpPlanLine"><span class="tpPlanLbl">Points</span>' + tpAmountsHtml(pay) + '<span class="tpEventPer">per unit spent</span></div>'
             + (prize ? '<div class="tpPlanLine"><span class="tpPlanLbl">Prize</span><span class="tpEventPrize">' + tpEsc(prize) + '</span></div>' : '')
