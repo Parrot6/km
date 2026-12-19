@@ -2,7 +2,11 @@
 // Kingdom Maker build extraction. NOT part of the app runtime: run manually
 // when the extraction is refreshed.
 //
-//   node screenshot-tests/gen-wiki-events.mjs [extractedDir]
+//   node screenshot-tests/gen-wiki-events.mjs [extractedDir] [dataVersion]
+//
+// dataVersion (e.g. 49.13.0) stamps events that are new since the previous
+// payload: the existing events.json.gz is read first and each event keeps the
+// `nv` it already had, so run it against the old payload, once per refresh.
 //
 // One file, two consumers (Matthew, 2026-12-03):
 //   - WikiSecData.events — the wiki Events browser: one entry per distinct
@@ -25,10 +29,12 @@ import fs from 'fs';
 import path from 'path';
 import readline from 'readline';
 import { fileURLToPath } from 'url';
+import zlib from 'zlib';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const extractedDir = process.argv[2] || process.env.HOME + '/workspace/km-gamedata/extracted';
 const outPath = path.join(repoRoot, 'scripties', 'wikiData', 'events.json.gz');
+const dataVersion = process.argv[3] || '';
 
 const stats = {
     evRecords: 0, entries: 0, unnamed: 0, bands: 0, bracketRows: 0,
@@ -131,6 +137,65 @@ for await (const r of jsonl('prototypes/list.jsonl')) {
     prizeLists[r.id] = { items, sig: JSON.stringify(items) };
 }
 
+// --- festival themes and age (2026-12-19) -------------------------------------
+// The game data has no dates on events. What it does have is naming: event ids
+// and banner sprites carry the festival and often the season, e.g.
+// ev.blitz.pve.armies.v2.christmas25.3.slb, ev.prewh26.dg.boss.ams (pre-
+// Winterholm 2026) with sprite event_bp44_wintercoming_winterboss_ams, or the
+// old numbered events with sprites like xmas_tribute / valentine_boink.
+// An event (grouped by name) gets a festival when ANY of its runs matches, so a
+// generic event that also ran during a festival shows under that festival too.
+const THEMES = [
+    // [key, id/sprite pattern, display-name pattern]
+    ['winter', /christmas|xmas|winter|mistletoe|goldenbell|evergreen|prewh|(^|[._])wh([._]|$)|(?<!lunar[._])newyear/, /winterholm|winter is coming/i],
+    ['lunar', /lunar|golden_?steed|luckycoin/, /golden steed/i],
+    ['valentine', /valentine|passionfaire/, /passion faire/i],
+    ['stpat', /stpat|fortunejubilee|(^|[._])fj\d\d|clover/, /fortune.s jubilee/i],
+    ['spring', /easter|springfirth|springmark/, /springfirth|eostertide/i],
+    ['midsommer', /midsommer|sunflare|beach_party/, /midsommer/i],
+    ['fishing', /fishing/, /fishing/i],
+    ['worldcup', /worldcup|(^|[._])wc26|soccer/, null],
+    ['souls', /halloween|festsoul|(^|[._])fos(\d\d)?([._]|$)|dosoul|(^|_)dos(_|$)|trickortreat|soulmark/, /festival of souls|dawn of soul/i],
+    ['harvest', /harvestfaire|(^|[._])hf(\d\d)?([._]|$)|thanksgiving|harvest24/, /harvest faire/i],
+    ['blackfriday', /blackfriday/, null],
+    ['skyfire', /skyfire/, /skyfire/i],
+    ['shield', /(^|[._])tos\d\d|tournament_shield|shieldmark/, /tournament of shield/i],
+    ['tradesman', /tradesman/, /tradesman/i],
+    ['hunt', /festivalhunt|(^|[._])eg[._]festival/, /hunt festival/i],
+];
+function eventThemes(r, name) {
+    const s = (r.id + ' ' + (r.sprite || '')).toLowerCase();
+    return THEMES.filter(([, re, nameRe]) => re.test(s) || (nameRe && nameRe.test(name))).map(t => t[0]);
+}
+// Year an event record ran, from its id (the banner sprite is only a fallback:
+// art is reused across years). Sources, most to least exact:
+//   month+year tokens (dec23, sept24, bpjan24, marbp24), festival+year tokens
+//   (christmas25, fos26, hf26, prewh26, ...), battle pass numbers (bp32 is
+//   January 2026 and they run about monthly, so bp20-31 = 2025, bp32+ = 2026),
+//   the 2023 release tags r34-r36 (r35 ships festsoul2023 art, r36 Winterholm
+//   with dec23),
+//   and the old numbered events (ev.1250-1269 are the 2023 Winterholm, ev.1270
+//   -1499 the 2024 calendar; lower numbers and the 3000s predate them).
+const MONTHS = 'jan|feb|mar|apr|may|june|jun|july|jul|aug|sept|sep|oct|nov|dec';
+const FEST_YEAR = 'christmas|xmas|winter|thanksgiving|harvest|lunarnewyear|newyear|passionfaire|springfirth|midsommer|fishingseason|fishing|worldcup|fos|dosoul|hf|tos|skyfire|tradesman|festival|fortunejubilee|fortune|fj|regentwar|amuster|bannerweek|banners|bw|goldenbell|evergreen|prewh';
+const YEAR_RES = [
+    new RegExp('(?:^|[._]|bp)(?:' + MONTHS + ')(?:bp)?(2[3-9])(?=[._]|$|bp)'),
+    new RegExp('(?:^|[._])(?:' + FEST_YEAR + ')(2[3-9])(?=[._]|$)'),
+];
+function yearFrom(s) {
+    for (const re of YEAR_RES) { const m = s.match(re); if (m) return 2000 + Number(m[1]); }
+    const bp = s.match(/(?:^|[._])bp(\d\d)(?:v\d)?(?=[._]|$)/);
+    if (bp) { const n = Number(bp[1]); if (n >= 32) return 2026; if (n >= 20) return 2025; }
+    if (/(?:^|[._])r3[0-6](?=[._]|$)/.test(s)) return 2023;
+    return 0;
+}
+function eventYear(r) {
+    const id = r.id.toLowerCase();
+    const num = id.match(/^ev\.(?:ab\.)?(\d+)$/);
+    if (num) { const n = Number(num[1]); return n >= 1270 && n < 1500 ? 2024 : 2023; }
+    return yearFrom(id) || yearFrom((r.sprite || '').toLowerCase());
+}
+
 // --- events: group instances by display name ---------------------------------
 const evRecs = [];
 for await (const r of jsonl('prototypes/ev.jsonl')) evRecs.push(r);
@@ -151,7 +216,7 @@ for (const r of evRecs) {
     if (!g) {
         g = {
             n: name, d: refText(loc[r.id + '.desc'] || ''), ty: r.type || '', bp: false,
-            inst: 0, ids: [], unnamed, sprites: new Map(),
+            inst: 0, ids: [], unnamed, sprites: new Map(), themes: new Set(), years: new Set(),
             ptsVars: new Map(),          // sig -> { rows, bands: Set, quests: Set }
             bands: new Map(),            // levelKey -> { lo, hi, prizes: Map(sig -> {n, listId}), quests: Map(sig -> n) }
         };
@@ -161,6 +226,9 @@ for (const r of evRecs) {
     g.inst++;
     if (g.ids.length < 4) g.ids.push(r.id);
     if (r.sprite) { const sp = r.sprite.toLowerCase(); g.sprites.set(sp, (g.sprites.get(sp) || 0) + 1); }
+    for (const t of eventThemes(r, name)) g.themes.add(t);
+    const yr = eventYear(r);
+    if (yr) g.years.add(yr);
     if (!g.d && loc[r.id + '.desc']) g.d = refText(loc[r.id + '.desc']);
     if ((r.coding || []).includes('battlepass') || r.type === 'battle-pass') g.bp = true;
     for (const band of r.group || []) {
@@ -283,6 +351,16 @@ function eventArtFor(g) {
     return '';
 }
 
+// First-seen data version, carried over from the payload being replaced.
+const prevNv = {};
+if (fs.existsSync(outPath)) {
+    try {
+        const prev = JSON.parse(zlib.gunzipSync(fs.readFileSync(outPath)).toString('utf8'));
+        for (const e of prev.entries || []) prevNv[e.n] = e.nv || '';
+    } catch (err) { console.warn('previous payload unreadable, every event counts as new:', err.message); }
+}
+stats.newEvents = 0;
+
 const tpOut = [];
 const sortedGroups = [...groups.values()].sort((a, b) => a.n.localeCompare(b.n));
 for (const g of sortedGroups) {
@@ -295,6 +373,9 @@ for (const g of sortedGroups) {
         inst: g.inst,
         ids: g.ids,
         img: eventArtFor(g),
+        th: [...g.themes],
+        yr: g.years.size ? [Math.min(...g.years), Math.max(...g.years)] : [],
+        nv: g.n in prevNv ? prevNv[g.n] : dataVersion,
         pv: g.ptsVars.size,
         pts: [...g.ptsVars.values()]
             .sort((a, b) => b.bands.size - a.bands.size)
@@ -310,6 +391,7 @@ for (const g of sortedGroups) {
             return { l: bandLabel(b.lo, b.hi), lo: b.lo, hi: b.hi, v: b.prizes.size, r: rows };
         })
     };
+    if (dataVersion && entry.nv === dataVersion) stats.newEvents++;
     stats.pointsVariants += entry.pts.length;
     stats.pointsVariantsTotal = (stats.pointsVariantsTotal || 0) + g.ptsVars.size;
     stats.pointsRows += entry.pts.reduce((s, pv) => s + pv.r.length, 0);
@@ -355,10 +437,11 @@ stats.tpEvents = tpOut.length;
 // the All Game Data family chunks: consumers fetch events.json.gz, gunzip
 // (DecompressionStream) and JSON.parse. One dataset, both consumers:
 // { entries, items, actions, tp }.
-import zlib from 'zlib';
 const payload = JSON.stringify({ entries, items: itemDict, actions: actionDict, tp: tpOut });
 const gz = zlib.gzipSync(Buffer.from(payload, 'utf8'), { level: 9 });
 fs.writeFileSync(outPath, gz);
 stats.datasetKB = Math.round(gz.length / 1024);
 stats.datasetRawKB = Math.round(Buffer.byteLength(payload) / 1024);
+stats.themed = entries.filter(e => e.th.length).length;
+stats.dated = entries.filter(e => e.yr.length).length;
 console.log(JSON.stringify(stats, null, 1));
