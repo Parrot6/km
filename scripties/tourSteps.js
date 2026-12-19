@@ -5,7 +5,7 @@
 //
 // A tour:
 //     name: {
-//         page: "#trading",   // the "?" button on this page starts this tour
+//         page: "#trading",   // the help parrot on this page starts this tour
 //         then: "trading",    // optional: tour to start when this one ends
 //         steps: [ ...steps ]
 //     }
@@ -87,9 +87,9 @@ var KmTourSteps = {
                 text: "The gear opens Tools: back up and restore your data, import from the Screen Parrot app, and get help on Discord."
             },
             {
-                target: "#kmTourButton",
+                target: "#helpWidget",
                 title: "Help on every page",
-                text: "Lost on a page? Tap <b>?</b> for a short tour of the page you're on."
+                text: "Lost on a page? Tap the parrot for a short tour of the page you're on. You can hide it from the Tools page."
             }
         ]
     },
@@ -492,7 +492,7 @@ var KmTourSteps = {
             {
                 target: "#kmTourShowAgain",
                 title: "Tours",
-                text: "Replay the site tour here any time."
+                text: "Replay the site tour here any time. The switch below shows or hides the help parrot."
             }
         ]
     }

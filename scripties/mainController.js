@@ -908,17 +908,24 @@ function showHelpPopup() {
 function hideHelpPopup() {
     $('#helpPopup').hide();
 }
-var IsHelpShown = false;
-function dontShowHelpWidget() {
-    hideHelpPopup();
-    $('#helpWidget').hide();
-    IsHelpShown = false;
-    localStorage['IsHelpShown'] = false;
+// Floating help parrot (#helpWidget): tapping it starts the guided tour
+// for the page you're on (scripties/tour.js). On by default; the switch on
+// the Tools page turns it off. Stored in localStorage['kmHelpParrot']
+// ('on' / 'off'). v1.402 moved off the old 'IsHelpShown' key because the
+// old code wrote false for every device on its first run, so the parrot
+// had been hidden for everyone.
+var IsHelpShown = true;
+function setHelpWidgetShown(show) {
+    IsHelpShown = !!show;
+    if (show) $('#helpWidget').show(); else { hideHelpPopup(); $('#helpWidget').hide(); }
+    try { localStorage['kmHelpParrot'] = show ? 'on' : 'off'; } catch (e) { /* storage unavailable */ }
+    var sw = document.getElementById('helpParrotSwitch');
+    if (sw) sw.checked = !!show;
 }
-function ShowHelpWidget() {
-    $('#helpWidget').show();
-    IsHelpShown = true;
-    localStorage['IsHelpShown'] = true;
+function dontShowHelpWidget() { setHelpWidgetShown(false); }
+function ShowHelpWidget() { setHelpWidgetShown(true); }
+function helpWidgetClicked() {
+    if (window.KmTour) KmTour.startHere(); else showHelpPopup();
 }
 // Put back a noble record saved with shifted fields (see
 // kmSyncPure.repairNobleRecord). Returns true when it changed.
@@ -1028,14 +1035,7 @@ function loadState() {
         saveState();
     }
 
-    if (localStorage['IsHelpShown'] != undefined) {
-        IsHelpShown = JSON.parse(localStorage['IsHelpShown']);
-    }
-    if (IsHelpShown) {
-        ShowHelpWidget();
-    } else {
-        dontShowHelpWidget();
-    }
+    setHelpWidgetShown(localStorage['kmHelpParrot'] !== 'off');
     //Navigation
     if (localStorage['currentUploadBabyConfig'] == undefined) {
         quickbarLinks = { "#icons": true, "#nobles": true, "#tools": true, "#contactMe": true };

@@ -77,25 +77,3 @@
 .kmTourSkip { background: transparent; color: #bbb; border-color: transparent !important; padding-left: 0 !important; }
 .kmTourBack { background: #bababa; color: #000; }
 .kmTourNext { background: linear-gradient(#fff, #00ffff, #fff); color: #000; }
-
-/* "?" button in the top bar — same look as the bar's other buttons. */
-#kmTourButton {
-    display: block;
-    min-width: 36px;
-    background: linear-gradient(rgb(131, 131, 194), rgb(255, 255, 255), rgb(255, 255, 255), rgb(131, 131, 194));
-    border-left: 2px solid #000;
-    border-right: 2px solid #000;
-    margin: 4px;
-    border-radius: 8px;
-    font-weight: 800;
-    font-size: 20px;
-    line-height: 33px;
-    color: #000;
-    cursor: pointer;
-    user-select: none;
-}
-#kmTourButton:hover {
-    border-left-color: rgb(0, 255, 255);
-    border-right-color: rgb(0, 255, 255);
-    background: linear-gradient(rgb(255, 255, 255), rgb(204, 204, 230), rgb(0, 255, 255), rgb(204, 204, 230), rgb(255, 255, 255));
-}
