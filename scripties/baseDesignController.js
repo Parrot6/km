@@ -1472,7 +1472,7 @@ function printBase(key, targetWebhook, optionalMessage, optionalTitle) {
     // Call existing upload helper which converts the canvas to a blob, uploads to Imgur,
     // then calls the Discord webhook helper with the resulting image URL.
     try {
-        upload(canvas, targetWebhook, optionalMessage || '', optionalTitle || 'Base Share');
+        kmCanvasToDiscord(canvas, targetWebhook, optionalMessage || '', optionalTitle || 'Base Share');
     } catch (e) {
         console.error('Failed to share base canvas', e);
         alert('Failed to share base to Discord. See console for details.');
@@ -1485,28 +1485,14 @@ function printBase(key, targetWebhook, optionalMessage, optionalTitle) {
 
 // Show share popup for base canvas and call printBase for selected webhook
 function showShareBaseDiscord() {
-    $('#shareDiscordPopup').show();
-    var holder = document.getElementById('shareDiscordPopupHolder');
-    var message = document.getElementById('optionalShareDiscordMessage');
-    $(message).show();
-    $(message).prev().show();
-    message.value = "";
-    document.getElementById('optionalShareDiscordTitle').value = "";
-    holder.innerHTML = '';
-    for (key in SavedDiscordWebHooks) {
-        var thisConfig = document.createElement('button');
-        thisConfig.classList = 'loadConfigArmyOption'
-        thisConfig.innerText = 'Share to ' + key;
-        thisConfig.setAttribute('data-source', key);
-        thisConfig.onclick = (e) => {
-            var source = e.target.getAttribute('data-source');
-            var optionalMessage = document.getElementById('optionalShareDiscordMessage').value;
-            var optionalTitle = document.getElementById('optionalShareDiscordTitle').value;
-            printBase(null, SavedDiscordWebHooks[source], optionalMessage, optionalTitle);
-            hideShareDiscordPopup();
+    showKmShareDiscord({
+        kind: 'bases',
+        title: '',
+        showMessage: true,
+        send: function (target, optionalMessage, optionalTitle) {
+            printBase(null, target, optionalMessage, optionalTitle);
         }
-        holder.prepend(thisConfig);
-    }
+    });
 }
 
 function closePopup() {

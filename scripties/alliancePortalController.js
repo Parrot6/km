@@ -1087,6 +1087,8 @@ function renderAllianceView(root, view) {
     var role = allianceMyRole(view);
     if (role === 'leader' || role === 'manager') {
         root.appendChild(renderAllianceManage(root, view, role));
+        // Discord webhooks for the alliance (scripties/discordShare.js).
+        if (typeof renderAllianceWebhooksSection === 'function') root.appendChild(renderAllianceWebhooksSection(root, view));
     }
 
     var membersBox = allianceEl('div', 'alliancePortalSection gradientFromAbove hrAbove');

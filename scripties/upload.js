@@ -14,7 +14,9 @@ function prepare() {
         document.getElementById("Image1").files = dT.files;
     });
 }
-async function upload(canvas, targetWebhook, optionalMessage, optionalTitle) {
+// extra.onImage(link): called with the Imgur link instead of the default
+// post (scripties/discordShare.js posts it itself).
+async function upload(canvas, targetWebhook, optionalMessage, optionalTitle, extra) {
     console.log("upload to imgur");
     var result = await new Promise(resolve => canvas.toBlob(blob => {
         const file = new File([blob], "mycanvas.png");
@@ -29,6 +31,7 @@ async function upload(canvas, targetWebhook, optionalMessage, optionalTitle) {
     // Reject big files
     if (file.size > $(ImageInput).data("max-size") * 1024) {
         console.log("Please select a smaller file");
+        alert("That picture is too big to share. Try sharing less at once.");
         return false;
     }
 
@@ -58,7 +61,8 @@ async function upload(canvas, targetWebhook, optionalMessage, optionalTitle) {
         success: function (res) {
             console.log("success");
             var imgurlink = res.data.link;
-            sendArmyConfigurationImageToDiscord(imgurlink, targetWebhook, optionalMessage, optionalTitle);
+            if (extra && typeof extra.onImage === 'function') extra.onImage(imgurlink);
+            else sendArmyConfigurationImageToDiscord(imgurlink, targetWebhook, optionalMessage, optionalTitle);
         },
         error: function () {
             alert("Failed | ä¸ä¼ å¤±è´¥");

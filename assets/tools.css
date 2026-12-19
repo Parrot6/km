@@ -1403,3 +1403,23 @@
 .kmPopupHelp[open] > summary::after { content: " \25BE"; }
 .kmPopupHelp ol { margin: 0; padding-left: 22px; font-size: 14px; color: #d4dceb; }
 .kmPopupHelp li { margin-bottom: 4px; }
+
+/* Share to Discord: alliance channels above your own webhooks
+   (scripties/discordShare.js). */
+.kmShareGroupLabel { margin: 12px 0 0; font-size: 13px; font-weight: 700; color: #b9c6db; text-transform: uppercase; letter-spacing: .04em; }
+.kmShareGroupLabel:first-child { margin-top: 0; }
+.kmShareAllianceLoading { margin-top: 6px; font-size: 14px; color: #b9c6db; }
+.kmPopup .kmPopupList .kmShareAllianceBox > button.kmShareAllianceBtn {
+    display: flex; align-items: center; justify-content: flex-start; gap: 10px;
+    width: 100%; min-height: 48px; margin: 8px 0 0; padding: 6px 12px;
+    text-align: left; cursor: pointer; border: 0;
+    border-left: 4px solid var(--kmPopupAccent, white); border-right: 4px solid var(--kmPopupAccent, white);
+    border-radius: 16px !important;
+    background: linear-gradient(180deg, #ffffff 0%, #e6ecf7 100%);
+    color: #10213f;
+}
+.kmPopup .kmPopupList .kmShareAllianceBox > button.kmShareAllianceBtn:hover { filter: brightness(1.06); }
+.kmShareAllianceIcon { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; background: #24324f; }
+.kmShareAllianceText { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.kmShareAllianceName { font-weight: 700; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kmShareAllianceChannel { font-size: 14px; color: #4a5a78; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
