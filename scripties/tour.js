@@ -78,6 +78,7 @@ var KmTour = (function () {
         bubble.querySelector('.kmTourHide').onclick = function () {
             stop(false);
             if (typeof setHelpWidgetShown === 'function') setHelpWidgetShown(false);
+            showHiddenNotice();
         };
         bubble.querySelector('.kmTourBack').onclick = function () { go(index - 1, -1); };
         bubble.querySelector('.kmTourNext').onclick = function () { go(index + 1, 1); };
@@ -316,6 +317,23 @@ var KmTour = (function () {
         try { localStorage.setItem(OFFER_KEY, '1'); } catch (e) { /* storage unavailable */ }
         o.querySelector('.kmTourSkip').onclick = hideOffer;
         o.querySelector('.kmTourNext').onclick = function () { start('welcome'); };
+    }
+    // After "Hide help": tell them where the parrot comes back.
+    function showHiddenNotice() {
+        hideOffer();
+        var o = document.createElement('div');
+        o.id = 'kmTourOffer';
+        o.setAttribute('role', 'dialog');
+        o.innerHTML =
+            '<div class="kmTourTitle">Help hidden</div>' +
+            '<div class="kmTourText">You can turn it back on any time on the <b>Tools</b> page (the gear), ' +
+            'under <b>Help</b> &gt; <b>Show the helper parrot</b>.</div>' +
+            '<div class="kmTourButtons"><button type="button" class="kmTourSkip">Go to Tools</button>' +
+            '<span class="kmTourSpacer"></span>' +
+            '<button type="button" class="kmTourNext">Got it</button></div>';
+        document.body.appendChild(o);
+        o.querySelector('.kmTourSkip').onclick = function () { hideOffer(); window.location.hash = '#tools'; };
+        o.querySelector('.kmTourNext').onclick = hideOffer;
     }
     function popupOpen() {
         var w = document.getElementById('whatsNewPopup');
