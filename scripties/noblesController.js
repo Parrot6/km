@@ -2405,7 +2405,7 @@ class Noble {
 
         //*share buttons
         var buttonHolder3 = createButtonHolder("Share", false);
-        buttonHolder3.holder.classList.add('ms-1')
+        buttonHolder3.holder.classList.add('ms-1', 'nobleShareHolder')
         // A real button (not an img): the compact list's tap handler
         // lets clicks on buttons through, so Share opens the pop-up
         // instead of collapsing the noble. Same share icon as Armies.
@@ -4180,44 +4180,37 @@ function showShareNobleDiscord(targetNoble) {
         showMessage: false,
         message: (Nobles[name] ? Nobles[name].StatSummaryHTML.toString() : '').replaceAll("<br>", "\n").replaceAll("<ul>", "").replaceAll("</ul>", "").replaceAll("<li>", "").replaceAll("</li>", ""),
         send: function (target, optionalMessage, optionalTitle) {
-            printNobleToDiscord(name, target, optionalMessage, optionalTitle);
+            return printNobleToDiscord(name, target, optionalMessage, optionalTitle);
         }
     });
 }
 function printNobleToDiscord(noble, targetWebhook, optionalMessage, optionalTitle) {
-    var targ = $("#" + noble + "NobleRow")[0];
-    if (targ.getElementsByClassName('buttonHolder')[0] != undefined) {
-        var buttonHolders = targ.getElementsByClassName('buttonHolder')[0].parentElement;
-        $(buttonHolders).hide();
-    }
-    var role = targ.getElementsByClassName('nobleRowRoleLevel')[0];
-    var tier = targ.getElementsByClassName('nobleRowTier')[0];
-    role.style.borderRadius = "0px";
-    tier.style.borderRadius = "0px";
-    var restoreClass = targ.classList.value;
-    console.log(restoreClass);
-    var restoreBackground = targ.style.background;
-    targ.style.background = "#224f93";
-    targ.style.color = "black";
-    targ.classList = "p-2 pr-4 " + noble.Tier;
-
-    html2canvas(targ, {
-        useCORS: true, //By passing this option in function Cross origin images will be rendered properly in the downloaded version of the PDF
-        onrendered: function (canvas) {
-            //your functions here
+    // By id, not a jQuery "#…" selector: most noble names have spaces
+    // ("Abdiel Parrot6"), which broke the selector and threw before
+    // anything was sent (nothing reached Discord, no message shown).
+    var rowId = noble + "NobleRow";
+    var targ = document.getElementById(rowId);
+    if (!targ) return Promise.reject(new Error('Could not find ' + noble + ' on the page.'));
+    var tierClass = Nobles[noble] && Nobles[noble].Tier ? Nobles[noble].Tier : '';
+    return html2canvas(targ, {
+        useCORS: true,
+        // Restyle the COPY html2canvas draws, never the live row.
+        onclone: function (doc) {
+            var t = doc.getElementById(rowId);
+            if (!t) return;
+            var bh = t.getElementsByClassName('buttonHolder')[0];
+            if (bh && bh.parentElement) bh.parentElement.style.display = 'none';
+            var role = t.getElementsByClassName('nobleRowRoleLevel')[0];
+            var tier = t.getElementsByClassName('nobleRowTier')[0];
+            if (role) role.style.borderRadius = "0px";
+            if (tier) tier.style.borderRadius = "0px";
+            t.style.background = "#224f93";
+            t.style.color = "black";
+            t.className = "p-2 pr-4 " + tierClass;
         }
-    }).then((canvas) => {
-        kmCanvasToDiscord(canvas, targetWebhook, optionalMessage, optionalTitle);
+    }).then(function (canvas) {
+        return kmCanvasToDiscord(canvas, targetWebhook, optionalMessage, optionalTitle);
     });
-
-    //Undo changes made above
-    targ.style.background = restoreBackground;
-    targ.classList = restoreClass;
-    targ.style.removeProperty('color');
-    role.style.removeProperty('border-radius');
-    tier.style.removeProperty('border-radius');
-    $(buttonHolders).show();
-
 }
 
 function calculateBestMate(targetNoble) {

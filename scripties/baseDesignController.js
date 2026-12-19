@@ -1472,10 +1472,7 @@ function printBase(key, targetWebhook, optionalMessage, optionalTitle) {
     // Call existing upload helper which converts the canvas to a blob, uploads to Imgur,
     // then calls the Discord webhook helper with the resulting image URL.
     try {
-        kmCanvasToDiscord(canvas, targetWebhook, optionalMessage || '', optionalTitle || 'Base Share');
-    } catch (e) {
-        console.error('Failed to share base canvas', e);
-        alert('Failed to share base to Discord. See console for details.');
+        return kmCanvasToDiscord(canvas, targetWebhook, optionalMessage || '', optionalTitle || 'Base Share');
     } finally {
         // restore UI
         if (pop) pop.style.display = prevPopDisplay;
@@ -1490,7 +1487,7 @@ function showShareBaseDiscord() {
         title: '',
         showMessage: true,
         send: function (target, optionalMessage, optionalTitle) {
-            printBase(null, target, optionalMessage, optionalTitle);
+            return printBase(null, target, optionalMessage, optionalTitle);
         }
     });
 }

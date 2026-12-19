@@ -31,7 +31,7 @@ async function upload(canvas, targetWebhook, optionalMessage, optionalTitle, ext
     // Reject big files
     if (file.size > $(ImageInput).data("max-size") * 1024) {
         console.log("Please select a smaller file");
-        alert("That picture is too big to share. Try sharing less at once.");
+        if (!(extra && typeof extra.onError === 'function')) alert("That picture is too big to share. Try sharing less at once.");
         return false;
     }
 
@@ -65,7 +65,8 @@ async function upload(canvas, targetWebhook, optionalMessage, optionalTitle, ext
             else sendArmyConfigurationImageToDiscord(imgurlink, targetWebhook, optionalMessage, optionalTitle);
         },
         error: function () {
-            alert("Failed | ä¸ä¼ å¤±è´¥");
+            if (extra && typeof extra.onError === 'function') { extra.onError(); return; }
+            alert("Failed | ä¸ä¼ å¤±è´¥");
         }
     }
     $.ajax(settings).done(function (response) {
