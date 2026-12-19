@@ -191,7 +191,7 @@ var KmTourSteps = {
             {
                 target: "#nobleSettingsBtn",
                 title: "Display settings",
-                text: "Change how the noble cards look, like the compact view."
+                text: "The gear at the end of this bar changes how the noble cards look, like the compact view."
             }
         ]
     },

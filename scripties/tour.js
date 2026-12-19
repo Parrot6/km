@@ -155,7 +155,13 @@ var KmTour = (function () {
                 if (dir < 0 && i === 0) return go(1, 1);
                 return go(i + (dir || 1), dir || 1);
             }
-            el.scrollIntoView({ block: 'center', inline: 'nearest' });
+            // A tall target (a whole list) would be centred on its middle,
+            // which can be empty space: show its top instead.
+            if (el.getBoundingClientRect().height > window.innerHeight * 0.6) {
+                window.scrollBy(0, el.getBoundingClientRect().top - 60);
+            } else {
+                el.scrollIntoView({ block: 'center', inline: 'nearest' });
+            }
             await sleep(50); // let the scroll settle before measuring
         }
         index = i;
@@ -182,8 +188,20 @@ var KmTour = (function () {
         b.querySelector('.kmTourNext').focus({ preventScroll: true });
     }
 
+    // The fixed "menu" button sits over the top-right corner. When a
+    // spotlight lands next to it, hide it for that step so the highlight
+    // can't be mistaken for the menu.
+    function hamburgerNear(r) {
+        var h = document.querySelector('.hamburger');
+        if (!h || !r) return false;
+        var m = 12, hr = h.getBoundingClientRect();
+        return !(r.right + m < hr.left || r.left - m > hr.right || r.bottom + m < hr.top || r.top - m > hr.bottom);
+    }
     function place() {
         if (!tourName || !els) return;
+        var stepNow = steps[index] || {};
+        document.body.classList.toggle('kmTourHideMenuBtn',
+            !!(currentTarget && !stepNow.menu && hamburgerNear(currentTarget.getBoundingClientRect())));
         var b = els.bubble, spot = els.spot;
         var vw = window.innerWidth, vh = window.innerHeight, pad = 6, gap = 12;
         var narrow = vw < 600;
@@ -207,8 +225,10 @@ var KmTour = (function () {
             // Phones: dock the bubble to the screen edge away from the target.
             b.classList.add('kmTourDocked');
             bh = b.offsetHeight;
-            var targetMid = r.top + r.height / 2;
-            top = targetMid > vh / 2 ? 8 : vh - bh - 8;
+            // Judge by the visible top of the target, so a tall list that
+            // starts near the top keeps its first rows uncovered.
+            var anchor = r.height > vh * 0.6 ? Math.max(r.top, 0) : r.top + r.height / 2;
+            top = anchor > vh / 2 ? 8 : vh - bh - 8;
             b.style.left = '8px';
             b.style.top = top + 'px';
             return;
@@ -255,6 +275,7 @@ var KmTour = (function () {
             els.blocker.style.display = 'none';
         }
         setMenu(false);
+        document.body.classList.remove('kmTourHideMenuBtn');
         // A finished welcome tour can hand off to the page you ended on.
         if (finished && t && t.then && has(t.then)) start(t.then);
     }
