@@ -14,9 +14,10 @@
 //                    selector never breaks a tour. No target = a centred
 //                    card.
 //
-// Entry points: the "?" button in the top bar (tour for the page you're
-// on, else the welcome tour), the Site Tour menu item, the Tools page,
-// and a one-time "Take a quick tour?" offer on a device's first visit.
+// Entry points: the floating help parrot (tour for the page you're on,
+// else the welcome tour; on/off switch on the Tools page), the Site Tour
+// menu item, the Tools page, and a one-time "Take a quick tour?" offer on
+// a device's first visit.
 // Finished/offered state lives in localStorage (kmTourDone,
 // kmTourOffered); Tools > "Show the tour offer again" resets it.
 var KmTour = (function () {
@@ -146,7 +147,8 @@ var KmTour = (function () {
                 if (dir < 0 && i === 0) return go(1, 1);
                 return go(i + (dir || 1), dir || 1);
             }
-            if (!step.menu) el.scrollIntoView({ block: 'center', inline: 'nearest' });
+            el.scrollIntoView({ block: 'center', inline: 'nearest' });
+            await sleep(50); // let the scroll settle before measuring
         }
         index = i;
         currentTarget = el;
@@ -246,7 +248,7 @@ var KmTour = (function () {
         if (finished && t && t.then && has(t.then)) start(t.then);
     }
 
-    // The "?" button: this page's tour, else the welcome tour.
+    // The help parrot: this page's tour, else the welcome tour.
     function startHere() {
         return start(tourForPage() || 'welcome');
     }
@@ -264,7 +266,7 @@ var KmTour = (function () {
         o.innerHTML =
             '<div class="kmTourTitle">New here? Take a quick tour</div>' +
             '<div class="kmTourText">About a minute: where every tool is and what it does. ' +
-            'You can replay it any time with the <b>?</b> button at the top.</div>' +
+            'You can replay it any time by tapping the help parrot.</div>' +
             '<div class="kmTourButtons"><button type="button" class="kmTourSkip">Not now</button>' +
             '<span class="kmTourSpacer"></span>' +
             '<button type="button" class="kmTourNext">Show me around</button></div>';
