@@ -50,7 +50,7 @@ function initializeEnemies() {
     enmDataState = 'loading';
     host.innerHTML = '<div class="bcNote">Loading enemy data&hellip;</div>';
     var s = document.createElement('script');
-    s.src = 'scripties/enemyData.js?v=1';
+    s.src = 'scripties/enemyData.js?v=2';
     s.onload = function () { enmDataState = 'ready'; enmRender(); };
     s.onerror = function () {
         enmDataState = 'failed';

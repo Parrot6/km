@@ -49,6 +49,16 @@ Damage, Tank (Light) Health; levels 5–13 Mythical). Added:
 Ruthless is not in any `lt.traits` breeding table (it comes from swap coins
 and the trait shop); the trait loot tables and noble roles are unchanged.
 
+## 2026-12-19 refresh: v49.13.0 units (Frostspire Dragon)
+
+`units.json` checked against the live client packs **v49.13.0+172545.14683**
+(`client-loot`, decoded with `tools/bifdecode0.py`). All 1,195 existing unit
+records are unchanged; the only new units are the four levels of the
+Winterholm 2026 event boss **Frostspire Dragon**
+(`un.dragon.npc.frst.boss10/20/30/40.wh26.1`). `scripties/enemyData.js` was
+regenerated (`screenshot-tests/gen-enemy-data.mjs`) against the v49.13.0
+`ct`/`cp` prototypes, which place it at Frostspire Barrow, levels 10-40.
+
 ## In this folder (committed)
 
 Enriched per-family files, generated from the raw prototype DB with names
