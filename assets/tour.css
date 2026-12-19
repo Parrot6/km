@@ -87,3 +87,6 @@
     text-align: left;
 }
 .toolsHelpParrotRow label { margin: 0; cursor: pointer; }
+
+/* tour.js hides the fixed menu button while a spotlight sits next to it. */
+body.kmTourHideMenuBtn .hamburger { visibility: hidden; }

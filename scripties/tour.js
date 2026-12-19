@@ -7,7 +7,8 @@
 // How a step runs:
 //   1. step.page   — go to that page first (e.g. "#trading").
 //   2. step.menu   — true opens the side menu for the step; otherwise the
-//                    menu is closed.
+//                    menu is closed. step.click — tap this element first
+//                    (open a tab, expand a section).
 //   3. step.target — wait up to ~1.5 s for the element to show. If it never
 //                    shows (the page changed, it's hidden on phones, the
 //                    user has no data yet…) the step is SKIPPED, so a stale
@@ -138,6 +139,13 @@ var KmTour = (function () {
         if (navigated) await sleep(350);
         else if (step.menu !== undefined) await sleep(250);
         if (id !== runId) return;
+        // step.click: tap something first (e.g. open a tab) — skipped quietly
+        // if it isn't there.
+        if (step.click) {
+            var c = await waitFor(step.click, id);
+            if (id !== runId) return;
+            if (c) { c.click(); await sleep(250); }
+        }
         var el = null;
         if (step.target) {
             el = await waitFor(step.target, id);
@@ -147,7 +155,13 @@ var KmTour = (function () {
                 if (dir < 0 && i === 0) return go(1, 1);
                 return go(i + (dir || 1), dir || 1);
             }
-            el.scrollIntoView({ block: 'center', inline: 'nearest' });
+            // A tall target (a whole list) would be centred on its middle,
+            // which can be empty space: show its top instead.
+            if (el.getBoundingClientRect().height > window.innerHeight * 0.6) {
+                window.scrollBy(0, el.getBoundingClientRect().top - 60);
+            } else {
+                el.scrollIntoView({ block: 'center', inline: 'nearest' });
+            }
             await sleep(50); // let the scroll settle before measuring
         }
         index = i;
@@ -164,15 +178,30 @@ var KmTour = (function () {
         b.querySelector('.kmTourBack').style.visibility = index === 0 ? 'hidden' : 'visible';
         var last = index === steps.length - 1;
         b.querySelector('.kmTourNext').textContent = last ? 'Done' : 'Next';
-        b.querySelector('.kmTourSkip').style.visibility = last ? 'hidden' : 'visible';
+        // Page tours (opened from the parrot) close with the × only; the
+        // welcome tour keeps its "Skip tour" button.
+        var isPageTour = !!(tours()[tourName] && tours()[tourName].page);
+        b.querySelector('.kmTourSkip').style.visibility = (last || isPageTour) ? 'hidden' : 'visible';
         b.style.display = 'block';
         els.blocker.style.display = 'block';
         place();
         b.querySelector('.kmTourNext').focus({ preventScroll: true });
     }
 
+    // The fixed "menu" button sits over the top-right corner. When a
+    // spotlight lands next to it, hide it for that step so the highlight
+    // can't be mistaken for the menu.
+    function hamburgerNear(r) {
+        var h = document.querySelector('.hamburger');
+        if (!h || !r) return false;
+        var m = 12, hr = h.getBoundingClientRect();
+        return !(r.right + m < hr.left || r.left - m > hr.right || r.bottom + m < hr.top || r.top - m > hr.bottom);
+    }
     function place() {
         if (!tourName || !els) return;
+        var stepNow = steps[index] || {};
+        document.body.classList.toggle('kmTourHideMenuBtn',
+            !!(currentTarget && !stepNow.menu && hamburgerNear(currentTarget.getBoundingClientRect())));
         var b = els.bubble, spot = els.spot;
         var vw = window.innerWidth, vh = window.innerHeight, pad = 6, gap = 12;
         var narrow = vw < 600;
@@ -196,8 +225,10 @@ var KmTour = (function () {
             // Phones: dock the bubble to the screen edge away from the target.
             b.classList.add('kmTourDocked');
             bh = b.offsetHeight;
-            var targetMid = r.top + r.height / 2;
-            top = targetMid > vh / 2 ? 8 : vh - bh - 8;
+            // Judge by the visible top of the target, so a tall list that
+            // starts near the top keeps its first rows uncovered.
+            var anchor = r.height > vh * 0.6 ? Math.max(r.top, 0) : r.top + r.height / 2;
+            top = anchor > vh / 2 ? 8 : vh - bh - 8;
             b.style.left = '8px';
             b.style.top = top + 'px';
             return;
@@ -244,6 +275,7 @@ var KmTour = (function () {
             els.blocker.style.display = 'none';
         }
         setMenu(false);
+        document.body.classList.remove('kmTourHideMenuBtn');
         // A finished welcome tour can hand off to the page you ended on.
         if (finished && t && t.then && has(t.then)) start(t.then);
     }
