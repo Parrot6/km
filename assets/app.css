@@ -1230,6 +1230,16 @@ ul li {
     width: 100%;
     margin: 4px 0 6px;
 }
+.tpEvFilterSel {
+    width: 100%;
+    margin: 0 0 6px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid #4a6ea8;
+    background-color: var(--ActionBackground);
+    color: white;
+    font-size: 15px;
+}
 .tpEvChips {
     display: flex;
     flex-wrap: nowrap;
@@ -1263,6 +1273,15 @@ ul li {
     border-radius: 8px;
     padding: 0 6px;
     font-size: 11px;
+}
+.tpEvTags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 2px 0 4px;
+}
+.tpEvTags .tpEvType {
+    background: #3a5f96;
 }
 .tpEvAdded {
     color: yellowgreen;
