@@ -2406,12 +2406,11 @@ class Noble {
         //*share buttons
         var buttonHolder3 = createButtonHolder("Share", false);
         buttonHolder3.holder.classList.add('ms-1')
-        var Share = document.createElement('img');
-        Share.src = "assets/Icons/discord.png";
-        Share.style.width = "30px";
-        Share.style.height = "30px";
-        Share.onclick = () => { showShareNobleDiscord(this); };
-        Share.classList = "col-auto mt-1 shareBtn"
+        // A real button (not an img): the compact list's tap handler
+        // lets clicks on buttons through, so Share opens the pop-up
+        // instead of collapsing the noble. Same share icon as Armies.
+        var Share = makeNobleShareButton(this);
+        Share.classList.add("col-auto", "mt-1")
         buttonHolder3.buttonHolderRow.appendChild(Share);
         buttonRow.appendChild(buttonHolder3.holder);
 
@@ -2505,11 +2504,7 @@ class Noble {
 
 
         var li = document.createElement('li');
-        var Share = document.createElement('img');
-        Share.src = "assets/Icons/discord.png";
-        Share.style.width = "30px";
-        Share.style.height = "30px";
-        Share.onclick = () => { showShareNobleDiscord(this); };
+        var Share = makeNobleShareButton(this);
         if (!rankedNoble) {
             li.appendChild(Share);
             ul.appendChild(li);
@@ -4165,6 +4160,16 @@ function refreshNobles() {
     applyNoblesCompact();
 }
 
+function makeNobleShareButton(noble) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'shareBtn kmShareIconBtn';
+    b.title = 'Share to Discord';
+    b.setAttribute('aria-label', 'Share ' + noble.Name + ' to Discord');
+    b.innerHTML = '<i class="bi bi-send"></i>';
+    b.onclick = function (e) { e.stopPropagation(); showShareNobleDiscord(noble); };
+    return b;
+}
 function showShareNobleDiscord(targetNoble) {
     // One pop-up for every share: alliance channels, then your own
     // webhooks (scripties/discordShare.js).

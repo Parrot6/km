@@ -683,9 +683,9 @@ function renderArmyTemplateBar() {
     // Share the whole template (every army card) to Discord: alliance
     // channels or your own webhooks (scripties/discordShare.js).
     if (typeof showShareArmyTemplateDiscord === 'function') {
-        barButton(agroup, '<i class="bi bi-send"></i> Share', 'Share this whole template to Discord', function () {
+        barButton(agroup, '<i class="bi bi-send"></i>', 'Share this whole template to Discord', function () {
             showShareArmyTemplateDiscord();
-        }, !hasActive || !(activeArmyTemplate() || { armies: [] }).armies.length);
+        }, !hasActive || !(activeArmyTemplate() || { armies: [] }).armies.length, 'armyBarIcon');
     }
     // The screenshot-example button next to it opens the same import, so
     // the separate "Import" button is gone (Parrot6, 2026-12-12).
@@ -847,7 +847,7 @@ function buildTemplateArmyCard(template, army, armyIdx) {
     if (!readOnly && typeof showShareArmyDiscord === 'function') {
         var shareBtn = document.createElement('button');
         shareBtn.type = 'button';
-        shareBtn.className = 'col-auto my-auto me-1 armyCardShareBtn kmShareHideOnCapture';
+        shareBtn.className = 'col-auto my-auto me-1 kmShareIconBtn armyCardShareBtn kmShareHideOnCapture';
         shareBtn.title = 'Share this army to Discord';
         shareBtn.setAttribute('aria-label', 'Share this army to Discord');
         shareBtn.innerHTML = '<i class="bi bi-send"></i>';

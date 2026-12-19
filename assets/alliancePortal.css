@@ -449,3 +449,8 @@ textarea.alliancePortalInput {
 .allianceWebhookCheck { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .allianceWebhookHow { font-size: 13px; margin-top: 6px; color: #c9d3e6; }
 .allianceWebhookAddBtn { margin-top: 6px; }
+.allianceWebhookTestStatus { font-size: 13px; margin-top: 4px; }
+.allianceWebhookTestStatus:empty { display: none; }
+.allianceWebhookTestOk { color: #7dff9a; }
+.allianceWebhookTestFail { color: #ff8a8a; }
+button.allianceWebhookTestOk, button.allianceWebhookTestFail { color: inherit; }
