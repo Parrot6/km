@@ -1392,7 +1392,7 @@ function saveEventsState() {
 // dataset values, in exactly the shape the manual table uses, and the
 // values stay editable through the existing Edit dialog afterwards.
 var kmEventPayoutState = { loading: false, loaded: false, failed: false };
-var KM_EVENTS_DATA_URL = 'scripties/wikiData/events.json.gz?v=4';
+var KM_EVENTS_DATA_URL = 'scripties/wikiData/events.json.gz?v=5';
 
 async function kmEventsGunzip(buf) {
     var bytes = new Uint8Array(buf);

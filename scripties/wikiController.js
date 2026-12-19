@@ -198,9 +198,13 @@ function buildWikiSections() {
         }
         if (def.custom === 'events') {
             html += '<div class="wikiSectionBody" id="wikiSecBody-' + def.id + '" style="display:none">'
-                + '<div class="wikiBreedIntro">Every event in the game data — what scores points, and the prize brackets for each player-level band. Events rerun across seasons and shards under the same name, so entries are grouped by name; where reruns changed a band\'s prizes, the most common version is shown and the variant count noted.</div>'
+                + '<div class="wikiBreedIntro">Every event in the game data — what scores points, and the prize brackets for each player-level band. Events rerun across seasons and shards under the same name, so entries are grouped by name; where reruns changed a band\'s prizes, the most common version is shown and the variant count noted. The game data has no dates: festivals and years come from each event\'s internal ids and banner names (like christmas25, fos26 or bp44), so treat them as approximate.</div>'
                 + '<div id="wikiEventsListView">'
-                + '<div class="wikiFilters"><input type="search" id="wikiEventsSearch" placeholder="Search events..."></div>'
+                + '<div class="wikiFilters"><input type="search" id="wikiEventsSearch" placeholder="Search events...">'
+                + '<select id="wikiEventsTheme" aria-label="Festival"></select>'
+                + '<select id="wikiEventsAge" aria-label="When it ran"></select>'
+                + '<select id="wikiEventsType" aria-label="Event type"></select>'
+                + '<select id="wikiEventsSort" aria-label="Sort"></select></div>'
                 + '<div class="wikiCount" id="wikiSecCount-' + def.id + '">Loading…</div>'
                 + '<div class="wikiChampGrid" id="wikiEventsGrid"></div>'
                 + '<button class="wikiMoreBtn" id="wikiEventsMore" style="display:none">Show more</button>'
@@ -311,6 +315,13 @@ function buildWikiSections() {
                 wikiEventsState.search = this.value.toLowerCase();
                 wikiEventsState.shown = WIKI_PAGE_SIZE;
                 wikiRenderEventsList();
+            });
+            ['Theme', 'Age', 'Type', 'Sort'].forEach(function (k) {
+                document.getElementById('wikiEvents' + k).addEventListener('change', function () {
+                    wikiEventsState[k.toLowerCase()] = this.value;
+                    wikiEventsState.shown = WIKI_PAGE_SIZE;
+                    wikiRenderEventsList();
+                });
             });
             document.getElementById('wikiEventsGrid').addEventListener('click', function (ev) {
                 var card = ev.target.closest('[data-ev-idx]');
@@ -1350,14 +1361,106 @@ function wikiOpenPool(idx) {
 // verified script loads above). The payload's `tp` slice is the Trading
 // Post's fill data (KmEventPayouts, consumed by tradingPostController.js).
 
-var wikiEventsState = { search: '', shown: WIKI_PAGE_SIZE, sel: -1, band: 0 };
+var wikiEventsState = { search: '', theme: '', age: '', type: '', sort: 'az', shown: WIKI_PAGE_SIZE, sel: -1, band: 0 };
+
+// v1.398: Festival / When it ran / Type / Sort filters. The game data has no
+// dates, so the generator reads them from the event ids and banner names
+// (christmas25, fos26, prewh26, bp44, xmas_tribute, ...): `th` lists the
+// festivals any run of the event belongs to, `yr` is [first, last] year seen
+// in its ids (approximate, empty when nothing in the ids says), and `nv` is
+// the game-data version the event first appeared in ('' = before tracking).
+var WIKI_EVENT_THEMES = [
+    ['winter', 'Winterholm (Christmas & winter)'],
+    ['lunar', 'Lunar New Year'],
+    ['valentine', 'Passion Faire (Valentine\'s)'],
+    ['stpat', 'Fortune\'s Jubilee (St. Patrick\'s)'],
+    ['spring', 'Springfirth (Easter & spring)'],
+    ['midsommer', 'Midsommer (summer)'],
+    ['fishing', 'Fishing Season'],
+    ['worldcup', 'World Cup'],
+    ['skyfire', 'Skyfire'],
+    ['shield', 'Tournament of Shield'],
+    ['tradesman', 'Tradesman\'s Faire'],
+    ['hunt', 'Hunt Festival'],
+    ['souls', 'Festival of Souls (Halloween)'],
+    ['harvest', 'Harvest Faire (Thanksgiving)'],
+    ['blackfriday', 'Black Friday']
+];
+var WIKI_EVENT_THEME_SHORT = {
+    winter: 'Winterholm', lunar: 'Lunar New Year', valentine: 'Passion Faire', stpat: 'Fortune\'s Jubilee',
+    spring: 'Springfirth', midsommer: 'Midsommer', fishing: 'Fishing Season', worldcup: 'World Cup',
+    skyfire: 'Skyfire', shield: 'Tournament of Shield', tradesman: 'Tradesman\'s Faire', hunt: 'Hunt Festival',
+    souls: 'Festival of Souls', harvest: 'Harvest Faire', blackfriday: 'Black Friday'
+};
+var WIKI_EVENT_TYPES = [
+    ['solo', 'Solo'], ['solo-leaderboard', 'Solo leaderboard'], ['alliance', 'Alliance'],
+    ['alliance-leaderboard', 'Alliance leaderboard'], ['realm-leaderboard', 'Realm leaderboard'],
+    ['realm-milestone', 'Realm milestone'], ['battle-pass', 'Battle Pass']
+];
+var wikiEventsLatestNv = '';
+
+function wikiEventsFillFilters(data) {
+    var counts = {}, years = {}, types = {}, undated = 0;
+    wikiEventsLatestNv = '';
+    data.forEach(function (e) {
+        (e.th || []).forEach(function (t) { counts[t] = (counts[t] || 0) + 1; });
+        if (e.yr && e.yr.length) years[e.yr[1]] = (years[e.yr[1]] || 0) + 1; else undated++;
+        types[e.ty] = (types[e.ty] || 0) + 1;
+        if (e.nv && wikiEventsVerCmp(e.nv, wikiEventsLatestNv) > 0) wikiEventsLatestNv = e.nv;
+    });
+    var festive = data.filter(function (e) { return e.th && e.th.length; }).length;
+    var opt = function (v, label, n) { return '<option value="' + wikiEsc(v) + '">' + wikiEsc(label) + (n != null ? ' (' + n + ')' : '') + '</option>'; };
+    document.getElementById('wikiEventsTheme').innerHTML = opt('', 'All festivals & regular')
+        + opt('any', 'Any festival', festive) + opt('none', 'Regular (no festival)', data.length - festive)
+        + WIKI_EVENT_THEMES.filter(function (t) { return counts[t[0]]; }).map(function (t) { return opt(t[0], t[1], counts[t[0]]); }).join('');
+    var latest = wikiEventsLatestNv ? data.filter(function (e) { return e.nv === wikiEventsLatestNv; }).length : 0;
+    document.getElementById('wikiEventsAge').innerHTML = opt('', 'Any time')
+        + (latest ? opt('new', 'New in the latest update (' + wikiEventsLatestNv + ')', latest) : '')
+        + Object.keys(years).sort().reverse().map(function (y) {
+            return opt('y' + y, (Number(y) <= 2023 ? 'Last ran 2023 or earlier' : 'Last ran in ' + y), years[y]);
+        }).join('')
+        + (undated ? opt('undated', 'Unknown date', undated) : '');
+    document.getElementById('wikiEventsType').innerHTML = opt('', 'All types')
+        + WIKI_EVENT_TYPES.filter(function (t) { return types[t[0]]; }).map(function (t) { return opt(t[0], t[1], types[t[0]]); }).join('');
+    document.getElementById('wikiEventsSort').innerHTML = opt('az', 'Sort: A–Z') + opt('new', 'Sort: newest first') + opt('old', 'Sort: oldest first');
+    ['theme', 'age', 'type', 'sort'].forEach(function (k) {
+        var el = document.getElementById('wikiEvents' + k.charAt(0).toUpperCase() + k.slice(1));
+        if (el.querySelector('option[value="' + wikiEventsState[k] + '"]')) el.value = wikiEventsState[k];
+        else wikiEventsState[k] = el.value;
+    });
+}
+
+function wikiEventsVerCmp(a, b) {
+    var pa = String(a || '').split('.'), pb = String(b || '').split('.');
+    for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+        var d = (Number(pa[i]) || 0) - (Number(pb[i]) || 0);
+        if (d) return d;
+    }
+    return 0;
+}
+
+function wikiEventPasses(e) {
+    var st = wikiEventsState, th = e.th || [];
+    if (st.theme === 'any' ? !th.length : st.theme === 'none' ? th.length : (st.theme && th.indexOf(st.theme) < 0)) return false;
+    if (st.type && e.ty !== st.type) return false;
+    if (st.age === 'new') return !!wikiEventsLatestNv && e.nv === wikiEventsLatestNv;
+    if (st.age === 'undated') return !(e.yr && e.yr.length);
+    if (st.age) return !!(e.yr && e.yr.length) && 'y' + e.yr[1] === st.age;
+    return true;
+}
+
+// Newest-first key: last year seen, then events new in a later data version.
+function wikiEventAgeKey(e) {
+    var y = e.yr && e.yr.length ? e.yr[1] : 0;
+    return y * 10 + (e.nv && e.nv === wikiEventsLatestNv ? 5 : 0);
+}
 var WikiEventItems = [];
 var WikiEventActions = [];
 
 async function wikiLoadEventsData(def) {
     var st = wikiSecSt(def.id);
     try {
-        var res = await fetch('scripties/wikiData/events.json.gz?v=4');
+        var res = await fetch('scripties/wikiData/events.json.gz?v=5');
         if (!res.ok) throw new Error('HTTP ' + res.status);
         var text = await wikiFamGunzip(await res.arrayBuffer());
         var parsed = JSON.parse(text);
@@ -1390,13 +1493,17 @@ function wikiInitEvents(def) {
     var meta = document.getElementById('wikiSecMeta-' + def.id);
     if (meta) meta.textContent = data.length + ' events';
     data.forEach(function (e) { if (e._hay == null) e._hay = wikiEventsHaystack(e); });
+    wikiEventsFillFilters(data);
     wikiRenderEventsList();
 }
 
 function wikiEventChips(e) {
     var chips = [];
+    if (e.nv && e.nv === wikiEventsLatestNv) chips.push('New in ' + e.nv);
+    (e.th || []).forEach(function (t) { if (WIKI_EVENT_THEME_SHORT[t]) chips.push(WIKI_EVENT_THEME_SHORT[t]); });
     if (e.ty) chips.push(e.ty);
     if (e.bp) chips.push('Battle Pass');
+    if (e.yr && e.yr.length) chips.push(e.yr[0] === e.yr[1] ? '' + e.yr[0] : e.yr[0] + '–' + e.yr[1]);
     if (e.inst > 1) chips.push(e.inst + ' runs in data');
     return chips;
 }
@@ -1411,8 +1518,18 @@ function wikiRenderEventsList() {
     var filtered = [];
     data.forEach(function (e, idx) {
         if (q && (e._hay || '').indexOf(q) < 0) return;
+        if (!wikiEventPasses(e)) return;
         filtered.push([e, idx]);
     });
+    if (wikiEventsState.sort !== 'az') {
+        var dir = wikiEventsState.sort === 'old' ? -1 : 1;
+        filtered.sort(function (a, b) {
+            var ka = wikiEventAgeKey(a[0]), kb = wikiEventAgeKey(b[0]);
+            // Undated events always go last, whichever way the sort runs.
+            if (!ka !== !kb) return ka ? -1 : 1;
+            return (kb - ka) * dir || a[1] - b[1];
+        });
+    }
     var html = '';
     filtered.slice(0, wikiEventsState.shown).forEach(function (pair) {
         var e = pair[0];
@@ -1428,7 +1545,7 @@ function wikiRenderEventsList() {
             + ((e.d || firstAction) ? '<div class="wikiChampSlot">' + wikiEsc(e.d || firstAction) + '</div>' : '')
             + '</div></div>';
     });
-    grid.innerHTML = html || '<div class="wikiEmpty">No events match that search.</div>';
+    grid.innerHTML = html || '<div class="wikiEmpty">No events match these filters.</div>';
     if (countEl) countEl.textContent = filtered.length + ' of ' + data.length + ' events';
     if (moreBtn) moreBtn.style.display = filtered.length > wikiEventsState.shown ? 'block' : 'none';
 }
