@@ -75,7 +75,7 @@ var WikiSectionDefs = [
     { id: 'dungeons', title: 'Dungeons', count: 80, facets: [['kind', 'All Kinds']] },
     { id: 'armies', title: 'Enemy Armies', count: 67, facets: [['race', 'All Races']] },
     { id: 'quests', title: 'Quest Lines', count: 156, facets: [['type', 'All Types']] },
-    { id: 'events', title: 'Events', count: 1126, facets: [], custom: 'events' },
+    { id: 'events', title: 'Events', count: 1135, facets: [], custom: 'events' },
     { id: 'families', title: 'Noble Families', count: 156, facets: [['tier', 'All Tiers']] },
     { id: 'glossary', title: 'Stats Glossary', count: 1173, facets: [['type', 'All Types']] },
     { id: 'joined-champions', title: 'Champions — Joined Reference', count: 203, facets: [['role', 'All Roles'], ['tier', 'All Tiers']], note: 'Joined reference table — champions with their unit slots, ability and blueprint totals resolved in. The curated Champions section above is the player view of the same data.' },
@@ -1357,7 +1357,7 @@ var WikiEventActions = [];
 async function wikiLoadEventsData(def) {
     var st = wikiSecSt(def.id);
     try {
-        var res = await fetch('scripties/wikiData/events.json.gz?v=3');
+        var res = await fetch('scripties/wikiData/events.json.gz?v=4');
         if (!res.ok) throw new Error('HTTP ' + res.status);
         var text = await wikiFamGunzip(await res.arrayBuffer());
         var parsed = JSON.parse(text);

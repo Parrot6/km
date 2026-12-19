@@ -73,6 +73,12 @@ function itemName(id) {
     return tail.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
+// Loc strings can embed {ref:<record id>} (v49.13.0 winter events name a
+// champion this way); swap in that record's display name.
+function refText(s) {
+    return String(s).replace(/\{ref:([^}]+)\}/g, (m, id) => loc[id] || itemName(id));
+}
+
 // --- objectives (obj.ev.*) ---------------------------------------------------
 const objectives = {};   // id -> { trigger, pf }
 for await (const r of jsonl('prototypes/obj.jsonl')) {
@@ -144,7 +150,7 @@ for (const r of evRecs) {
     let g = groups.get(name);
     if (!g) {
         g = {
-            n: name, d: loc[r.id + '.desc'] || '', ty: r.type || '', bp: false,
+            n: name, d: refText(loc[r.id + '.desc'] || ''), ty: r.type || '', bp: false,
             inst: 0, ids: [], unnamed, sprites: new Map(),
             ptsVars: new Map(),          // sig -> { rows, bands: Set, quests: Set }
             bands: new Map(),            // levelKey -> { lo, hi, prizes: Map(sig -> {n, listId}), quests: Map(sig -> n) }
@@ -155,7 +161,7 @@ for (const r of evRecs) {
     g.inst++;
     if (g.ids.length < 4) g.ids.push(r.id);
     if (r.sprite) { const sp = r.sprite.toLowerCase(); g.sprites.set(sp, (g.sprites.get(sp) || 0) + 1); }
-    if (!g.d && loc[r.id + '.desc']) g.d = loc[r.id + '.desc'];
+    if (!g.d && loc[r.id + '.desc']) g.d = refText(loc[r.id + '.desc']);
     if ((r.coding || []).includes('battlepass') || r.type === 'battle-pass') g.bp = true;
     for (const band of r.group || []) {
         const lv = band.levels || [];
