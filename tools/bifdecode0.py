@@ -21,7 +21,7 @@ strs = [None]
 for l in lens:
     strs.append(d[p:p + l].decode('utf-8', 'replace')); p += l
 rid, p = varint(p); rt = d[p]; p += 1
-assert rid == 1 and rt == 0x67, (rid, rt)
+assert rid == 1 and rt in (0x67, 0x68), (rid, rt)  # 0x68: single-event files in client-loot1/loot1
 rlen, p = varint(p); one, p = varint(p); rc, p = varint(p); rcount = zz(rc)
 nodes = {}; nid = [2]
 class Ref:
