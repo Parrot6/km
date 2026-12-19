@@ -298,10 +298,32 @@ var keywordColoringDic = {
     Impressive: "green",
     Normal: "gray",
     Female: "pink",
-    " Male": "lightblue",
+    Male: "lightblue",
     Available: "green",
     Attack: "red",
-    Mythic: "gold"
+    Mythic: "gold",
+    Mythical: "gold"
+}
+
+// One-time keyword fixes for saved lists (v1.395): "Mythical" was only
+// half-colored by the "Mythic" keyword, and " Male" (leading space, an old
+// guard against matching inside Female) never colored at a message start —
+// longest-first matching keeps Female whole without it. Idempotent; a
+// deleted Mythic does not resurrect as Mythical.
+function migrateKeywordColoringDic() {
+    if (!keywordColoringDic || typeof keywordColoringDic !== 'object') return false;
+    var changed = false;
+    if (keywordColoringDic['Mythic'] !== undefined && keywordColoringDic['Mythical'] === undefined) {
+        keywordColoringDic['Mythical'] = keywordColoringDic['Mythic'];
+        changed = true;
+    }
+    if (keywordColoringDic[' Male'] !== undefined) {
+        if (keywordColoringDic['Male'] === undefined) keywordColoringDic['Male'] = keywordColoringDic[' Male'];
+        delete keywordColoringDic[' Male'];
+        changed = true;
+    }
+    if (changed) saveToolsState();
+    return changed;
 }
 
 //save tools tab states - load in from loadState()

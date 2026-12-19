@@ -8,7 +8,7 @@
 var CT_CODE_LIMIT = 512;
 var CT_DEFAULT_KEYWORDS = {
     Legendary: "purple", Exceptional: "blue", Impressive: "green", Normal: "gray",
-    Female: "pink", " Male": "lightblue", Available: "green", Attack: "red", Mythic: "gold"
+    Female: "pink", Male: "lightblue", Available: "green", Attack: "red", Mythic: "gold", Mythical: "gold"
 };
 var CT_PRESETS = {
     'Rainbow': ["#FF0000", "#FFA500", "#FFFF00", "#00FF00", "#0000FF", "#4B0082", "#9400D3"],
@@ -24,6 +24,7 @@ var ctColors = CT_PRESETS['Rainbow'].slice();
 function ctEl(id) { return document.getElementById(id); }
 
 function initializeColoredText() {
+    if (typeof migrateKeywordColoringDic === 'function') migrateKeywordColoringDic();
     try {
         var saved = JSON.parse(localStorage.getItem('coloredTextColors') || 'null');
         if (Array.isArray(saved) && saved.length) ctColors = saved.slice(0, CT_MAX_COLORS);

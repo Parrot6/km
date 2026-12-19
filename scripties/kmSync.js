@@ -1121,6 +1121,7 @@
                 }
                 if (entries.keywordColoringDic !== undefined && typeof keywordColoringDic !== 'undefined') {
                     keywordColoringDic = JSON.parse(entries.keywordColoringDic || '{}');
+                    if (typeof migrateKeywordColoringDic === 'function') migrateKeywordColoringDic();
                 }
                 ['playerNameInput', 'allianceCodeInput', 'loadShardInput'].forEach(function (id) {
                     var el = document.getElementById(id);
