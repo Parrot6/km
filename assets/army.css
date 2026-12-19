@@ -1912,3 +1912,17 @@ button.armyTargetInput {
     background: #5865f2; color: white; font-size: 15px; line-height: 1; cursor: pointer;
 }
 .kmShareIconBtn:hover { filter: brightness(1.12); }
+/* Noble Share box: wide enough for its "Share" title (Parrot6, 2026-12-19). */
+.nobleShareHolder { min-width: 64px; }
+.nobleShareHolder .thisNobleButtonHolder { justify-content: center; }
+
+/* Share status bar: Sending… / Shared ✓ / Couldn't share (discordShare.js). */
+.kmShareStatus {
+    display: none; position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+    z-index: 3000; max-width: min(92vw, 520px); padding: 10px 16px; border-radius: 12px;
+    font-size: 15px; font-weight: 600; text-align: center; color: white;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .45); border: 1px solid rgba(255, 255, 255, .3);
+}
+.kmShareStatus-sending { background: #3b4a7a; }
+.kmShareStatus-ok { background: #1f7a3d; }
+.kmShareStatus-fail { background: #9b2b2b; }

@@ -120,6 +120,8 @@ function kmShareFitCanvas(canvas) {
 
 // target: a webhook URL string (personal), or
 // { allianceId, webhookId, kind, label } (alliance channel).
+// Resolves once Discord accepted the post; rejects with an Error whose
+// message says what went wrong (shown in the share status bar).
 function kmCanvasToDiscord(canvas, target, message, title) {
     var isAlliance = target && typeof target === 'object';
     var urlPromise = isAlliance
@@ -127,25 +129,47 @@ function kmCanvasToDiscord(canvas, target, message, title) {
         : Promise.resolve(target);
     var sharedBy = isAlliance && AlliancePortalState ? (AlliancePortalState.displayName || null) : null;
     return urlPromise.then(function (webhookUrl) {
-        upload(kmShareFitCanvas(canvas), webhookUrl, message, title, {
-            onImage: function (imageUrl) {
-                kmPostImageEmbed(imageUrl, webhookUrl, message, title, sharedBy).then(function (res) {
-                    if (res.ok) {
-                        alert('Shared successfully!');
-                    } else if (isAlliance && (res.status === 401 || res.status === 404)) {
-                        kmAllianceWebhooksForget(target.allianceId);
-                        alert('Share failed: that alliance webhook no longer exists in Discord.\nAsk your alliance leader to update it on the Alliance page.');
-                    } else if (isAlliance) {
-                        alert('Share to Discord failed. Please try again.');
-                    } else {
-                        alert('Share to Discord failed.\nDouble check that your webhook URL is correct.');
-                    }
-                });
+        if (!webhookUrl) throw new Error('No webhook URL.');
+        return new Promise(function (resolve, reject) {
+            Promise.resolve(upload(kmShareFitCanvas(canvas), webhookUrl, message, title, {
+                onImage: resolve,
+                onError: function () { reject(new Error('The picture upload failed. Please try again.')); }
+            })).then(function (ret) {
+                if (ret === false) reject(new Error('The picture is too big to share.'));
+            }, reject);
+        }).then(function (imageUrl) {
+            return kmPostImageEmbed(imageUrl, webhookUrl, message, title, sharedBy);
+        }).then(function (res) {
+            if (res.ok) return true;
+            if (isAlliance && (res.status === 401 || res.status === 404)) {
+                kmAllianceWebhooksForget(target.allianceId);
+                throw new Error('That alliance webhook no longer exists in Discord. Ask your alliance leader to update it.');
             }
+            if (res.status === 401 || res.status === 404) throw new Error('Discord says that webhook does not exist. Check the URL under Tools > Discord Webhook.');
+            if (res.status === 429) throw new Error('Discord is rate limiting this channel. Wait a moment and try again.');
+            throw new Error('Discord did not accept the post' + (res.status ? ' (' + res.status + ')' : '') + '.');
         });
-    }).catch(function (e) {
-        alert('Share failed: ' + (e && e.message ? e.message : 'could not reach your alliance channel.'));
     });
+}
+
+// A small status bar at the bottom of the screen: Sending… then
+// Shared ✓ or Failed, with where it went.
+function kmShareStatus(text, state) {
+    var bar = document.getElementById('kmShareStatus');
+    if (!bar) {
+        bar = kmShareEl('div', '');
+        bar.id = 'kmShareStatus';
+        bar.setAttribute('role', 'status');
+        bar.setAttribute('aria-live', 'polite');
+        document.body.appendChild(bar);
+    }
+    bar.className = 'kmShareStatus kmShareStatus-' + state;
+    bar.textContent = text;
+    bar.style.display = 'block';
+    clearTimeout(KmDiscordShare.statusTimer);
+    if (state !== 'sending') {
+        KmDiscordShare.statusTimer = setTimeout(function () { bar.style.display = 'none'; }, state === 'ok' ? 4000 : 8000);
+    }
 }
 
 // ---------------- The pop-up ----------------
@@ -169,13 +193,25 @@ function showKmShareDiscord(opts) {
     else { $(messageInput).hide(); $(messageInput).prev().hide(); }
     holder.innerHTML = '';
 
-    function go(target) {
+    function go(target, destName) {
         var message = opts.showMessage ? messageInput.value : (opts.message || '');
         var title = titleInput.value;
         hideShareDiscordPopup();
-        if (typeof opts.send === 'function') { opts.send(target, message, title); return; }
-        Promise.resolve(opts.capture()).then(function (canvas) {
-            if (canvas) kmCanvasToDiscord(canvas, target, message, title);
+        kmShareStatus('Sending to ' + destName + '…', 'sending');
+        var work;
+        try {
+            work = typeof opts.send === 'function'
+                ? Promise.resolve(opts.send(target, message, title))
+                : Promise.resolve(opts.capture()).then(function (canvas) {
+                    if (!canvas) throw new Error('Nothing to share.');
+                    return kmCanvasToDiscord(canvas, target, message, title);
+                });
+        } catch (e) { work = Promise.reject(e); }
+        work.then(function () {
+            kmShareStatus('Shared to ' + destName + ' ✓', 'ok');
+        }, function (e) {
+            console.error('Share to Discord failed', e);
+            kmShareStatus('Couldn\'t share to ' + destName + ': ' + (e && e.message ? e.message : 'something went wrong.'), 'fail');
         });
     }
 
@@ -204,7 +240,8 @@ function showKmShareDiscord(opts) {
                 b.appendChild(text);
                 b.title = 'Share to ' + (t.alliance.name || 'your alliance') + ' — ' + (t.webhook.label || '');
                 b.onclick = function () {
-                    go({ allianceId: t.alliance.alliance_id, webhookId: t.webhook.webhook_id, kind: opts.kind, label: t.webhook.label });
+                    go({ allianceId: t.alliance.alliance_id, webhookId: t.webhook.webhook_id, kind: opts.kind, label: t.webhook.label },
+                        (t.alliance.name || 'your alliance') + ' ' + (t.webhook.label || ''));
                 };
                 allianceBox.appendChild(b);
             });
@@ -220,7 +257,7 @@ function showKmShareDiscord(opts) {
     names.forEach(function (name) {
         var b = kmShareEl('button', 'loadConfigArmyOption', 'Share to ' + name);
         b.type = 'button';
-        b.onclick = function () { go(SavedDiscordWebHooks[name]); };
+        b.onclick = function () { go(SavedDiscordWebHooks[name], name); };
         holder.appendChild(b);
     });
 }
@@ -238,6 +275,23 @@ function kmCaptureElement(el, opts) {
         backgroundColor: kmShareBackground(),
         scale: Math.min(window.devicePixelRatio || 1, 2),
         windowWidth: opts && opts.windowWidth ? opts.windowWidth : undefined,
+        onclone: function (doc) {
+            if (!opts || !opts.armyGrid) return;
+            // Pin the army card grid in the copy that is drawn: three
+            // equal columns that never wrap, two armies a row. Some phone
+            // browsers laid the copy out differently from the screen and
+            // the third column wrapped under the first, which gave the
+            // long, squished picture (Parrot6, 2026-12-19).
+            var st = doc.createElement('style');
+            st.textContent =
+                '#armyTemplateHolder{display:flex!important;flex-wrap:wrap!important;width:' + KmDiscordShare.CAPTURE_WIDTH + 'px!important;max-width:none!important}' +
+                '#armyTemplateHolder>div{flex:0 0 50%!important;width:50%!important;max-width:50%!important;min-width:0!important}' +
+                '#armyTemplateHolder>div:only-child{flex-basis:640px!important;width:640px!important;max-width:640px!important}' +
+                '.armyCard .armyCardRow{display:flex!important;flex-wrap:nowrap!important}' +
+                '.armyCard .armyCardRow>.col-4{flex:0 0 33.3333%!important;width:33.3333%!important;max-width:33.3333%!important;min-width:0!important}' +
+                '.armyCard img{max-width:100%}';
+            doc.head.appendChild(st);
+        },
         ignoreElements: function (node) {
             return !!(node.classList && (node.classList.contains('kmShareHideOnCapture') || node.classList.contains('deleteBtn')));
         }
@@ -262,7 +316,7 @@ function showShareArmyTemplateDiscord() {
         showMessage: true,
         capture: function () {
             var holder = document.getElementById('armyTemplateHolder');
-            return holder ? kmCaptureElement(holder, { windowWidth: KmDiscordShare.CAPTURE_WIDTH }) : null;
+            return holder ? kmCaptureElement(holder, { windowWidth: KmDiscordShare.CAPTURE_WIDTH, armyGrid: true }) : null;
         }
     });
 }
@@ -276,7 +330,7 @@ function showShareArmyDiscord(template, armyIdx) {
         showMessage: true,
         capture: function () {
             var card = document.querySelector('#armyTemplateHolder [data-template-army="' + armyIdx + '"]');
-            return card ? kmCaptureElement(card, { windowWidth: KmDiscordShare.CAPTURE_WIDTH }) : null;
+            return card ? kmCaptureElement(card, { windowWidth: KmDiscordShare.CAPTURE_WIDTH, armyGrid: true }) : null;
         }
     });
 }
