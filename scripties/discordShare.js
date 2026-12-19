@@ -17,10 +17,7 @@ var KmDiscordShare = {
     cache: {},              // alliance_id -> { at, rows, canManage } | { at, missing: true }
     CACHE_MS: 5 * 60 * 1000,
     KIND_LABELS: { nobles: 'Nobles', armies: 'Armies', bases: 'Bases' },
-    MAX_PIXELS: 2500000,    // keeps the PNG under the 5 MB upload cap
-    // Army shares are drawn as on a wide screen (two armies a row), not
-    // squeezed into the phone's single column (Parrot6, 2026-12-19).
-    CAPTURE_WIDTH: 1300
+    MAX_PIXELS: 2500000     // keeps the PNG under the 5 MB upload cap
 };
 
 function kmShareEl(tag, cls, text) {
@@ -264,40 +261,6 @@ function showKmShareDiscord(opts) {
 
 // ---------------- Armies: share a whole template or one army ----------------
 
-function kmShareBackground() {
-    var bg = window.getComputedStyle(document.body).backgroundColor;
-    return (!bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') ? '#1d2230' : bg;
-}
-
-function kmCaptureElement(el, opts) {
-    return html2canvas(el, {
-        useCORS: true,
-        backgroundColor: kmShareBackground(),
-        scale: Math.min(window.devicePixelRatio || 1, 2),
-        windowWidth: opts && opts.windowWidth ? opts.windowWidth : undefined,
-        onclone: function (doc) {
-            if (!opts || !opts.armyGrid) return;
-            // Pin the army card grid in the copy that is drawn: three
-            // equal columns that never wrap, two armies a row. Some phone
-            // browsers laid the copy out differently from the screen and
-            // the third column wrapped under the first, which gave the
-            // long, squished picture (Parrot6, 2026-12-19).
-            var st = doc.createElement('style');
-            st.textContent =
-                '#armyTemplateHolder{display:flex!important;flex-wrap:wrap!important;width:' + KmDiscordShare.CAPTURE_WIDTH + 'px!important;max-width:none!important}' +
-                '#armyTemplateHolder>div{flex:0 0 50%!important;width:50%!important;max-width:50%!important;min-width:0!important}' +
-                '#armyTemplateHolder>div:only-child{flex-basis:640px!important;width:640px!important;max-width:640px!important}' +
-                '.armyCard .armyCardRow{display:flex!important;flex-wrap:nowrap!important}' +
-                '.armyCard .armyCardRow>.col-4{flex:0 0 33.3333%!important;width:33.3333%!important;max-width:33.3333%!important;min-width:0!important}' +
-                '.armyCard img{max-width:100%}';
-            doc.head.appendChild(st);
-        },
-        ignoreElements: function (node) {
-            return !!(node.classList && (node.classList.contains('kmShareHideOnCapture') || node.classList.contains('deleteBtn')));
-        }
-    });
-}
-
 function kmArmyTemplateSummary(template, armies) {
     return armies.map(function (a) {
         var bits = [a.name || 'Army'];
@@ -315,8 +278,8 @@ function showShareArmyTemplateDiscord() {
         title: template.name || ActiveArmyTemplate || 'Armies',
         showMessage: true,
         capture: function () {
-            var holder = document.getElementById('armyTemplateHolder');
-            return holder ? kmCaptureElement(holder, { windowWidth: KmDiscordShare.CAPTURE_WIDTH, armyGrid: true }) : null;
+            // Drawn, not photographed (kmShareImages.js): same picture on every phone.
+            return kmDrawArmiesCanvas(template.armies || [], template.name || ActiveArmyTemplate || 'Armies');
         }
     });
 }
@@ -329,8 +292,7 @@ function showShareArmyDiscord(template, armyIdx) {
         title: (army.name || 'Army') + (army.commander ? ' — ' + army.commander : ''),
         showMessage: true,
         capture: function () {
-            var card = document.querySelector('#armyTemplateHolder [data-template-army="' + armyIdx + '"]');
-            return card ? kmCaptureElement(card, { windowWidth: KmDiscordShare.CAPTURE_WIDTH, armyGrid: true }) : null;
+            return kmDrawArmiesCanvas([army], '');
         }
     });
 }

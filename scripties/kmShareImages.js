@@ -1,0 +1,516 @@
+// Discord share pictures for nobles and armies (Parrot6, 2026-12-19).
+// Drawn straight onto a canvas at a fixed size, like the base share,
+// instead of photographing the page: the picture is the same on every
+// phone and never squishes or wraps. All art is this site's own.
+
+var KmShareArt = {
+    FONT: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    SCALE: 2,
+    TIER_COLORS: { Normal: '#8f8f8f', Impressive: '#7fd67f', Exceptional: '#149ac0', Legendary: '#824cbb', Mythical: '#e59a35', Mythic: '#e59a35' },
+    TRAIT_TIER_COLORS: ['#8f8f8f', '#7fd67f', '#149ac0', '#824cbb', '#e59a35'],
+    CHAMP_FRAME: { Common: ['#d8dde2', '#6c7682'], Uncommon: ['#cfd6de', '#3f8a3a'], Rare: ['#cfd6de', '#3767c4'], Epic: ['#cfd6de', '#6c3fb5'], Legendary: ['#ffd27a', '#c9731d'] },
+    BANNER_FRAME: { Common: ['#c5ccd3', '#8b949e'], Uncommon: ['#a6dc8c', '#4f9a45'], Rare: ['#9cc0ff', '#4677d6'], Epic: ['#c7b0f5', '#8c63e0'], Legendary: ['#ffd28a', '#e08a2a'] },
+    GEAR_TIER: ['#66707b', '#66707b', '#3f8a3a', '#3364c2', '#6c3fb5', '#d27618', '#b8361a'],
+    TARGET_COLORS: { Fire: '#ff7a3d', Ice: '#5fc8ff', Lightning: '#d7b7ff', Physical: '#c9c9c9', Game: '#e0b84f' }
+};
+
+// ---------- small canvas helpers ----------
+
+function kmArtFont(size, weight) {
+    return (weight || 600) + ' ' + size + 'px ' + KmShareArt.FONT;
+}
+function kmArtImage(src) {
+    return new Promise(function (resolve) {
+        if (!src) { resolve(null); return; }
+        var img = new Image();
+        var done = false;
+        var t = setTimeout(function () { if (!done) { done = true; resolve(null); } }, 8000);
+        img.onload = function () { if (!done) { done = true; clearTimeout(t); resolve(img); } };
+        img.onerror = function () { if (!done) { done = true; clearTimeout(t); resolve(null); } };
+        img.src = src;
+    });
+}
+// Load every url once; returns { url: Image|null }.
+function kmArtImages(urls) {
+    var uniq = [];
+    urls.forEach(function (u) { if (u && uniq.indexOf(u) < 0) uniq.push(u); });
+    return Promise.all(uniq.map(kmArtImage)).then(function (imgs) {
+        var map = {};
+        uniq.forEach(function (u, i) { map[u] = imgs[i]; });
+        return map;
+    });
+}
+function kmArtRoundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+}
+function kmArtFillRound(ctx, x, y, w, h, r, fill, stroke, lw) {
+    kmArtRoundRect(ctx, x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.lineWidth = lw || 1; ctx.strokeStyle = stroke; ctx.stroke(); }
+}
+function kmArtVGrad(ctx, y, h, stops) {
+    var g = ctx.createLinearGradient(0, y, 0, y + h);
+    stops.forEach(function (s, i) { g.addColorStop(i / Math.max(1, stops.length - 1), s); });
+    return g;
+}
+// Draw an image to cover a box (crop, keep aspect).
+function kmArtCover(ctx, img, x, y, w, h) {
+    if (!img) return;
+    var s = Math.max(w / img.width, h / img.height);
+    var sw = w / s, sh = h / s;
+    ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
+}
+function kmArtContain(ctx, img, x, y, w, h) {
+    if (!img) return;
+    var s = Math.min(w / img.width, h / img.height);
+    var dw = img.width * s, dh = img.height * s;
+    ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+}
+// Text cut with "…" to fit a width.
+function kmArtFit(ctx, text, maxW) {
+    text = String(text == null ? '' : text);
+    if (ctx.measureText(text).width <= maxW) return text;
+    while (text.length > 1 && ctx.measureText(text + '…').width > maxW) text = text.slice(0, -1);
+    return text + '…';
+}
+// Up to maxLines lines, word-wrapped, the last one cut with "…".
+function kmArtWrap(ctx, text, maxW, maxLines) {
+    var words = String(text || '').split(/\s+/).filter(Boolean);
+    var lines = [], cur = '';
+    for (var i = 0; i < words.length; i++) {
+        var test = cur ? cur + ' ' + words[i] : words[i];
+        if (!cur || ctx.measureText(test).width <= maxW) { cur = test; continue; }
+        if (lines.length === maxLines - 1) { cur = words.slice(i - cur.split(' ').length).join(' '); break; }
+        lines.push(cur);
+        cur = words[i];
+    }
+    if (cur) lines.push(cur);
+    return lines.slice(0, maxLines).map(function (l) { return kmArtFit(ctx, l, maxW); });
+}
+function kmArtText(ctx, text, x, y, opts) {
+    opts = opts || {};
+    ctx.font = kmArtFont(opts.size || 16, opts.weight);
+    ctx.textAlign = opts.align || 'left';
+    ctx.textBaseline = opts.baseline || 'alphabetic';
+    var t = opts.maxW ? kmArtFit(ctx, text, opts.maxW) : String(text);
+    if (opts.shadow) {
+        ctx.fillStyle = opts.shadow;
+        ctx.fillText(t, x, y + 2);
+    }
+    ctx.fillStyle = opts.color || '#fff';
+    ctx.fillText(t, x, y);
+}
+function kmArtCanvas(w, h) {
+    var c = document.createElement('canvas');
+    var s = KmShareArt.SCALE;
+    c.width = Math.round(w * s);
+    c.height = Math.round(h * s);
+    var ctx = c.getContext('2d');
+    ctx.scale(s, s);
+    return { canvas: c, ctx: ctx };
+}
+// The small "made with" line along the bottom.
+function kmArtFooter(ctx, w, h) {
+    kmArtText(ctx, 'parrot6.com/km', w - 14, h - 10, { size: 12, weight: 500, align: 'right', color: 'rgba(220,230,255,0.55)' });
+}
+
+// ---------- data the army pictures need ----------
+
+// Gear, banner icons and champion portraits load on demand. Wait (a
+// little) for them so the picture has its art.
+function kmArtArmyDataReady() {
+    var waits = [];
+    if (typeof armyGearData === 'function') {
+        waits.push(new Promise(function (resolve) {
+            if (armyGearData(function () { resolve(); })) resolve();
+        }));
+    }
+    if (typeof armyChampGameInfo === 'function') {
+        armyChampGameInfo('');
+        waits.push(new Promise(function (resolve) {
+            var tries = 0;
+            (function check() {
+                if (typeof champCostsState === 'undefined' || champCostsState !== 'loading' || ++tries > 40) resolve();
+                else setTimeout(check, 100);
+            })();
+        }));
+    }
+    var timeout = new Promise(function (resolve) { setTimeout(resolve, 5000); });
+    return Promise.race([Promise.all(waits), timeout]);
+}
+
+var KM_ART_CHAMP_SLOTS = [['Level25', 3, 1], ['Level40', 4, 20], ['Level60', 5, 60], ['Level80', 6, 80]];
+
+function kmArtArmyModel(army) {
+    var level = typeof templateArmyLevel === 'function' ? templateArmyLevel(army) : 120;
+    var troops = [];
+    for (var i = 0; i < 7; i++) {
+        var t = (army.troops || [])[i] || {};
+        var gear = ['weapon', 'armor', 'extra'].map(function (slot) {
+            var label = typeof armyGearSlotLabel === 'function' ? armyGearSlotLabel(t, slot) : null;
+            var g = t.gear && t.gear[slot];
+            var item = g && typeof armyGearItem === 'function' ? armyGearItem(g.id) : null;
+            var el = slot === 'weapon' ? t.weaponElement : slot === 'armor' ? t.armorElement : (item ? item.el : null);
+            return {
+                locked: !label && !!t.unitClass,
+                art: g && typeof armyGearIconUrl === 'function' ? armyGearIconUrl(g.id) : null,
+                tier: item ? Math.min(item.tier || 1, 6) : 0,
+                lv: g ? (g.lv || 1) : null,
+                elem: typeof armyElemIconUrl === 'function' ? armyElemIconUrl(el, false) : null
+            };
+        });
+        troops.push({
+            empty: t.unitClass == null || t.unitClass === '',
+            portrait: typeof armyTroopIconUrl === 'function' ? armyTroopIconUrl(t) : null,
+            glyph: typeof armyTroopGlyphUrl === 'function' ? armyTroopGlyphUrl(t) : null,
+            tier: t.tier ? ARMY_ROMAN[t.tier - 1] : '',
+            count: t.count || 0,
+            approx: !!t.countApprox,
+            label: typeof armyTroopLabel === 'function' ? armyTroopLabel(t) : '',
+            gear: gear
+        });
+    }
+    var champs = {};
+    KM_ART_CHAMP_SLOTS.forEach(function (s) {
+        var name = army.champions ? army.champions[s[0]] : null;
+        var champ = name && typeof Champions !== 'undefined' ? Champions[name] : null;
+        var game = name && typeof armyChampGameInfo === 'function' ? armyChampGameInfo(name) : null;
+        champs[s[0]] = {
+            open: level >= s[2],
+            name: name || '',
+            img: name ? ((game && game.img) || (champ && champ.Url) || null) : null,
+            frame: champ ? (ARMY_CHAMP_FRAME[champ.Rarity] || 'Common') : null,
+            level: game && game.level ? game.level : null,
+            stars: game && game.rank != null ? Math.min(5, Math.floor(game.rank / 5)) : 0
+        };
+    });
+    var banners = ['Level45', 'Level100'].map(function (slot) {
+        var b = army.banners ? army.banners[slot] : null;
+        var type = b && b.Type && typeof canonicalBannerName === 'function' ? canonicalBannerName(b.Type) : (b && b.Type) || '';
+        var info = type && typeof Banners !== 'undefined' ? Banners[type] : null;
+        var rec = type && typeof armyBannerRecord === 'function' ? armyBannerRecord(type) : null;
+        return {
+            open: level >= (slot === 'Level100' ? 100 : 45),
+            slotLv: slot === 'Level100' ? 100 : 45,
+            type: type,
+            tier: (info && info.Tier) || (b && b.Tier) || 'Common',
+            icon: type && typeof bannerIconUrl === 'function' ? bannerIconUrl(type) : null,
+            lv: type && typeof armyBannerLevel === 'function' ? armyBannerLevel(b, rec) : null
+        };
+    });
+    var targets = typeof armyTargetTags === 'function' ? armyTargetTags(army) : [];
+    return {
+        name: army.name || 'Army',
+        commander: army.commander || '',
+        level: army.commander ? level : null,
+        power: army.power || '',
+        troops: troops,
+        champs: champs,
+        banners: banners,
+        targets: targets.map(function (t) {
+            var cls = typeof armyTargetElementClass === 'function' ? armyTargetElementClass(t).trim().replace('armyTarget', '') : '';
+            return { text: t, color: KmShareArt.TARGET_COLORS[cls] || '#9fb0e0' };
+        })
+    };
+}
+function kmArtArmyUrls(m) {
+    var urls = [];
+    m.troops.forEach(function (t) {
+        urls.push(t.portrait, t.glyph);
+        t.gear.forEach(function (g) { urls.push(g.art, g.elem); });
+    });
+    for (var k in m.champs) urls.push(m.champs[k].img);
+    m.banners.forEach(function (b) { urls.push(b.icon); });
+    urls.push('assets/Images/empty_battalion.png');
+    return urls;
+}
+
+// ---------- one army ----------
+
+var KM_ART_ARMY = { W: 840, PAD: 14, HEAD: 74, GAP: 10 };
+KM_ART_ARMY.COL = (KM_ART_ARMY.W - KM_ART_ARMY.PAD * 2 - KM_ART_ARMY.GAP * 2) / 3; // 264
+KM_ART_ARMY.TROOP_H = 240;
+KM_ART_ARMY.CHAMP_H = 156;
+KM_ART_ARMY.H = KM_ART_ARMY.HEAD + KM_ART_ARMY.TROOP_H + (KM_ART_ARMY.CHAMP_H + KM_ART_ARMY.TROOP_H) * 2 + KM_ART_ARMY.GAP * 4 + KM_ART_ARMY.PAD;
+
+function kmArtPanel(ctx, x, y, w, h) {
+    kmArtFillRound(ctx, x, y, w, h, 8, kmArtVGrad(ctx, y, h, ['#213680', '#182a68']), 'rgba(120,160,255,0.18)', 1);
+}
+
+function kmArtDrawTroop(ctx, imgs, t, x, y, w) {
+    var h = KM_ART_ARMY.TROOP_H;
+    kmArtPanel(ctx, x, y, w, h);
+    var P = 112, px = x + (w - P) / 2, py = y + 20;
+    // Portrait frame: pale-blue border on a sky backdrop.
+    kmArtFillRound(ctx, px - 4, py - 4, P + 8, P + 8, 5, '#a8d4e8');
+    ctx.fillStyle = kmArtVGrad(ctx, py, P, ['#cdeefa', '#8cc3e2', '#5d97c4']);
+    ctx.fillRect(px, py, P, P);
+    var pic = imgs[t.portrait] || imgs['assets/Images/empty_battalion.png'];
+    if (pic) {
+        ctx.save();
+        if (t.empty) ctx.globalAlpha = 0.5;
+        kmArtCover(ctx, pic, px, py, P, P);
+        ctx.restore();
+    }
+    if (!t.empty) {
+        // Count pill on the top edge.
+        var pw = 84, ph = 26, pxl = x + (w - pw) / 2, pyl = py - 16;
+        kmArtFillRound(ctx, pxl, pyl, pw, ph, 13, kmArtVGrad(ctx, pyl, ph, ['#47c6d8', '#1f8fa3', '#187a8c']), '#0c4757', 2);
+        kmArtText(ctx, (t.approx ? '≈' : '') + Number(t.count || 0).toLocaleString(), x + w / 2, pyl + 19, { size: 17, weight: 800, align: 'center', shadow: '#0c3d4a' });
+        // Class / tier shield, bottom-left.
+        if (t.glyph || t.tier) {
+            var bw = 36, bh = 44, bx = px - 6, by = py + P - bh + 8;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw, by + bh * 0.68);
+            ctx.lineTo(bx + bw / 2, by + bh); ctx.lineTo(bx, by + bh * 0.68); ctx.closePath();
+            ctx.fillStyle = kmArtVGrad(ctx, by, bh, ['#6fae45', '#4c8a2c']);
+            ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = '#d6efb0'; ctx.stroke();
+            ctx.restore();
+            if (imgs[t.glyph]) kmArtContain(ctx, imgs[t.glyph], bx + 6, by + 3, bw - 12, bw - 12);
+            if (t.tier) kmArtText(ctx, t.tier, bx + bw / 2, by + bh - 9, { size: 11, weight: 800, align: 'center', shadow: '#2a4f16' });
+        }
+    }
+    // Name under the portrait.
+    kmArtText(ctx, t.empty ? 'Empty' : t.label, x + w / 2, py + P + 24, { size: 15, weight: 700, align: 'center', color: t.empty ? '#7f8cc0' : '#e8eeff', maxW: w - 12 });
+    // Three gear squares with their element under each.
+    var gs = 46, gg = 8, gx = x + (w - (gs * 3 + gg * 2)) / 2, gy = py + P + 34;
+    t.gear.forEach(function (g, i) {
+        var sx = gx + i * (gs + gg);
+        var fill = g.tier ? KmShareArt.GEAR_TIER[g.tier] : '#2a3d86';
+        kmArtFillRound(ctx, sx, gy, gs, gs, 5, fill, 'rgba(160,190,255,0.25)', 1);
+        if (g.locked) {
+            kmArtText(ctx, '🔒', sx + gs / 2, gy + gs / 2 + 7, { size: 18, align: 'center', color: 'rgba(255,255,255,0.35)' });
+        } else if (imgs[g.art]) {
+            kmArtContain(ctx, imgs[g.art], sx + 3, gy + 3, gs - 6, gs - 6);
+        }
+        if (g.lv) {
+            kmArtFillRound(ctx, sx + gs - 20, gy + gs - 15, 20, 15, 4, 'rgba(0,0,0,0.65)');
+            kmArtText(ctx, g.lv, sx + gs - 10, gy + gs - 3, { size: 11, weight: 800, align: 'center' });
+        }
+        if (imgs[g.elem]) kmArtContain(ctx, imgs[g.elem], sx + gs / 2 - 9, gy + gs + 2, 18, 18);
+    });
+}
+
+function kmArtDrawChamp(ctx, imgs, c, x, y, w) {
+    var h = KM_ART_ARMY.CHAMP_H;
+    kmArtPanel(ctx, x, y, w, h);
+    var S = 96, sx = x + (w - S) / 2, sy = y + 10;
+    var fr = c.frame ? KmShareArt.CHAMP_FRAME[c.frame] : ['#4b5a92', '#1a2658'];
+    kmArtFillRound(ctx, sx - 4, sy - 4, S + 8, S + 8, 6, fr[0]);
+    ctx.fillStyle = fr[1];
+    ctx.fillRect(sx, sy, S, S);
+    if (imgs[c.img]) kmArtCover(ctx, imgs[c.img], sx, sy, S, S);
+    else kmArtText(ctx, c.open ? '+' : '🔒', sx + S / 2, sy + S / 2 + 12, { size: 34, weight: 400, align: 'center', color: 'rgba(255,255,255,0.35)' });
+    if (c.level) {
+        kmArtFillRound(ctx, sx + S / 2 - 18, sy + S - 12, 36, 20, 6, '#0f1b4b', fr[0], 2);
+        kmArtText(ctx, c.level, sx + S / 2, sy + S + 3, { size: 13, weight: 800, align: 'center' });
+    }
+    if (c.name) {
+        ctx.font = kmArtFont(16, 400);
+        ctx.textAlign = 'center';
+        var stars = '';
+        for (var i = 0; i < 5; i++) stars += '★';
+        var starW = ctx.measureText(stars).width, st0 = x + w / 2 - starW / 2;
+        ctx.textAlign = 'left';
+        for (var j = 0; j < 5; j++) {
+            ctx.fillStyle = j < c.stars ? '#ffd23f' : '#0b1230';
+            ctx.fillText('★', st0 + j * starW / 5, sy + S + 22);
+            ctx.lineWidth = 0.8; ctx.strokeStyle = j < c.stars ? '#8a5a00' : '#d9a52a';
+            ctx.strokeText('★', st0 + j * starW / 5, sy + S + 22);
+        }
+        kmArtText(ctx, c.name, x + w / 2, sy + S + 42, { size: 14, weight: 700, align: 'center', color: '#dfe7ff', maxW: w - 12 });
+    } else {
+        kmArtText(ctx, c.open ? 'Champion' : 'Locked', x + w / 2, sy + S + 34, { size: 14, weight: 600, align: 'center', color: '#7f8cc0' });
+    }
+}
+
+function kmArtDrawBanners(ctx, imgs, banners, x, y, w, h) {
+    var T = 84, each = h / 2;
+    banners.forEach(function (b, i) {
+        var by = y + i * each + (each - T - 28) / 2, bx = x + (w - T) / 2;
+        var fr = b.type ? (KmShareArt.BANNER_FRAME[ARMY_CHAMP_FRAME[b.tier] || 'Common'] || KmShareArt.BANNER_FRAME.Common) : ['#3a4a8a', '#24346e'];
+        kmArtFillRound(ctx, bx, by, T, T, 8, kmArtVGrad(ctx, by, T, [fr[1], fr[1]]), fr[0], 3);
+        if (imgs[b.icon]) kmArtContain(ctx, imgs[b.icon], bx + 6, by + 6, T - 12, T - 12);
+        else if (b.type) kmArtText(ctx, b.type, bx + T / 2, by + T / 2 + 5, { size: 12, weight: 700, align: 'center', maxW: T - 8 });
+        else kmArtText(ctx, b.open ? '+' : '🔒', bx + T / 2, by + T / 2 + 10, { size: 28, weight: 400, align: 'center', color: 'rgba(255,255,255,0.35)' });
+        kmArtFillRound(ctx, bx + T - 34, by + T - 18, 34, 18, 5, 'rgba(8,14,46,0.85)');
+        kmArtText(ctx, b.slotLv, bx + T - 17, by + T - 4, { size: 12, weight: 800, align: 'center' });
+        if (b.type && b.lv) {
+            kmArtFillRound(ctx, bx, by, 24, 18, 5, 'rgba(0,0,0,0.65)');
+            kmArtText(ctx, b.lv, bx + 12, by + 14, { size: 12, weight: 800, align: 'center' });
+        }
+        kmArtText(ctx, b.type || ('Banner (Lv ' + b.slotLv + ')'), x + w / 2, by + T + 20, { size: 14, weight: 700, align: 'center', color: b.type ? '#e8eeff' : '#7f8cc0', maxW: w - 8 });
+    });
+}
+
+function kmArtDrawTargets(ctx, targets, x, y, w, h) {
+    kmArtText(ctx, 'TARGETS', x + w / 2, y + 22, { size: 12, weight: 800, align: 'center', color: '#8fa2dc' });
+    if (!targets.length) {
+        kmArtText(ctx, 'None set', x + w / 2, y + 50, { size: 14, weight: 600, align: 'center', color: '#6f7cb0' });
+        return;
+    }
+    var cy = y + 34;
+    targets.forEach(function (t) {
+        if (cy + 30 > y + h) return;
+        kmArtFillRound(ctx, x + 10, cy, w - 20, 28, 14, 'rgba(8,14,46,0.6)', t.color, 2);
+        kmArtText(ctx, t.text, x + w / 2, cy + 19, { size: 14, weight: 700, align: 'center', color: '#fff', maxW: w - 40 });
+        cy += 36;
+    });
+}
+
+// Draw one army at (ox, oy) on ctx, KM_ART_ARMY.W x KM_ART_ARMY.H.
+function kmArtDrawArmy(ctx, imgs, m, ox, oy) {
+    var A = KM_ART_ARMY, W = A.W, H = A.H;
+    kmArtFillRound(ctx, ox, oy, W, H, 12, kmArtVGrad(ctx, oy, H, ['#1c2f74', '#15255f', '#0f1b4b']), '#2d4a9e', 2);
+    // Header: name, commander and level, power.
+    kmArtText(ctx, m.name, ox + A.PAD + 4, oy + 34, { size: 26, weight: 800, maxW: W - 220, shadow: 'rgba(0,0,0,0.45)' });
+    var sub = m.commander ? m.commander + (m.level ? '  ·  Lv ' + m.level : '') : 'No commander';
+    kmArtText(ctx, sub, ox + A.PAD + 4, oy + 60, { size: 16, weight: 600, color: m.commander ? '#c8d6ff' : '#7f8cc0', maxW: W - 220 });
+    if (m.power) {
+        kmArtFillRound(ctx, ox + W - A.PAD - 170, oy + 16, 170, 40, 20, 'rgba(8,14,46,0.6)', '#e0b84f', 2);
+        kmArtText(ctx, '⚔ ' + m.power, ox + W - A.PAD - 85, oy + 43, { size: 19, weight: 800, align: 'center', color: '#ffe08a', maxW: 150 });
+    }
+    var col = function (i) { return ox + A.PAD + i * (A.COL + A.GAP); };
+    var y1 = oy + A.HEAD;
+    for (var i = 0; i < 3; i++) kmArtDrawTroop(ctx, imgs, m.troops[i], col(i), y1, A.COL);
+    // Rows two and three: champion over its troop on each side; banners
+    // and targets in the middle.
+    var y2 = y1 + A.TROOP_H + A.GAP;
+    var block = A.CHAMP_H + A.GAP + A.TROOP_H;
+    [['Level25', 3, 0, y2], ['Level40', 4, 2, y2], ['Level60', 5, 0, y2 + block + A.GAP], ['Level80', 6, 2, y2 + block + A.GAP]].forEach(function (s) {
+        kmArtDrawChamp(ctx, imgs, m.champs[s[0]], col(s[2]), s[3], A.COL);
+        kmArtDrawTroop(ctx, imgs, m.troops[s[1]], col(s[2]), s[3] + A.CHAMP_H + A.GAP, A.COL);
+    });
+    kmArtPanel(ctx, col(1), y2, A.COL, block);
+    kmArtDrawBanners(ctx, imgs, m.banners, col(1), y2, A.COL, block);
+    kmArtPanel(ctx, col(1), y2 + block + A.GAP, A.COL, block);
+    kmArtDrawTargets(ctx, m.targets, col(1), y2 + block + A.GAP, A.COL, block);
+}
+
+// Picture of some armies: one alone, or two a row under a title band.
+function kmDrawArmiesCanvas(armies, title) {
+    return kmArtArmyDataReady().then(function () {
+        var models = armies.map(kmArtArmyModel);
+        var urls = [];
+        models.forEach(function (m) { urls = urls.concat(kmArtArmyUrls(m)); });
+        return kmArtImages(urls).then(function (imgs) {
+            var A = KM_ART_ARMY, G = 16, M = 16;
+            var cols = models.length > 1 ? 2 : 1;
+            var rows = Math.ceil(models.length / cols);
+            var top = title ? 56 : 0;
+            var W = M * 2 + cols * A.W + (cols - 1) * G;
+            var H = M + top + rows * A.H + (rows - 1) * G + M + 16;
+            var c = kmArtCanvas(W, H), ctx = c.ctx;
+            ctx.fillStyle = '#0a1238';
+            ctx.fillRect(0, 0, W, H);
+            if (title) {
+                kmArtText(ctx, title, M + 4, M + 34, { size: 30, weight: 800, maxW: W - 260, shadow: 'rgba(0,0,0,0.5)' });
+                kmArtText(ctx, models.length + (models.length === 1 ? ' army' : ' armies'), W - M - 4, M + 34, { size: 18, weight: 600, align: 'right', color: '#9fb0e0' });
+            }
+            models.forEach(function (m, i) {
+                kmArtDrawArmy(ctx, imgs, m, M + (i % cols) * (A.W + G), M + top + Math.floor(i / cols) * (A.H + G));
+            });
+            kmArtFooter(ctx, W, H);
+            return c.canvas;
+        });
+    });
+}
+
+// ---------- noble card ----------
+
+function kmArtTraitList(traits) {
+    var out = [];
+    for (var key in traits || {}) {
+        var t = traits[key] || {};
+        var base = typeof TraitList !== 'undefined' ? TraitList[key] : null;
+        var name = t.Name || (base && base.Name) || key;
+        var tier = t.Tier != null ? t.Tier : (base ? base.Tier : 0);
+        out.push({
+            name: name,
+            tier: tier,
+            mythic: t.MythicTier || null,
+            img: t.ImageUrl || (base && base.ImageUrl) || null
+        });
+    }
+    return out;
+}
+
+function kmDrawNobleCanvas(noble) {
+    var inh = kmArtTraitList(noble.InheretedTraits), inn = kmArtTraitList(noble.InnateTraits);
+    var urls = inh.concat(inn).map(function (t) { return t.img; });
+    return kmArtImages(urls).then(function (imgs) {
+        var W = 760, M = 18, HEAD = 96, colW = (W - M * 2 - 16) / 2;
+        var perRow = 3, cellW = colW / perRow, ICON = 70, cellH = ICON + 50;
+        var rows = Math.max(1, Math.ceil(inh.length / perRow), Math.ceil(inn.length / perRow));
+        var H = HEAD + 44 + rows * cellH + M + 18;
+        var c = kmArtCanvas(W, H), ctx = c.ctx;
+        var tc = KmShareArt.TIER_COLORS[noble.Tier] || '#8f8f8f';
+        // Background: the noble's quality colour fading into the app's blue.
+        ctx.fillStyle = '#101a44';
+        ctx.fillRect(0, 0, W, H);
+        var g = ctx.createLinearGradient(0, 0, 0, HEAD + 40);
+        g.addColorStop(0, tc);
+        g.addColorStop(1, '#224f93');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, HEAD);
+        ctx.fillStyle = '#224f93';
+        ctx.fillRect(0, HEAD, W, 4);
+        ctx.fillStyle = tc;
+        ctx.fillRect(0, HEAD, W, 3);
+        // Header text.
+        var gender = noble.Gender === 'Male' ? '♂' : noble.Gender === 'Female' ? '♀' : '';
+        kmArtText(ctx, noble.Name, M, 44, { size: 30, weight: 800, maxW: W - M * 2 - 170, shadow: 'rgba(0,0,0,0.45)' });
+        var sub = 'Level ' + (noble.Level || '?') + (noble.Role ? '  ·  ' + noble.Role : '') + (gender ? '  ·  ' + gender + ' ' + noble.Gender : '');
+        kmArtText(ctx, sub, M, 76, { size: 18, weight: 600, color: '#eef3ff', shadow: 'rgba(0,0,0,0.35)' });
+        if (noble.Tier) {
+            ctx.font = kmArtFont(17, 800);
+            var pw = ctx.measureText(noble.Tier).width + 30;
+            kmArtFillRound(ctx, W - M - pw, 24, pw, 34, 17, 'rgba(8,14,46,0.55)', tc, 3);
+            kmArtText(ctx, noble.Tier, W - M - pw / 2, 47, { size: 17, weight: 800, align: 'center' });
+        }
+        // Two columns of traits.
+        [['♕ Inherited', inh, M], ['Innate', inn, M + colW + 16]].forEach(function (colDef) {
+            var cx = colDef[2], list = colDef[1], cy = HEAD + 14;
+            kmArtText(ctx, colDef[0], cx + 2, cy + 18, { size: 16, weight: 800, color: '#bcd0ff' });
+            if (!list.length) kmArtText(ctx, 'None', cx + 2, cy + 52, { size: 14, weight: 600, color: '#6f7cb0' });
+            list.forEach(function (t, i) {
+                var x = cx + (i % perRow) * cellW, y = cy + 32 + Math.floor(i / perRow) * cellH;
+                var ix = x + (cellW - ICON) / 2;
+                var ring = KmShareArt.TRAIT_TIER_COLORS[t.tier] || '#8f8f8f';
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(ix + ICON / 2, y + ICON / 2, ICON / 2, 0, Math.PI * 2);
+                ctx.fillStyle = '#0b1230';
+                ctx.fill();
+                ctx.clip();
+                if (imgs[t.img]) kmArtCover(ctx, imgs[t.img], ix, y, ICON, ICON);
+                ctx.restore();
+                ctx.beginPath();
+                ctx.arc(ix + ICON / 2, y + ICON / 2, ICON / 2 - 2, 0, Math.PI * 2);
+                ctx.lineWidth = 4; ctx.strokeStyle = ring; ctx.stroke();
+                if (t.mythic) {
+                    ctx.beginPath();
+                    ctx.arc(ix + ICON - 4, y + ICON - 16, 14, 0, Math.PI * 2);
+                    ctx.fillStyle = '#010306'; ctx.fill();
+                    ctx.lineWidth = 2; ctx.strokeStyle = KmShareArt.TRAIT_TIER_COLORS[4]; ctx.stroke();
+                    kmArtText(ctx, t.mythic, ix + ICON - 4, y + ICON - 12, { size: 11, weight: 700, align: 'center' });
+                }
+                ctx.font = kmArtFont(12, 600);
+                kmArtWrap(ctx, t.name, cellW - 6, 2).forEach(function (line, li) {
+                    kmArtText(ctx, line, x + cellW / 2, y + ICON + 20 + li * 15, { size: 12, weight: 600, align: 'center', color: '#dfe7ff' });
+                });
+            });
+        });
+        kmArtFooter(ctx, W, H);
+        return c.canvas;
+    });
+}

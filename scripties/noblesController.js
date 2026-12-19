@@ -4185,30 +4185,12 @@ function showShareNobleDiscord(targetNoble) {
     });
 }
 function printNobleToDiscord(noble, targetWebhook, optionalMessage, optionalTitle) {
-    // By id, not a jQuery "#…" selector: most noble names have spaces
-    // ("Abdiel Parrot6"), which broke the selector and threw before
-    // anything was sent (nothing reached Discord, no message shown).
-    var rowId = noble + "NobleRow";
-    var targ = document.getElementById(rowId);
-    if (!targ) return Promise.reject(new Error('Could not find ' + noble + ' on the page.'));
-    var tierClass = Nobles[noble] && Nobles[noble].Tier ? Nobles[noble].Tier : '';
-    return html2canvas(targ, {
-        useCORS: true,
-        // Restyle the COPY html2canvas draws, never the live row.
-        onclone: function (doc) {
-            var t = doc.getElementById(rowId);
-            if (!t) return;
-            var bh = t.getElementsByClassName('buttonHolder')[0];
-            if (bh && bh.parentElement) bh.parentElement.style.display = 'none';
-            var role = t.getElementsByClassName('nobleRowRoleLevel')[0];
-            var tier = t.getElementsByClassName('nobleRowTier')[0];
-            if (role) role.style.borderRadius = "0px";
-            if (tier) tier.style.borderRadius = "0px";
-            t.style.background = "#224f93";
-            t.style.color = "black";
-            t.className = "p-2 pr-4 " + tierClass;
-        }
-    }).then(function (canvas) {
+    // Drawn straight onto a canvas (kmShareImages.js) like the base
+    // share, not photographed from the page: the same card on every
+    // phone, whatever the screen width.
+    var n = typeof Nobles !== 'undefined' ? Nobles[noble] : null;
+    if (!n) return Promise.reject(new Error('Could not find ' + noble + '.'));
+    return kmDrawNobleCanvas(n).then(function (canvas) {
         return kmCanvasToDiscord(canvas, targetWebhook, optionalMessage, optionalTitle);
     });
 }
