@@ -64,6 +64,7 @@ var KmTour = (function () {
             '<button type="button" class="kmTourClose" aria-label="Close tour">×</button></div>' +
             '<div class="kmTourTitle"></div><div class="kmTourText"></div>' +
             '<div class="kmTourButtons"><button type="button" class="kmTourSkip">Skip tour</button>' +
+            '<button type="button" class="kmTourHide" title="Hide the helper parrot (turn it back on in Tools)">Hide help</button>' +
             '<span class="kmTourSpacer"></span>' +
             '<button type="button" class="kmTourBack">Back</button>' +
             '<button type="button" class="kmTourNext">Next</button></div>';
@@ -72,6 +73,12 @@ var KmTour = (function () {
         document.body.appendChild(bubble);
         bubble.querySelector('.kmTourClose').onclick = function () { stop(false); };
         bubble.querySelector('.kmTourSkip').onclick = function () { stop(false); };
+        // Page tours: "Hide help" closes the tour and turns the helper parrot
+        // off (same as the switch on Tools, where it can be turned back on).
+        bubble.querySelector('.kmTourHide').onclick = function () {
+            stop(false);
+            if (typeof setHelpWidgetShown === 'function') setHelpWidgetShown(false);
+        };
         bubble.querySelector('.kmTourBack').onclick = function () { go(index - 1, -1); };
         bubble.querySelector('.kmTourNext').onclick = function () { go(index + 1, 1); };
         blocker.onclick = function (e) { e.stopPropagation(); };
@@ -178,10 +185,13 @@ var KmTour = (function () {
         b.querySelector('.kmTourBack').style.visibility = index === 0 ? 'hidden' : 'visible';
         var last = index === steps.length - 1;
         b.querySelector('.kmTourNext').textContent = last ? 'Done' : 'Next';
-        // Page tours (opened from the parrot) close with the × only; the
-        // welcome tour keeps its "Skip tour" button.
+        // Page tours (opened from the parrot) show a red "Hide help" instead
+        // of "Skip tour"; the welcome tour keeps "Skip tour".
         var isPageTour = !!(tours()[tourName] && tours()[tourName].page);
-        b.querySelector('.kmTourSkip').style.visibility = (last || isPageTour) ? 'hidden' : 'visible';
+        var skip = b.querySelector('.kmTourSkip'), hide = b.querySelector('.kmTourHide');
+        skip.style.display = isPageTour ? 'none' : '';
+        skip.style.visibility = last ? 'hidden' : 'visible';
+        hide.style.display = isPageTour ? '' : 'none';
         b.style.display = 'block';
         els.blocker.style.display = 'block';
         place();

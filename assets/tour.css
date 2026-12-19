@@ -76,6 +76,7 @@
 }
 .kmTourSkip { background: transparent; color: #bbb; border-color: transparent !important; padding-left: 0 !important; }
 .kmTourBack { background: #bababa; color: #000; }
+.kmTourHide { background: #c0392b; color: #fff; }
 .kmTourNext { background: linear-gradient(#fff, #00ffff, #fff); color: #000; }
 
 /* Tools > Help: the help-parrot switch row, same 80% width as the buttons. */
