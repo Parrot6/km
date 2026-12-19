@@ -580,7 +580,7 @@ var KmTourSteps = {
                 target: "#alliancePortalRoot",
                 title: "Alliance Portal",
                 text: "Join or found your alliance to see your members' nobles and armies. Alliance nobles can then be used in Rank and as Nursery breeders. " +
-                      "You need to be signed in (Tools > Account). If it says coming soon, alliances aren't open yet."
+                      "You need to be signed in (Tools > Account)."
             }
         ]
     },
