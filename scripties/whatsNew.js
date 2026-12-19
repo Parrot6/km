@@ -29,6 +29,19 @@
 // silent marker write on a device's first-ever run, so a fresh install
 // never gets an "upgrade" popup.)
 var WhatsNewNotes = {
+    "1.400": {
+        title: "Winter Events & New Menu",
+        lines: [
+            { menu: "Wiki", icon: "assets/Icons/globe.png?v=1", text: "Winter season events added. Filter events by festival, when they ran, and type" },
+            { menu: "Trading Calculator", icon: "assets/Images/trade.png", text: "Find game events faster with one filter box" },
+            { menu: "Enemies", icon: "assets/Icons/horde-orc.png?v=2", text: "Frostspire Dragon added" },
+            { icon: "parrot.ico", text: "New menu: every page with its icon and a short description, grouped by section" },
+            { menu: "Tools", icon: "assets/Images/settings2.png?v=1", text: "Cleaner layout, Account first, clearer Backup and Discord buttons" },
+            { menu: "Colored Text Generator", icon: "assets/Icons/coloredText.svg?v=1", text: "Redone, can be pinned to your quickbar like My Resources" },
+            { icon: "assets/Images/km_parrot.png?v=2", text: "Screen Parrot app now imports each noble's equipped gear" },
+            { menu: "Record Babies", icon: "assets/Icons/recordBabies.png?v=1", text: "Choose the window size for streaks and drift" }
+        ]
+    },
     "1.380": {
         title: "Nobles, Trading Post & Army Update",
         lines: [
