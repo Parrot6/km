@@ -702,31 +702,44 @@ function hideShareDiscordPopup(){
 function showSaveDiscordWebhook() {
     var key = getAvailableDiscordConfigName("Discord Webhook");
     $('#saveDiscordWebhookPopup').show();
-    document.getElementById('saveDiscordWebhookPopupTitle').innerText = "Save a discord Webhook?"
     document.getElementById('saveDiscordWebhookPopupKeyInput').value = key;
-    document.getElementById('saveDiscordWebhookPopupValueInput').value = "";
-    document.getElementById('saveDiscordWebhookPopupValueInput').placeholder = "https://discordapp.com/api/webhooks/1179951124816613456/3gzgWz2OwJC7xKf6CNZ9j-_CFOgHADi2_VahMV-eOYsO6Z21zNl67ELK_OYxqHJNaquM";
-    
+    var urlInput = document.getElementById('saveDiscordWebhookPopupValueInput');
+    urlInput.value = "";
+    urlInput.placeholder = "https://discord.com/api/webhooks/...";
+    urlInput.classList.remove('kmPopupInvalid');
+
     var holder = document.getElementById('saveDiscordWebhookPopupManageHolder');
     holder.innerHTML = "";
-    //Manage Hooks
-    for (key in SavedDiscordWebHooks) {
-        var thisConfig = document.createElement('button');
-        var deleteConfig = document.createElement('button');
-        deleteConfig.classList = "col-2 deleteBtn";
-        deleteConfig.innerText = "X";
-        thisConfig.classList = "col-10"
-        thisConfig.innerText = key;
-        deleteConfig.setAttribute('data-source', key);
-        deleteConfig.onclick = (e) => {
-            var source = e.target.getAttribute('data-source');
-            delete (SavedDiscordWebHooks[source]);
-            showSaveDiscordWebhook();
-            saveDiscordWebhookConfigurations();
-        }
-        holder.prepend(deleteConfig);
-        holder.prepend(thisConfig);
+    //Manage Hooks: one row per saved webhook, name on the left, delete on the right
+    var names = Object.keys(SavedDiscordWebHooks);
+    if (names.length == 0) {
+        var empty = document.createElement('div');
+        empty.className = "kmPopupEmpty";
+        empty.innerText = "No webhooks saved yet.";
+        holder.appendChild(empty);
     }
+    names.forEach((name) => {
+        var row = document.createElement('div');
+        row.className = "kmPopupListRow";
+        var label = document.createElement('span');
+        label.className = "kmPopupListName";
+        label.innerText = name;
+        label.title = name;
+        var deleteConfig = document.createElement('button');
+        deleteConfig.type = "button";
+        deleteConfig.className = "kmPopupDelete";
+        deleteConfig.innerHTML = "&times;";
+        deleteConfig.title = "Delete " + name;
+        deleteConfig.setAttribute('aria-label', "Delete " + name);
+        deleteConfig.onclick = () => {
+            delete (SavedDiscordWebHooks[name]);
+            saveDiscordWebhookConfigurations();
+            showSaveDiscordWebhook();
+        }
+        row.appendChild(label);
+        row.appendChild(deleteConfig);
+        holder.appendChild(row);
+    });
 }
 function hideSaveDiscordWebhookPopup(){
     $('#saveDiscordWebhookPopup').hide();
@@ -746,6 +759,7 @@ function saveDiscordWebhook(){
     var name = document.getElementById('saveDiscordWebhookPopupKeyInput').value;
     var value = document.getElementById('saveDiscordWebhookPopupValueInput').value;
     if(value == "" || value.indexOf("discord") < 0){
+        document.getElementById('saveDiscordWebhookPopupValueInput').classList.add('kmPopupInvalid');
         alert("Please input a valid Discord Webhook Url!\nIt should begin with https://discordapp.com/api/webhooks/.....");
         return;
     }
