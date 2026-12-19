@@ -782,23 +782,40 @@ function resourceImportFiles(files) {
             await resourceWaitForCv();
             var refs = await resourceReferences();
             var parses = [];
+            // Queue in selection order; one bad file fails on its own
+            // line and never kills the rest. Parses merge into one
+            // result (resourceMergeParses: newest quantity wins per
+            // resource, unread tiles never overwrite a read).
+            var fileStatus = files.map(function (f, i) {
+                return (i + 1) + '. ' + (f.name || 'screenshot') + ' — queued';
+            });
             for (var i = 0; i < files.length; i++) {
-                status.textContent = 'Reading screenshot ' + (i + 1) + ' of ' + files.length + '…';
+                var label = (i + 1) + '. ' + (files[i].name || 'screenshot');
+                fileStatus[i] = label + ' — processing…';
+                status.textContent = fileStatus.join('\n');
                 var url = URL.createObjectURL(files[i]);
-                var img = await resourceLoadImage(url);
-                if (!img) { URL.revokeObjectURL(url); continue; }
-                var parse = await resourceParseScreenshot(img, refs, function (done, total) {
-                    status.textContent = 'Reading screenshot ' + (i + 1) + ' of ' + files.length +
-                        ' · ' + done + '/' + total + ' tiles…';
-                });
-                parses.push(parse);
+                try {
+                    var img = await resourceLoadImage(url);
+                    if (!img) throw new Error('that image could not be loaded');
+                    var parse = await resourceParseScreenshot(img, refs, function (done, total) {
+                        status.textContent = fileStatus.join('\n') + '\nReading screenshot ' + (i + 1) +
+                            ' of ' + files.length + ' · ' + done + '/' + total + ' tiles…';
+                    });
+                    parses.push(parse);
+                    fileStatus[i] = label + ' — done (' + parse.entries.length + ' resources read'
+                        + (parse.unread.length ? ', ' + parse.unread.length + ' tiles not read' : '') + ')';
+                } catch (fileError) {
+                    fileStatus[i] = label + ' — FAILED: ' + (fileError && fileError.message ? fileError.message : fileError);
+                }
                 URL.revokeObjectURL(url);
+                status.textContent = fileStatus.join('\n');
             }
             if (typeof armyOcrTerminate === 'function') await armyOcrTerminate();
             _resourceReview = resourceMergeParses(parses);
-            status.textContent = 'Read ' + _resourceReview.entries.length + ' resources' +
+            status.textContent = fileStatus.join('\n') + '\nRead ' + _resourceReview.entries.length + ' resources' +
                 (_resourceReview.unread.length ? ' · ' + _resourceReview.unread.length + ' tiles not read' : '') +
                 '. Check the values, then save.';
+            status.style.whiteSpace = 'pre-wrap';
             resourceRenderReview();
         } catch (e) {
             status.textContent = 'Import failed: ' + (e && e.message ? e.message : e);

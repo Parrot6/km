@@ -4163,7 +4163,7 @@ function refreshNobles() {
 function makeNobleShareButton(noble) {
     var b = document.createElement('button');
     b.type = 'button';
-    b.className = 'shareBtn kmShareIconBtn';
+    b.className = 'px-1 selectBtn';
     b.title = 'Share to Discord';
     b.setAttribute('aria-label', 'Share ' + noble.Name + ' to Discord');
     b.innerHTML = '<i class="bi bi-send"></i>';

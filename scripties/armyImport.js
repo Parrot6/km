@@ -1118,68 +1118,214 @@ function armyImportEnsureTemplate(suggested) {
     return t;
 }
 
-async function handleArmyImportFile(file) {
-    if (!file) return;
-    armyImportSpinner(true, 'Importing armies&hellip;');
+// ---------------------------------------------------------------------
+// Multi-screenshot queue: pick 2 screenshots of one detailed army
+// (top + scrolled) or many for several armies. Files process in
+// selection order; detailed-army parts with the same army name are
+// assembled into one army (slots merged, overlap counted once,
+// disagreements reported as conflicts and the first read kept —
+// never guessed). Armies-list screenshots import as before. One
+// bad file fails on its own line and never kills the queue.
+// ---------------------------------------------------------------------
+function armyDetailTroopRichness(t) {
+    if (!t) return -1;
+    var gear = Object.keys(t.gear || {}).filter(function (gs) { return t.gear[gs] && t.gear[gs].id; }).length;
+    return gear * 2 + (t.unitClass ? 2 : 0) + (t.count ? 1 : 0);
+}
+function armyDetailTroopConflict(slot, a, b) {
+    if (a.unitClass && b.unitClass && (a.unitClass !== b.unitClass || a.tier !== b.tier))
+        return slot + ': unit read as ' + a.unitClass + ' ' + (a.tier || '?') + ' and ' + b.unitClass + ' ' + (b.tier || '?');
+    if (a.count && b.count && a.count !== b.count)
+        return slot + ': count read as ' + a.count + ' and ' + b.count;
+    if (a.weaponElement && b.weaponElement && a.weaponElement !== b.weaponElement)
+        return slot + ': weapon element read as ' + a.weaponElement + ' and ' + b.weaponElement;
+    if (a.armorElement && b.armorElement && a.armorElement !== b.armorElement)
+        return slot + ': armor element read as ' + a.armorElement + ' and ' + b.armorElement;
+    var ga = a.gear || {}, gb = b.gear || {};
+    for (var gs in ga) {
+        if (ga[gs] && gb[gs] && ga[gs].id && gb[gs].id && ga[gs].id !== gb[gs].id)
+            return slot + ' ' + gs + ': gear read as ' + ga[gs].id + ' and ' + gb[gs].id;
+    }
+    return null;
+}
+// Assemble the parts of one detailed army into a single record.
+function armyDetailMergeParts(parts) {
+    var merged = { kind: 'armyDetail', name: '', power: null, powerApprox: false,
+        commanderGuess: null, commanderLevel: null, troops: {}, champions: {}, banners: {}, warnings: [] };
+    var conflicts = [], overlap = 0;
+    parts.forEach(function (p) {
+        if (!merged.name && p.name) merged.name = p.name;
+        if (!merged.commanderGuess && p.commanderGuess) merged.commanderGuess = p.commanderGuess;
+        if (merged.commanderLevel == null && p.commanderLevel != null) merged.commanderLevel = p.commanderLevel;
+        if (p.power != null) {
+            if (merged.power == null) { merged.power = p.power; merged.powerApprox = !!p.powerApprox; }
+            else if (Math.abs(p.power - merged.power) > Math.max(merged.power, p.power) * 0.02)
+                conflicts.push('power read as ' + merged.power + ' and ' + p.power);
+        }
+        (p.warnings || []).forEach(function (w) { if (merged.warnings.indexOf(w) < 0) merged.warnings.push(w); });
+        Object.keys(p.troops || {}).forEach(function (slot) {
+            var t = p.troops[slot];
+            if (!merged.troops[slot]) { merged.troops[slot] = t; return; }
+            overlap++;
+            var c = armyDetailTroopConflict(slot, merged.troops[slot], t);
+            if (c) conflicts.push(c);
+            else if (armyDetailTroopRichness(t) > armyDetailTroopRichness(merged.troops[slot])) merged.troops[slot] = t;
+        });
+        Object.keys(p.champions || {}).forEach(function (slot) {
+            var c = p.champions[slot];
+            if (!merged.champions[slot]) { merged.champions[slot] = c; return; }
+            overlap++;
+            if (merged.champions[slot].name !== c.name)
+                conflicts.push(slot + ' champion read as ' + merged.champions[slot].name + ' and ' + c.name);
+            else if (merged.champions[slot].level == null && c.level != null) merged.champions[slot] = c;
+        });
+        Object.keys(p.banners || {}).forEach(function (slot) {
+            var b = p.banners[slot];
+            if (!merged.banners[slot]) { merged.banners[slot] = b; return; }
+            overlap++;
+            if (merged.banners[slot].type !== b.type)
+                conflicts.push(slot + ' banner read as ' + merged.banners[slot].type + ' and ' + b.type);
+            else if (merged.banners[slot].lv == null && b.lv != null) merged.banners[slot] = b;
+        });
+    });
+    conflicts.forEach(function (c) {
+        merged.warnings.push('Parts disagree — kept the first read: ' + c + '.');
+    });
+    return { merged: merged, conflicts: conflicts, overlapSlots: overlap };
+}
+
+function armyImportQueueStatus(lines) {
+    var holder = document.getElementById('armyImportQueueStatus');
+    if (!holder) {
+        var section = document.getElementById('armyImportSection');
+        if (!section) return;
+        holder = document.createElement('pre');
+        holder.id = 'armyImportQueueStatus';
+        holder.style.whiteSpace = 'pre-wrap';
+        section.appendChild(holder);
+    }
+    holder.textContent = lines.join('\n');
+}
+
+async function handleArmyImportFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return;
+    var multi = files.length > 1;
+    var status = files.map(function (f, i) {
+        return (i + 1) + '. ' + (f.name || 'screenshot') + ' — queued';
+    });
+    var detailGroups = {};   // normalised army name -> {parts:[], files:[]}
+    var detailOrder = [];
+    var reportBlocks = [];
+    var anyListReport = false;
+    armyImportSpinner(true, 'Importing armies…');
     try {
-        var url = URL.createObjectURL(file);
-        var img = new Image();
-        await new Promise(function (resolve) {
-            img.onload = resolve;
-            img.onerror = resolve;
-            img.src = url;
-        });
-        if (!img.naturalWidth) { alert('That image could not be loaded.'); return; }
-        // One army's own screen ("<name>'s Army": troops with gear,
-        // champions, banners) goes to the detail reader instead.
-        if (typeof parseArmyDetailImage === 'function') {
-            var probe = document.createElement('canvas');
-            probe.width = img.naturalWidth; probe.height = img.naturalHeight;
-            probe.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0);
-            if (await armyDetailLooksLike(probe)) {
-                armyImportSpinner(true, 'Reading the army&hellip;');
-                await new Promise(function (res) { armyGearData(function () { res(); }); });
-                var detail = await parseArmyDetailImage(probe);
+        for (var i = 0; i < files.length; i++) {
+            var file = files[i];
+            var label = (i + 1) + '. ' + (file.name || 'screenshot');
+            status[i] = label + ' — processing…';
+            armyImportQueueStatus(status);
+            armyImportSpinner(true, 'Screenshot ' + (i + 1) + ' of ' + files.length + '…');
+            try {
+                var url = URL.createObjectURL(file);
+                var img = new Image();
+                await new Promise(function (resolve) {
+                    img.onload = resolve;
+                    img.onerror = resolve;
+                    img.src = url;
+                });
+                if (!img.naturalWidth) {
+                    URL.revokeObjectURL(url);
+                    throw new Error('that image could not be loaded');
+                }
+                // One army's own screen ("<name>'s Army": troops with
+                // gear, champions, banners) goes to the detail reader.
+                var handled = false;
+                if (typeof parseArmyDetailImage === 'function') {
+                    var probe = document.createElement('canvas');
+                    probe.width = img.naturalWidth; probe.height = img.naturalHeight;
+                    probe.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0);
+                    if (await armyDetailLooksLike(probe)) {
+                        armyImportSpinner(true, 'Screenshot ' + (i + 1) + ' of ' + files.length + ': reading the army…');
+                        await new Promise(function (res) { armyGearData(function () { res(); }); });
+                        var detail = await parseArmyDetailImage(probe);
+                        var key = String(detail.name || '').toLowerCase() || ('unnamed-' + i);
+                        if (!detailGroups[key]) {
+                            detailGroups[key] = { parts: [], files: [] };
+                            detailOrder.push(key);
+                        }
+                        detailGroups[key].parts.push(detail);
+                        detailGroups[key].files.push(i);
+                        status[i] = label + ' — done (' + (detail.name || 'unnamed army') + ' detail'
+                            + (detailGroups[key].parts.length > 1 ? ', part ' + detailGroups[key].parts.length : '') + ')';
+                        handled = true;
+                    }
+                }
+                if (!handled) {
+                    var result = await parseArmyListImage(img);
+                    if (!result.panels.length) {
+                        throw new Error("couldn't find any complete armies — use an army's own screen or the armies list, scrolled so each army is fully visible");
+                    }
+                    var template = armyImportEnsureTemplate(result.suggestedName);
+                    if (!template) {
+                        throw new Error('you already have the maximum of ' + ARMY_TEMPLATE_MAX_TEMPLATES + ' templates — delete one before importing');
+                    }
+                    var room = ARMY_TEMPLATE_MAX_ARMIES - template.armies.length;
+                    var added = 0, duplicates = [], overflow = 0;
+                    result.panels.forEach(function (panel) {
+                        if (added >= room) { overflow++; return; }
+                        if (panel.name && template.armies.some(function (a) { return a.name && a.name.toLowerCase() === panel.name.toLowerCase(); })) {
+                            duplicates.push(panel.name);
+                        }
+                        template.armies.push(armyImportToTemplateArmy(panel));
+                        added++;
+                    });
+                    template.updatedAt = Date.now();
+                    saveArmyTemplates();
+                    renderArmyTemplateBar();
+                    renderArmyTemplateCards();
+                    ArmyImportReport = buildArmyImportReport(result, {
+                        templateName: template.name, added: added, duplicates: duplicates, overflow: overflow
+                    });
+                    anyListReport = true;
+                    reportBlocks.push(ArmyImportReport.text);
+                    status[i] = label + ' — done (' + added + (added === 1 ? ' army' : ' armies') + ' from list)';
+                }
                 URL.revokeObjectURL(url);
-                renderArmyDetailReport(armyDetailImportRecord(detail));
-                return;
+            } catch (ex) {
+                console.log(ex);
+                var reason = (ex && ex.message ? ex.message : String(ex));
+                status[i] = label + ' — FAILED: ' + reason;
+                if (!multi) alert('Import failed: ' + reason);
             }
+            armyImportQueueStatus(status);
         }
-        var result = await parseArmyListImage(img);
-        URL.revokeObjectURL(url);
-        if (!result.panels.length) {
-            alert("Couldn't find any complete armies in that screenshot — use the game's armies list screen, ideally scrolled so each army is fully visible.");
-            return;
-        }
-        var template = armyImportEnsureTemplate(result.suggestedName);
-        if (!template) {
-            alert('You already have the maximum of ' + ARMY_TEMPLATE_MAX_TEMPLATES + ' templates — delete one before importing.');
-            return;
-        }
-        var room = ARMY_TEMPLATE_MAX_ARMIES - template.armies.length;
-        var added = 0, duplicates = [], overflow = 0;
-        result.panels.forEach(function (panel) {
-            if (added >= room) { overflow++; return; }
-            if (panel.name && template.armies.some(function (a) { return a.name && a.name.toLowerCase() === panel.name.toLowerCase(); })) {
-                duplicates.push(panel.name);
+        // Assemble + apply each detailed army once, parts merged.
+        for (var g = 0; g < detailOrder.length; g++) {
+            var group = detailGroups[detailOrder[g]];
+            var assembled = armyDetailMergeParts(group.parts);
+            var text = armyDetailImportRecord(assembled.merged);
+            if (group.parts.length > 1) {
+                text = 'Assembled ' + group.parts.length + ' screenshots into one army ('
+                    + assembled.overlapSlots + ' overlapping slot(s) counted once'
+                    + (assembled.conflicts.length ? ', ' + assembled.conflicts.length + ' conflict(s) below' : '') + ').\n' + text;
             }
-            template.armies.push(armyImportToTemplateArmy(panel));
-            added++;
-        });
-        template.updatedAt = Date.now();
-        saveArmyTemplates();
-        renderArmyTemplateBar();
-        renderArmyTemplateCards();
-        ArmyImportReport = buildArmyImportReport(result, {
-            templateName: template.name, added: added, duplicates: duplicates, overflow: overflow
-        });
-        renderArmyImportReport();
-    } catch (ex) {
-        console.log(ex);
-        alert('Import failed: ' + (ex && ex.message ? ex.message : ex));
+            reportBlocks.push(text);
+        }
+        if (!multi && detailOrder.length === 1 && !anyListReport) {
+            renderArmyDetailReport(reportBlocks[0]);
+        } else if (!multi && anyListReport && !detailOrder.length) {
+            renderArmyImportReport();
+        } else if (multi) {
+            renderArmyDetailReport(status.join('\n') + '\n\n' + reportBlocks.join('\n\n'), 'Army screenshot import');
+        }
     } finally {
         armyImportSpinner(false);
     }
+}
+async function handleArmyImportFile(file) {
+    if (!file) return;
+    return handleArmyImportFiles([file]);
 }
 
 // ---------------------------------------------------------------------
@@ -1421,6 +1567,8 @@ function renderArmyImportReport() {
 window.ArmyImport = {
     parseImage: parseArmyListImage,
     handleFile: handleArmyImportFile,
+    handleFiles: handleArmyImportFiles,
+    mergeDetailParts: armyDetailMergeParts,
     getReport: function () { return ArmyImportReport; },
     renderReport: renderArmyImportReport
 };

@@ -33,6 +33,14 @@ function initializeUploadScreenshot() {
         let imgElement = document.getElementById('imageSrc');
         let inputElement = document.getElementById('fileInput2');
         inputElement.addEventListener('change', (e) => {
+            // Several screenshots at once = noble equipment screenshots
+            // (one per noble); a single one keeps the trait flow below.
+            if (e.target.files && e.target.files.length > 1) {
+                var files = Array.prototype.slice.call(e.target.files);
+                e.target.value = null;
+                if (typeof handleNobleEquipmentFiles === 'function') handleNobleEquipmentFiles(files);
+                return;
+            }
             // A real screenshot was picked: hide the empty-state placeholder
             // backdrop (a separate visual element, never a parser input).
             var placeholder = document.getElementById('screenshotPlaceholder');

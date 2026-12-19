@@ -133,10 +133,28 @@ function adCorr(vec, refs, ri, n) {
 // Best reference of `kind` (limited to `only`, a list of ref ids, when
 // given) for a picture centred at (cx, cy) in screenshot pixels.
 // Returns {id, ref, score, second, dx, dy} or null.
+// Focused scan: the first confident match of each kind anchors the
+// offset for the rest of the screenshot (same grid, same scale), so
+// later pictures search only +-2 around that offset instead of the
+// full sweep. A focused search that finds nothing confident falls
+// back to the wide sweep unless it still scores >= 0.95 (offsets
+// drift a little across the grid), so anchoring can only save time, never
+// return less. Reset per parse (adParse).
+var _adOffsetHints = {};
 function adMatchArt(R, u, kind, cx, cy, only) {
+    var hint = _adOffsetHints[kind];
+    if (hint) {
+        var focused = adMatchArtSweep(R, u, kind, cx, cy, only, hint.dx, hint.dy, 2);
+        if (focused && focused.score >= 0.95) return focused;
+    }
+    var wide = adMatchArtSweep(R, u, kind, cx, cy, only, 0, 0, AD_SEARCH[kind][0]);
+    if (wide && wide.score >= AD_MIN_SCORE[kind]) _adOffsetHints[kind] = { dx: wide.dx, dy: wide.dy };
+    return wide;
+}
+function adMatchArtSweep(R, u, kind, cx, cy, only, centreDx, centreDy, rad) {
     var refs = ArmyDetailRefs, meta = refs.meta, k = meta.kinds[kind];
     var n = k.n, win = k.win, s = k.scale * u;
-    var rad = AD_SEARCH[kind][0], step = AD_SEARCH[kind][1];
+    var step = AD_SEARCH[kind][1];
     var cand = [];
     meta.refs.forEach(function (r, i) { if (r.kind === kind && (!only || only.indexOf(r.id) >= 0)) cand.push(i); });
     if (!cand.length) return null;
@@ -147,8 +165,8 @@ function adMatchArt(R, u, kind, cx, cy, only) {
     Object.keys(bySize).forEach(function (key) {
         var r0 = meta.refs[bySize[key][0]];
         var aw = r0.w * s, ah = r0.h * s;
-        for (var dy = -rad; dy <= rad; dy += step) {
-            for (var dx = -rad; dx <= rad; dx += step) {
+        for (var dy = centreDy - rad; dy <= centreDy + rad; dy += step) {
+            for (var dx = centreDx - rad; dx <= centreDx + rad; dx += step) {
                 var ax = cx + dx * u - aw / 2, ay = cy + dy * u - ah / 2;
                 var vec = adBoxVec(R, ax + win[0] * aw, ay + win[1] * ah, (win[2] - win[0]) * aw, (win[3] - win[1]) * ah, n);
                 bySize[key].forEach(function (ri) {
@@ -317,6 +335,7 @@ function adBadgeRows(badges, u) {
 // Parrot its Kotlin twin). Resolves to the army record described in
 // screenshot-tests/army-detail/README.md.
 async function adParse(R, ocr) {
+    _adOffsetHints = {};
     var u = R.w / 1080, G = AD_GEOM, meta = ArmyDetailRefs.meta;
     function box(b, x0, y0) { return [(x0 || 0) + b[0] * u, (y0 || 0) + b[1] * u, b[2] * u, b[3] * u]; }
     async function read(b, scale, wl, psm, prep) { return ocr(b[0], b[1], b[2], b[3], scale, wl, psm, prep); }
@@ -334,6 +353,7 @@ async function adParse(R, ocr) {
             var n = parseInt(txt, 10), found = null;
             tally.forEach(function (e) { if (e.n === n) found = e; });
             if (found) found.votes++; else tally.push({ n: n, votes: 1 });
+            if (found && found.votes >= 2) break; // two agreeing reads cannot be outvoted
         }
         if (!tally.length) return null;
         var best = tally[0];
@@ -424,6 +444,7 @@ async function adReadCount(R, b, read) {
         var found = null;
         tally.forEach(function (e) { if (e.p.count === p.count && e.p.countApprox === p.countApprox) found = e; });
         if (found) found.n++; else tally.push({ p: p, n: 1 });
+        if (found && found.n >= 2) break; // two agreeing reads cannot be outvoted
     }
     if (!tally.length) return null;
     var best = tally[0];
@@ -602,7 +623,7 @@ function armyDetailReportText(parsed, summary) {
     return lines.join('\n');
 }
 
-function renderArmyDetailReport(text) {
+function renderArmyDetailReport(text, titleText) {
     var holder = document.getElementById('armyImportReport');
     if (!holder) return;
     var section = document.getElementById('armyImportSection');
@@ -612,7 +633,7 @@ function renderArmyDetailReport(text) {
     var head = document.createElement('div');
     head.className = 'armyReportHead';
     var title = document.createElement('span');
-    title.innerText = 'Army detail import';
+    title.innerText = titleText || 'Army detail import';
     head.appendChild(title);
     var closeBtn = document.createElement('button');
     closeBtn.className = 'deleteBtn armyReportClose';

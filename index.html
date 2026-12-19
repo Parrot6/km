@@ -817,8 +817,8 @@
         <div id="armyTemplateBar">
         </div>
         <div id="armyImportSection" style="display: none;">
-            <input type="file" id="armyImportFile" accept="image/*" style="display: none;"
-                onchange="if (this.files && this.files[0]) { handleArmyImportFile(this.files[0]); this.value=''; }" />
+            <input type="file" id="armyImportFile" accept="image/*" multiple style="display: none;"
+                onchange="if (this.files && this.files.length) { handleArmyImportFiles(this.files); this.value=''; }" />
             <div id="armyImportTemplateHolder" style="display: none;">
                 <img data-art="glyph-coin" src="assets/ArmyTemplates/glyph-coin.png?v=2" />
                 <img data-art="glyph-boulder" src="assets/ArmyTemplates/glyph-boulder.png" />
@@ -1338,9 +1338,11 @@
                 <div class="row mx-1 hrBelow gradientFromAbove text-center">
                     <div class="col-12">
                         <img id="imageSrc" alt="No Image" class="d-none" />
-                        <div class="caption py-1"><input type="file" id="fileInput2" name="file" accept="image/*"
+                        <div class="caption py-1"><input type="file" id="fileInput2" name="file" accept="image/*" multiple
                                 style="display: none;" /><button type="button" class="btn btn-primary resImportBtn"
-                                onclick="document.getElementById('fileInput2').click()">Choose Screenshot</button></div>
+                                onclick="document.getElementById('fileInput2').click()">Choose Screenshot</button>
+                            <div style="font-size:.85rem;opacity:.85;">One screenshot creates a noble from its traits.
+                                Pick several and they are read as noble equipment screenshots instead.</div></div>
                     </div>
                     <div id="additionalImageInputRow" class="col-12 ms-auto me-auto mt-1" style="display: none;">
                         <img id="imageSrc2" alt="No Image" class="d-none" />
@@ -2251,9 +2253,9 @@
 <script src="scripties/dungeonsController.js?v=4"></script>
 <script src="scripties/enemiesController.js?v=4"></script>
 <script src="scripties/kmUpdate.js?v=2"></script>
-<script src="scripties/mainController.js?v=347"></script>
+<script src="scripties/mainController.js?v=348"></script>
 <script src="scripties/whatsNew.js?v=16"></script>
-<script src="scripties/imageExample.js?v=5"></script>
+<script src="scripties/imageExample.js?v=6"></script>
 <script src="scripties/traitBuilderController.js?v=46"></script>
 <script src="scripties/dataTableController.js"></script>
 <script src="scripties/tradeData.js?v=3"></script>
@@ -2268,11 +2270,11 @@
     <script src="scripties/unitStatsData.js?v=1"></script>
     <script src="scripties/armyTemplates.js?v=38"></script>
     <script src="scripties/armyEstimate.js?v=6"></script>
-    <script src="scripties/armyImport.js?v=8"></script>
-    <script src="scripties/armyDetailImport.js?v=1"></script>
+    <script src="scripties/armyImport.js?v=9"></script>
+    <script src="scripties/armyDetailImport.js?v=2"></script>
     <script src="scripties/resourceCatalog.js?v=4"></script>
     <script src="scripties/resourceAtlas.js?v=2"></script>
-    <script src="scripties/resourceImport.js?v=5"></script>
+    <script src="scripties/resourceImport.js?v=6"></script>
 <script src="scripties/discordWebHook.js"></script>
 <script src="scripties/upload.js?v=5"></script>
 <script src="scripties/toolsController.js?v=10"></script>
@@ -2287,9 +2289,10 @@
 <script src="scripties/mapBiomes.js?v=1"></script>
 <script src="scripties/mapController.js?v=64"></script>
 <script src="scripties/nobleGear.js?v=5"></script>
-<script src="scripties/noblesController.js?v=112"></script>
+<script src="scripties/noblesController.js?v=113"></script>
 <script src="scripties/multiSimController.js?v=28"></script>
-<script src="scripties/uploadScreenshot.js?v=115"></script>
+<script src="scripties/nobleEquipmentImport.js?v=1"></script>
+<script src="scripties/uploadScreenshot.js?v=116"></script>
 <script src="scripties/noblesOnlineController.js?v=7"></script>
 <script src="scripties/alliancePortalController.js?v=31"></script>
 <script src="scripties/kmShareImages.js?v=1"></script>
