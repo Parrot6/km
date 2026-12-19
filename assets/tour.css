@@ -1,0 +1,101 @@
+/* Guided tour (scripties/tour.js). Steps live in scripties/tourSteps.js. */
+#kmTourBlocker {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 20000;
+    background: transparent;
+}
+#kmTourBlocker.kmTourDim { background: rgba(0, 0, 0, 0.6); }
+#kmTourSpot {
+    display: none;
+    position: fixed;
+    z-index: 20001;
+    border-radius: 10px;
+    border: 2px solid #00e6e6;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6), 0 0 14px 3px rgba(0, 230, 230, 0.8);
+    pointer-events: none;
+    transition: left .2s, top .2s, width .2s, height .2s;
+}
+#kmTourBubble, #kmTourOffer {
+    position: fixed;
+    z-index: 20002;
+    width: 340px;
+    max-width: calc(100vw - 16px);
+    background: linear-gradient(180deg, #16243a 0%, #0f1b2d 100%);
+    color: #fff;
+    border: 2px solid #00e6e6;
+    border-radius: 12px;
+    padding: 10px 12px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+    font-size: 15px;
+    line-height: 1.35;
+    text-align: left;
+}
+#kmTourBubble { display: none; }
+#kmTourBubble.kmTourDocked { width: calc(100vw - 16px); }
+#kmTourOffer {
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+}
+.kmTourHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #9fd9ff;
+}
+.kmTourClose {
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 22px;
+    line-height: 1;
+    padding: 0 2px;
+}
+.kmTourTitle {
+    font-weight: 700;
+    font-size: 17px;
+    color: #ffd166;
+    margin: 2px 0 4px;
+}
+.kmTourText b { color: #7cc4ff; }
+.kmTourButtons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+}
+.kmTourSpacer { flex: 1; }
+.kmTourButtons button {
+    border-radius: 8px;
+    padding: 4px 12px;
+    font-weight: 600;
+    border: 2px solid #000;
+}
+.kmTourSkip { background: transparent; color: #bbb; border-color: transparent !important; padding-left: 0 !important; }
+.kmTourBack { background: #bababa; color: #000; }
+.kmTourNext { background: linear-gradient(#fff, #00ffff, #fff); color: #000; }
+
+/* "?" button in the top bar — same look as the bar's other buttons. */
+#kmTourButton {
+    display: block;
+    min-width: 36px;
+    background: linear-gradient(rgb(131, 131, 194), rgb(255, 255, 255), rgb(255, 255, 255), rgb(131, 131, 194));
+    border-left: 2px solid #000;
+    border-right: 2px solid #000;
+    margin: 4px;
+    border-radius: 8px;
+    font-weight: 800;
+    font-size: 20px;
+    line-height: 33px;
+    color: #000;
+    cursor: pointer;
+    user-select: none;
+}
+#kmTourButton:hover {
+    border-left-color: rgb(0, 255, 255);
+    border-right-color: rgb(0, 255, 255);
+    background: linear-gradient(rgb(255, 255, 255), rgb(204, 204, 230), rgb(0, 255, 255), rgb(204, 204, 230), rgb(255, 255, 255));
+}
