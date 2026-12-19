@@ -425,3 +425,27 @@ textarea.alliancePortalInput {
     white-space: pre-wrap;
     overflow-wrap: break-word;
 }
+
+/* Alliance view: Discord webhooks (leader / manager), scripties/discordShare.js */
+.allianceWebhooksHeadIcon { height: 22px; width: auto; vertical-align: -3px; }
+.allianceWebhooksNote { font-size: 13px; color: #c9d3e6; margin: 0 0 8px; }
+.allianceWebhooksEmpty { text-align: center; margin: 6px 0; }
+.allianceWebhookRow,
+.allianceWebhookForm { border: 1px solid rgba(255, 255, 255, .25); border-radius: 10px; padding: 8px 10px; margin: 8px 0; background: rgba(0, 0, 0, .18); }
+.allianceWebhookTop { display: flex; gap: 10px; align-items: center; }
+.allianceWebhookAvatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; background: #24324f; }
+.allianceWebhookInfo { min-width: 0; }
+.allianceWebhookLabel { font-weight: 700; overflow-wrap: anywhere; }
+.allianceWebhookDiscordName { font-size: 12px; color: #c9d3e6; }
+.allianceWebhookKinds { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.allianceWebhookKind { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #5865f2; color: white; }
+.allianceWebhookUrlRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.allianceWebhookUrl { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; font-size: 12px; color: #e8eef7; background: rgba(0, 0, 0, .3); padding: 3px 6px; border-radius: 6px; }
+.allianceWebhookActions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.allianceWebhookForm .alliancePortalInput { width: 100%; }
+.allianceWebhookFormTitle { font-weight: 700; margin-bottom: 4px; }
+.allianceWebhookFieldLabel { display: block; font-size: 13px; margin: 6px 0 2px; color: #c9d3e6; }
+.allianceWebhookChecks { display: flex; flex-wrap: wrap; gap: 14px; }
+.allianceWebhookCheck { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.allianceWebhookHow { font-size: 13px; margin-top: 6px; color: #c9d3e6; }
+.allianceWebhookAddBtn { margin-top: 6px; }

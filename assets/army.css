@@ -1903,3 +1903,11 @@ button.armyTargetInput {
     white-space: nowrap;
 }
 .armyGameLook .armyBannerTile.armyBannerEmpty .armyBannerPlaceholder { font-size: 28px; }
+
+/* Share one army to Discord (title row, left of the X). */
+.armyCardShareBtn {
+    width: 30px; height: 30px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.45);
+    background: #5865f2; color: white; cursor: pointer;
+}

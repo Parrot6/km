@@ -4166,31 +4166,18 @@ function refreshNobles() {
 }
 
 function showShareNobleDiscord(targetNoble) {
-    $('#shareDiscordPopup').show();
-    var holder = document.getElementById('shareDiscordPopupHolder');
-    var message = document.getElementById('optionalShareDiscordMessage');
-    $(message).hide();
-    $(message).prev().hide();
-    document.getElementById('optionalShareDiscordTitle').value = targetNoble.Name;
-    holder.innerHTML = "";
-    for (key in SavedDiscordWebHooks) {
-        var thisConfig = document.createElement('button');
-        thisConfig.classList = "loadConfigArmyOption"
-        thisConfig.innerText = "Share to " + key;
-        thisConfig.setAttribute('data-target', targetNoble.Name);
-        thisConfig.setAttribute('data-source', key);
-        thisConfig.onclick = (e) => {
-            hideLoadConfig();
-            var target = e.target.getAttribute('data-target');
-            var source = e.target.getAttribute('data-source');
-            var string = Nobles[target].StatSummaryHTML.toString();
-            var optionalMessage = string.replaceAll("<br>", "\n").replaceAll("<ul>", "").replaceAll("</ul>", "").replaceAll("<li>", "").replaceAll("</li>", "");
-            var optionalTitle = document.getElementById('optionalShareDiscordTitle').value;
-            printNobleToDiscord(target, SavedDiscordWebHooks[source], optionalMessage, optionalTitle);
-            hideShareDiscordPopup();
+    // One pop-up for every share: alliance channels, then your own
+    // webhooks (scripties/discordShare.js).
+    var name = targetNoble.Name;
+    showKmShareDiscord({
+        kind: 'nobles',
+        title: name,
+        showMessage: false,
+        message: (Nobles[name] ? Nobles[name].StatSummaryHTML.toString() : '').replaceAll("<br>", "\n").replaceAll("<ul>", "").replaceAll("</ul>", "").replaceAll("<li>", "").replaceAll("</li>", ""),
+        send: function (target, optionalMessage, optionalTitle) {
+            printNobleToDiscord(name, target, optionalMessage, optionalTitle);
         }
-        holder.prepend(thisConfig);
-    }
+    });
 }
 function printNobleToDiscord(noble, targetWebhook, optionalMessage, optionalTitle) {
     var targ = $("#" + noble + "NobleRow")[0];
@@ -4215,7 +4202,7 @@ function printNobleToDiscord(noble, targetWebhook, optionalMessage, optionalTitl
             //your functions here
         }
     }).then((canvas) => {
-        upload(canvas, targetWebhook, optionalMessage, optionalTitle);
+        kmCanvasToDiscord(canvas, targetWebhook, optionalMessage, optionalTitle);
     });
 
     //Undo changes made above
