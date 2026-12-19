@@ -253,6 +253,15 @@ Each writes one `<family>.jsonl` per prototype family in the same shape as
 trait records from the v49.11.0 extraction decode byte-for-byte equal.
 `client-loot` holds the superset (214 families, incl. `lt`, `con`, `erol`).
 
+The events themselves are NOT in `prototypes-client-loot.bin` (its `ev`
+family has only 11 test events). `client-loot1.zip` holds one BiF file per
+event (`loot1/ev.<id>.bin`, 5,362 at v49.13.0, each with that event's `ev`,
+`lt`, `list` and `lb` records); `bifdecode0.py` reads them too. Decode each,
+merge by id with the client-loot output, and point
+`screenshot-tests/gen-wiki-events.mjs` at the result (it also wants
+`materials.json` = `mat` records with `locName` from the loc table, and
+`loc-en-US/localization/kmdata.en-US.json`).
+
 `client-sprites.py` pulls named sprites (trait icons etc.) from the live web
 client build's asset bundles; its docstring says how to find the build URL
 and data file name. New trait icons can ship in a liveops bundle rather than
