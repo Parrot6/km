@@ -35,7 +35,7 @@
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
     <link rel="stylesheet" href="assets/app.css?v=96">
-    <link rel="stylesheet" href="assets/tools.css?v=23">
+    <link rel="stylesheet" href="assets/tools.css?v=24">
     <link rel="stylesheet" href="assets/nursery.css?v=24">
     <link rel="stylesheet" href="assets/multiSim.css?v=13">
     <link rel="stylesheet" href="assets/noblesOnline.css">
@@ -49,7 +49,7 @@
     <link rel="stylesheet" href="assets/map.css?v=15">
     <link rel="stylesheet" href="assets/resources.css?v=4">
     <link rel="stylesheet" href="assets/champions.css?v=9">
-    <link rel="stylesheet" href="assets/army.css?v=32">
+    <link rel="stylesheet" href="assets/army.css?v=33">
     <link rel="stylesheet" href="assets/baseDesign.css?v=2">
     <link rel="stylesheet" href="assets/contactMe.css">
     <link rel="stylesheet" href="assets/alliance.css">
@@ -2070,17 +2070,31 @@
         </div>
     </div>
     <!-----------------------------POP UPS ------------------------------------------------>
-    <div id="userDataPopup" class="col-6 text-center">
-        <button class="closeSaveArmy" onclick="hideUserDataPopup()">X</button>
-        <h1>Backup Data</h1>
-        <label for="userDataPopupKeyInput">Filename:</label>
-        <input id="userDataPopupKeyInput" type="text" /><br>
-        <button id="saveDiscordWebhookPopupSubmit" class="editBtn mt-2" onclick="saveLocalStorageToFile()">DOWNLOAD FULL
-            PROFILE</button>
-        <hr>
-        <h1>Load In Data</h1>
-        <h5>Select a file to overwrite all local data with that data</h5>
-        <input type="file" id="fileInput" accept=".parrot6" class="mt-2">
+    <div id="userDataPopup" class="kmPopup" role="dialog" aria-labelledby="userDataPopupHeading">
+        <div class="kmPopupHeader">
+            <img src="assets/Images/cloud-storage.png" alt="" />
+            <h2 id="userDataPopupHeading">Backup / Restore</h2>
+            <button type="button" class="kmPopupClose" onclick="hideUserDataPopup()" aria-label="Close">&times;</button>
+        </div>
+        <section class="kmPopupSection" style="--kmPopupAccent: #7cc4ff;">
+            <h6 class="kmPopupSectionTitle">Backup</h6>
+            <p class="kmPopupNote">Save all your nobles, armies and settings to a file on this device.</p>
+            <label class="kmPopupLabel" for="userDataPopupKeyInput">File name</label>
+            <div class="kmPopupInputRow">
+                <input id="userDataPopupKeyInput" class="kmPopupInput" type="text" autocomplete="off" />
+                <span class="kmPopupSuffix">.parrot6</span>
+            </div>
+            <button type="button" class="kmPopupButton" onclick="saveLocalStorageToFile()">&#11015;&#65038; Download backup</button>
+        </section>
+        <section class="kmPopupSection" style="--kmPopupAccent: #ffb86b;">
+            <h6 class="kmPopupSectionTitle">Restore</h6>
+            <p class="kmPopupNote">Load a <b>.parrot6</b> backup file. It replaces the data saved on this device.</p>
+            <input type="file" id="fileInput" accept=".parrot6" class="kmPopupFileInput">
+            <label for="fileInput" class="kmPopupButton kmPopupFilePick">&#128193; Choose backup file</label>
+            <div id="userDataRestoreFile" class="kmPopupFileName">No file chosen</div>
+            <button type="button" id="userDataRestoreButton" class="kmPopupButton kmPopupWarn" onclick="restoreChosenBackup()" disabled>Restore this backup</button>
+            <div id="userDataRestoreStatus" class="kmPopupStatus" role="status"></div>
+        </section>
     </div>
     <div id="previewChampion" class="px-2">
         <div id="previewChampionTitle">
@@ -2090,53 +2104,60 @@
             <!--- Champ Stats Here -->
         </div>
     </div>
-    <div id="saveDiscordWebhookPopup" class="col-6 px-auto text-center">
-        <button class="closeSaveArmy" onclick="hideSaveDiscordWebhookPopup()">X</button>
-        <div id="saveDiscordWebhookPopupTitle" class="mb-2 mt-3">
-            <!---Title Here -->
+    <div id="saveDiscordWebhookPopup" class="kmPopup" role="dialog" aria-labelledby="saveDiscordWebhookPopupTitle">
+        <div class="kmPopupHeader">
+            <img src="assets/Icons/discord.png" alt="" />
+            <h2 id="saveDiscordWebhookPopupTitle">Discord Webhooks</h2>
+            <button type="button" class="kmPopupClose" onclick="hideSaveDiscordWebhookPopup()" aria-label="Close">&times;</button>
         </div>
-        <label for="saveDiscordWebhookPopupKeyInput">Name:</label>
-        <input id="saveDiscordWebhookPopupKeyInput" type="text" />
-        <br>
-        <label for="saveDiscordWebhookPopupValueInput">Webhook Url:</label>
-        <input id="saveDiscordWebhookPopupValueInput" type="text" />
-        <button id="saveDiscordWebhookPopupSubmit" class="editBtn" onclick="saveDiscordWebhook()">Save</button>
-        <hr class="col-11 mx-auto">
-        <div id="saveDiscordWebhookPopupTitle" class="mb-1">
-            Manage Saved Webhooks
-        </div>
-        <div id="saveDiscordWebhookPopupManageHolder" class="mb-4 col-10 mx-auto">
-            <!---Manage Hooks Here -->
-        </div>
-        <hr>
-        <div id="" class="mb-1 mt-0 text-center">
-            <b>Create a Webhook</b><br>
-            1. Press settings on a discord channel.<br>
-            2. Click 'Integrations' on left-side menu.<br>
-            3. Click Webhooks > [New Webhook]<br> or click existing Hook to get Url.
-        </div>
+        <section class="kmPopupSection" style="--kmPopupAccent: #8c9eff;">
+            <h6 class="kmPopupSectionTitle">Add a webhook</h6>
+            <label class="kmPopupLabel" for="saveDiscordWebhookPopupKeyInput">Name</label>
+            <input id="saveDiscordWebhookPopupKeyInput" class="kmPopupInput" type="text" autocomplete="off" />
+            <label class="kmPopupLabel" for="saveDiscordWebhookPopupValueInput">Webhook URL</label>
+            <input id="saveDiscordWebhookPopupValueInput" class="kmPopupInput" type="url" autocomplete="off" />
+            <button type="button" id="saveDiscordWebhookPopupSubmit" class="kmPopupButton" onclick="saveDiscordWebhook()">Save webhook</button>
+        </section>
+        <section class="kmPopupSection" style="--kmPopupAccent: #6fdc8c;">
+            <h6 class="kmPopupSectionTitle">Saved webhooks</h6>
+            <div id="saveDiscordWebhookPopupManageHolder" class="kmPopupList">
+                <!---Manage Hooks Here -->
+            </div>
+        </section>
+        <details class="kmPopupSection kmPopupHelp" style="--kmPopupAccent: #c9a7ff;">
+            <summary class="kmPopupSectionTitle">How to get a webhook URL</summary>
+            <ol>
+                <li>In Discord, open the settings of a channel.</li>
+                <li>Click <b>Integrations</b> on the left.</li>
+                <li>Click <b>Webhooks</b>, then <b>New Webhook</b>, or click an existing one.</li>
+                <li>Click <b>Copy Webhook URL</b> and paste it above.</li>
+            </ol>
+        </details>
     </div>
     <div id="helpBox" class="col-6 px-auto">
         Click the Inherited Or Innate Box To Add Traits To It.
         <br><br>
         Double Click Traits to Add Or Remove Them From Noble.
     </div>
-    <div id="shareDiscordPopup" class="col-10 col-lg-6 px-auto text-center">
-        <button class="closeLoadArmy" onclick="hideShareDiscordPopup()">X</button>
-        <div id="shareDiscordPopupTitle" class="mb-2">
-            Share to discord:
+    <div id="shareDiscordPopup" class="kmPopup" role="dialog" aria-labelledby="shareDiscordPopupTitle">
+        <div class="kmPopupHeader">
+            <img src="assets/Icons/discord.png" alt="" />
+            <h2 id="shareDiscordPopupTitle">Share to Discord</h2>
+            <button type="button" class="kmPopupClose" onclick="hideShareDiscordPopup()" aria-label="Close">&times;</button>
         </div>
-        <label style="color: white;" for="optionalShareDiscordMessage">Optional Title:</label>
-        <input class="mt-2" id="optionalShareDiscordTitle" type="text" /><br>
-        <label style="color: white;" for="optionalShareDiscordMessage">Optional Message:</label>
-        <input class="mb-2 mt-1" id="optionalShareDiscordMessage" type="text" />
-        <div id="shareDiscordPopupHolder">
-            <!--- Saved Army Configs Here -->
-        </div>
-        <hr style="color: white">
-        <button class="col-auto mb-2 deleteBtn" onclick="hideShareDiscordPopup(); showSaveDiscordWebhook()"
-            style="border-bottom-left-radius: 8px !important; border-bottom-right-radius: 8px !important;">Add/Delete
-            Webhooks</button>
+        <section class="kmPopupSection" style="--kmPopupAccent: #8c9eff;">
+            <label class="kmPopupLabel" for="optionalShareDiscordTitle">Title (optional)</label>
+            <input class="kmPopupInput" id="optionalShareDiscordTitle" type="text" />
+            <label class="kmPopupLabel" for="optionalShareDiscordMessage">Message (optional)</label>
+            <input class="kmPopupInput" id="optionalShareDiscordMessage" type="text" />
+        </section>
+        <section class="kmPopupSection" style="--kmPopupAccent: #6fdc8c;">
+            <h6 class="kmPopupSectionTitle">Send to</h6>
+            <div id="shareDiscordPopupHolder" class="kmPopupList">
+                <!--- Saved Army Configs Here -->
+            </div>
+            <button type="button" class="kmPopupButton kmPopupSecondary" onclick="hideShareDiscordPopup(); showSaveDiscordWebhook()">Add / delete webhooks</button>
+        </section>
     </div>
     <div id="nobleTraitPreviewBox" class="container-fluid">
         <div class="row mt-2 mb-4">
@@ -2243,7 +2264,7 @@
 <script src="scripties/recordBabiesController.js?v=38"></script>
 <script src="scripties/baseDesignData.js?v=1"></script>
 <script src="scripties/baseDesignController.js?v=4"></script>
-<script src="scripties/armyController.js?v=14"></script>
+<script src="scripties/armyController.js?v=15"></script>
     <script src="scripties/unitStatsData.js?v=1"></script>
     <script src="scripties/armyTemplates.js?v=36"></script>
     <script src="scripties/armyEstimate.js?v=6"></script>
@@ -2254,7 +2275,7 @@
     <script src="scripties/resourceImport.js?v=5"></script>
 <script src="scripties/discordWebHook.js"></script>
 <script src="scripties/upload.js?v=3"></script>
-<script src="scripties/toolsController.js?v=9"></script>
+<script src="scripties/toolsController.js?v=10"></script>
 <script src="scripties/coloredText.js?v=2"></script>
 <script src="scripties/screenParrotImport.js?v=3"></script>
 <script src="scripties/researchController.js?v=9"></script>

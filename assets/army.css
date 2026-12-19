@@ -111,7 +111,7 @@ select.armyCardBattalion.t4 {
     border-radius: 8px;
     white-space: wrap;
 }
-#saveArmyConfigPopup, #loadArmyConfigPopup, #shareDiscordPopup, #saveDiscordWebhookPopup, #userDataPopup {
+#saveArmyConfigPopup, #loadArmyConfigPopup {
     position: fixed;
     width: 80%;
     top:25%;
@@ -121,26 +121,6 @@ select.armyCardBattalion.t4 {
     background-color: var(--ActionBackground);
     display: none;
     z-index: 15;
-}
-#saveDiscordWebhookPopup {
-    color: white;
-}
-#saveDiscordWebhookPopupManageHolder {
-    max-height: 300px;
-    overflow-y: auto;
-}
-#userDataPopup {
-    color: white;
-    font-weight: 600;
-    letter-spacing: 1px;
-    padding-bottom: 30px;
-}
-#userDataPopup img {
-    margin-top: 30px;
-}
-#shareDiscordPopupHolder {
-    max-height: 400px;
-    overflow-y: auto;
 }
 .shareBtn {
     height: 33px;
@@ -180,7 +160,7 @@ select.armyCardBattalion.t4 {
     width: 90%;
     white-space: wrap;
 }
-#saveArmyConfigPopupTitle, #loadArmyConfigPopupTitle, #shareDiscordPopupTitle, #saveDiscordWebhookPopupTitle {
+#saveArmyConfigPopupTitle, #loadArmyConfigPopupTitle {
     font-size: 24px;
     line-height: 30px;
     text-align: center;

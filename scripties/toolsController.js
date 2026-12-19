@@ -7,9 +7,12 @@ function initializeToolsScreen() {
 
         const fileInput = document.getElementById('fileInput');
 
+        // Picking a file only selects it; "Restore this backup" loads it.
         fileInput.addEventListener('change', (event) => {
           const selectedFile = event.target.files[0];
-          loadLoadStorageFromFile(selectedFile);
+          setRestoreStatus("");
+          document.getElementById('userDataRestoreFile').innerText = selectedFile ? selectedFile.name : "No file chosen";
+          document.getElementById('userDataRestoreButton').disabled = !selectedFile;
         });
     }
     // The Tools-sheet Shard input + Known Shards select were removed
@@ -103,8 +106,21 @@ function loadPlayerUserData(){
 }
 function showUserDataPopup(){
     $('#userDataPopup').show();
-    document.getElementById('userDataPopupKeyInput').value = playerNameInput.value;
+    document.getElementById('userDataPopupKeyInput').value = playerNameInput.value || "km-backup";
     document.getElementById('fileInput').value = "";
+    document.getElementById('userDataRestoreFile').innerText = "No file chosen";
+    document.getElementById('userDataRestoreButton').disabled = true;
+    setRestoreStatus("");
+}
+function setRestoreStatus(html, kind) {
+    var status = document.getElementById('userDataRestoreStatus');
+    status.innerHTML = html;
+    status.className = "kmPopupStatus" + (kind ? " " + kind : "");
+}
+function restoreChosenBackup() {
+    var file = document.getElementById('fileInput').files[0];
+    if (!file) return;
+    loadLoadStorageFromFile(file);
 }
 function hideUserDataPopup(){
     $('#userDataPopup').hide();
@@ -138,22 +154,23 @@ function loadLoadStorageFromFile(file){
     const reader = new FileReader();
 
     reader.onload = (event) => {
-      const fileContents = event.target.result;
-      const newLocalStorage = JSON.parse(event.target.result)
-      if(newLocalStorage.Nobles != undefined){
+      var newLocalStorage = null;
+      try {
+        newLocalStorage = JSON.parse(event.target.result);
+      } catch (e) {
+        newLocalStorage = null;
+      }
+      if(newLocalStorage && newLocalStorage.Nobles != undefined){
         for(var key in newLocalStorage){
             localStorage[key] = newLocalStorage[key]; //Only overwrite fields that exist on load in.
         }
-        alert('User data loaded in!!');
-        hideUserDataPopup();
+        document.getElementById('userDataRestoreButton').disabled = true;
+        setRestoreStatus('Backup restored. Reload to see your data. <button type="button" class="kmPopupButton kmPopupInline" onclick="location.reload()">Reload now</button>', "kmPopupOk");
       } else {
-        alert('Invalid File! Contact Parrot6 on Discord if you think this is not right.');
+        setRestoreStatus("That file isn't a KM backup. Contact Parrot6 on Discord if you think this is wrong.", "kmPopupBad");
       }
-      //localStorage = newLocalStorage;
-      console.log(newLocalStorage); // Do something with the file contents
     };
-    
-    reader.readAsText(file);
+        reader.readAsText(file);
 }
 function testUpload(){
     var textContent = "This is the content of the text file";
