@@ -54,6 +54,7 @@
     <link rel="stylesheet" href="assets/contactMe.css">
     <link rel="stylesheet" href="assets/alliance.css">
     <link rel="stylesheet" href="assets/navigation.css?v=55">
+    <link rel="stylesheet" href="assets/tour.css?v=1">
     <link rel="stylesheet" href="assets/imageDetection.css?v=3">
     <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/ms-dropdown@4.0.3/dist/css/dd.min.css" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
@@ -207,6 +208,10 @@
                 <span class="menuItemText"><span class="menuItemTitle">Colored Text Generator</span><span class="menuItemDesc">Make colorful text for chat</span></span>
                 <input type="checkbox" class="quickbarOption" onclick="toggleQuickbarItem(this)" data-href="#coloredText" />
             </a></li>
+        <li style="--menuAccent: #8be28b;"><a class="fullscreenMenuItem" href="#" onclick="event.preventDefault(); toggleMenu(true); KmTour.start('welcome');">
+                <span class="menuItemIcon"><span class="menuItemEmoji" aria-hidden="true">🧭</span></span>
+                <span class="menuItemText"><span class="menuItemTitle">Site Tour</span><span class="menuItemDesc">A quick guided tour of every tool</span></span>
+            </a></li>
         <li style="--menuAccent: #8be28b;"><a class="fullscreenMenuItem" href="#tools">
                 <span class="menuItemIcon"><img id="mapIcon" src="assets/Images/settings2.png?v=1"></span>
                 <span class="menuItemText"><span class="menuItemTitle">Tools</span><span class="menuItemDesc">Back up, restore and import your data</span></span>
@@ -304,6 +309,9 @@
                 onclick="displayHelp(this)" onmouseenter="displayHelp(this)" onmouseleave="hideHelp(this)">Help</div>
 
             <div class="col px-0 mx-0"></div>
+            <div id="kmTourButton" class="col-auto px-2 mx-0 me-1 text-center" role="button" tabindex="0"
+                title="Show me around this page" aria-label="Tour of this page" onclick="KmTour.startHere()"
+                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();KmTour.startHere();}">?</div>
             <div id="tools" class="sheetNavigationButton col-auto px-2 mx-0 me-1 text-center"><a href="#tools"><img
                         id="moreIcon" src="assets/Images/settings2.png?v=1"></a></div>
             <div id="advancedSettings" class="sheetNavigationButton col-auto px-2 mx-0 me-1 text-center"><a
@@ -1567,6 +1575,14 @@
             </div>
             <script src="https://parrot6.com/app-strip/app-strip.js?v=9" defer></script>
             <div class="col-12 text-center">
+                <h6 class="mb-0 mt-3">Site Tour</h6>
+            </div>
+            <div class="col-12 mt-2">
+                <div class="toolsHelpRow">
+                    <button type="button" id="kmTourShowAgain" style="flex: 1;" onclick="KmTour.start('welcome')">Take the site tour</button>
+                </div>
+            </div>
+            <div class="col-12 text-center">
                 <h6 class="mb-0 mt-3">Bugs / Suggestions / Help</h6>
             </div>
             <div class="col-12 mt-2">
@@ -2257,6 +2273,8 @@
 <script src="scripties/uploadProfile.js?v=1"></script>
 <script src="scripties/shardStats.js?v=1"></script>
 <script src="scripties/contactMe.js"></script>
+<script src="scripties/tourSteps.js?v=1"></script>
+<script src="scripties/tour.js?v=1"></script>
 <script async src="scripties/opencv.js"></script>
 <script src="scripties/tesseract.min.js"></script>
 <script src="scripties/parrotAd.js"></script>
