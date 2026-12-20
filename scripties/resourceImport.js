@@ -774,9 +774,11 @@ function initializeMyResources() {
 function resourceImportFiles(files) {
     var status = document.getElementById('resourceImportStatus');
     var reviewBox = document.getElementById('resourceReviewContainer');
-    status.textContent = 'Loading screenshots…';
+    status.textContent = '';
     reviewBox.innerHTML = '';
     _resourceReview = null;
+    kmImportProgressShow('Importing resources…');
+    kmImportProgressUpdate(['Loading screenshots…']);
     return (async function () {
         try {
             await resourceWaitForCv();
@@ -789,17 +791,18 @@ function resourceImportFiles(files) {
             var fileStatus = files.map(function (f, i) {
                 return (i + 1) + '. ' + (f.name || 'screenshot') + ' — queued';
             });
+            kmImportProgressUpdate(fileStatus);
             for (var i = 0; i < files.length; i++) {
                 var label = (i + 1) + '. ' + (files[i].name || 'screenshot');
                 fileStatus[i] = label + ' — processing…';
-                status.textContent = fileStatus.join('\n');
+                kmImportProgressUpdate(fileStatus);
                 var url = URL.createObjectURL(files[i]);
                 try {
                     var img = await resourceLoadImage(url);
                     if (!img) throw new Error('that image could not be loaded');
                     var parse = await resourceParseScreenshot(img, refs, function (done, total) {
-                        status.textContent = fileStatus.join('\n') + '\nReading screenshot ' + (i + 1) +
-                            ' of ' + files.length + ' · ' + done + '/' + total + ' tiles…';
+                        kmImportProgressUpdate(fileStatus.concat(['Reading screenshot ' + (i + 1) +
+                            ' of ' + files.length + ' · ' + done + '/' + total + ' tiles…']));
                     });
                     parses.push(parse);
                     fileStatus[i] = label + ' — done (' + parse.entries.length + ' resources read'
@@ -808,20 +811,19 @@ function resourceImportFiles(files) {
                     fileStatus[i] = label + ' — FAILED: ' + (fileError && fileError.message ? fileError.message : fileError);
                 }
                 URL.revokeObjectURL(url);
-                status.textContent = fileStatus.join('\n');
+                kmImportProgressUpdate(fileStatus);
             }
             if (typeof armyOcrTerminate === 'function') await armyOcrTerminate();
             _resourceReview = resourceMergeParses(parses);
-            // Queue done: drop the per-file lines, keep failures + summary.
+            // Queue done: summary + failures in the popup, nothing
+            // written on the page; the review renders behind it.
             var failedLines = fileStatus.filter(function (l) { return l.indexOf(' — FAILED') !== -1; });
-            status.textContent = (failedLines.length ? failedLines.join('\n') + '\n' : '')
-                + 'Read ' + _resourceReview.entries.length + ' resources' +
-                (_resourceReview.unread.length ? ' · ' + _resourceReview.unread.length + ' tiles not read' : '') +
-                '. Check the values, then save.';
-            status.style.whiteSpace = 'pre-wrap';
             resourceRenderReview();
+            kmImportProgressFinish('Read ' + _resourceReview.entries.length + ' resources' +
+                (_resourceReview.unread.length ? ' · ' + _resourceReview.unread.length + ' tiles not read' : '') +
+                '. Check the values, then save.', failedLines.join('\n'));
         } catch (e) {
-            status.textContent = 'Import failed: ' + (e && e.message ? e.message : e);
+            kmImportProgressFinish('Import failed: ' + (e && e.message ? e.message : e));
         }
     })();
 }

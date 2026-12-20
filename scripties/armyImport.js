@@ -1061,12 +1061,15 @@ function hideArmyImport() {
     var section = document.getElementById('armyImportSection');
     if (section) section.style.display = 'none';
 }
-// The app's shared fullscreen loading spinner (same markup/CSS as the
-// noble screenshot parser injects; the style block is shared — first
-// injector wins — so the army import guarantees it exists too).
-function armyImportSpinner(show, label) {
-    document.querySelectorAll('.army-import-spinner').forEach(function (s) { s.remove(); });
-    if (!show) return;
+// Shared modal import-progress popup (army / resources / noble
+// equipment queues): blocks the screen while importing, spinner
+// (the app's shared .spinner style — first injector of
+// #spinner-styles wins, same CSS as uploadScreenshot.js and
+// nurseryController.js) plus per-file status lines inside the
+// popup. Nothing is written as status text on the page. When the
+// queue finishes the popup shows the summary (+ failures/report)
+// with an Okay button; it cannot be dismissed while processing.
+function kmImportProgressEnsureStyles() {
     if (!document.getElementById('spinner-styles')) {
         var style = document.createElement('style');
         style.id = 'spinner-styles';
@@ -1076,10 +1079,80 @@ function armyImportSpinner(show, label) {
             + '@keyframes spin{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}';
         document.head.appendChild(style);
     }
-    var el = document.createElement('div');
-    el.className = 'loading-spinner army-import-spinner';
-    el.innerHTML = '<div class="spinner"></div><div class="loading-spinner-label">' + (label || 'Importing armies&hellip;') + '</div>';
-    document.body.appendChild(el);
+    if (!document.getElementById('km-import-progress-styles')) {
+        var ps = document.createElement('style');
+        ps.id = 'km-import-progress-styles';
+        ps.textContent = '#kmImportProgressOverlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);display:flex;justify-content:center;align-items:center;z-index:10000;}'
+            + '#kmImportProgressPanel{background:#16233f;color:#f3f3f3;border:2px solid #3498db;border-radius:12px;padding:18px;max-width:min(92vw,560px);max-height:85vh;overflow-y:auto;display:flex;flex-direction:column;align-items:center;gap:12px;box-shadow:0 8px 32px rgba(0,0,0,0.6);}'
+            + '#kmImportProgressTitle{font-size:18px;font-weight:bold;text-align:center;}'
+            + '#kmImportProgressLines,#kmImportProgressDetail{white-space:pre-wrap;word-break:break-word;align-self:stretch;margin:0;font-size:14px;text-align:left;}'
+            + '#kmImportProgressSummary{font-size:16px;text-align:center;}'
+            + '#kmImportProgressOkay{min-width:120px;}';
+        document.head.appendChild(ps);
+    }
+}
+function kmImportProgressShow(title) {
+    kmImportProgressEnsureStyles();
+    kmImportProgressClose();
+    var overlay = document.createElement('div');
+    overlay.id = 'kmImportProgressOverlay';
+    var panel = document.createElement('div');
+    panel.id = 'kmImportProgressPanel';
+    var titleEl = document.createElement('div');
+    titleEl.id = 'kmImportProgressTitle';
+    titleEl.textContent = title || 'Importing…';
+    var spin = document.createElement('div');
+    spin.className = 'spinner';
+    spin.id = 'kmImportProgressSpinner';
+    var lines = document.createElement('pre');
+    lines.id = 'kmImportProgressLines';
+    var summary = document.createElement('div');
+    summary.id = 'kmImportProgressSummary';
+    summary.style.display = 'none';
+    var detail = document.createElement('pre');
+    detail.id = 'kmImportProgressDetail';
+    detail.style.display = 'none';
+    var okay = document.createElement('button');
+    okay.id = 'kmImportProgressOkay';
+    okay.className = 'selectBtn';
+    okay.textContent = 'Okay';
+    okay.style.display = 'none';
+    okay.onclick = function () { kmImportProgressClose(); };
+    panel.appendChild(titleEl);
+    panel.appendChild(spin);
+    panel.appendChild(lines);
+    panel.appendChild(summary);
+    panel.appendChild(detail);
+    panel.appendChild(okay);
+    overlay.appendChild(panel);
+    document.body.appendChild(overlay);
+}
+function kmImportProgressUpdate(lines) {
+    var el = document.getElementById('kmImportProgressLines');
+    if (el) el.textContent = (lines || []).join('\n');
+}
+// Queue finished: spinner down, per-file lines replaced by the
+// summary (+ failures/report detail), Okay dismisses.
+function kmImportProgressFinish(summary, detail) {
+    var overlay = document.getElementById('kmImportProgressOverlay');
+    if (!overlay) { kmImportProgressShow('Import'); overlay = document.getElementById('kmImportProgressOverlay'); }
+    var spin = document.getElementById('kmImportProgressSpinner');
+    if (spin) spin.style.display = 'none';
+    var lines = document.getElementById('kmImportProgressLines');
+    if (lines) lines.style.display = 'none';
+    var sum = document.getElementById('kmImportProgressSummary');
+    if (sum) { sum.textContent = summary || ''; sum.style.display = 'block'; }
+    var det = document.getElementById('kmImportProgressDetail');
+    if (det) {
+        det.textContent = detail || '';
+        det.style.display = detail ? 'block' : 'none';
+    }
+    var okay = document.getElementById('kmImportProgressOkay');
+    if (okay) okay.style.display = 'block';
+}
+function kmImportProgressClose() {
+    var overlay = document.getElementById('kmImportProgressOverlay');
+    if (overlay) overlay.remove();
 }
 
 function armyImportToTemplateArmy(panel) {
@@ -1194,19 +1267,6 @@ function armyDetailMergeParts(parts) {
     return { merged: merged, conflicts: conflicts, overlapSlots: overlap };
 }
 
-function armyImportQueueStatus(lines) {
-    var holder = document.getElementById('armyImportQueueStatus');
-    if (!holder) {
-        var section = document.getElementById('armyImportSection');
-        if (!section) return;
-        holder = document.createElement('pre');
-        holder.id = 'armyImportQueueStatus';
-        holder.style.whiteSpace = 'pre-wrap';
-        section.appendChild(holder);
-    }
-    holder.textContent = lines.join('\n');
-}
-
 async function handleArmyImportFiles(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return;
@@ -1218,14 +1278,14 @@ async function handleArmyImportFiles(fileList) {
     var detailOrder = [];
     var reportBlocks = [];
     var anyListReport = false;
-    armyImportSpinner(true, 'Importing armies…');
+    kmImportProgressShow('Importing armies…');
+    kmImportProgressUpdate(status);
     try {
         for (var i = 0; i < files.length; i++) {
             var file = files[i];
             var label = (i + 1) + '. ' + (file.name || 'screenshot');
             status[i] = label + ' — processing…';
-            armyImportQueueStatus(status);
-            armyImportSpinner(true, 'Screenshot ' + (i + 1) + ' of ' + files.length + '…');
+            kmImportProgressUpdate(status);
             try {
                 var url = URL.createObjectURL(file);
                 var img = new Image();
@@ -1246,7 +1306,6 @@ async function handleArmyImportFiles(fileList) {
                     probe.width = img.naturalWidth; probe.height = img.naturalHeight;
                     probe.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0);
                     if (await armyDetailLooksLike(probe)) {
-                        armyImportSpinner(true, 'Screenshot ' + (i + 1) + ' of ' + files.length + ': reading the army…');
                         await new Promise(function (res) { armyGearData(function () { res(); }); });
                         var detail = await parseArmyDetailImage(probe);
                         var key = String(detail.name || '').toLowerCase() || ('unnamed-' + i);
@@ -1296,9 +1355,8 @@ async function handleArmyImportFiles(fileList) {
                 console.log(ex);
                 var reason = (ex && ex.message ? ex.message : String(ex));
                 status[i] = label + ' — FAILED: ' + reason;
-                if (!multi) alert('Import failed: ' + reason);
             }
-            armyImportQueueStatus(status);
+            kmImportProgressUpdate(status);
         }
         // Assemble + apply each detailed army once, parts merged.
         for (var g = 0; g < detailOrder.length; g++) {
@@ -1312,23 +1370,16 @@ async function handleArmyImportFiles(fileList) {
             }
             reportBlocks.push(text);
         }
-        if (!multi && detailOrder.length === 1 && !anyListReport) {
-            renderArmyDetailReport(reportBlocks[0]);
-        } else if (!multi && anyListReport && !detailOrder.length) {
-            renderArmyImportReport();
-        } else if (multi) {
-            var failedLines = status.filter(function (l) { return l.indexOf(' — FAILED') !== -1; });
-            renderArmyDetailReport((failedLines.length ? failedLines.join('\n') + '\n\n' : '')
-                + reportBlocks.join('\n\n'), 'Army screenshot import');
-        }
-        // Queue done: per-file lines must not sit above the imported
-        // armies. Collapse to a one-line summary (failures kept).
+        // Queue done: summary + failures/report fold into the
+        // progress popup; nothing is written on the page.
         var doneCount = status.filter(function (l) { return l.indexOf(' — done') !== -1; }).length;
-        var failed = status.filter(function (l) { return l.indexOf(' — FAILED') !== -1; });
-        armyImportQueueStatus(['Imported ' + doneCount + ' of ' + files.length + ' screenshot(s).']
-            .concat(failed));
-    } finally {
-        armyImportSpinner(false);
+        var failedLines = status.filter(function (l) { return l.indexOf(' — FAILED') !== -1; });
+        var detail = (failedLines.length ? failedLines.join('\n') + (reportBlocks.length ? '\n\n' : '') : '')
+            + reportBlocks.join('\n\n');
+        kmImportProgressFinish('Imported ' + doneCount + ' of ' + files.length + ' screenshot(s).', detail);
+    } catch (ex) {
+        console.log(ex);
+        kmImportProgressFinish('Import failed: ' + (ex && ex.message ? ex.message : ex));
     }
 }
 async function handleArmyImportFile(file) {

@@ -262,18 +262,10 @@ function nobleEquipFindNoble(name) {
 // ambiguous names are reported with nothing stored. One bad file
 // fails on its own line and never kills the queue.
 async function handleNobleEquipmentFiles(files) {
-    var statusEl = document.getElementById('nobleEquipmentQueueStatus');
-    if (!statusEl) {
-        statusEl = document.createElement('pre');
-        statusEl.id = 'nobleEquipmentQueueStatus';
-        statusEl.style.whiteSpace = 'pre-wrap';
-        statusEl.style.textAlign = 'left';
-        var sheet = document.getElementById('uploadScreenshotSheet');
-        if (sheet) sheet.insertBefore(statusEl, sheet.children[1] || null);
-    }
     var status = files.map(function (f, i) { return (i + 1) + '. ' + (f.name || 'screenshot') + ' — queued'; });
     var report = [];
-    function render() { statusEl.textContent = status.join('\n') + (report.length ? '\n\n' + report.join('\n') : ''); }
+    kmImportProgressShow('Importing noble equipment…');
+    function render() { kmImportProgressUpdate(status); }
     render();
     for (var i = 0; i < files.length; i++) {
         var label = (i + 1) + '. ' + (files[i].name || 'screenshot');
@@ -309,12 +301,13 @@ async function handleNobleEquipmentFiles(files) {
         }
         render();
     }
-    // Queue done: drop the per-file lines, keep failures + report.
+    // Queue done: summary + failures/report in the popup, nothing
+    // written on the page.
     var doneCount = status.filter(function (l) { return l.indexOf(' — done') !== -1; }).length;
     var failedLines = status.filter(function (l) { return l.indexOf(' — FAILED') !== -1; });
-    statusEl.textContent = 'Equipment import: ' + doneCount + ' of ' + files.length + ' screenshot(s) applied.'
-        + (failedLines.length ? '\n' + failedLines.join('\n') : '')
-        + (report.length ? '\n\n' + report.join('\n') : '');
+    kmImportProgressFinish('Equipment import: ' + doneCount + ' of ' + files.length + ' screenshot(s) applied.',
+        (failedLines.length ? failedLines.join('\n') + (report.length ? '\n\n' : '') : '')
+        + report.join('\n'));
     if (typeof saveState === 'function') saveState();
     if (typeof refreshNobles === 'function') refreshNobles();
     return { status: status, report: report };
