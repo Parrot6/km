@@ -119,17 +119,25 @@ const picks = await probe.page.evaluate(() => {
         if (!scores(t)) continue;
         if (t.Tier === TierQualityNumerical.Normal && !out.norm && TraitList[out.leg].Name !== t.Name) out.norm = id;
     }
+    // A trait worth 0 under Rank Combat (e.g. a Trading/Exploring line).
+    for (const id in TraitList) {
+        const t = TraitList[id];
+        if (!t || (t.Catagory && t.Catagory.includes && t.Catagory.includes('Other'))) continue;
+        if (traitIsNonInheritable(id, t) || scores(t) || !(t.TraitAbilityList || []).length) continue;
+        if (t.Tier === TierQualityNumerical.Legendary && !out.zero) out.zero = id;
+    }
     const inbred = Object.keys(TraitList).find(id => /^Inbred/.test(id));
     return Object.assign(out, { inbred, rates: TraitRecordedRates });
 });
 await probe.ctx.close();
-console.log('  traits:', picks.leg, picks.norm, picks.inbred);
+console.log('  traits:', picks.leg, picks.norm, picks.inbred, picks.zero);
 check('SETUP: found a Legendary and a Normal Combat trait', !!picks.leg && !!picks.norm);
 check('SETUP: baseline rates are the recorded baseline', picks.rates[0] === 0.09 && picks.rates[1] === 0.09 && picks.rates[2] === 0.08 && picks.rates[3] === 0.07 && picks.rates[4] === 0.07);
 
 // A (male): Leg.  B (female): Norm.  C (female): Leg.  D (female): Leg + Inbred.
 const roster = { A: mk('A', 'Male', [picks.leg]), B: mk('B', 'Female', [picks.norm]), C: mk('C', 'Female', [picks.leg]),
-    D: mk('D', 'Female', [picks.leg], picks.inbred ? [picks.inbred] : []) };
+    D: mk('D', 'Female', [picks.leg], picks.inbred ? [picks.inbred] : []),
+    E: mk('E', 'Female', [picks.leg, picks.zero]) };
 
 async function compareAll(page, model) {
     return page.evaluate((model) => {
@@ -188,6 +196,10 @@ console.log('CLASSIC / RECORDED: Compare All');
             e += pr * Math.pow(10, a + b) * (a * sLeg + b * sNorm);
         }
         check('VALUE: closed form equals brute force E[10^IT x V]', near3(AB.bs, Math.log10(e)), AB.bs + ' vs ' + Math.log10(e));
+        // A trait worth 0 in the ranked category adds no IT weight
+        // (Parrot6, 2026-12-20: Merchant x Explorer ranked high for
+        // Trading on the Explorer's IT possibilities alone).
+        check('VALUE: a 0-value trait adds nothing (A×E = A×C)', !!picks.zero && near3(cl.AxE.bs, AC.bs), JSON.stringify([picks.zero, cl.AxE, AC.bs]));
         const bsSummary = await page.evaluate(() => { nobleView.rankMetric = 'Breeding Score'; return nobleRankSummaryText(); });
         check('VALUE: summary line names value-weighted Top IT', /value-weighted Top IT/.test(bsSummary), bsSummary);
     }
