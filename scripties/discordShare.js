@@ -86,6 +86,24 @@ function kmShareFooterText(sharedBy) {
     return (sharedBy ? 'Shared by ' + sharedBy + ' · ' : '') + 'Share yours @ Parrot6.com/km/#' + hash;
 }
 
+// Split share text into Discord-sized content chunks (2000 chars),
+// closing and reopening the ANSI fence at each split.
+function kmShareContentChunks(text) {
+    if (text.length <= 2000) return [text];
+    var chunks = [], cur = '';
+    text.split('\n').forEach(function (line) {
+        var extra = (cur ? 1 : 0) + line.length;
+        if (cur && cur.length + extra > 1900) {
+            chunks.push(cur + '\n```');
+            cur = '```ansi';
+            extra = 1 + line.length;
+        }
+        cur += (cur ? '\n' : '') + line;
+    });
+    if (cur) chunks.push(cur);
+    return chunks;
+}
+
 // Post one image embed. Resolves true on Discord's 2xx.
 function kmPostImageEmbed(imageUrl, webhookUrl, message, title, sharedBy) {
     var embed = {
@@ -93,11 +111,33 @@ function kmPostImageEmbed(imageUrl, webhookUrl, message, title, sharedBy) {
         footer: { text: kmShareFooterText(sharedBy).slice(0, 2000), icon_url: 'https://www.parrot6.com/Images/Icons/parrot.png' }
     };
     if (title) embed.title = String(title).slice(0, 250);
+    var payload = { embeds: [embed] };
+    if (message && String(message).indexOf('```ansi') >= 0) {
+        // ANSI colours only render in message content, not embeds.
+        // Long text (full-details noble share) posts as several
+        // content messages, the picture embed on the last one.
+        var chunks = kmShareContentChunks(String(message));
+        var chain = Promise.resolve({ ok: true, status: 200 });
+        chunks.forEach(function (chunk, i) {
+            chain = chain.then(function (prev) {
+                if (!prev.ok) return prev;
+                var body = i === chunks.length - 1
+                    ? { content: chunk, embeds: [embed] } : { content: chunk };
+                return fetch(webhookUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                }).then(function (r) { return { ok: r.ok, status: r.status }; })
+                  .catch(function () { return { ok: false, status: 0 }; });
+            });
+        });
+        return chain;
+    }
     if (message) embed.description = String(message).slice(0, 4000);
     return fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ embeds: [embed] })
+        body: JSON.stringify(payload)
     }).then(function (r) { return { ok: r.ok, status: r.status }; })
       .catch(function () { return { ok: false, status: 0 }; });
 }
@@ -177,7 +217,9 @@ function kmShareStatus(text, state) {
 //   showMessage: show the Message box (otherwise opts.message is sent),
 //   message: fixed message when the box is hidden,
 //   capture: function () -> Promise<canvas> (or a canvas),
-//   send: optional function (target, message, title) replacing capture
+//   send: optional function (target, message, title) replacing capture,
+//   detailSelect: optional { options: [{value, label}], value,
+//     onChange(value) -> new message } combo box shown before sharing
 // }
 function showKmShareDiscord(opts) {
     $('#shareDiscordPopup').show();
@@ -210,6 +252,26 @@ function showKmShareDiscord(opts) {
             console.error('Share to Discord failed', e);
             kmShareStatus('Couldn\'t share to ' + destName + ': ' + (e && e.message ? e.message : 'something went wrong.'), 'fail');
         });
+    }
+
+    // Detail-level combo box (noble share: compact / full details).
+    if (opts.detailSelect) {
+        var detailRow = kmShareEl('div', 'kmShareDetailRow');
+        detailRow.appendChild(kmShareEl('label', 'kmShareGroupLabel', 'Details'));
+        var detailSel = document.createElement('select');
+        detailSel.className = 'kmShareDetailSelect';
+        opts.detailSelect.options.forEach(function (o) {
+            var opt = document.createElement('option');
+            opt.value = o.value;
+            opt.textContent = o.label;
+            detailSel.appendChild(opt);
+        });
+        detailSel.value = opts.detailSelect.value;
+        detailSel.onchange = function () {
+            opts.message = opts.detailSelect.onChange(detailSel.value);
+        };
+        detailRow.appendChild(detailSel);
+        holder.appendChild(detailRow);
     }
 
     // Alliance channels (filled in when they load).
@@ -257,6 +319,147 @@ function showKmShareDiscord(opts) {
         b.onclick = function () { go(SavedDiscordWebHooks[name], name); };
         holder.appendChild(b);
     });
+}
+
+// ---------------- Nobles: share text (ANSI, scored stats green) ----------------
+
+// Which stats count toward the noble's score for their class: the
+// Rank scoring weights (NobleFilterEfficiencies) for the role's
+// category, specialty stats for the role included. Weight 0 = listed
+// but not scored, so it stays default colour.
+function kmNobleScoredStats(noble) {
+    var category = { Captain: 'Combat', Knight: 'Combat', Subjugator: 'Combat',
+        Merchant: 'Trading', Collier: 'Mining', Explorer: 'Exploring' }[noble && noble.Role];
+    var scored = {};
+    if (!category || typeof NobleFilterEfficiencies === 'undefined') return scored;
+    var eff = NobleFilterEfficiencies[category] || {};
+    Object.keys(eff).forEach(function (key) {
+        if (key !== 'Specialty' && eff[key] > 0) scored[key] = true;
+    });
+    var specialty = eff.Specialty && eff.Specialty[noble.Role];
+    if (specialty) Object.keys(specialty).forEach(function (key) {
+        if (specialty[key] > 0) scored[key] = true;
+    });
+    // Collier/Explorer score their specialty stats even without a
+    // sub-filter pick (getBestTrait's unfiltered totals).
+    if ((category === 'Mining' || category === 'Exploring') && eff.Specialty) {
+        Object.keys(eff.Specialty).forEach(function (sub) {
+            Object.keys(eff.Specialty[sub]).forEach(function (key) {
+                if (eff.Specialty[sub][key] > 0) scored[key] = true;
+            });
+        });
+    }
+    return scored;
+}
+
+function kmNobleStatEmoji(stat) {
+    var s = String(stat).toLowerCase();
+    if (s.indexOf('damage') >= 0) return '⚔️';
+    if (s.indexOf('health') >= 0) return '❤️';
+    if (s.indexOf('healing') >= 0) return '💚';
+    if (s.indexOf('speed') >= 0) return '💨';
+    if (s.indexOf('trad') >= 0) return '💰';
+    if (s.indexOf('mining') >= 0) return '⛏️';
+    if (s.indexOf('dungeon') >= 0 || s.indexOf('explore') >= 0) return '🔍';
+    if (s.indexOf('deploy') >= 0) return '🚀';
+    if (s.indexOf('romance') >= 0 || s.indexOf('boink') >= 0 || s.indexOf('fertile') >= 0) return '💘';
+    return '✨';
+}
+
+// One stat line ([name, value, isPct], the stats box's line shape)
+// as an emoji ANSI row; scored stats green, the rest default.
+function kmNobleShareStatLine(l, scored, labelW) {
+    var ESC = '\u001b';
+    var name = String(l[0]);
+    var value = typeof l[1] === 'string' ? l[1]
+        : (l[1] > 0 ? '+' : '') + l[1] + (l[2] ? '%' : '');
+    var label = name + ' '.repeat(Math.max(2, labelW - name.length + 2));
+    if (scored[name]) return kmNobleStatEmoji(name) + ' ' + ESC + '[1;32m' + label + ESC + '[0m' + ESC + '[32m' + value + ESC + '[0m';
+    return kmNobleStatEmoji(name) + ' ' + ESC + '[1;37m' + label + ESC + '[0m' + ESC + '[37m' + value + ESC + '[0m';
+}
+function kmNobleShareStatLines(lines, scored) {
+    var sorted = (lines || []).slice().sort(function (a, b) {
+        return (scored[b[0]] ? 1 : 0) - (scored[a[0]] ? 1 : 0);
+    });
+    var labelW = sorted.reduce(function (m, l) { return Math.max(m, String(l[0]).length); }, 0);
+    return sorted.map(function (l) { return kmNobleShareStatLine(l, scored, labelW); });
+}
+
+// Noble share text in the mock style: header, an ANSI block of emoji
+// stat rows (scored stats green) and rarity-coloured trait rows,
+// small footer. Posted as message content (ANSI does not render in
+// embeds); stripped of escapes it still reads as plain text.
+// Full details: the full combined Stats box (trait + talent + level
+// + gear summed, as the app's Stats expander shows) plus the
+// Breakdown sections (Trait / Talent / Level / Gear Stats).
+function kmNobleShareText(noble, full) {
+    var ESC = '\u001b';
+    var scored = kmNobleScoredStats(noble);
+    var lines;
+    if (full && typeof computeNobleCombinedStats === 'function') {
+        var combined = computeNobleCombinedStats(noble).filter(function (l) { return l[1] !== 0; });
+        var nonStacking = (typeof nobleTraitStatLines === 'function' ? nobleTraitStatLines(noble) : [])
+            .filter(function (l) { return typeof l[1] === 'string'; });
+        lines = [ESC + '[1;33mStats' + ESC + '[0m']
+            .concat(kmNobleShareStatLines(combined.concat(nonStacking), scored));
+    } else {
+        // Stat totals from traits, same flattening as the stats panel.
+        var totals = {}, order = [];
+        [noble.InheretedTraits, noble.InnateTraits].forEach(function (traits) {
+            for (var key in traits || {}) {
+                (traits[key].TraitAbilityList || []).forEach(function (ability) {
+                    if (!(ability.EffectType in totals)) { totals[ability.EffectType] = 0; order.push(ability.EffectType); }
+                    totals[ability.EffectType] += parseInt(ability.EffectMultiplier);
+                });
+            }
+        });
+        lines = kmNobleShareStatLines(order.map(function (stat) {
+            return [stat, isNaN(totals[stat]) ? '(Non Stacking)' : totals[stat], true];
+        }), scored);
+    }
+    // Trait rows by rarity, inherited marked with a crown.
+    var rarities = [['Mythical', 33, '🟡'], ['Legendary', 35, '🟣'], ['Exceptional', 36, '🔵'], ['Impressive', 32, '🟢'], ['Normal', 37, '⚪']];
+    var byRarity = {};
+    [[noble.InheretedTraits, '♕'], [noble.InnateTraits, '']].forEach(function (pair) {
+        for (var key in pair[0] || {}) {
+            var t = pair[0][key] || {};
+            var base = typeof TraitList !== 'undefined' ? TraitList[key] : null;
+            var tier = t.Tier != null ? t.Tier : (base ? base.Tier : 0);
+            var rarity = ['Normal', 'Impressive', 'Exceptional', 'Legendary', 'Mythical'][tier] || 'Normal';
+            (byRarity[rarity] = byRarity[rarity] || []).push(pair[1] + (t.Name || (base && base.Name) || key));
+        }
+    });
+    var traitLines = [];
+    rarities.forEach(function (r) {
+        if (!byRarity[r[0]]) return;
+        var label = r[2] + ' ' + r[0];
+        traitLines.push(ESC + '[' + r[1] + 'm' + label + ' '.repeat(Math.max(1, 14 - label.length)) + ESC + '[0m'
+            + ESC + '[37m' + byRarity[r[0]].join(', ') + ESC + '[0m');
+    });
+    var head = '## 🦜 ' + noble.Name + (noble.Role ? ' — ' + noble.Role : '')
+        + (noble.Level ? ' · Lv ' + noble.Level : '') + (noble.Tier ? ' · ' + noble.Tier : '');
+    var blockLines = lines.concat(traitLines.length ? [''].concat(traitLines) : []);
+    if (full) {
+        // Breakdown sections, same sources as the app's Breakdown
+        // foldable. Gear/level lines need the gear data loaded;
+        // the share flow preloads it.
+        var sections = [
+            ['Trait Stats', typeof nobleTraitStatLines === 'function' ? nobleTraitStatLines(noble) : []],
+            ['Talent Stats', typeof computeTalentStatTotals === 'function' ? computeTalentStatTotals(noble).lines : []],
+            ['Level Stats', typeof computeNobleLevelStats === 'function' ? computeNobleLevelStats(noble) : []],
+            ['Gear Stats', typeof computeNobleGearStats === 'function' ? computeNobleGearStats(noble) : []]
+        ];
+        blockLines.push('', ESC + '[1;33mBreakdown' + ESC + '[0m');
+        sections.forEach(function (section) {
+            blockLines.push(ESC + '[1;37m' + section[0] + ESC + '[0m');
+            if (section[1] && section[1].length) {
+                blockLines = blockLines.concat(kmNobleShareStatLines(section[1], scored));
+            } else {
+                blockLines.push(ESC + '[37mNone' + ESC + '[0m');
+            }
+        });
+    }
+    return head + '\n```ansi\n' + blockLines.join('\n') + '\n```\n-# Shared from KM Companion';
 }
 
 // ---------------- Armies: share a whole template or one army ----------------

@@ -4172,13 +4172,30 @@ function makeNobleShareButton(noble) {
 }
 function showShareNobleDiscord(targetNoble) {
     // One pop-up for every share: alliance channels, then your own
-    // webhooks (scripties/discordShare.js).
+    // webhooks (scripties/discordShare.js). A combo box picks the
+    // detail level first: compact, or full details (the full Stats
+    // box plus the Breakdown sections). Last choice remembered.
     var name = targetNoble.Name;
+    if (typeof nobleGearData === 'function') nobleGearData(null);
+    var detail = 'compact';
+    try { if (localStorage.getItem('KmNobleShareDetail') === 'full') detail = 'full'; } catch (e) { }
     showKmShareDiscord({
         kind: 'nobles',
         title: name,
         showMessage: false,
-        message: (Nobles[name] ? Nobles[name].StatSummaryHTML.toString() : '').replaceAll("<br>", "\n").replaceAll("<ul>", "").replaceAll("</ul>", "").replaceAll("<li>", "").replaceAll("</li>", ""),
+        message: Nobles[name] ? kmNobleShareText(Nobles[name], detail === 'full') : '',
+        detailSelect: {
+            options: [
+                { value: 'compact', label: 'Compact' },
+                { value: 'full', label: 'Full details' }
+            ],
+            value: detail,
+            onChange: function (value) {
+                try { localStorage.setItem('KmNobleShareDetail', value); } catch (e) { }
+                if (typeof nobleGearData === 'function') nobleGearData(null);
+                return Nobles[name] ? kmNobleShareText(Nobles[name], value === 'full') : '';
+            }
+        },
         send: function (target, optionalMessage, optionalTitle) {
             return printNobleToDiscord(name, target, optionalMessage, optionalTitle);
         }
