@@ -446,10 +446,11 @@ function nobleScreenshotKind(img) {
     return 'unknown';
 }
 
-// Add/update a noble from a batch trait parse, automatically — no
-// form, no confirm. Same-name noble updates in place, keeping its
-// Equipped and planned Gear (equipment from this batch attaches
-// after, on top). Returns 'added' or 'updated'.
+// Add/update a noble from a reviewed trait parse. Same-name noble
+// updates in place, keeping its Equipped (equipment from this batch
+// attaches after, on top). result carries the review-edited fields:
+// name, gender (null = Unknown), level (null = not read / left
+// blank), role, tier. Returns 'added' or 'updated'.
 function nobleBatchAddNoble(result) {
     var name = String(result.name || '').trim();
     function copies(list) {
@@ -462,8 +463,8 @@ function nobleBatchAddNoble(result) {
         return out;
     }
     var existing = Nobles[name];
-    var gender = typeof screenshotGenderValue === 'function' ? screenshotGenderValue() : null;
-    if (gender == null && existing) gender = existing.Gender != null ? existing.Gender : null;
+    var gender = result.gender != null ? result.gender
+        : (existing && existing.Gender != null ? existing.Gender : null);
     // An update keeps the noble's identity and planner state: a
     // fresh UUID made sync treat the cloud copy as a different
     // noble and install it back over this one (without the
@@ -472,9 +473,10 @@ function nobleBatchAddNoble(result) {
     Nobles[name] = new Noble(name, result.tier || (existing && existing.Tier) || 'Normal',
         copies(result.inhereted), copies(result.innate),
         result.role || (existing && existing.Role) || 'Captain',
-        // Level from the screenshot badge when read; a failed
-        // read (null) keeps the existing level untouched.
-        result.level != null ? result.level : (existing ? existing.Level : null), null,
+        // Level from the review field (prefilled from the badge
+        // read); blank keeps the existing level, and a brand-new
+        // noble with no level read starts at 1, never 0.
+        result.level != null ? result.level : (existing ? existing.Level : 1), null,
         existing ? existing.UUID : null,
         existing ? existing.OnlineTags : null, null, gender);
     if (existing) {
@@ -488,21 +490,253 @@ function nobleBatchAddNoble(result) {
     return existing ? 'updated' : 'added';
 }
 
-// Mixed batch queue (Matthew, 2026-12-19): several screenshots in
-// any order. Each is classified by its lit tab — trait screenshots
-// parse and add their noble automatically; equipment screenshots
-// are read but only attached AFTER the whole batch, matched by
-// name against nobles added in this batch first, then the existing
-// roster (never create a noble from equipment alone; unknown or
-// ambiguous reported, nothing stored — v1.383 rules). So five
-// equipment shots followed by five trait shots still match up.
-// One bad file fails on its own line and never kills the queue.
+function nobleReviewEsc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function nobleReviewTraitLabel(traitName) {
+    return String(traitName).replace(/(Mythical|Legendary|Exceptional|Impressive|Normal)$/, ' $1');
+}
+
+// Review prompt (Matthew, 2026-12-20): after parsing, every parsed
+// noble is listed with editable name / gender / level / role /
+// rarity, traits as a read-only summary, equipment reads and
+// failures named below. Confirm at the bottom adds them all (then
+// equipment attaches); Cancel adds nothing. Resolves with the
+// apply summary, or {cancelled: true}.
+function showNobleScreenshotReview(review) {
+    return new Promise(function (resolve) {
+        var old = document.getElementById('nobleScreenshotReviewOverlay');
+        if (old) old.remove();
+        var overlay = document.createElement('div');
+        overlay.id = 'nobleScreenshotReviewOverlay';
+        var roles = (typeof Roles !== 'undefined') ? Object.values(Roles)
+            : ['Captain', 'Knight', 'Merchant', 'Subjugator', 'Explorer', 'Collier'];
+        var tiers = (typeof TierQuality !== 'undefined') ? Object.values(TierQuality)
+            : ['Mythical', 'Legendary', 'Exceptional', 'Impressive', 'Normal'];
+        function options(values, selected) {
+            return values.map(function (v) {
+                return '<option value="' + nobleReviewEsc(v) + '"'
+                    + (v === selected ? ' selected' : '') + '>' + nobleReviewEsc(v) + '</option>';
+            }).join('');
+        }
+        var cards = review.nobles.map(function (entry, i) {
+            var r = entry.result;
+            var existing = Nobles[String(r.name || '').trim()];
+            var gender = existing && existing.Gender ? existing.Gender : 'Unknown';
+            var role = r.role || (existing && existing.Role) || 'Captain';
+            var tier = r.tier || (existing && existing.Tier) || 'Normal';
+            var traits = (r.inhereted || []).map(nobleReviewTraitLabel)
+                .concat((r.innate || []).map(nobleReviewTraitLabel));
+            return '<div class="nobleReviewCard" data-review-index="' + i + '">'
+                + '<div class="nobleReviewFile">' + nobleReviewEsc(entry.label) + '</div>'
+                + '<label class="nobleReviewField nobleReviewNameField">Name'
+                + '<input type="text" class="nobleReviewName" value="' + nobleReviewEsc(r.name) + '"></label>'
+                + '<div class="nobleReviewRow">'
+                + '<label class="nobleReviewField">Gender<select class="nobleReviewGender">'
+                + options(['Unknown', 'Male', 'Female'], gender) + '</select></label>'
+                + '<label class="nobleReviewField">Level<input type="number" class="nobleReviewLevel"'
+                + ' min="1" max="999" inputmode="numeric" placeholder="not read" value="'
+                + (r.level != null ? r.level : '') + '"></label>'
+                + '<label class="nobleReviewField">Role<select class="nobleReviewRole">'
+                + options(roles, role) + '</select></label>'
+                + '<label class="nobleReviewField">Rarity<select class="nobleReviewTier">'
+                + options(tiers, tier) + '</select></label>'
+                + '</div>'
+                + '<div class="nobleReviewTraits">' + (r.inhereted || []).length + ' inherited, '
+                + (r.innate || []).length + ' innate traits'
+                + (traits.length ? ': ' + nobleReviewEsc(traits.join(', ')) : '') + '</div>'
+                + '<div class="nobleReviewExisting">' + (existing
+                    ? 'Will update the existing noble of this name.'
+                    : 'New noble.') + '</div>'
+                + '</div>';
+        }).join('');
+        var equipHtml = review.equipment.length
+            ? '<div class="nobleReviewSection"><h4>Equipment to attach on Confirm</h4>'
+            + review.equipment.map(function (read) {
+                var slots = read.parsed.equipment.slots.map(function (s) {
+                    return s.slot + ' ' + s.colour + (s.level ? ' Lv ' + s.level : '')
+                        + (s.item ? ' (' + s.item + ')' : ' (unidentified)');
+                }).join(', ');
+                return '<div class="nobleReviewLine">' + nobleReviewEsc(read.label)
+                    + ' — equipment for "' + nobleReviewEsc(read.parsed.name || '(name not read)')
+                    + '": ' + nobleReviewEsc(slots) + '</div>';
+            }).join('') + '</div>'
+            : '';
+        var failHtml = review.failures.length
+            ? '<div class="nobleReviewSection nobleReviewFailures"><h4>Could not parse</h4>'
+            + review.failures.map(function (f) {
+                return '<div class="nobleReviewLine">' + nobleReviewEsc(f.label)
+                    + ' — ' + nobleReviewEsc(f.reason) + '</div>';
+            }).join('') + '</div>'
+            : '';
+        overlay.innerHTML = '<div id="nobleScreenshotReviewPanel" role="dialog" aria-label="Review parsed nobles">'
+            + '<div id="nobleScreenshotReviewTitle">'
+            + review.nobles.length + (review.nobles.length === 1 ? ' noble' : ' nobles') + ' parsed</div>'
+            + '<div class="nobleReviewHint">Check each noble — gender, level, anything the screenshot '
+            + 'read wrong — then Confirm to add them all. Cancel adds nothing.</div>'
+            + '<div id="nobleScreenshotReviewBody">' + cards + equipHtml + failHtml + '</div>'
+            + '<div class="nobleReviewError" style="display:none;"></div>'
+            + '<div id="nobleScreenshotReviewButtons">'
+            + '<button type="button" id="nobleReviewCancelBtn" class="deleteBtn">Cancel</button>'
+            + '<button type="button" id="nobleReviewConfirmBtn" class="selectBtn"'
+            + ((review.nobles.length || review.equipment.length) ? '' : ' disabled') + '>Confirm</button>'
+            + '</div></div>';
+        document.body.appendChild(overlay);
+
+        // The update/new note follows the edited name.
+        overlay.querySelectorAll('.nobleReviewCard').forEach(function (card) {
+            var nameInput = card.querySelector('.nobleReviewName');
+            var note = card.querySelector('.nobleReviewExisting');
+            nameInput.addEventListener('input', function () {
+                note.textContent = Nobles[nameInput.value.trim()]
+                    ? 'Will update the existing noble of this name.' : 'New noble.';
+            });
+        });
+
+        overlay.querySelector('#nobleReviewCancelBtn').onclick = function () {
+            overlay.remove();
+            resolve({ cancelled: true, noblesAdded: 0, noblesUpdated: 0, equipmentAttached: 0 });
+        };
+        overlay.querySelector('#nobleReviewConfirmBtn').onclick = function () {
+            var errorEl = overlay.querySelector('.nobleReviewError');
+            var edited = [];
+            var cardsEls = overlay.querySelectorAll('.nobleReviewCard');
+            for (var i = 0; i < cardsEls.length; i++) {
+                var card = cardsEls[i];
+                var name = card.querySelector('.nobleReviewName').value.trim();
+                var levelRaw = card.querySelector('.nobleReviewLevel').value.trim();
+                var level = levelRaw === '' ? null : parseInt(levelRaw, 10);
+                if (!name) {
+                    errorEl.textContent = 'Every noble needs a name — one is blank.';
+                    errorEl.style.display = 'block';
+                    return;
+                }
+                if (levelRaw !== '' && (!isFinite(level) || level < 1 || level > 999)) {
+                    errorEl.textContent = 'Level for "' + name + '" must be a number from 1 to 999, or blank.';
+                    errorEl.style.display = 'block';
+                    return;
+                }
+                var genderSel = card.querySelector('.nobleReviewGender').value;
+                edited.push({
+                    entry: review.nobles[i],
+                    result: {
+                        name: name,
+                        gender: genderSel === 'Unknown' ? null : genderSel,
+                        level: level,
+                        role: card.querySelector('.nobleReviewRole').value,
+                        tier: card.querySelector('.nobleReviewTier').value,
+                        inhereted: review.nobles[i].result.inhereted,
+                        innate: review.nobles[i].result.innate
+                    }
+                });
+            }
+            overlay.remove();
+            resolve(applyNobleScreenshotReview(review, edited));
+        };
+    });
+}
+
+// Confirm: add/update every reviewed noble first, then attach
+// equipment. Equipment matches the review-edited noble: a read
+// whose name matches a parsed noble's ORIGINAL read name attaches
+// to that noble under its edited name; otherwise it matches the
+// roster by name as before (never creates, unknown/ambiguous
+// reported, nothing stored).
+function applyNobleScreenshotReview(review, edited) {
+    var report = [];
+    var noblesAdded = 0, noblesUpdated = 0, equipmentAttached = 0;
+    var created = []; // {originalName, noble, levelSet}
+    edited.forEach(function (item) {
+        var how = nobleBatchAddNoble(item.result);
+        if (how === 'added') noblesAdded++; else noblesUpdated++;
+        created.push({
+            originalName: String(item.entry.result.name || '').trim(),
+            noble: Nobles[item.result.name],
+            levelSet: item.result.level != null
+        });
+        report.push(item.result.name + ' ' + how + ': ' + item.result.inhereted.length + ' inherited, '
+            + item.result.innate.length + ' innate traits'
+            + (item.result.level != null ? ', level ' + item.result.level : ', level not read (kept existing)') + '.');
+    });
+    var attachFailures = [];
+    review.equipment.forEach(function (read) {
+        var parsedEq = read.parsed;
+        try {
+            var target = null, levelSet = false;
+            if (parsedEq.name) {
+                var matches = created.filter(function (c) {
+                    return c.originalName.toLowerCase() === String(parsedEq.name).trim().toLowerCase();
+                });
+                if (matches.length === 1) { target = matches[0].noble; levelSet = matches[0].levelSet; }
+            }
+            if (!target) {
+                var found = nobleEquipFindNoble(parsedEq.name);
+                if (!parsedEq.name) {
+                    attachFailures.push(read.label + ': equipment name not read, nothing stored. Slots read: '
+                        + parsedEq.equipment.slots.map(function (s) { return s.slot + ' ' + s.colour + (s.level ? ' Lv ' + s.level : ''); }).join(', '));
+                    return;
+                }
+                if (!found.length) {
+                    attachFailures.push(read.label + ': no noble of that name ("' + parsedEq.name + '"), equipment not stored.');
+                    return;
+                }
+                if (found.length > 1) {
+                    attachFailures.push(read.label + ': ' + found.length + ' nobles share that name ("' + parsedEq.name + '"), equipment not stored.');
+                    return;
+                }
+                target = found[0];
+                levelSet = created.some(function (c) { return c.noble === target && c.levelSet; });
+            }
+            var lines = screenParrotApplyEquipment(target, parsedEq, new Date().toISOString());
+            // The review level wins: the equipment badge read only
+            // fills a level the review left blank (or an
+            // equipment-only attach to an existing noble).
+            if (parsedEq.level != null && !levelSet) {
+                target.Level = parsedEq.level;
+                lines.push('level ' + parsedEq.level);
+            } else if (parsedEq.level == null && !levelSet) {
+                lines.push('level not read (kept existing)');
+            }
+            equipmentAttached++;
+            report.push(target.Name + ' equipment'
+                + (target.Name !== parsedEq.name ? ' (name read as "' + parsedEq.name + '")' : '') + ':');
+            lines.forEach(function (l) { report.push('  ' + l); });
+        } catch (ex) {
+            console.log(ex);
+            attachFailures.push(read.label + ' — FAILED: ' + (ex && ex.message ? ex.message : ex));
+        }
+    });
+    if (typeof saveState === 'function') saveState();
+    if (typeof refreshNobles === 'function') refreshNobles();
+    var failedLines = review.failures.map(function (f) { return f.label + ' — FAILED: ' + f.reason; })
+        .concat(attachFailures);
+    kmImportProgressFinish('Noble screenshots: ' + noblesAdded + ' noble(s) added'
+        + (noblesUpdated ? ', ' + noblesUpdated + ' updated' : '')
+        + ', ' + equipmentAttached + ' equipment attached'
+        + (failedLines.length ? ', ' + failedLines.length + ' failed' : '') + '.',
+        (failedLines.length ? failedLines.join('\n') + (report.length ? '\n\n' : '') : '')
+        + report.join('\n'));
+    return {
+        cancelled: false, report: report, failures: failedLines,
+        noblesAdded: noblesAdded, noblesUpdated: noblesUpdated,
+        equipmentAttached: equipmentAttached
+    };
+}
+
+// Screenshot queue (Matthew, 2026-12-19/20): one or several
+// screenshots in any order. Each is classified by its lit tab —
+// trait screenshots parse their noble, equipment screenshots are
+// read for attaching — all behind the blocking progress popup.
+// Nothing is added during the parse: the review prompt lists the
+// parsed nobles for editing, Confirm adds them all and attaches
+// equipment (matched by name, order-independent), Cancel adds
+// nothing. One bad file fails on its own line in the review and
+// never kills the queue. A single screenshot with no lit tab
+// (e.g. cropped) still gets the trait parse it always got.
 async function handleNobleScreenshotFiles(files) {
     var status = files.map(function (f, i) { return (i + 1) + '. ' + (f.name || 'screenshot') + ' — queued'; });
-    var report = [];
-    var equipmentReads = []; // {index, label, parsed}
-    var addedNames = [];
-    var noblesAdded = 0, noblesUpdated = 0, equipmentAttached = 0;
+    var review = { nobles: [], equipment: [], failures: [] };
     kmImportProgressShow('Importing noble screenshots…');
     function render() { kmImportProgressUpdate(status); }
     render();
@@ -516,93 +750,44 @@ async function handleNobleScreenshotFiles(files) {
             await new Promise(function (resolve) { img.onload = resolve; img.onerror = resolve; img.src = url; });
             if (!img.naturalWidth) { URL.revokeObjectURL(url); throw new Error('that image could not be loaded'); }
             var kind = nobleScreenshotKind(img);
+            if (kind === 'unknown' && files.length === 1) kind = 'traits';
             if (kind === 'traits') {
                 status[i] = label + ' — traits, reading…';
                 render();
-                var result = await parseImage(img, false, { batch: true });
+                var result = await parseImage(img, { batch: true });
                 URL.revokeObjectURL(url);
                 var name = String(result.name || '').trim();
                 if (!name) throw new Error('noble name not read');
                 if (!result.inhereted.length && !result.innate.length) {
-                    throw new Error('no traits found for "' + name + '" — not added (upload it on its own to check)');
+                    throw new Error('no traits found for "' + name + '" — not added');
                 }
-                var how = nobleBatchAddNoble(result);
-                if (how === 'added') noblesAdded++; else noblesUpdated++;
-                if (addedNames.indexOf(name) < 0) addedNames.push(name);
-                status[i] = label + ' — done (' + name + ' ' + how + ', '
-                    + (result.inhereted.length + result.innate.length) + ' traits)';
-                report.push(name + ' ' + how + ': ' + result.inhereted.length + ' inherited, '
-                    + result.innate.length + ' innate traits'
-                    + (result.level != null ? ', level ' + result.level : ', level not read (kept existing)') + '.');
+                review.nobles.push({ index: i, label: label, result: result });
+                status[i] = label + ' — done (' + name + ', '
+                    + (result.inhereted.length + result.innate.length) + ' traits'
+                    + (result.level != null ? ', level ' + result.level : '') + ')';
             } else if (kind === 'equipment') {
                 status[i] = label + ' — equipment, reading…';
                 render();
                 var parsed = await parseNobleEquipmentImage(img);
                 URL.revokeObjectURL(url);
-                equipmentReads.push({ index: i, label: label, parsed: parsed });
-                status[i] = label + ' — equipment read' + (parsed.name ? ' (' + parsed.name + ')' : '')
-                    + ', matching after the batch…';
+                review.equipment.push({ index: i, label: label, parsed: parsed });
+                status[i] = label + ' — equipment read' + (parsed.name ? ' (' + parsed.name + ')' : '');
             } else {
                 URL.revokeObjectURL(url);
                 throw new Error('could not tell a traits screen from an equipment screen (no lit tab found)');
             }
         } catch (ex) {
             console.log(ex);
-            status[i] = label + ' — FAILED: ' + (ex && ex.message ? ex.message : ex);
+            var reason = ex && ex.message ? ex.message : String(ex);
+            status[i] = label + ' — FAILED: ' + reason;
+            review.failures.push({ index: i, label: label, reason: reason });
         }
         render();
     }
-    // Equipment attaches last, order-independent: batch nobles are
-    // in the roster by now, so name matching finds them first by
-    // construction; existing roster nobles match the same way.
-    for (var e = 0; e < equipmentReads.length; e++) {
-        var read = equipmentReads[e];
-        var parsedEq = read.parsed;
-        try {
-            var found = nobleEquipFindNoble(parsedEq.name);
-            if (!parsedEq.name) {
-                status[read.index] = read.label + ' — FAILED: noble name not read';
-                report.push(read.label + ': equipment name not read, nothing stored. Slots read: '
-                    + parsedEq.equipment.slots.map(function (s) { return s.slot + ' ' + s.colour + (s.level ? ' Lv ' + s.level : ''); }).join(', '));
-            } else if (!found.length) {
-                status[read.index] = read.label + ' — FAILED: no noble named "' + parsedEq.name + '"';
-                report.push(read.label + ': no noble of that name ("' + parsedEq.name + '"), equipment not stored.');
-            } else if (found.length > 1) {
-                status[read.index] = read.label + ' — FAILED: ' + found.length + ' nobles share the name "' + parsedEq.name + '"';
-                report.push(read.label + ': ' + found.length + ' nobles share that name ("' + parsedEq.name + '"), equipment not stored.');
-            } else {
-                var lines = screenParrotApplyEquipment(found[0], parsedEq, new Date().toISOString());
-                if (parsedEq.level != null) {
-                    found[0].Level = parsedEq.level;
-                    lines.push('level ' + parsedEq.level);
-                } else {
-                    lines.push('level not read (kept existing)');
-                }
-                equipmentAttached++;
-                var fromBatch = addedNames.some(function (n) {
-                    return n.toLowerCase() === String(found[0].Name || '').toLowerCase();
-                });
-                status[read.index] = read.label + ' — done (' + found[0].Name + ' equipment attached'
-                    + (fromBatch ? ', noble from this batch' : '') + ')';
-                report.push(found[0].Name + ' equipment' + (found[0].Name !== parsedEq.name ? ' (name read as "' + parsedEq.name + '")' : '') + ':');
-                lines.forEach(function (l) { report.push('  ' + l); });
-            }
-        } catch (ex) {
-            console.log(ex);
-            status[read.index] = read.label + ' — FAILED: ' + (ex && ex.message ? ex.message : ex);
-        }
-        render();
-    }
-    var failedLines = status.filter(function (l) { return l.indexOf(' — FAILED') !== -1; });
-    kmImportProgressFinish('Noble screenshots: ' + noblesAdded + ' noble(s) added'
-        + (noblesUpdated ? ', ' + noblesUpdated + ' updated' : '')
-        + ', ' + equipmentAttached + ' equipment attached'
-        + (failedLines.length ? ', ' + failedLines.length + ' failed' : '') + '.',
-        (failedLines.length ? failedLines.join('\n') + (report.length ? '\n\n' : '') : '')
-        + report.join('\n'));
-    if (typeof saveState === 'function') saveState();
-    if (typeof refreshNobles === 'function') refreshNobles();
-    return { status: status, report: report, noblesAdded: noblesAdded, noblesUpdated: noblesUpdated, equipmentAttached: equipmentAttached };
+    // Parse done: progress popup down, review prompt up. Confirm /
+    // Cancel settle the returned promise.
+    kmImportProgressClose();
+    return showNobleScreenshotReview(review);
 }
-// Equipment-only batches go through the same mixed queue now.
+// Equipment-only batches go through the same queue now.
 var handleNobleEquipmentFiles = handleNobleScreenshotFiles;

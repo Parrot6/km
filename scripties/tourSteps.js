@@ -201,18 +201,13 @@ var KmTourSteps = {
         steps: [
             {
                 target: "#uploadScreenshotSheet .resImportBtn",
-                title: "Choose a screenshot",
-                text: "Take a screenshot of a noble's traits in game, then pick it here. The traits are read from the picture."
+                title: "Choose screenshots",
+                text: "Take screenshots of your nobles' traits in game, then pick one or several here. Equipment screenshots can go in the same pick, any order."
             },
             {
-                target: "#screenshotRoleTypeSelector",
-                title: "Check the details",
-                text: "Check the role, rarity and gender, and give the noble a name."
-            },
-            {
-                target: '#uploadScreenshotSheet button[onclick*="reate"]',
-                title: "Create the noble",
-                text: "Save it to <b>Saved Nobles</b>, or open it in the Noble Builder to fix anything first."
+                target: "#screenshotNoblePartsHolder",
+                title: "Review, then Confirm",
+                text: "When the reading finishes, a prompt lists each parsed noble. Check the name, gender, level, role and rarity, then press <b>Confirm</b> to add them all — Cancel adds nothing."
             }
         ]
     },

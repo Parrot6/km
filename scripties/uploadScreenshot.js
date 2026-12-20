@@ -5,95 +5,32 @@
 // of the app build and nothing in the app references it. Run it after
 // changing anything in this file.
 //
-// The Additional screenshot input is HIDDEN for now (Matthew, 2026-12-01):
-// the control stays in the markup and its code paths stay wired, but the
-// row is never shown. Flip this to true to bring it back.
-var AdditionalScreenshotEnabled = false;
-// Gender combo: "Unknown" is the default/unset form state. A stored
-// noble keeps the app's canonical null gender for unset (the builder
-// does the same; a literal "Unknown" string would read as a real gender
-// to the pairing rules). While a screenshot is loaded and Unknown is
-// still chosen, the combo wears a light-red nudge to pick a gender.
-function screenshotGenderValue() {
-    var sel = document.getElementById('screenshotNobleGenderSelector');
-    if (!sel || sel.value == 'Unknown') return null;
-    return sel.value;
-}
-function updateScreenshotGenderHint() {
-    var sel = document.getElementById('screenshotNobleGenderSelector');
-    if (!sel) return;
-    var input = document.getElementById('fileInput2');
-    var img = document.getElementById('imageSrc');
-    var hasImage = !!((input && input.files && input.files.length > 0)
-        || (img && img.src && img.src.indexOf('blob:') === 0));
-    sel.classList.toggle('genderUnknownAlert', hasImage && sel.value == 'Unknown');
-}
+// There is no manual noble form under the screenshot any more
+// (Matthew, 2026-12-20): picking one or several screenshots parses
+// them behind the blocking progress popup, then a review prompt
+// lists every parsed noble with editable name / gender / level /
+// role / rarity and Confirm adds them all (nobleEquipmentImport.js
+// handleNobleScreenshotFiles + showNobleScreenshotReview). This
+// file is the trait parser: parseImage resolves with
+// {name, role, tier, level, inhereted, innate} and writes nothing
+// to the roster.
 function initializeUploadScreenshot() {
     if (!uploadScreenshotInitialized) {
-        let imgElement = document.getElementById('imageSrc');
         let inputElement = document.getElementById('fileInput2');
         inputElement.addEventListener('change', (e) => {
-            // Several screenshots at once = mixed batch: trait
-            // screenshots add nobles, equipment screenshots attach
-            // to them after the batch, any order. A single one keeps
-            // the trait flow below exactly.
-            if (e.target.files && e.target.files.length > 1) {
-                var files = Array.prototype.slice.call(e.target.files);
-                e.target.value = null;
-                if (typeof handleNobleScreenshotFiles === 'function') handleNobleScreenshotFiles(files);
-                return;
-            }
-            // A real screenshot was picked: hide the empty-state placeholder
-            // backdrop (a separate visual element, never a parser input).
+            // One screenshot or several, same flow: trait
+            // screenshots parse their nobles, equipment
+            // screenshots attach to them after the review,
+            // any order. Nothing is added until Confirm.
+            var files = e.target.files ? Array.prototype.slice.call(e.target.files) : [];
+            e.target.value = null;
+            if (!files.length) return;
             var placeholder = document.getElementById('screenshotPlaceholder');
-            if (placeholder && e.target.files[0]) placeholder.style.display = 'none';
-            updateScreenshotGenderHint();
-            imgElement.src = URL.createObjectURL(e.target.files[0]);
-            let additionalInputElement = document.getElementById('fileInput3');
-            additionalInputElement.value = null;
+            if (placeholder) placeholder.style.display = 'none';
+            if (typeof handleNobleScreenshotFiles === 'function') handleNobleScreenshotFiles(files);
         }, false);
-        imgElement.onload = function () {
-            clearView(false);
-            parseImageSafely(imgElement);
-        };
-
-        let imgElement2 = document.getElementById('imageSrc2');
-        let additionalInputElement = document.getElementById('fileInput3');
-        additionalInputElement.addEventListener('change', (e) => {
-            imgElement2.src = URL.createObjectURL(e.target.files[0]);
-        }, false);
-        imgElement2.onload = function () {
-            parseImageSafely(imgElement2, true);
-        };
-
 
         createAllIconPictures();
-
-        //Create ROLE select
-        var temp = document.createDocumentFragment();
-        for (var key of Object.keys(Roles)) {
-            var opt = document.createElement('option');
-            opt.value = Roles[key];
-            opt.innerHTML = Roles[key];
-            temp.appendChild(opt);
-        }
-        document.getElementById('screenshotRoleTypeSelector').innerHTML = '';
-        document.getElementById('screenshotRoleTypeSelector').appendChild(temp);
-
-        //Create TIER select
-        var temp2 = document.createDocumentFragment();
-        for (var key of Object.keys(TierQuality)) {
-            var opt = document.createElement('option');
-            opt.classList = TierQuality[key].toLowerCase();
-            opt.value = TierQuality[key];
-            opt.innerHTML = TierQuality[key];
-            temp2.appendChild(opt);
-        }
-        document.getElementById('screenshotNobleTierSelector').innerHTML = '';
-        document.getElementById('screenshotNobleTierSelector').appendChild(temp2);
-
-        $("#additionalImageResult").hide();
-        $("#additionalImageInputRow").hide();
         uploadScreenshotInitialized = true;
         clearView();
     }
@@ -196,112 +133,6 @@ function updateAllIconPictures() {
             $("#" + id).removeClass("d-none");
         })
     }
-}
-
-async function createScreenshotNoble() {
-    // If the badge level read is still running, wait for THIS
-    // screenshot's read — creating from the global mid-parse gave
-    // the noble a stale/null level (Matthew, 2026-12-20).
-    if (window._screenshotNobleLevelPromise) {
-        try { window._screenshotNobleLevel = await window._screenshotNobleLevelPromise; }
-        catch (ex) { window._screenshotNobleLevel = null; }
-        window._screenshotNobleLevelPromise = null;
-    }
-    var name = document.getElementById('nobleScreenshotName').value;
-    if (name == '') {
-        alert('Name your noble first!');
-        return;
-    }
-    var playerName = document.getElementById('playerNameInput').value;
-
-    if (playerName == "") {
-        // Store the current hash to compare later
-        const currentHash = window.location.hash;
-
-        // Navigate to the new hash
-        window.location.href = BaseUrl('#tools');
-
-        // Listen for the hashchange event
-        window.addEventListener('hashchange', function handler() {
-            // Remove the event listener to prevent multiple triggers
-            window.removeEventListener('hashchange', handler);
-
-            // Check if the hash has changed to the expected value
-            if (window.location.hash === '#tools') {
-                alert('Please set your Name on the Tools sheet before creating this noble!');
-            }
-        }, { once: true }); // 'once: true' auto-removes the listener after one trigger
-        return false;
-    }
-    if (Nobles[name] !== undefined) {
-        if (!confirm("Do you want to overwrite " + name + "?")) return;
-    }
-    var inheretedCopy = {};
-    var innateCopy = {};
-    var skippedTraits = [];
-    // A detected trait with no TraitList entry (Inbred above
-    // Normal: the data row carries one tier) must not crash the
-    // create and lose the whole noble — the batch path already
-    // skips these; do the same here and name what was skipped.
-    Inhereted.forEach(traitName => {
-        if (!TraitList[traitName]) { skippedTraits.push(traitName); return; }
-        var copy = TraitList[traitName].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
-        inheretedCopy[copy.ID] = copy;
-    })
-    Innate.forEach(traitName => {
-        if (!TraitList[traitName]) { skippedTraits.push(traitName); return; }
-        var copy = TraitList[traitName].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
-        innateCopy[copy.ID] = copy;
-    })
-    // Overwrite keeps identity/planner state (UUID, talent plan,
-    // Gear/Equipped); level comes from the screenshot badge when
-    // read, else the existing level stays.
-    var existingNoble = Nobles[name];
-    Nobles[name] = new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('screenshotRoleTypeSelector').value,
-        window._screenshotNobleLevel != null ? window._screenshotNobleLevel : (existingNoble ? existingNoble.Level : null), null,
-        existingNoble ? existingNoble.UUID : null, existingNoble ? existingNoble.OnlineTags : null, null, screenshotGenderValue());
-    if (existingNoble) {
-        if (existingNoble.Gear) Nobles[name].Gear = existingNoble.Gear;
-        if (existingNoble.Equipped) Nobles[name].Equipped = existingNoble.Equipped;
-        if (existingNoble.TalentRank != null) Nobles[name].TalentRank = existingNoble.TalentRank;
-        if (existingNoble.TalentRanks) Nobles[name].TalentRanks = existingNoble.TalentRanks;
-        if (existingNoble.TalentsUpraded) Nobles[name].TalentsUpraded = existingNoble.TalentsUpraded;
-    }
-    if (Nobles[name].OnlineTags.Online) delistNoble(Nobles[name], true);
-    // No automatic upload on creation: a screenshot-created noble is a
-    // local noble; cloud sync shares it with alliance members as usual.
-    saveState();
-    alert(name + ' Added!'
-        + (window._screenshotNobleLevel != null ? ' Level ' + window._screenshotNobleLevel + '.' : '')
-        + (skippedTraits.length ? ' Skipped (no such trait tier): ' + skippedTraits.join(', ') + '.' : ''));
-    clearView();
-}
-
-async function editScreenshotNoble() {
-    // Same pending-level wait as Create: the parsed level rides
-    // into the builder (editNoble carries it to Save Noble)
-    // instead of being dropped for a hardcoded level 1.
-    if (window._screenshotNobleLevelPromise) {
-        try { window._screenshotNobleLevel = await window._screenshotNobleLevelPromise; }
-        catch (ex) { window._screenshotNobleLevel = null; }
-        window._screenshotNobleLevelPromise = null;
-    }
-    var inheretedCopy = {};
-    var innateCopy = {};
-    Inhereted.forEach(name => {
-        if (!TraitList[name]) return;
-        var copy = TraitList[name].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
-        inheretedCopy[copy.ID] = copy;
-    });
-    Innate.forEach(name => {
-        if (!TraitList[name]) return;
-        var copy = TraitList[name].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
-        innateCopy[copy.ID] = copy;
-    });
-    var existingNoble = Nobles[document.getElementById('nobleScreenshotName').value];
-    editNoble(new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('screenshotRoleTypeSelector').value,
-        window._screenshotNobleLevel != null ? window._screenshotNobleLevel : (existingNoble ? existingNoble.Level : null),
-        null, null, null, null, screenshotGenderValue()));
 }
 
 // Builds the cropped template mat and its grayscale copy for a template
@@ -601,6 +432,7 @@ async function findText(image) {
     // failure (worker failed to start, recognize threw) lands in the
     // catch and still runs the finally.
     let worker = null;
+    var parsed = { name: '', role: '', tier: '' };
     try {
     worker = await Tesseract.createWorker('eng');
     await worker.setParameters({
@@ -610,10 +442,8 @@ async function findText(image) {
     var text = ret.data.text;
     console.log(text)
     var lines = text.split("\n");
-    var name = nobleNameFromOcrLine(lines[0]).split(" ").filter(a => a);
-    var className = lines[1].split(",")[0].split(" ");
-    className = className[className.length - 1]
-    document.getElementById('nobleScreenshotName').value = name.join(" ");
+    var name = nobleNameFromOcrLine(lines[0] || '').split(" ").filter(a => a);
+    parsed.name = name.join(" ");
 
     $(".screenshotUploadClassCheckbox.autochecked").prop("checked", false);
 
@@ -622,28 +452,28 @@ async function findText(image) {
 
     document.getElementById('thresholdInput').value = standardThreshold;
     if (text.indexOf("Ranger") > 0 || text.indexOf("Explorer") > 0) {
-        document.getElementById('screenshotRoleTypeSelector').value = "Explorer";
+        parsed.role = "Explorer";
         document.getElementById('explorerCheckbox').checked = true;
     }
     else if (text.indexOf("Agent") > 0 || text.indexOf("Merchant") > 0) {
-        document.getElementById('screenshotRoleTypeSelector').value = "Merchant";
+        parsed.role = "Merchant";
         document.getElementById('merchantCheckbox').checked = true;
     }
     else if (text.indexOf("Collier") > 0 || text.indexOf("Prospector") > 0 || text.indexOf("Surveyor") > 0) {
-        document.getElementById('screenshotRoleTypeSelector').value = "Collier";
+        parsed.role = "Collier";
         document.getElementById('collierCheckbox').checked = true;
         document.getElementById('thresholdInput').value = .85;
     }
     else if (text.indexOf("Marshal") > 0 || text.indexOf("Captain") > 0 || text.indexOf("Justicar") > 0) {
-        document.getElementById('screenshotRoleTypeSelector').value = "Captain";
+        parsed.role = "Captain";
         document.getElementById('combatCheckbox').checked = true;
     }
     else if (text.indexOf("Knight") > 0 || text.indexOf("Paladin") > 0 || text.indexOf("Sentinel") > 0) {
-        document.getElementById('screenshotRoleTypeSelector').value = "Knight";
+        parsed.role = "Knight";
         document.getElementById('combatCheckbox').checked = true;
     }
     else if (text.indexOf("Subjugator") > 0 || text.indexOf("Conqueror") > 0 || text.indexOf("Vanquisher") > 0) {
-        document.getElementById('screenshotRoleTypeSelector').value = "Subjugator";
+        parsed.role = "Subjugator";
         document.getElementById('combatCheckbox').checked = true;
     }
     else {
@@ -654,21 +484,20 @@ async function findText(image) {
     }
 
     if (text.indexOf("Mythic") > 0) {
-        // The option value is "Mythical" (TierQuality) - setting "Mythic"
-        // matches no option and leaves the selector blank.
-        document.getElementById('screenshotNobleTierSelector').value = "Mythical";
+        // TierQuality's value is "Mythical", not the banner's "Mythic".
+        parsed.tier = "Mythical";
     }
     if (text.indexOf("Legendary") > 0 || text.indexOf("egendary") > 0) {
-        document.getElementById('screenshotNobleTierSelector').value = "Legendary";
+        parsed.tier = "Legendary";
     }
     if (text.indexOf("Exceptional") > 0) {
-        document.getElementById('screenshotNobleTierSelector').value = "Exceptional";
+        parsed.tier = "Exceptional";
     }
     if (text.indexOf("Impressive") > 0) {
-        document.getElementById('screenshotNobleTierSelector').value = "Impressive";
+        parsed.tier = "Impressive";
     }
     if (text.indexOf("Normal") > 0) {
-        document.getElementById('screenshotNobleTierSelector').value = "Normal";
+        parsed.tier = "Normal";
     }
     } catch (ex) {
         console.log('Screenshot OCR failed - parsing with the current trait pool.', ex);
@@ -681,6 +510,7 @@ async function findText(image) {
         // Signal completion by adding a flag class to the container
         $('#hiddenIconHolder').addClass('updates-complete');
     }
+    return parsed;
 }
 
 // parseImage's synchronous prologue (cv.imread of the picked file, the
@@ -689,9 +519,9 @@ async function findText(image) {
 // strand the spinner on screen forever. This wrapper is the guarantee:
 // whatever the prologue does, a failure is surfaced in the output log
 // and every spinner is removed.
-function parseImageSafely(imgElement, additional = false) {
+function parseImageSafely(imgElement) {
     try {
-        parseImage(imgElement, additional);
+        parseImage(imgElement);
     } catch (ex) {
         console.log(ex);
         const log = document.getElementById('uploadScreenshotOutputLog');
@@ -700,10 +530,13 @@ function parseImageSafely(imgElement, additional = false) {
     }
 }
 
-function parseImage(imgElement, additional = false, opts = {}) {
-    // Batch callers await the returned promise for this screenshot's
-    // result; the single-image flow ignores it. opts.batch suppresses
-    // the fullscreen spinner (the import progress popup is up instead).
+function parseImage(imgElement, opts = {}) {
+    // Callers await the returned promise for this screenshot's
+    // result {name, role, tier, level, inhereted, innate}.
+    // opts.batch suppresses the fullscreen spinner (the import
+    // progress popup is up instead). A legacy boolean second
+    // argument (the removed additional-screenshot flow) is ignored.
+    if (typeof opts !== 'object' || opts === null) opts = {};
     let resolveParse;
     const parseDone = new Promise(res => { resolveParse = res; });
     const loadingSpinner = document.createElement('div');
@@ -721,12 +554,10 @@ function parseImage(imgElement, additional = false, opts = {}) {
     var ThisElemName = "";
     var SkillName = "";
     //Results
-    if (!additional) {
-        Inhereted = [];
-        Innate = [];
-        ThisElemName = "";
-        SkillName = "";
-    }
+    Inhereted = [];
+    Innate = [];
+    ThisElemName = "";
+    SkillName = "";
 
 
     //origin X, origin Y, WIDTH, HEIGHT
@@ -741,21 +572,16 @@ function parseImage(imgElement, additional = false, opts = {}) {
     cv.cvtColor(sourceImageTop, img, cv.COLOR_RGBA2GRAY, 0);
 
     cv.imshow('canvasOutputMask', img);
-    let findTextPromise = null;
-    if (!additional) {
-        findTextPromise = findText(document.getElementById('canvasOutputMask'));
-    }
+    let findTextPromise = findText(document.getElementById('canvasOutputMask'));
     // Noble level from the badge left of the rarity banner
     // (nobleEquipmentImport.js), read alongside the trait parse.
     // A fresh parse starts with NO level: the previous screenshot's
     // read must never land on this noble, and Create Noble awaits
     // this parse's promise rather than reading a stale global.
     let levelPromise = Promise.resolve(null);
-    if (!additional) {
-        window._screenshotNobleLevel = null;
-        window._screenshotNobleLevelPromise = null;
-    }
-    if (!additional && typeof nobleLevelFromScreenshot === 'function') {
+    window._screenshotNobleLevel = null;
+    window._screenshotNobleLevelPromise = null;
+    if (typeof nobleLevelFromScreenshot === 'function') {
         try {
             let levelCanvas = document.createElement('canvas');
             levelCanvas.width = imgElement.naturalWidth || imgElement.width;
@@ -834,7 +660,8 @@ function parseImage(imgElement, additional = false, opts = {}) {
     // whole handshake: findText never rejects and settles on every
     // path, so this wait completes exactly when the OCR work does -
     // no observer, no timeout.
-    const poolReady = findTextPromise ? findTextPromise : Promise.resolve();
+    let textResult = { name: '', role: '', tier: '' };
+    const poolReady = findTextPromise.then(r => { if (r) textResult = r; });
     poolReady.then(async () => {
     try {
         let allCandidates = [];
@@ -1180,36 +1007,25 @@ function parseImage(imgElement, additional = false, opts = {}) {
         console.log(ex);
         outputLog.innerHTML += `<div>Detection failed: ${ex && ex.message ? ex.message : ex}</div>`;
     } finally {
-        // The level read is part of the parse: settle it BEFORE the
-        // spinner comes down and the form looks complete. Taking the
-        // spinner down first left a window where Create Noble was
-        // tappable while the badge OCR was still running, and the
-        // created noble got the stale/null level instead of the
-        // parsed one (Matthew, 2026-12-20). An additional-screenshot
-        // parse carries no level and must not clobber the first
-        // screenshot's read.
+        // The level read is part of the parse: settle it BEFORE
+        // the spinner comes down and the result resolves, so the
+        // review prompt always carries this screenshot's level
+        // (Matthew, 2026-12-20: creating during the badge OCR
+        // window landed a stale/null level instead).
         let nobleLevel = null;
         try { nobleLevel = await levelPromise; } catch (ex) { nobleLevel = null; }
-        if (!additional) {
-            window._screenshotNobleLevel = nobleLevel;
-            window._screenshotNobleLevelPromise = null;
-            outputLog.innerHTML += nobleLevel != null
-                ? `<div>Noble level: ${nobleLevel}</div>`
-                : `<div>Noble level: not read (existing level kept)</div>`;
-        }
+        window._screenshotNobleLevel = nobleLevel;
+        window._screenshotNobleLevelPromise = null;
+        outputLog.innerHTML += nobleLevel != null
+            ? `<div>Noble level: ${nobleLevel}</div>`
+            : `<div>Noble level: not read (existing level kept)</div>`;
         // Rendering the results below is best-effort and must never
         // be able to strand the spinner on screen.
         removeSpinner();
         try {
             let nameshot = original.roi(rectTop);
-            if (additional) {
-                cv.imshow('additionalCanvasOutputResult', sourceImage);
-                $("#additionalImageResult").show();
-            } else {
-                cv.imshow('canvasNameSectionResult', nameshot);
-                cv.imshow('canvasOutputResult', sourceImage);
-                if (AdditionalScreenshotEnabled) $("#additionalImageInputRow").show();
-            }
+            cv.imshow('canvasNameSectionResult', nameshot);
+            cv.imshow('canvasOutputResult', sourceImage);
             if (nameshot) nameshot.delete();
         } catch (ex) {
             console.log(ex);
@@ -1224,9 +1040,9 @@ function parseImage(imgElement, additional = false, opts = {}) {
             try { if (m && !m.isDeleted()) m.delete(); } catch (ex) { /* already gone */ }
         });
         resolveParse({
-            name: (document.getElementById('nobleScreenshotName') || {}).value || '',
-            role: (document.getElementById('screenshotRoleTypeSelector') || {}).value || '',
-            tier: (document.getElementById('screenshotNobleTierSelector') || {}).value || '',
+            name: textResult.name || '',
+            role: textResult.role || '',
+            tier: textResult.tier || '',
             level: nobleLevel,
             inhereted: Inhereted.slice(),
             innate: Innate.slice()
@@ -1237,30 +1053,19 @@ function parseImage(imgElement, additional = false, opts = {}) {
 }
 
 function clearView(removeImage = true) {
-    document.getElementById('fileInput3').value = "";
-    document.getElementById('canvasNameSectionResult').width = 0;
-    document.getElementById('canvasNameSectionResult').height = 0;
-    document.getElementById('canvasOutputResult').width = 0;
-    document.getElementById('canvasOutputResult').height = 0;
-    document.getElementById('additionalCanvasOutputResult').width = 0;
-    document.getElementById('additionalCanvasOutputResult').height = 0;
-    $("#additionalImageResult").hide();
-    $("#additionalImageInputRow").hide();
+    ['canvasNameSectionResult', 'canvasOutputResult'].forEach(function (id) {
+        var c = document.getElementById(id);
+        if (c) { c.width = 0; c.height = 0; }
+    });
     Inhereted = [];
     Innate = [];
     window._screenshotNobleLevel = null;
     window._screenshotNobleLevelPromise = null;
-    document.getElementById('nobleScreenshotName').value = "";
     if (removeImage) {
-        document.getElementById('fileInput2').value = null;
+        var input = document.getElementById('fileInput2');
+        if (input) input.value = null;
         // Full reset: restore the empty-state placeholder backdrop.
         var placeholder = document.getElementById('screenshotPlaceholder');
         if (placeholder) placeholder.style.display = 'block';
     }
-    document.getElementById('fileInput3').value = null;
-    // Gender starts at Unknown on every load/reset of the form; refresh
-    // the nudge last, once the file input above has been cleared.
-    var genderSel = document.getElementById('screenshotNobleGenderSelector');
-    if (genderSel) genderSel.value = 'Unknown';
-    updateScreenshotGenderHint();
 }
