@@ -142,6 +142,11 @@ function kmArtArmyDataReady() {
             })();
         }));
     }
+    if (typeof nobleGearData === 'function') {
+        waits.push(new Promise(function (resolve) {
+            if (nobleGearData(function () { resolve(); })) resolve();
+        }));
+    }
     var timeout = new Promise(function (resolve) { setTimeout(resolve, 5000); });
     return Promise.race([Promise.all(waits), timeout]);
 }
@@ -396,31 +401,54 @@ function kmArtDrawArmy(ctx, imgs, m, ox, oy) {
     kmArtDrawTargets(ctx, m.targets, col(1), y2 + block + A.GAP, A.COL, block);
 }
 
-// Picture of some armies: one alone, or two a row under a title band.
-function kmDrawArmiesCanvas(armies, title) {
-    return kmArtArmyDataReady().then(function () {
-        var models = armies.map(kmArtArmyModel);
-        var urls = [];
-        models.forEach(function (m) { urls = urls.concat(kmArtArmyUrls(m)); });
-        return kmArtImages(urls).then(function (imgs) {
-            var A = KM_ART_ARMY, G = 16, M = 16;
-            var cols = models.length > 1 ? 2 : 1;
-            var rows = Math.ceil(models.length / cols);
-            var top = title ? 56 : 0;
-            var W = M * 2 + cols * A.W + (cols - 1) * G;
-            var H = M + top + rows * A.H + (rows - 1) * G + M + 16;
-            var c = kmArtCanvas(W, H), ctx = c.ctx;
-            ctx.fillStyle = '#0a1238';
-            ctx.fillRect(0, 0, W, H);
-            if (title) {
-                kmArtText(ctx, title, M + 4, M + 34, { size: 30, weight: 800, maxW: W - 260, shadow: 'rgba(0,0,0,0.5)' });
-                kmArtText(ctx, models.length + (models.length === 1 ? ' army' : ' armies'), W - M - 4, M + 34, { size: 18, weight: 600, align: 'right', color: '#9fb0e0' });
-            }
-            models.forEach(function (m, i) {
-                kmArtDrawArmy(ctx, imgs, m, M + (i % cols) * (A.W + G), M + top + Math.floor(i / cols) * (A.H + G));
-            });
-            kmArtFooter(ctx, W, H);
-            return c.canvas;
+// ---------- commander equipment (compact vertical stack) ----------
+
+// The commander's actually-equipped gear (noble.Equipped, read by
+// Screen Parrot — not the planned Gear), head/hand/body stacked
+// vertically beside the noble card. Unidentified/raw slots show
+// their colour and level honestly; no guessed item name.
+var KM_ART_EQUIP = { W: 252, HEAD: 42, SLOT_H: 112, PAD: 12 };
+KM_ART_EQUIP.H = KM_ART_EQUIP.HEAD + KM_ART_EQUIP.SLOT_H * 3 + KM_ART_EQUIP.PAD;
+var KM_ART_EQUIP_SLOTS = [['head', 'Helmet'], ['hand', 'Weapon'], ['body', 'Armor']];
+var KM_ART_EQUIP_COLOUR = { grey: '#66707b', green: '#3f8a3a', blue: '#3364c2', purple: '#6c3fb5', orange: '#d27618' };
+
+function kmArtEquippedModel(noble) {
+    return KM_ART_EQUIP_SLOTS.map(function (s) {
+        var e = noble && noble.Equipped ? noble.Equipped[s[0]] : null;
+        var item = e && e.id && typeof nobleGearItem === 'function' ? nobleGearItem(e.id) : null;
+        var icon = item && typeof nobleGearIconUrl === 'function' ? nobleGearIconUrl(item)
+            : (e && e.icon ? 'assets/ItemIcons/' + e.icon + '.webp' : null);
+        var text = typeof nobleEquippedSlotText === 'function' ? nobleEquippedSlotText(noble, s[0]) : null;
+        return {
+            key: s[0], label: s[1], read: !!e, icon: icon,
+            lv: e && e.lv != null ? e.lv : null,
+            colour: e && e.colour ? KM_ART_EQUIP_COLOUR[e.colour] || null : null,
+            tier: item ? Math.min(item.tier || 1, 6) : 0,
+            text: text
+        };
+    });
+}
+
+function kmArtDrawEquipped(ctx, imgs, slots, x, y) {
+    var E = KM_ART_EQUIP, W = E.W, H = E.H;
+    kmArtFillRound(ctx, x, y, W, H, 12, kmArtVGrad(ctx, y, H, ['#1c2f74', '#15255f', '#0f1b4b']), '#2d4a9e', 2);
+    kmArtText(ctx, 'EQUIPPED', x + W / 2, y + 28, { size: 14, weight: 800, align: 'center', color: '#8fa2dc' });
+    slots.forEach(function (s, i) {
+        var sy = y + E.HEAD + i * E.SLOT_H;
+        var S = 76, sx = x + E.PAD + 4, syy = sy + 8;
+        var fill = s.colour || (s.tier ? KmShareArt.GEAR_TIER[s.tier] : '#2a3d86');
+        kmArtFillRound(ctx, sx, syy, S, S, 8, s.read ? fill : 'rgba(20,32,84,0.7)', 'rgba(160,190,255,0.3)', 2);
+        if (imgs[s.icon]) kmArtContain(ctx, imgs[s.icon], sx + 4, syy + 4, S - 8, S - 8);
+        else kmArtText(ctx, s.read ? '?' : '—', sx + S / 2, syy + S / 2 + 10, { size: 28, weight: 700, align: 'center', color: 'rgba(255,255,255,0.45)' });
+        if (s.lv) {
+            kmArtFillRound(ctx, sx + S - 30, syy + S - 20, 30, 20, 5, 'rgba(0,0,0,0.65)');
+            kmArtText(ctx, s.lv, sx + S - 15, syy + S - 5, { size: 13, weight: 800, align: 'center' });
+        }
+        var tx = sx + S + 12, tw = x + W - E.PAD - tx;
+        kmArtText(ctx, s.label, tx, syy + 18, { size: 13, weight: 800, color: '#8fa2dc', maxW: tw });
+        ctx.font = kmArtFont(14, 600);
+        kmArtWrap(ctx, s.read ? (s.text || 'unidentified') : 'not read', tw, 3).forEach(function (line, li) {
+            kmArtText(ctx, line, tx, syy + 40 + li * 18, { size: 14, weight: 600, color: s.read ? '#e8eeff' : '#6f7cb0', maxW: tw });
         });
     });
 }
@@ -444,73 +472,157 @@ function kmArtTraitList(traits) {
     return out;
 }
 
-function kmDrawNobleCanvas(noble) {
+// Card geometry at a given width: two trait columns under a header.
+function kmArtNobleLayout(noble, W) {
+    var M = 18, HEAD = 96, colW = (W - M * 2 - 16) / 2;
+    var perRow = 3, cellW = colW / perRow, ICON = Math.min(70, cellW - 12), cellH = ICON + 50;
     var inh = kmArtTraitList(noble.InheretedTraits), inn = kmArtTraitList(noble.InnateTraits);
-    var urls = inh.concat(inn).map(function (t) { return t.img; });
-    return kmArtImages(urls).then(function (imgs) {
-        var W = 760, M = 18, HEAD = 96, colW = (W - M * 2 - 16) / 2;
-        var perRow = 3, cellW = colW / perRow, ICON = 70, cellH = ICON + 50;
-        var rows = Math.max(1, Math.ceil(inh.length / perRow), Math.ceil(inn.length / perRow));
-        var H = HEAD + 44 + rows * cellH + M + 18;
-        var c = kmArtCanvas(W, H), ctx = c.ctx;
-        var tc = KmShareArt.TIER_COLORS[noble.Tier] || '#8f8f8f';
-        // Background: the noble's quality colour fading into the app's blue.
-        ctx.fillStyle = '#101a44';
-        ctx.fillRect(0, 0, W, H);
-        var g = ctx.createLinearGradient(0, 0, 0, HEAD + 40);
-        g.addColorStop(0, tc);
-        g.addColorStop(1, '#224f93');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, HEAD);
-        ctx.fillStyle = '#224f93';
-        ctx.fillRect(0, HEAD, W, 4);
-        ctx.fillStyle = tc;
-        ctx.fillRect(0, HEAD, W, 3);
-        // Header text.
-        var gender = noble.Gender === 'Male' ? '♂' : noble.Gender === 'Female' ? '♀' : '';
-        kmArtText(ctx, noble.Name, M, 44, { size: 30, weight: 800, maxW: W - M * 2 - 170, shadow: 'rgba(0,0,0,0.45)' });
-        var sub = 'Level ' + (noble.Level || '?') + (noble.Role ? '  ·  ' + noble.Role : '') + (gender ? '  ·  ' + gender + ' ' + noble.Gender : '');
-        kmArtText(ctx, sub, M, 76, { size: 18, weight: 600, color: '#eef3ff', shadow: 'rgba(0,0,0,0.35)' });
-        if (noble.Tier) {
-            ctx.font = kmArtFont(17, 800);
-            var pw = ctx.measureText(noble.Tier).width + 30;
-            kmArtFillRound(ctx, W - M - pw, 24, pw, 34, 17, 'rgba(8,14,46,0.55)', tc, 3);
-            kmArtText(ctx, noble.Tier, W - M - pw / 2, 47, { size: 17, weight: 800, align: 'center' });
-        }
-        // Two columns of traits.
-        [['♕ Inherited', inh, M], ['Innate', inn, M + colW + 16]].forEach(function (colDef) {
-            var cx = colDef[2], list = colDef[1], cy = HEAD + 14;
-            kmArtText(ctx, colDef[0], cx + 2, cy + 18, { size: 16, weight: 800, color: '#bcd0ff' });
-            if (!list.length) kmArtText(ctx, 'None', cx + 2, cy + 52, { size: 14, weight: 600, color: '#6f7cb0' });
-            list.forEach(function (t, i) {
-                var x = cx + (i % perRow) * cellW, y = cy + 32 + Math.floor(i / perRow) * cellH;
-                var ix = x + (cellW - ICON) / 2;
-                var ring = KmShareArt.TRAIT_TIER_COLORS[t.tier] || '#8f8f8f';
-                ctx.save();
+    var rows = Math.max(1, Math.ceil(inh.length / perRow), Math.ceil(inn.length / perRow));
+    return {
+        W: W, M: M, HEAD: HEAD, colW: colW, perRow: perRow, cellW: cellW,
+        ICON: ICON, cellH: cellH, inh: inh, inn: inn,
+        H: HEAD + 44 + rows * cellH + M + 18
+    };
+}
+
+// Draw the noble card at (ox, oy), W wide; returns its height.
+function kmArtDrawNoble(ctx, imgs, noble, ox, oy, W, radius) {
+    var L = kmArtNobleLayout(noble, W), H = L.H, M = L.M, HEAD = L.HEAD;
+    var tc = KmShareArt.TIER_COLORS[noble.Tier] || '#8f8f8f';
+    ctx.save();
+    kmArtRoundRect(ctx, ox, oy, W, H, radius || 0);
+    ctx.clip();
+    // Background: the noble's quality colour fading into the app's blue.
+    ctx.fillStyle = '#101a44';
+    ctx.fillRect(ox, oy, W, H);
+    var g = ctx.createLinearGradient(0, oy, 0, oy + HEAD + 40);
+    g.addColorStop(0, tc);
+    g.addColorStop(1, '#224f93');
+    ctx.fillStyle = g;
+    ctx.fillRect(ox, oy, W, HEAD);
+    ctx.fillStyle = '#224f93';
+    ctx.fillRect(ox, oy + HEAD, W, 4);
+    ctx.fillStyle = tc;
+    ctx.fillRect(ox, oy + HEAD, W, 3);
+    // Header text.
+    var gender = noble.Gender === 'Male' ? '♂' : noble.Gender === 'Female' ? '♀' : '';
+    kmArtText(ctx, noble.Name, ox + M, oy + 44, { size: 30, weight: 800, maxW: W - M * 2 - 170, shadow: 'rgba(0,0,0,0.45)' });
+    var sub = noble._notFound ? 'Commander — not in your nobles'
+        : 'Level ' + (noble.Level || '?') + (noble.Role ? '  ·  ' + noble.Role : '') + (gender ? '  ·  ' + gender + ' ' + noble.Gender : '');
+    kmArtText(ctx, sub, ox + M, oy + 76, { size: 18, weight: 600, color: '#eef3ff', shadow: 'rgba(0,0,0,0.35)', maxW: W - M * 2 });
+    if (noble.Tier) {
+        ctx.font = kmArtFont(17, 800);
+        var pw = ctx.measureText(noble.Tier).width + 30;
+        kmArtFillRound(ctx, ox + W - M - pw, oy + 24, pw, 34, 17, 'rgba(8,14,46,0.55)', tc, 3);
+        kmArtText(ctx, noble.Tier, ox + W - M - pw / 2, oy + 47, { size: 17, weight: 800, align: 'center' });
+    }
+    // Two columns of traits.
+    [['♕ Inherited', L.inh, ox + M], ['Innate', L.inn, ox + M + L.colW + 16]].forEach(function (colDef) {
+        var cx = colDef[2], list = colDef[1], cy = oy + HEAD + 14;
+        kmArtText(ctx, colDef[0], cx + 2, cy + 18, { size: 16, weight: 800, color: '#bcd0ff' });
+        if (!list.length) kmArtText(ctx, 'None', cx + 2, cy + 52, { size: 14, weight: 600, color: '#6f7cb0' });
+        list.forEach(function (t, i) {
+            var x = cx + (i % L.perRow) * L.cellW, y = cy + 32 + Math.floor(i / L.perRow) * L.cellH;
+            var ix = x + (L.cellW - L.ICON) / 2;
+            var ring = KmShareArt.TRAIT_TIER_COLORS[t.tier] || '#8f8f8f';
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(ix + L.ICON / 2, y + L.ICON / 2, L.ICON / 2, 0, Math.PI * 2);
+            ctx.fillStyle = '#0b1230';
+            ctx.fill();
+            ctx.clip();
+            if (imgs[t.img]) kmArtCover(ctx, imgs[t.img], ix, y, L.ICON, L.ICON);
+            ctx.restore();
+            ctx.beginPath();
+            ctx.arc(ix + L.ICON / 2, y + L.ICON / 2, L.ICON / 2 - 2, 0, Math.PI * 2);
+            ctx.lineWidth = 4; ctx.strokeStyle = ring; ctx.stroke();
+            if (t.mythic) {
                 ctx.beginPath();
-                ctx.arc(ix + ICON / 2, y + ICON / 2, ICON / 2, 0, Math.PI * 2);
-                ctx.fillStyle = '#0b1230';
-                ctx.fill();
-                ctx.clip();
-                if (imgs[t.img]) kmArtCover(ctx, imgs[t.img], ix, y, ICON, ICON);
-                ctx.restore();
-                ctx.beginPath();
-                ctx.arc(ix + ICON / 2, y + ICON / 2, ICON / 2 - 2, 0, Math.PI * 2);
-                ctx.lineWidth = 4; ctx.strokeStyle = ring; ctx.stroke();
-                if (t.mythic) {
-                    ctx.beginPath();
-                    ctx.arc(ix + ICON - 4, y + ICON - 16, 14, 0, Math.PI * 2);
-                    ctx.fillStyle = '#010306'; ctx.fill();
-                    ctx.lineWidth = 2; ctx.strokeStyle = KmShareArt.TRAIT_TIER_COLORS[4]; ctx.stroke();
-                    kmArtText(ctx, t.mythic, ix + ICON - 4, y + ICON - 12, { size: 11, weight: 700, align: 'center' });
-                }
-                ctx.font = kmArtFont(12, 600);
-                kmArtWrap(ctx, t.name, cellW - 6, 2).forEach(function (line, li) {
-                    kmArtText(ctx, line, x + cellW / 2, y + ICON + 20 + li * 15, { size: 12, weight: 600, align: 'center', color: '#dfe7ff' });
-                });
+                ctx.arc(ix + L.ICON - 4, y + L.ICON - 16, 14, 0, Math.PI * 2);
+                ctx.fillStyle = '#010306'; ctx.fill();
+                ctx.lineWidth = 2; ctx.strokeStyle = KmShareArt.TRAIT_TIER_COLORS[4]; ctx.stroke();
+                kmArtText(ctx, t.mythic, ix + L.ICON - 4, y + L.ICON - 12, { size: 11, weight: 700, align: 'center' });
+            }
+            ctx.font = kmArtFont(12, 600);
+            kmArtWrap(ctx, t.name, L.cellW - 6, 2).forEach(function (line, li) {
+                kmArtText(ctx, line, x + L.cellW / 2, y + L.ICON + 20 + li * 15, { size: 12, weight: 600, align: 'center', color: '#dfe7ff' });
             });
         });
-        kmArtFooter(ctx, W, H);
+    });
+    ctx.restore();
+    if (radius) {
+        kmArtRoundRect(ctx, ox, oy, W, H, radius);
+        ctx.lineWidth = 2; ctx.strokeStyle = '#2d4a9e'; ctx.stroke();
+    }
+    return H;
+}
+
+function kmDrawNobleCanvas(noble) {
+    var W = 760;
+    var L = kmArtNobleLayout(noble, W);
+    var urls = L.inh.concat(L.inn).map(function (t) { return t.img; });
+    return kmArtImages(urls).then(function (imgs) {
+        var c = kmArtCanvas(W, L.H), ctx = c.ctx;
+        kmArtDrawNoble(ctx, imgs, noble, 0, 0, W, 0);
+        kmArtFooter(ctx, W, L.H);
         return c.canvas;
+    });
+}
+
+// ---------- armies, one row each ----------
+
+// Picture of some armies: one row per army. An army with a commander
+// assigned prints [army][commander noble][equipment stack] on its
+// row; with no commander the army stands alone on the row.
+function kmDrawArmiesCanvas(armies, title) {
+    return kmArtArmyDataReady().then(function () {
+        var A = KM_ART_ARMY, G = 16, M = 16, NOBLE_W = 560;
+        var rows = armies.map(function (army) {
+            var model = kmArtArmyModel(army);
+            var noble = null, equip = null;
+            if (army.commander) {
+                noble = (typeof Nobles !== 'undefined' && Nobles[army.commander]) || { Name: army.commander, _notFound: true };
+                equip = kmArtEquippedModel(noble);
+            }
+            var nobleH = noble ? kmArtNobleLayout(noble, NOBLE_W).H : 0;
+            return {
+                army: army, model: model, noble: noble, equip: equip, nobleH: nobleH,
+                w: A.W + (noble ? G + NOBLE_W + G + KM_ART_EQUIP.W : 0),
+                h: Math.max(A.H, nobleH, noble ? KM_ART_EQUIP.H : 0)
+            };
+        });
+        var urls = [];
+        rows.forEach(function (r) {
+            urls = urls.concat(kmArtArmyUrls(r.model));
+            if (r.noble) {
+                var L = kmArtNobleLayout(r.noble, NOBLE_W);
+                urls = urls.concat(L.inh.concat(L.inn).map(function (t) { return t.img; }));
+                urls = urls.concat(r.equip.map(function (s) { return s.icon; }));
+            }
+        });
+        return kmArtImages(urls).then(function (imgs) {
+            var top = title ? 56 : 0;
+            var W = M * 2 + rows.reduce(function (m, r) { return Math.max(m, r.w); }, A.W);
+            var H = M + top + rows.reduce(function (s, r) { return s + r.h; }, 0)
+                + Math.max(0, rows.length - 1) * G + M + 16;
+            var c = kmArtCanvas(W, H), ctx = c.ctx;
+            ctx.fillStyle = '#0a1238';
+            ctx.fillRect(0, 0, W, H);
+            if (title) {
+                kmArtText(ctx, title, M + 4, M + 34, { size: 30, weight: 800, maxW: W - 260, shadow: 'rgba(0,0,0,0.5)' });
+                kmArtText(ctx, rows.length + (rows.length === 1 ? ' army' : ' armies'), W - M - 4, M + 34, { size: 18, weight: 600, align: 'right', color: '#9fb0e0' });
+            }
+            var y = M + top;
+            rows.forEach(function (r) {
+                kmArtDrawArmy(ctx, imgs, r.model, M, y);
+                if (r.noble) {
+                    kmArtDrawNoble(ctx, imgs, r.noble, M + A.W + G, y, NOBLE_W, 12);
+                    kmArtDrawEquipped(ctx, imgs, r.equip, M + A.W + G + NOBLE_W + G, y);
+                }
+                y += r.h + G;
+            });
+            kmArtFooter(ctx, W, H);
+            return c.canvas;
+        });
     });
 }
