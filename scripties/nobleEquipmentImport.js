@@ -217,8 +217,13 @@ async function parseNobleEquipmentImage(img) {
         var tally = {};
         var variants = [[2, 7, false], [1, 7, false], [2, 6, true], [3, 7, true]];
         for (var vi = 0; vi < variants.length; vi++) {
+            // Same character whitelist as the trait screenshot name
+            // read (uploadScreenshot.js findText): without it the
+            // crop OCR reads "Parrot6" as "Parroté" and the
+            // equipment name never string-matches the noble the
+            // trait screenshot just created.
             var t = await armyOcr(armyCropCanvas(canvas, W * 0.18, H * 0.09, W * 0.6, H * 0.045, variants[vi][0]),
-                '', variants[vi][1], variants[vi][2]);
+                'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ,', variants[vi][1], variants[vi][2]);
             var cand = nobleNameFromOcrLine(String(t || '').split('\n')[0].split(',')[0]);
             if (cand) tally[cand] = (tally[cand] || 0) + 1;
         }
