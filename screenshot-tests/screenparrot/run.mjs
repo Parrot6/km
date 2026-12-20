@@ -259,6 +259,77 @@ console.log('LEVEL: parrot noble level applies on add, overwrite and equipment a
     await ctx.close();
 }
 
+console.log('GEAR: one equipped gear set — imports fill it, Gear tab picks edit it, old planned Gear folds in');
+{
+    parrot = { port: 8766, screens: [], babies: [] };
+    const { ctx, page } = await newCasePage(seeds);
+    page.on('dialog', d => d.accept());
+    await page.evaluate(() => new Promise(r => nobleGearData(() => r())));
+    // A head and an armor item whose icon maps to exactly one item of its slot.
+    const pick = await page.evaluate(() => {
+        const uniq = (slot) => NobleGearItems.find(it => it.slot === slot && it.icon
+            && NobleGearItems.filter(o => o.slot === slot && o.icon === it.icon).length === 1);
+        const col = { 1: 'grey', 2: 'green', 3: 'blue', 4: 'purple', 5: 'orange', 6: 'orange' };
+        const h = uniq('head'), b = uniq('body'), w = uniq('hand');
+        return { head: { id: h.id, icon: h.icon, colour: col[h.tier] }, body: { id: b.id, icon: b.icon, colour: col[b.tier] }, hand: { id: w.id } };
+    });
+    parrot.screens = [{ id: 'g1', kind: 'noble', capturedAt: at(1), bubble: 'Gear Test',
+        data: { name: 'Gear Test', role: 'Merchant', tier: 'Legendary', inherited: [], innate: [] } }];
+    await page.evaluate(() => importFromScreenParrot());
+    await page.evaluate(() => screenParrotApplyReview());
+    parrot.screens = [{ id: 'g2', kind: 'nobleEquipment', capturedAt: at(2), bubble: 'Gear Test equipment',
+        data: { name: 'Gear Test', equipment: { read: 'strip', slots: [
+            { slot: 'hat', item: pick.head.icon, score: 0.9, level: 2, colour: pick.head.colour, colourMatch: true },
+            { slot: 'armor', item: null, score: 0.1, level: 7, colour: 'purple', colourMatch: false }], lines: [] } } }];
+    await page.evaluate(() => importFromScreenParrot());
+    await page.evaluate(() => screenParrotApplyReview());
+    const imp = await page.evaluate(() => JSON.parse(JSON.stringify(Nobles['Gear Test'])));
+    check('GEAR: screenshot import identifies the helmet into Equipped', imp.Equipped && imp.Equipped.head && imp.Equipped.head.id === pick.head.id && imp.Equipped.head.lv === 2, JSON.stringify(imp.Equipped));
+    check('GEAR: unidentified armor stored raw in Equipped', imp.Equipped.body && !imp.Equipped.body.id && imp.Equipped.body.colour === 'purple');
+    check('GEAR: no planned Gear field on the noble', !('Gear' in imp), JSON.stringify(imp.Gear));
+    const panel = await page.evaluate(() => {
+        const host = document.createElement('div'); host.id = 'gearTestHost'; document.body.appendChild(host);
+        host.appendChild(buildNobleGearPanel(Nobles['Gear Test'], () => {}));
+        const sq = k => host.querySelector('[data-noble-gear-slot="' + k + '"] .nobleGearSq');
+        return { rows: host.querySelectorAll('.nobleGearRow').length, slots: host.querySelectorAll('[data-noble-gear-slot]').length,
+            old: host.querySelectorAll('.nobleEquippedRow, [data-noble-equipped-slot], .nobleEquippedBox').length,
+            headTier: /armyGearT\d/.test(sq('head').className), bodyTier: /armyGearT4/.test(sq('body').className),
+            handEmpty: /nobleGearSqEmpty/.test(sq('hand').className), note: host.querySelector('.nobleGearNote').innerText };
+    });
+    check('GEAR: Gear tab shows a single row of three slots', panel.rows === 1 && panel.slots === 3 && panel.old === 0, JSON.stringify(panel));
+    check('GEAR: imported slots shown in that row (identified + raw), empty slot pickable', panel.headTier && panel.bodyTier && panel.handEmpty, JSON.stringify(panel));
+    const stats1 = await page.evaluate(() => computeNobleGearStats(Nobles['Gear Test']).length);
+    check('GEAR: identified equipped item counts in Gear Stats', stats1 > 0, String(stats1));
+    // Pick the weapon by hand in the Gear tab.
+    await page.evaluate(() => { nobleGearPickerFilter = 'all'; });
+    await page.click('#gearTestHost [data-noble-gear-slot="hand"] .nobleGearSq');
+    await page.click('#nobleGearPicker [data-noble-gear-id="' + pick.hand.id + '"]');
+    await page.click('#nobleGearPicker .armyGearEquip');
+    const afterPick = await page.evaluate(() => ({ eq: JSON.parse(JSON.stringify(Nobles['Gear Test'].Equipped)), gear: 'Gear' in Nobles['Gear Test'],
+        hand: /armyGearT\d/.test(document.querySelector('#gearTestHost [data-noble-gear-slot="hand"] .nobleGearSq').className) }));
+    check('GEAR: a Gear tab pick writes Equipped (no separate plan)', afterPick.eq.hand && afterPick.eq.hand.id === pick.hand.id && !afterPick.gear && afterPick.hand, JSON.stringify(afterPick));
+    check('GEAR: the pick kept the imported slots', afterPick.eq.head.id === pick.head.id && afterPick.eq.body.colour === 'purple');
+    // A later screenshot import still updates the same set.
+    parrot.screens = [{ id: 'g3', kind: 'nobleEquipment', capturedAt: at(3), bubble: 'Gear Test equipment',
+        data: { name: 'Gear Test', equipment: { read: 'strip', slots: [
+            { slot: 'armor', item: pick.body.icon, score: 0.9, level: 3, colour: pick.body.colour, colourMatch: true }], lines: [] } } }];
+    await page.evaluate(() => importFromScreenParrot());
+    await page.evaluate(() => screenParrotApplyReview());
+    const re = await page.evaluate(() => JSON.parse(JSON.stringify(Nobles['Gear Test'].Equipped)));
+    check('GEAR: re-import after a pick updates the read slot, keeps the picked one', re.body.id === pick.body.id && re.body.lv === 3 && re.hand.id === pick.hand.id, JSON.stringify(re));
+    // Old saves: planned Gear folds into empty Equipped slots on load.
+    const fold = await page.evaluate((p) => {
+        const rec = JSON.parse(JSON.stringify(Nobles['Gear Test']));
+        rec.Equipped = { head: { lv: 2, colour: 'blue', unidentified: true } };
+        rec.Gear = { head: { id: p.head.id, lv: 9 }, hand: { id: p.hand.id, lv: 4 } };
+        const n = rehydrateNobleJson(rec);
+        return { eq: n.Equipped, gear: 'Gear' in n };
+    }, pick);
+    check('GEAR: legacy planned Gear fills empty slots on load, imported slot wins, Gear dropped',
+        !fold.gear && fold.eq.hand && fold.eq.hand.id === pick.hand.id && fold.eq.hand.lv === 4 && fold.eq.head.colour === 'blue' && !fold.eq.head.id, JSON.stringify(fold));
+    await ctx.close();
+}
+
 await browser.close();
 server.close();
 console.log('\nScreen Parrot import suite: ' + passes + ' passed, ' + failures + ' failed');
