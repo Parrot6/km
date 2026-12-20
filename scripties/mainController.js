@@ -70,8 +70,9 @@ function canonicalStatName(name) {
 // category skip alone let it leak in as inheritable; Inbred/Bastard
 // are 'Other'). Record Babies already excluded all three by name;
 // every counting/sim site now matches it. The traits themselves
-// stay on the noble and their stat effects still score — only
-// inheritance counting/rolling skips them.
+// stay on the noble; breeding scores (Rank suitor, Compare All
+// Classic) give them no credit, while regular non-breeding
+// rankings and the noble's own stats still count them fully.
 var NonInheritableTraitNames = { Inbred: true, Bastard: true, Married: true };
 var NonInheritableTierSuffixes = ['Exceptional', 'Impressive', 'Legendary', 'Mythical', 'Normal'];
 function traitBaseNameOfId(id) {
@@ -161,7 +162,7 @@ function mainControllerEngage() {
         // URL the host has never served and the worker always updates.
         // Bump v together with the cache name inside sw.js.
         const kmBuild = (window.kmUpdate && kmUpdate.runningBuild()) || 'dev';
-        const swUrl = new URL('sw.js?v=443&b=' + encodeURIComponent(kmBuild), window.location.href);
+        const swUrl = new URL('sw.js?v=444&b=' + encodeURIComponent(kmBuild), window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
             kmRefreshVersionLabel();

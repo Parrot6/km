@@ -1070,6 +1070,10 @@ function rankNobles() {
         NoblesByRank.sort(compareNobles)
 
         function getScoreFromTrait(thisTrait, isMatching) {
+            // Breeding score only: status traits a baby can never
+            // inherit earn no breeding credit. Regular (non-breeding)
+            // ranking scores via GetStatTotal and still counts them.
+            if (traitIsNonInheritable(thisTrait && thisTrait.ID, thisTrait)) return 0;
             var thisTotalSoFar = 0;
             var thisTraitAbilityList = thisTrait.TraitAbilityList;
             thisTraitAbilityList.forEach(ability => {
@@ -1373,6 +1377,12 @@ function rankNobles() {
             }
 
             function getScoreFromTrait(thisTrait, isMatching) {
+                // Breeding score only: status traits a baby can never
+                // inherit earn no breeding credit (Score Total / Classic
+                // numerator agree with the Unique denominator). Regular
+                // (non-breeding) ranking scores via GetStatTotal and
+                // still counts them.
+                if (traitIsNonInheritable(thisTrait && thisTrait.ID, thisTrait)) return 0;
                 var thisTraitAbilityList = thisTrait.TraitAbilityList;
                 if (thisTrait.MythicTier) {
                     // Score the trait at its max ultra tier WITHOUT
