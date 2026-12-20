@@ -198,7 +198,15 @@ function updateAllIconPictures() {
     }
 }
 
-function createScreenshotNoble() {
+async function createScreenshotNoble() {
+    // If the badge level read is still running, wait for THIS
+    // screenshot's read — creating from the global mid-parse gave
+    // the noble a stale/null level (Matthew, 2026-12-20).
+    if (window._screenshotNobleLevelPromise) {
+        try { window._screenshotNobleLevel = await window._screenshotNobleLevelPromise; }
+        catch (ex) { window._screenshotNobleLevel = null; }
+        window._screenshotNobleLevelPromise = null;
+    }
     var name = document.getElementById('nobleScreenshotName').value;
     if (name == '') {
         alert('Name your noble first!');
@@ -230,13 +238,18 @@ function createScreenshotNoble() {
     }
     var inheretedCopy = {};
     var innateCopy = {};
+    var skippedTraits = [];
+    // A detected trait with no TraitList entry (Inbred above
+    // Normal: the data row carries one tier) must not crash the
+    // create and lose the whole noble — the batch path already
+    // skips these; do the same here and name what was skipped.
     Inhereted.forEach(traitName => {
-        console.log(traitName);
+        if (!TraitList[traitName]) { skippedTraits.push(traitName); return; }
         var copy = TraitList[traitName].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
         inheretedCopy[copy.ID] = copy;
     })
     Innate.forEach(traitName => {
-        console.log(traitName);
+        if (!TraitList[traitName]) { skippedTraits.push(traitName); return; }
         var copy = TraitList[traitName].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
         innateCopy[copy.ID] = copy;
     })
@@ -258,22 +271,37 @@ function createScreenshotNoble() {
     // No automatic upload on creation: a screenshot-created noble is a
     // local noble; cloud sync shares it with alliance members as usual.
     saveState();
-    alert(name + ' Added!');
+    alert(name + ' Added!'
+        + (window._screenshotNobleLevel != null ? ' Level ' + window._screenshotNobleLevel + '.' : '')
+        + (skippedTraits.length ? ' Skipped (no such trait tier): ' + skippedTraits.join(', ') + '.' : ''));
     clearView();
 }
 
-function editScreenshotNoble() {
+async function editScreenshotNoble() {
+    // Same pending-level wait as Create: the parsed level rides
+    // into the builder (editNoble carries it to Save Noble)
+    // instead of being dropped for a hardcoded level 1.
+    if (window._screenshotNobleLevelPromise) {
+        try { window._screenshotNobleLevel = await window._screenshotNobleLevelPromise; }
+        catch (ex) { window._screenshotNobleLevel = null; }
+        window._screenshotNobleLevelPromise = null;
+    }
     var inheretedCopy = {};
     var innateCopy = {};
     Inhereted.forEach(name => {
+        if (!TraitList[name]) return;
         var copy = TraitList[name].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
         inheretedCopy[copy.ID] = copy;
     });
     Innate.forEach(name => {
+        if (!TraitList[name]) return;
         var copy = TraitList[name].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
         innateCopy[copy.ID] = copy;
     });
-    editNoble(new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('screenshotRoleTypeSelector').value, null, null, null, null, null, document.getElementById('#screenshotNobleGenderSelector'.value)));
+    var existingNoble = Nobles[document.getElementById('nobleScreenshotName').value];
+    editNoble(new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('screenshotRoleTypeSelector').value,
+        window._screenshotNobleLevel != null ? window._screenshotNobleLevel : (existingNoble ? existingNoble.Level : null),
+        null, null, null, null, screenshotGenderValue()));
 }
 
 // Builds the cropped template mat and its grayscale copy for a template
@@ -719,7 +747,14 @@ function parseImage(imgElement, additional = false, opts = {}) {
     }
     // Noble level from the badge left of the rarity banner
     // (nobleEquipmentImport.js), read alongside the trait parse.
+    // A fresh parse starts with NO level: the previous screenshot's
+    // read must never land on this noble, and Create Noble awaits
+    // this parse's promise rather than reading a stale global.
     let levelPromise = Promise.resolve(null);
+    if (!additional) {
+        window._screenshotNobleLevel = null;
+        window._screenshotNobleLevelPromise = null;
+    }
     if (!additional && typeof nobleLevelFromScreenshot === 'function') {
         try {
             let levelCanvas = document.createElement('canvas');
@@ -728,6 +763,7 @@ function parseImage(imgElement, additional = false, opts = {}) {
             levelCanvas.getContext('2d', { willReadFrequently: true }).drawImage(imgElement, 0, 0);
             levelPromise = nobleLevelFromScreenshot(levelCanvas).catch(() => null);
         } catch (ex) { levelPromise = Promise.resolve(null); }
+        window._screenshotNobleLevelPromise = levelPromise;
     }
 
     let mythFrame = cv.imread("mythframe");
@@ -1144,9 +1180,25 @@ function parseImage(imgElement, additional = false, opts = {}) {
         console.log(ex);
         outputLog.innerHTML += `<div>Detection failed: ${ex && ex.message ? ex.message : ex}</div>`;
     } finally {
-        // The spinner comes down FIRST, unconditionally - rendering the
-        // results below is best-effort and must never be able to strand
-        // it on screen.
+        // The level read is part of the parse: settle it BEFORE the
+        // spinner comes down and the form looks complete. Taking the
+        // spinner down first left a window where Create Noble was
+        // tappable while the badge OCR was still running, and the
+        // created noble got the stale/null level instead of the
+        // parsed one (Matthew, 2026-12-20). An additional-screenshot
+        // parse carries no level and must not clobber the first
+        // screenshot's read.
+        let nobleLevel = null;
+        try { nobleLevel = await levelPromise; } catch (ex) { nobleLevel = null; }
+        if (!additional) {
+            window._screenshotNobleLevel = nobleLevel;
+            window._screenshotNobleLevelPromise = null;
+            outputLog.innerHTML += nobleLevel != null
+                ? `<div>Noble level: ${nobleLevel}</div>`
+                : `<div>Noble level: not read (existing level kept)</div>`;
+        }
+        // Rendering the results below is best-effort and must never
+        // be able to strand the spinner on screen.
         removeSpinner();
         try {
             let nameshot = original.roi(rectTop);
@@ -1171,9 +1223,6 @@ function parseImage(imgElement, additional = false, opts = {}) {
          excFrame, impFrame, normalFrame, original].forEach(m => {
             try { if (m && !m.isDeleted()) m.delete(); } catch (ex) { /* already gone */ }
         });
-        let nobleLevel = null;
-        try { nobleLevel = await levelPromise; } catch (ex) { nobleLevel = null; }
-        window._screenshotNobleLevel = nobleLevel;
         resolveParse({
             name: (document.getElementById('nobleScreenshotName') || {}).value || '',
             role: (document.getElementById('screenshotRoleTypeSelector') || {}).value || '',
@@ -1199,6 +1248,8 @@ function clearView(removeImage = true) {
     $("#additionalImageInputRow").hide();
     Inhereted = [];
     Innate = [];
+    window._screenshotNobleLevel = null;
+    window._screenshotNobleLevelPromise = null;
     document.getElementById('nobleScreenshotName').value = "";
     if (removeImage) {
         document.getElementById('fileInput2').value = null;

@@ -3997,7 +3997,16 @@ function saveNoble() {
         innateCopy[copy.ID] = copy;
     }
 
-    Nobles[name] = new Noble(name, document.getElementById('nobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('roleTypeSelector').value, 1, false, Nobles[name]?.UUID ?? null, Nobles[name]?.OnlineTags ?? {}, null, Nobles[name]?.Gender ?? null)
+    // Level: the edited noble's carried level (screenshot badge
+    // read or roster level) wins, then the existing noble's,
+    // then the new-noble default. Never reset an existing
+    // noble to 1 just for saving it in the builder.
+    var carriedLevel = (window._builderNobleLevel && window._builderNobleLevel.name === name)
+        ? window._builderNobleLevel.level : null;
+    Nobles[name] = new Noble(name, document.getElementById('nobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('roleTypeSelector').value,
+        carriedLevel != null ? carriedLevel : (Nobles[name]?.Level ?? 1),
+        false, Nobles[name]?.UUID ?? null, Nobles[name]?.OnlineTags ?? {}, null, Nobles[name]?.Gender ?? null)
+    window._builderNobleLevel = null;
     editingNobleName = null;
     setAvailableNobleName();
     saveState();
@@ -4047,6 +4056,12 @@ function selectSuitor(obc) {
 function editNoble(obc) {
     initializeTraitScreen(obc.Role);
     editingNobleName = obc.Name;
+    // The builder has no level input, so the level of the noble
+    // being edited (roster noble, or the screenshot badge read)
+    // rides along to Save Noble — it used to be dropped for a
+    // hardcoded level 1 on every builder save.
+    window._builderNobleLevel = (obc.Level != null && obc.Level > 0)
+        ? { name: obc.Name, level: obc.Level } : null;
 
     document.getElementById('innateContainer').parentElement.onclick();
     for (key in obc.InnateTraits) {
