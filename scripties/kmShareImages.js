@@ -401,24 +401,32 @@ function kmArtDrawArmy(ctx, imgs, m, ox, oy) {
     kmArtDrawTargets(ctx, m.targets, col(1), y2 + block + A.GAP, A.COL, block);
 }
 
-// ---------- commander equipment (compact vertical stack) ----------
+// ---------- commander equipment (tile below the noble card) ----------
 
-// The commander's actually-equipped gear (noble.Equipped, read by
-// Screen Parrot — not the planned Gear), head/hand/body stacked
-// vertically beside the noble card. Unidentified/raw slots show
-// their colour and level honestly; no guessed item name.
-var KM_ART_EQUIP = { W: 252, HEAD: 42, SLOT_H: 112, PAD: 12 };
-KM_ART_EQUIP.H = KM_ART_EQUIP.HEAD + KM_ART_EQUIP.SLOT_H * 3 + KM_ART_EQUIP.PAD;
+// The commander's equipment, read fresh from the noble at share
+// time: actually-equipped gear (noble.Equipped, read by Screen
+// Parrot) first; a slot with no Equipped read falls back to the
+// planned Gear pick for that slot, labelled "(planned)" — updating
+// equipment in the Gear tab writes Gear, and the share must not
+// silently show "not read" for a slot the player just set.
+// Unidentified/raw slots show colour and level honestly; no
+// guessed item name.
+var KM_ART_EQUIP = { HEAD: 42, SLOT_H: 112, PAD: 12 };
+KM_ART_EQUIP.H = KM_ART_EQUIP.HEAD + KM_ART_EQUIP.SLOT_H + KM_ART_EQUIP.PAD;
 var KM_ART_EQUIP_SLOTS = [['head', 'Helmet'], ['hand', 'Weapon'], ['body', 'Armor']];
 var KM_ART_EQUIP_COLOUR = { grey: '#66707b', green: '#3f8a3a', blue: '#3364c2', purple: '#6c3fb5', orange: '#d27618' };
 
 function kmArtEquippedModel(noble) {
     return KM_ART_EQUIP_SLOTS.map(function (s) {
         var e = noble && noble.Equipped ? noble.Equipped[s[0]] : null;
+        var planned = !e && noble && noble.Gear ? noble.Gear[s[0]] : null;
+        if (planned && planned.id) e = { id: planned.id, lv: planned.lv != null ? planned.lv : null, planned: true };
         var item = e && e.id && typeof nobleGearItem === 'function' ? nobleGearItem(e.id) : null;
         var icon = item && typeof nobleGearIconUrl === 'function' ? nobleGearIconUrl(item)
             : (e && e.icon ? 'assets/ItemIcons/' + e.icon + '.webp' : null);
-        var text = typeof nobleEquippedSlotText === 'function' ? nobleEquippedSlotText(noble, s[0]) : null;
+        var text = e && e.planned
+            ? ((item ? item.name : e.id) + (e.lv != null ? ' Lv ' + e.lv : '') + ' (planned)')
+            : (typeof nobleEquippedSlotText === 'function' ? nobleEquippedSlotText(noble, s[0]) : null);
         return {
             key: s[0], label: s[1], read: !!e, icon: icon,
             lv: e && e.lv != null ? e.lv : null,
@@ -429,13 +437,14 @@ function kmArtEquippedModel(noble) {
     });
 }
 
-function kmArtDrawEquipped(ctx, imgs, slots, x, y) {
-    var E = KM_ART_EQUIP, W = E.W, H = E.H;
+function kmArtDrawEquipped(ctx, imgs, slots, x, y, W) {
+    var E = KM_ART_EQUIP, H = E.H;
     kmArtFillRound(ctx, x, y, W, H, 12, kmArtVGrad(ctx, y, H, ['#1c2f74', '#15255f', '#0f1b4b']), '#2d4a9e', 2);
     kmArtText(ctx, 'EQUIPPED', x + W / 2, y + 28, { size: 14, weight: 800, align: 'center', color: '#8fa2dc' });
+    var colW = (W - E.PAD * 2) / 3;
     slots.forEach(function (s, i) {
-        var sy = y + E.HEAD + i * E.SLOT_H;
-        var S = 76, sx = x + E.PAD + 4, syy = sy + 8;
+        var cx = x + E.PAD + i * colW;
+        var S = 76, sx = cx + 4, syy = y + E.HEAD + 8;
         var fill = s.colour || (s.tier ? KmShareArt.GEAR_TIER[s.tier] : '#2a3d86');
         kmArtFillRound(ctx, sx, syy, S, S, 8, s.read ? fill : 'rgba(20,32,84,0.7)', 'rgba(160,190,255,0.3)', 2);
         if (imgs[s.icon]) kmArtContain(ctx, imgs[s.icon], sx + 4, syy + 4, S - 8, S - 8);
@@ -444,7 +453,7 @@ function kmArtDrawEquipped(ctx, imgs, slots, x, y) {
             kmArtFillRound(ctx, sx + S - 30, syy + S - 20, 30, 20, 5, 'rgba(0,0,0,0.65)');
             kmArtText(ctx, s.lv, sx + S - 15, syy + S - 5, { size: 13, weight: 800, align: 'center' });
         }
-        var tx = sx + S + 12, tw = x + W - E.PAD - tx;
+        var tx = sx + S + 10, tw = cx + colW - 6 - tx;
         kmArtText(ctx, s.label, tx, syy + 18, { size: 13, weight: 800, color: '#8fa2dc', maxW: tw });
         ctx.font = kmArtFont(14, 600);
         kmArtWrap(ctx, s.read ? (s.text || 'unidentified') : 'not read', tw, 3).forEach(function (line, li) {
@@ -571,9 +580,25 @@ function kmDrawNobleCanvas(noble) {
 
 // ---------- armies, one row each ----------
 
-// Picture of some armies: one row per army. An army with a commander
-// assigned prints [army][commander noble][equipment stack] on its
-// row; with no commander the army stands alone on the row.
+// Picture of some armies: one row per army, two columns. An army
+// with a commander assigned prints [army][commander noble card with
+// the equipment tile below it]; with no commander the army stands
+// alone on the row. The commander noble is looked up fresh at
+// share time (by roster key, else by unique name match — a sync
+// conflict copy can hold the updated equipment under a suffixed
+// key while the army still points at the plain name), so equipment
+// updated just before sharing is what prints.
+function kmArtCommanderNoble(commander) {
+    if (!commander || typeof Nobles === 'undefined') return null;
+    if (Nobles[commander]) return Nobles[commander];
+    var want = String(commander).trim().toLowerCase(), found = null, count = 0;
+    Object.keys(Nobles).forEach(function (k) {
+        var n = Nobles[k];
+        if (n && String(n.Name || k).trim().toLowerCase() === want) { found = n; count++; }
+    });
+    return count === 1 ? found : null;
+}
+
 function kmDrawArmiesCanvas(armies, title) {
     return kmArtArmyDataReady().then(function () {
         var A = KM_ART_ARMY, G = 16, M = 16, NOBLE_W = 560;
@@ -581,14 +606,14 @@ function kmDrawArmiesCanvas(armies, title) {
             var model = kmArtArmyModel(army);
             var noble = null, equip = null;
             if (army.commander) {
-                noble = (typeof Nobles !== 'undefined' && Nobles[army.commander]) || { Name: army.commander, _notFound: true };
+                noble = kmArtCommanderNoble(army.commander) || { Name: army.commander, _notFound: true };
                 equip = kmArtEquippedModel(noble);
             }
             var nobleH = noble ? kmArtNobleLayout(noble, NOBLE_W).H : 0;
             return {
                 army: army, model: model, noble: noble, equip: equip, nobleH: nobleH,
-                w: A.W + (noble ? G + NOBLE_W + G + KM_ART_EQUIP.W : 0),
-                h: Math.max(A.H, nobleH, noble ? KM_ART_EQUIP.H : 0)
+                w: A.W + (noble ? G + NOBLE_W : 0),
+                h: Math.max(A.H, noble ? nobleH + G + KM_ART_EQUIP.H : 0)
             };
         });
         var urls = [];
@@ -617,7 +642,7 @@ function kmDrawArmiesCanvas(armies, title) {
                 kmArtDrawArmy(ctx, imgs, r.model, M, y);
                 if (r.noble) {
                     kmArtDrawNoble(ctx, imgs, r.noble, M + A.W + G, y, NOBLE_W, 12);
-                    kmArtDrawEquipped(ctx, imgs, r.equip, M + A.W + G + NOBLE_W + G, y);
+                    kmArtDrawEquipped(ctx, imgs, r.equip, M + A.W + G, y + r.nobleH + G, NOBLE_W);
                 }
                 y += r.h + G;
             });
