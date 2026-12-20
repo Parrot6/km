@@ -1844,13 +1844,20 @@ function pairItProbs(listA, listB) {
 //     Breeding Score = Top IT Score + log10(Top IT Value),
 //     Top IT Value   = sum_i v_i q_i
 // i.e. the trait value of a typical high-IT baby from the pair.
+// IT here counts only traits worth points in the ranked category
+// (Parrot6, 2026-12-20: a Merchant/Explorer pair ranked high for
+// Trading because the Explorer's traits, worth 0 for Trading, still
+// raised the pair's IT possibilities). A 0-value trait now adds
+// nothing, so a parent scores only for what it brings to the category.
 function valueWeightedTopIt(listA, listB, valueOf) {
     var rolls = pairTraitRolls(listA, listB);
     var logW = 0, value = 0;
     rolls.forEach(function (r) {
+        var v = valueOf(r.trait);
+        if (!(v > 0)) return;
         var m = 1 + (TopItBase - 1) * r.p;
         logW += Math.log10(m);
-        value += valueOf(r.trait) * (TopItBase * r.p / m);
+        value += v * (TopItBase * r.p / m);
     });
     return { score: value > 0 ? logW + Math.log10(value) : 0, value: value, topIt: logW };
 }
@@ -1990,7 +1997,7 @@ function rankMetricUsesTopTenth() {
 // The ranked-mode summary line (also shown atop the Multi-Simulator).
 function nobleRankSummaryText() {
         var how;
-    if (nobleView.compareAll && nobleView.rankMetric == "Breeding Score") how = " [value-weighted Top IT: each extra IT counts 10x, times the traits' value]";
+    if (nobleView.compareAll && nobleView.rankMetric == "Breeding Score") how = " [value-weighted Top IT: each extra category IT counts 10x, times the traits' value]";
     else if (nobleView.rankMetric == ResultsFilterOptions.TopIT) how = " ranked - experimental, weights the highest-IT rolls (every scored pair considered)";
     else if (nobleView.rankMetric == ResultsFilterOptions.ClassicScore && breedingModelIsRecorded()) how = " [avg of max roll and avg roll, Recorded chances by rarity]";
     else if (nobleView.rankMetric == ResultsFilterOptions.ClassicScore) how = " [avg of max roll and avg min roll]";
