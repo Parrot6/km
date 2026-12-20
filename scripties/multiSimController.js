@@ -285,6 +285,7 @@ function multiSimPreviewPair(pair) {
         ul.style.color = "white";
         for (var key in entry.breakdown) {
             var thisBreakdown = entry.breakdown[key];
+            if (thisBreakdown.hidden) continue;
             var li = document.createElement('li');
             if (thisBreakdown.html) {
                 li.innerHTML = "<span style='font-size:10'>" + key + "</span>";

@@ -1278,6 +1278,14 @@ function rankNobles() {
                     score: pairTop.score.toFixed(3),
                     ratio: null
                 }
+                // Top IT Value sits beside Top IT Score, before the
+                // odds line (Parrot6, 2026-12-20); computed here so
+                // the breakdown insertion order is the display order.
+                var vw = valueWeightedTopIt(nobleTraitList(noble1), nobleTraitList(otherNoble), function (t) { return getScoreFromTrait(t, false); });
+                scoreCatagories["Top IT Value"] = {
+                    score: vw.value.toFixed(1),
+                    ratio: null
+                }
                 scoreCatagories["Top IT Odds"] = {
                     score: topItOddsText(pairTop.dist),
                     ratio: null
@@ -1355,14 +1363,13 @@ function rankNobles() {
                 // Score is now value-weighted Top IT (see
                 // valueWeightedTopIt): every possible baby weighed by
                 // 10^IT and by the ranked value of the traits it carries.
+                // Classic Score stays in the breakdown for rank-metric
+                // sorting but is no longer displayed on the card
+                // (Parrot6, 2026-12-20); renderers skip hidden rows.
                 scoreCatagories["Classic Score"] = {
                     score: totalSoFar.toFixed(3),
-                    ratio: null
-                }
-                var vw = valueWeightedTopIt(nobleTraitList(noble1), nobleTraitList(otherNoble), function (t) { return getScoreFromTrait(t, false); });
-                scoreCatagories["Top IT Value"] = {
-                    score: vw.value.toFixed(1),
-                    ratio: null
+                    ratio: null,
+                    hidden: true
                 }
                 var thisSet = {
                     name: index1,
@@ -2084,6 +2091,7 @@ function drawNobles() {
 
                 for (var key in NoblesByRank[i].breakdown) {
                     var thisBreakdown = NoblesByRank[i].breakdown[key];
+                    if (thisBreakdown.hidden) continue;
                     var li = document.createElement('li');
                     if (thisBreakdown.html && (key.endsWith(" Upgrades") || key.endsWith(" Swaps"))) {
                         // "<Name> Upgrades" / "<Name> Swaps" start COLLAPSED
@@ -2528,6 +2536,7 @@ class Noble {
             } else {
                 stringSofar = "Score: " + rankedNoble.score + "<br>";
                 for (var item in rankedNoble.breakdown) {
+                    if (rankedNoble.breakdown[item].hidden) continue;
                     if (rankedNoble.breakdown[item].ratio != null) {
                         ul.innerHTML += "<li>" + item + ": " + rankedNoble.breakdown[item].score + "<b class='ratio'>(" + rankedNoble.breakdown[item].ratio + ":1)</b>" + "</li>";
                     } else {
