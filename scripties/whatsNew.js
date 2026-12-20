@@ -29,6 +29,16 @@
 // silent marker write on a device's first-ever run, so a fresh install
 // never gets an "upgrade" popup.)
 var WhatsNewNotes = {
+    "1.442": {
+        title: "New Menu, Bulk Uploads & Discord Shares",
+        lines: [
+            { menu: "New Menu", icon: "parrot.ico", text: "A fresh new look, with every page grouped by section with its icon and a short description" },
+            { menu: "Site Tour", icon: "assets/Images/km_parrot.png?v=2", text: "Take the guided tour, with the upgraded helper parrot showing you around" },
+            { menu: "Alliance Discord", icon: "assets/Icons/alliancePortal.png?v=4", text: "Leaders and managers can set up shared Discord channels, so members can share straight to the right place" },
+            { menu: "Bulk Screenshot Uploads", icon: "assets/Icons/uploadScreenshot.svg", text: "Select lots of screenshots at once — nobles, armies and resources are read in a queue, noble equipment is matched to each noble, then you confirm them together" },
+            { menu: "Discord Shares", icon: "assets/Icons/discord.png", text: "Share full army templates with their commander noble and equipment, or share a noble with their equipment and full stats" }
+        ]
+    },
     "1.400": {
         title: "New Menu, Tools & More",
         lines: [
