@@ -586,7 +586,7 @@ NobleFilterEfficiencies = {
     },
     Trading: {
         "Trade Payout": 1,
-        "Trading Costs": .6,
+        "Trade Cost Efficiency": .6,
     },
     Mining: {
         "Mining Rate": 1,
@@ -813,6 +813,12 @@ function loadEfficiencySettings() {
     const defaultSettings = JSON.parse(JSON.stringify(window.DefaultNobleFilterEfficiencies || NobleFilterEfficiencies));
 
     if (savedSettings) {
+        // "Trading Costs" was renamed to "Trade Cost Efficiency"
+        // (same stat); carry a saved weight across the rename.
+        if (savedSettings.Trading && savedSettings.Trading['Trading Costs'] !== undefined
+            && savedSettings.Trading['Trade Cost Efficiency'] === undefined) {
+            savedSettings.Trading['Trade Cost Efficiency'] = savedSettings.Trading['Trading Costs'];
+        }
         // Only copy over values that exist in both structures
         for (const [category, settings] of Object.entries(defaultSettings)) {
             for (const [setting, value] of Object.entries(settings)) {
@@ -2555,16 +2561,17 @@ class Noble {
 
     GetStatTotal(EffectType) {
         var totalSoFar = 0;
+        var want = canonicalStatName(EffectType);
         for (var key in this.InheretedTraits) {
             this.InheretedTraits[key].TraitAbilityList.forEach(TraitAbility => {
-                if (TraitAbility.EffectType == EffectType) {
+                if (canonicalStatName(TraitAbility.EffectType) == want) {
                     totalSoFar += parseInt(TraitAbility.EffectMultiplier);
                 }
             })
         };
         for (var key in this.InnateTraits) {
             this.InnateTraits[key].TraitAbilityList.forEach(TraitAbility => {
-                if (TraitAbility.EffectType == EffectType) {
+                if (canonicalStatName(TraitAbility.EffectType) == want) {
                     totalSoFar += parseInt(TraitAbility.EffectMultiplier);
                 }
             })
@@ -3695,7 +3702,7 @@ function computeNobleTraitStats(noble) {
             var t = pool[k];
             ((t && t.TraitAbilityList) || []).forEach(function (a) {
                 var v = parseFloat(String(a.EffectMultiplier).replace('%', ''));
-                var name = String(a.EffectType || '').replace(/[`\s]+$/, '').trim();
+                var name = canonicalStatName(String(a.EffectType || '').replace(/[`\s]+$/, '').trim());
                 if (!name || !isFinite(v)) return;
                 if (!totals.has(name)) totals.set(name, 0);
                 totals.set(name, totals.get(name) + v);
@@ -3712,8 +3719,9 @@ function computeNobleCombinedStats(noble, sources) {
     var totals = new Map();
     var add = function (lines) {
         (lines || []).forEach(function (l) {
-            var k = l[0] + '|' + (l[2] ? 1 : 0);
-            if (!totals.has(k)) totals.set(k, [l[0], 0, !!l[2]]);
+            var name = canonicalStatName(l[0]);
+            var k = name + '|' + (l[2] ? 1 : 0);
+            if (!totals.has(k)) totals.set(k, [name, 0, !!l[2]]);
             totals.get(k)[1] += l[1];
         });
     };

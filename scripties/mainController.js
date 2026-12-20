@@ -28,6 +28,21 @@ window.onerror = function (message, source, lineno, colno, error) {
 // detection silently matches against the wrong picture.
 var IconUrlSuffix = "_mRes.png?v=6";
 
+// Same underlying mod, different display names by source: trait text
+// says "Trading Costs" / "Trading Payout", talents and gear say
+// "Trade Cost Efficiency" / "Trade Payout" (mod.*.trade.cost /
+// .payout). Canonicalise so they stack as ONE stat everywhere stats
+// are summed, scored or displayed (Parrot6, 2026-12-19).
+var StatNameAliases = {
+    "Trading Costs": "Trade Cost Efficiency",
+    "Trading Payout": "Trade Payout",
+    "Trading speed": "Trading Speed"
+};
+function canonicalStatName(name) {
+    var n = String(name || '').trim();
+    return StatNameAliases[n] || n;
+}
+
 function BaseUrl(path) {
     if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
         return '../' + path;
@@ -86,7 +101,7 @@ function mainControllerEngage() {
         // URL the host has never served and the worker always updates.
         // Bump v together with the cache name inside sw.js.
         const kmBuild = (window.kmUpdate && kmUpdate.runningBuild()) || 'dev';
-        const swUrl = new URL('sw.js?v=423&b=' + encodeURIComponent(kmBuild), window.location.href);
+        const swUrl = new URL('sw.js?v=424&b=' + encodeURIComponent(kmBuild), window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
             kmRefreshVersionLabel();
@@ -375,8 +390,9 @@ class Trait {
     }
     GetTraitTotal(type) {
         var totalSoFar = 0;
+        var want = canonicalStatName(type);
         this.TraitAbilityList.forEach(ability => {
-            if (ability.EffectType == type) {
+            if (canonicalStatName(ability.EffectType) == want) {
                 totalSoFar += parseInt(ability.EffectMultiplier);
             }
         });
@@ -384,8 +400,9 @@ class Trait {
     }
     GetTraitCount(type) {
         var totalSoFar = 0;
+        var want = canonicalStatName(type);
         this.TraitAbilityList.forEach(ability => {
-            if (ability.EffectType == type) {
+            if (canonicalStatName(ability.EffectType) == want) {
                 if (parseInt(ability.EffectMultiplier) > 0) {
                     totalSoFar += 1;
                 } else {

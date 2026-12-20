@@ -102,7 +102,7 @@ function nobleGearStatName(key) {
 function nobleGearStatLine(key, value) {
     var n = nobleGearStatName(key);
     var v = n[1] ? value * 100 : value;
-    return [n[0], Math.round(v * 100) / 100, n[1]];
+    return [canonicalStatName(n[0]), Math.round(v * 100) / 100, n[1]];
 }
 function nobleFamilyTags(noble) {
     return (noble && NOBLE_GEAR_FAMILY_TAGS[noble.Role]) || [];

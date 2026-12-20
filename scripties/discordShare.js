@@ -352,87 +352,13 @@ function kmNobleScoredStats(noble) {
     return scored;
 }
 
-function kmNobleStatEmoji(stat) {
-    var s = String(stat).toLowerCase();
-    if (s.indexOf('damage') >= 0) return '⚔️';
-    if (s.indexOf('health') >= 0) return '❤️';
-    if (s.indexOf('healing') >= 0) return '💚';
-    if (s.indexOf('speed') >= 0) return '💨';
-    if (s.indexOf('trad') >= 0) return '💰';
-    if (s.indexOf('mining') >= 0) return '⛏️';
-    if (s.indexOf('dungeon') >= 0 || s.indexOf('explore') >= 0) return '🔍';
-    if (s.indexOf('deploy') >= 0) return '🚀';
-    if (s.indexOf('romance') >= 0 || s.indexOf('boink') >= 0 || s.indexOf('fertile') >= 0) return '💘';
-    return '✨';
-}
-
-// One stat line ([name, value, isPct], the stats box's line shape)
-// as an emoji ANSI row; scored stats green, the rest default.
-function kmNobleShareStatLine(l, scored, labelW) {
-    var ESC = '\u001b';
-    var name = String(l[0]);
-    var value = typeof l[1] === 'string' ? l[1]
-        : (l[1] > 0 ? '+' : '') + l[1] + (l[2] ? '%' : '');
-    var label = name + ' '.repeat(Math.max(2, labelW - name.length + 2));
-    if (scored[name]) return kmNobleStatEmoji(name) + ' ' + ESC + '[1;32m' + label + ESC + '[0m' + ESC + '[32m' + value + ESC + '[0m';
-    return kmNobleStatEmoji(name) + ' ' + ESC + '[1;37m' + label + ESC + '[0m' + ESC + '[37m' + value + ESC + '[0m';
-}
-function kmNobleShareStatLines(lines, scored) {
-    var sorted = (lines || []).slice().sort(function (a, b) {
-        return (scored[b[0]] ? 1 : 0) - (scored[a[0]] ? 1 : 0);
-    });
-    var labelW = sorted.reduce(function (m, l) { return Math.max(m, String(l[0]).length); }, 0);
-    return sorted.map(function (l) { return kmNobleShareStatLine(l, scored, labelW); });
-}
-
-// Noble share text in the mock style: header, an ANSI block of emoji
-// stat rows (scored stats green) and rarity-coloured trait rows,
-// small footer. Posted as message content (ANSI does not render in
-// embeds); stripped of escapes it still reads as plain text.
-// Full details (Noble/Equipment/Stats): the stats are rendered into
-// the share image (kmShareImages.js), so the written-out stats text
-// would just duplicate the picture — header line only.
+// Noble share text: header line only, both modes. The image carries
+// the card (Noble Only) and the styled stats panels
+// (Noble/Equipment/Stats, kmShareImages.js), so written-out stats
+// text would just duplicate the picture (Parrot6, 2026-12-19).
 function kmNobleShareText(noble, full) {
-    var head = '## 🦜 ' + noble.Name + (noble.Role ? ' — ' + noble.Role : '')
+    return '## 🦜 ' + noble.Name + (noble.Role ? ' — ' + noble.Role : '')
         + (noble.Level ? ' · Lv ' + noble.Level : '') + (noble.Tier ? ' · ' + noble.Tier : '');
-    if (full) return head;
-    var ESC = '\u001b';
-    var scored = kmNobleScoredStats(noble);
-    var lines;
-    // Stat totals from traits, same flattening as the stats panel.
-    var totals = {}, order = [];
-    [noble.InheretedTraits, noble.InnateTraits].forEach(function (traits) {
-        for (var key in traits || {}) {
-            (traits[key].TraitAbilityList || []).forEach(function (ability) {
-                if (!(ability.EffectType in totals)) { totals[ability.EffectType] = 0; order.push(ability.EffectType); }
-                totals[ability.EffectType] += parseInt(ability.EffectMultiplier);
-            });
-        }
-    });
-    lines = kmNobleShareStatLines(order.map(function (stat) {
-        return [stat, isNaN(totals[stat]) ? '(Non Stacking)' : totals[stat], true];
-    }), scored);
-    // Trait rows by rarity, inherited marked with a crown.
-    var rarities = [['Mythical', 33, '🟡'], ['Legendary', 35, '🟣'], ['Exceptional', 36, '🔵'], ['Impressive', 32, '🟢'], ['Normal', 37, '⚪']];
-    var byRarity = {};
-    [[noble.InheretedTraits, '♕'], [noble.InnateTraits, '']].forEach(function (pair) {
-        for (var key in pair[0] || {}) {
-            var t = pair[0][key] || {};
-            var base = typeof TraitList !== 'undefined' ? TraitList[key] : null;
-            var tier = t.Tier != null ? t.Tier : (base ? base.Tier : 0);
-            var rarity = ['Normal', 'Impressive', 'Exceptional', 'Legendary', 'Mythical'][tier] || 'Normal';
-            (byRarity[rarity] = byRarity[rarity] || []).push(pair[1] + (t.Name || (base && base.Name) || key));
-        }
-    });
-    var traitLines = [];
-    rarities.forEach(function (r) {
-        if (!byRarity[r[0]]) return;
-        var label = r[2] + ' ' + r[0];
-        traitLines.push(ESC + '[' + r[1] + 'm' + label + ' '.repeat(Math.max(1, 14 - label.length)) + ESC + '[0m'
-            + ESC + '[37m' + byRarity[r[0]].join(', ') + ESC + '[0m');
-    });
-    var blockLines = lines.concat(traitLines.length ? [''].concat(traitLines) : []);
-    return head + '\n```ansi\n' + blockLines.join('\n') + '\n```\n-# Shared from KM Companion';
 }
 
 // ---------------- Armies: share a whole template or one army ----------------

@@ -430,7 +430,7 @@ function getBestTrait(availableTraits, selectedRole, subFilter) {
         case Roles.Merchant:
             for (key in availableTraits) {
                 var thisTrait = availableTraits[key];
-                var dmgTotal = thisTrait.GetTraitTotal('Trading Costs') * .6;
+                var dmgTotal = thisTrait.GetTraitTotal('Trade Cost Efficiency') * .6;
                 var healthTotal = thisTrait.GetTraitTotal('Trade Payout');
                 var totalScore = dmgTotal + healthTotal;
                 var json = {};
