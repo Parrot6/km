@@ -498,13 +498,47 @@ function nobleReviewTraitLabel(traitName) {
     return String(traitName).replace(/(Mythical|Legendary|Exceptional|Impressive|Normal)$/, ' $1');
 }
 
+// A screenshot badge level read must never LOWER a stored level:
+// the known OCR failure is truncation ("110" read as "10"), and
+// equipment attaching after a trait parse clobbered the level the
+// trait screenshot had just set (Matthew, 2026-12-20). A read
+// fills an unset/default level or raises it; a lower read is
+// reported as kept-existing, never applied. The review field is
+// the exception — it is user-edited, so it always wins.
+function screenshotLevelApplies(readLevel, existingLevel) {
+    if (readLevel == null) return false;
+    if (existingLevel == null || existingLevel <= 1) return true;
+    return readLevel >= existingLevel;
+}
+
 // Review prompt (Matthew, 2026-12-20): after parsing, every parsed
 // noble is listed with editable name / gender / level / role /
 // rarity, traits as a read-only summary, equipment reads and
 // failures named below. Confirm at the bottom adds them all (then
 // equipment attaches); Cancel adds nothing. Resolves with the
 // apply summary, or {cancelled: true}.
+// Critical overlay styles are injected here, not left to
+// imageDetection.css: on Matthew's phone the review never showed
+// as a popup (only the progress OK popup did) — with a stale or
+// pinned stylesheet tag the overlay is a static block at the
+// bottom of the page. Same pattern as kmImportProgressEnsureStyles.
+function nobleReviewEnsureStyles() {
+    if (document.getElementById('nobleReviewStyles')) return;
+    var style = document.createElement('style');
+    style.id = 'nobleReviewStyles';
+    style.textContent =
+        '#nobleScreenshotReviewOverlay{position:fixed;top:0;left:0;width:100%;height:100%;'
+        + 'background:rgba(0,0,0,0.55);display:flex;justify-content:center;align-items:center;z-index:10001;}'
+        + '#nobleScreenshotReviewPanel{background:#16233f;color:#f3f3f3;border:2px solid #3498db;'
+        + 'border-radius:12px;padding:16px;width:min(94vw,560px);max-height:88vh;display:flex;'
+        + 'flex-direction:column;gap:10px;box-shadow:0 8px 32px rgba(0,0,0,0.6);}'
+        + '#nobleScreenshotReviewTitle{font-size:19px;font-weight:bold;text-align:center;}'
+        + '#nobleScreenshotReviewBody{overflow-y:auto;}'
+        + '#nobleScreenshotReviewButtons{display:flex;gap:10px;justify-content:center;}';
+    document.head.appendChild(style);
+}
 function showNobleScreenshotReview(review) {
+    nobleReviewEnsureStyles();
     return new Promise(function (resolve) {
         var old = document.getElementById('nobleScreenshotReviewOverlay');
         if (old) old.remove();
@@ -691,10 +725,15 @@ function applyNobleScreenshotReview(review, edited) {
             var lines = screenParrotApplyEquipment(target, parsedEq, new Date().toISOString());
             // The review level wins: the equipment badge read only
             // fills a level the review left blank (or an
-            // equipment-only attach to an existing noble).
-            if (parsedEq.level != null && !levelSet) {
+            // equipment-only attach to an existing noble), and it
+            // never lowers a stored level — a truncated read
+            // ("110" as "10") clobbered the trait level on
+            // Matthew's phone.
+            if (!levelSet && screenshotLevelApplies(parsedEq.level, target.Level)) {
                 target.Level = parsedEq.level;
                 lines.push('level ' + parsedEq.level);
+            } else if (!levelSet && parsedEq.level != null) {
+                lines.push('level read ' + parsedEq.level + ' below stored ' + target.Level + ' (kept existing)');
             } else if (parsedEq.level == null && !levelSet) {
                 lines.push('level not read (kept existing)');
             }
@@ -784,10 +823,21 @@ async function handleNobleScreenshotFiles(files) {
         }
         render();
     }
-    // Parse done: progress popup down, review prompt up. Confirm /
-    // Cancel settle the returned promise.
+    // Parse done: review prompt up FIRST (it sits above the
+    // progress popup), then progress down — no gap where neither
+    // is on screen, and a review that fails to build surfaces in
+    // the progress popup instead of vanishing silently.
+    var reviewPromise;
+    try {
+        reviewPromise = showNobleScreenshotReview(review);
+    } catch (ex) {
+        console.log(ex);
+        kmImportProgressFinish('Noble screenshots parsed, but the review prompt failed to open: '
+            + (ex && ex.message ? ex.message : ex) + '. Nothing was added.', status.join('\n'));
+        return { cancelled: true, noblesAdded: 0, noblesUpdated: 0, equipmentAttached: 0 };
+    }
     kmImportProgressClose();
-    return showNobleScreenshotReview(review);
+    return reviewPromise;
 }
 // Equipment-only batches go through the same queue now.
 var handleNobleEquipmentFiles = handleNobleScreenshotFiles;

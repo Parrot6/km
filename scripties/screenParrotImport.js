@@ -415,6 +415,9 @@ function screenParrotApplyNoble(data, ctx) {
     // record without a readable level keeps the existing Level
     // (and a brand-new noble stays at today's default).
     var parrotLevel = screenParrotNobleLevel(data);
+    // A badge read never lowers a stored level (truncated OCR:
+    // "110" as "10" clobbered trait levels via equipment reads).
+    if (parrotLevel != null && existing && existing.Level > 1 && parrotLevel < existing.Level) parrotLevel = null;
     Nobles[name] = new Noble(name, tier, inh.traits, inn.traits, role,
         parrotLevel != null ? parrotLevel : (existing ? existing.Level : null), null,
         existing ? existing.UUID : null,
@@ -457,9 +460,11 @@ function screenParrotApplyNobleEquipment(data, ctx) {
     // read when there is one, keep the stored Level when there
     // isn't (absent/null/unreadable never overwrites).
     var parrotLevel = screenParrotNobleLevel(data);
-    if (parrotLevel != null) {
+    if (parrotLevel != null && !(found[0].Level > 1 && parrotLevel < found[0].Level)) {
         found[0].Level = parrotLevel;
         lines.push('level ' + parrotLevel);
+    } else if (parrotLevel != null) {
+        lines.push('level read ' + parrotLevel + ' below stored ' + found[0].Level + ' (kept existing)');
     }
     if (ctx) ctx.nobles = true;
     return 'Noble equipment for ' + found[0].Name + ' — Equipped updated:\n  ' + lines.join('\n  ');
