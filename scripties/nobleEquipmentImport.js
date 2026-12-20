@@ -21,7 +21,17 @@
 // equipment strip name vote below — both must agree or the
 // equipment cannot match the noble the batch just added.
 function nobleNameFromOcrLine(line) {
-    var toks = String(line || '').split(/\s+/).filter(function (tok) { return tok; });
+    // OCR sometimes merges the name into one token ("EttaParrot6"
+    // on the Etta equipment fixture): split a lower->Upper camel
+    // boundary when both sides are real-word length, so the read
+    // matches the trait screenshot's "Etta Parrot6".
+    var toks = String(line || '').split(/\s+/).filter(function (tok) { return tok; })
+        .reduce(function (out, tok) {
+            var m = tok.match(/^([A-Za-z]{3,}?)([A-Z][A-Za-z0-9]{2,})$/);
+            if (m && /[a-z]$/.test(m[1])) out.push(m[1], m[2]);
+            else out.push(tok);
+            return out;
+        }, []);
     return toks.filter(function (tok, i) {
         if (!/[A-Za-z]/.test(tok)) return false;
         if (tok.length >= 3) return true;
@@ -69,19 +79,22 @@ async function nobleLevelFromScreenshot(canvas) {
     // Tight on the badge digits (measured on Paz: wider crops
     // catch the shield art above and read junk); unprepared reads
     // are the ones that land.
-    var variants = [[2, 8, false], [3, 8, false], [2, 13, true], [3, 7, true]];
+    // PSM 11 variants included: on the Etta fixture the badge
+    // reads "10" twice under the old variants and "110" under
+    // PSM 11 — early-breaking on the first agreement locked in
+    // the truncated read, so every variant votes and ties prefer
+    // the longer digit string.
+    var variants = [[2, 8, false], [3, 8, false], [2, 13, true], [3, 7, true], [2, 11, false], [3, 11, false]];
     for (var vi = 0; vi < variants.length; vi++) {
         var t = await armyOcr(armyCropCanvas(canvas, W * 0.045, H * 0.175, W * 0.10, H * 0.035, variants[vi][0]),
             '0123456789', variants[vi][1], variants[vi][2]);
         var digits = String(t || '').replace(/\D/g, '').slice(0, 3);
-        if (digits) {
-            tally[digits] = (tally[digits] || 0) + 1;
-            if (tally[digits] >= 2) break;
-        }
+        if (digits) tally[digits] = (tally[digits] || 0) + 1;
     }
     var level = null;
     Object.keys(tally).forEach(function (d) {
-        if (level == null || tally[d] > tally[String(level)]) level = parseInt(d, 10);
+        if (level == null || tally[d] > tally[String(level)] ||
+            (tally[d] === tally[String(level)] && d.length > String(level).length)) level = parseInt(d, 10);
     });
     return level != null && level >= 1 && level <= 999 ? level : null;
 }
@@ -146,30 +159,66 @@ function nobleEquipDownscale(canvas, n) {
 }
 // Pearson correlation over the template's non-background pixels,
 // excluding the slot's level-number triangle (bottom-right).
+// Single pass over sums — the alignment search below runs this
+// thousands of times per slot.
 function nobleEquipMaskedCorr(slot, template) {
-    var n = 48;
-    function px(vec, x, y, k) { return vec.rgb[(y * n + x) * 3 + k]; }
-    var mask = new Uint8Array(n * n), count = 0, meanSlot = 0, meanTpl = 0;
+    var n = 48, count = 0;
+    var sumS = 0, sumT = 0, sumSS = 0, sumTT = 0, sumST = 0;
     for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
         if (y >= n * 3 / 4 && x >= n * 7 / 10) continue;
-        if (template.alpha[y * n + x] < 128) continue;
-        mask[y * n + x] = 1; count++;
-        for (var k2 = 0; k2 < 3; k2++) { meanSlot += px(slot, x, y, k2); meanTpl += px(template, x, y, k2); }
-    }
-    if (count < 80) return 0;
-    meanSlot /= count * 3; meanTpl /= count * 3;
-    var num = 0, varSlot = 0, varTpl = 0;
-    for (var y2 = 0; y2 < n; y2++) for (var x2 = 0; x2 < n; x2++) {
-        if (!mask[y2 * n + x2]) continue;
-        for (var k3 = 0; k3 < 3; k3++) {
-            var ds = px(slot, x2, y2, k3) - meanSlot;
-            var dt = px(template, x2, y2, k3) - meanTpl;
-            num += ds * dt; varSlot += ds * ds; varTpl += dt * dt;
+        var i = y * n + x;
+        if (template.alpha[i] < 128) continue;
+        count++;
+        for (var k = 0; k < 3; k++) {
+            var s = slot.rgb[i * 3 + k], t = template.rgb[i * 3 + k];
+            sumS += s; sumT += t; sumSS += s * s; sumTT += t * t; sumST += s * t;
         }
     }
-    var den = Math.sqrt(varSlot * varTpl);
+    if (count < 80) return 0;
+    var m = count * 3;
+    var num = sumST - sumS * sumT / m;
+    var den = Math.sqrt((sumSS - sumS * sumS / m) * (sumTT - sumT * sumT / m));
     return den > 1e-6 ? num / den : 0;
 }
+// One alignment variant of a template icon in the 48x48 grid:
+// aspect-preserving fit (the ItemIcons are NOT square — the
+// Justicar helm is 52x96; stretching it to 48x48 was why the
+// correct template scored 0.18 on Etta's helmet), scaled and
+// offset. The slot icon is inset inside its frame at a size and
+// position that varies by item, so the match searches a small
+// scale/offset grid and keeps the best alignment, the same way
+// the army parser sweeps offsets. Grid measured on the Etta
+// (all-Justicar) and Levi fixtures: correct items 0.80-0.89,
+// second place <= 0.60, seasonal hat stays ~0.40 unidentified.
+var _nobleEquipVariantCanvas = null;
+function nobleEquipTemplateVariant(source, scale, dx, dy) {
+    var n = 48;
+    if (!_nobleEquipVariantCanvas) {
+        _nobleEquipVariantCanvas = document.createElement('canvas');
+        _nobleEquipVariantCanvas.width = n; _nobleEquipVariantCanvas.height = n;
+    }
+    var ctx = _nobleEquipVariantCanvas.getContext('2d', { willReadFrequently: true });
+    ctx.clearRect(0, 0, n, n);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    var s = Math.min(n / source.width, n / source.height) * scale;
+    var nw = Math.max(1, Math.round(source.width * s));
+    var nh = Math.max(1, Math.round(source.height * s));
+    ctx.drawImage(source, Math.floor((n - nw) / 2) + dx, Math.floor((n - nh) / 2) + dy, nw, nh);
+    var data = ctx.getImageData(0, 0, n, n).data;
+    var rgb = new Float32Array(n * n * 3);
+    var alpha = new Float32Array(n * n);
+    for (var i = 0; i < n * n; i++) {
+        rgb[i * 3] = data[i * 4];
+        rgb[i * 3 + 1] = data[i * 4 + 1];
+        rgb[i * 3 + 2] = data[i * 4 + 2];
+        alpha[i] = data[i * 4 + 3];
+    }
+    return { rgb: rgb, alpha: alpha };
+}
+var NobleEquipAlignScales = [0.85, 0.95, 1.05, 1.15];
+var NobleEquipAlignDx = [-2, 0, 2];
+var NobleEquipAlignDy = [-1, 1];
 function nobleEquipLoadTemplates() {
     if (_nobleEquipTemplates) return Promise.resolve(_nobleEquipTemplates);
     return new Promise(function (resolve) {
@@ -191,7 +240,7 @@ function nobleEquipLoadTemplates() {
                             var c = document.createElement('canvas');
                             c.width = img.naturalWidth; c.height = img.naturalHeight;
                             c.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0);
-                            out[slot].push({ icon: icon, vec: nobleEquipDownscale(c, 48), tiers: bySlot[slot][icon] });
+                            out[slot].push({ icon: icon, canvas: c, tiers: bySlot[slot][icon] });
                             res();
                         };
                         img.onerror = function () { res(); };
@@ -204,11 +253,35 @@ function nobleEquipLoadTemplates() {
     });
 }
 function nobleEquipMatch(crop, slotKey, colour, templates) {
-    var slotVec = nobleEquipDownscale(crop, 48);
+    // Slot icon inset varies; try a few inner crops of the slot
+    // (frame border excluded) against every template alignment.
+    var slotVecs = [0.02, 0.05, 0.08].map(function (f) {
+        var m = Math.floor(crop.width * f);
+        var inner = document.createElement('canvas');
+        inner.width = crop.width - m * 2; inner.height = crop.height - m * 2;
+        inner.getContext('2d', { willReadFrequently: true })
+            .drawImage(crop, m, m, inner.width, inner.height, 0, 0, inner.width, inner.height);
+        return nobleEquipDownscale(inner, 48);
+    });
+    function templateScore(t) {
+        var best = -2;
+        NobleEquipAlignScales.forEach(function (scale) {
+            NobleEquipAlignDx.forEach(function (dx) {
+                NobleEquipAlignDy.forEach(function (dy) {
+                    var vec = nobleEquipTemplateVariant(t.canvas, scale, dx, dy);
+                    slotVecs.forEach(function (slotVec) {
+                        var score = nobleEquipMaskedCorr(slotVec, vec);
+                        if (score > best) best = score;
+                    });
+                });
+            });
+        });
+        return best;
+    }
     function bestOf(pool) {
         var best = -2, second = -2, bestIcon = null;
         pool.forEach(function (t) {
-            var score = nobleEquipMaskedCorr(slotVec, t.vec);
+            var score = templateScore(t);
             if (score > best) { second = best; best = score; bestIcon = t.icon; }
             else if (score > second) second = score;
         });
@@ -244,7 +317,7 @@ async function parseNobleEquipmentImage(img) {
     if (typeof armyOcr === 'function' && typeof armyCropCanvas === 'function') {
         // A few reads vote, as the count reads do.
         var tally = {};
-        var variants = [[2, 7, false], [1, 7, false], [2, 6, true], [3, 7, true]];
+        var variants = [[2, 7, false], [1, 7, false], [2, 6, true], [3, 7, true], [2, 11, false], [3, 11, true]];
         for (var vi = 0; vi < variants.length; vi++) {
             // Same character whitelist as the trait screenshot name
             // read (uploadScreenshot.js findText): without it the
@@ -270,20 +343,22 @@ async function parseNobleEquipmentImage(img) {
         var level = null;
         if (typeof armyOcr === 'function' && typeof armyCropCanvas === 'function') {
             var tally = {};
-            var variants = [[3, 8, true], [2, 8, false], [3, 7, true], [2, 13, true]];
+            // PSM 11 variants read the two-digit level the old set
+            // missed entirely (Etta weapon "16": old variants all
+            // empty, armor truncated to "1" and outvoted "16").
+            // No early break; ties prefer more digits.
+            var variants = [[3, 8, true], [2, 8, false], [3, 7, true], [2, 13, true], [2, 11, false], [3, 11, true]];
             for (var lvi = 0; lvi < variants.length; lvi++) {
                 var lt = await armyOcr(armyCropCanvas(canvas,
                     box[0] + crop.width * 0.52, box[1] + crop.height * 0.68,
                     crop.width * 0.48, crop.height * 0.32, variants[lvi][0]),
                     '0123456789', variants[lvi][1], variants[lvi][2]);
                 var digits = String(lt || '').replace(/\D/g, '').slice(0, 3);
-                if (digits) {
-                    tally[digits] = (tally[digits] || 0) + 1;
-                    if (tally[digits] >= 2) break;
-                }
+                if (digits) tally[digits] = (tally[digits] || 0) + 1;
             }
             Object.keys(tally).forEach(function (d) {
-                if (level == null || tally[d] > tally[String(level)]) level = parseInt(d, 10);
+                if (level == null || tally[d] > tally[String(level)] ||
+                    (tally[d] === tally[String(level)] && d.length > String(level).length)) level = parseInt(d, 10);
             });
         }
         var match = nobleEquipMatch(crop, NobleEquipmentSlotKeys[slotName], colour, templates);
