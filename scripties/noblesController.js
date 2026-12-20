@@ -4172,28 +4172,33 @@ function makeNobleShareButton(noble) {
 }
 function showShareNobleDiscord(targetNoble) {
     // One pop-up for every share: alliance channels, then your own
-    // webhooks (scripties/discordShare.js). A combo box picks the
-    // detail level first: compact, or full details (the full Stats
-    // box plus the Breakdown sections). Last choice remembered.
+    // webhooks (scripties/discordShare.js). A combo box picks what
+    // to share: Noble Only (default), or Noble/Equipment/Stats
+    // (equipment plus the full Stats box and Breakdown sections).
+    // Last choice remembered; the old Compact/Full details values
+    // migrate to Noble Only / Noble/Equipment/Stats.
     var name = targetNoble.Name;
     if (typeof nobleGearData === 'function') nobleGearData(null);
-    var detail = 'compact';
-    try { if (localStorage.getItem('KmNobleShareDetail') === 'full') detail = 'full'; } catch (e) { }
+    var detail = 'nobleOnly';
+    try {
+        var savedDetail = localStorage.getItem('KmNobleShareDetail');
+        if (savedDetail === 'full' || savedDetail === 'nobleEquipmentStats') detail = 'nobleEquipmentStats';
+    } catch (e) { }
     showKmShareDiscord({
         kind: 'nobles',
         title: name,
         showMessage: false,
-        message: Nobles[name] ? kmNobleShareText(Nobles[name], detail === 'full') : '',
+        message: Nobles[name] ? kmNobleShareText(Nobles[name], detail === 'nobleEquipmentStats') : '',
         detailSelect: {
             options: [
-                { value: 'compact', label: 'Compact' },
-                { value: 'full', label: 'Full details' }
+                { value: 'nobleOnly', label: 'Noble Only' },
+                { value: 'nobleEquipmentStats', label: 'Noble/Equipment/Stats' }
             ],
             value: detail,
             onChange: function (value) {
                 try { localStorage.setItem('KmNobleShareDetail', value); } catch (e) { }
                 if (typeof nobleGearData === 'function') nobleGearData(null);
-                return Nobles[name] ? kmNobleShareText(Nobles[name], value === 'full') : '';
+                return Nobles[name] ? kmNobleShareText(Nobles[name], value === 'nobleEquipmentStats') : '';
             }
         },
         send: function (target, optionalMessage, optionalTitle) {

@@ -254,10 +254,10 @@ function showKmShareDiscord(opts) {
         });
     }
 
-    // Detail-level combo box (noble share: compact / full details).
+    // Detail-level combo box (noble share: Noble Only /
+    // Noble/Equipment/Stats), no label.
     if (opts.detailSelect) {
         var detailRow = kmShareEl('div', 'kmShareDetailRow');
-        detailRow.appendChild(kmShareEl('label', 'kmShareGroupLabel', 'Details'));
         var detailSel = document.createElement('select');
         detailSel.className = 'kmShareDetailSelect';
         opts.detailSelect.options.forEach(function (o) {
@@ -440,6 +440,16 @@ function kmNobleShareText(noble, full) {
         + (noble.Level ? ' · Lv ' + noble.Level : '') + (noble.Tier ? ' · ' + noble.Tier : '');
     var blockLines = lines.concat(traitLines.length ? [''].concat(traitLines) : []);
     if (full) {
+        // Equipment section: actually-equipped slots (planned Gear
+        // fallback labelled), same model as the army share tile.
+        var equipLines = [];
+        if (typeof kmArtEquippedModel === 'function') {
+            kmArtEquippedModel(noble).forEach(function (s) {
+                equipLines.push(ESC + '[37m' + s.label + ': ' + (s.read ? (s.text || 'unidentified') : 'not read') + ESC + '[0m');
+            });
+        }
+        blockLines.push('', ESC + '[1;33mEquipment' + ESC + '[0m');
+        blockLines = blockLines.concat(equipLines.length ? equipLines : [ESC + '[37mNone' + ESC + '[0m']);
         // Breakdown sections, same sources as the app's Breakdown
         // foldable. Gear/level lines need the gear data loaded;
         // the share flow preloads it.
