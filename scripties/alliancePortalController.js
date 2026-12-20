@@ -130,6 +130,63 @@ function allianceEl(tag, cls, text) {
     return el;
 }
 
+// Small icon-only button (pencil, trash, ...) for the manage rows.
+// `icon` is a Bootstrap Icons name without the "bi-" prefix.
+function allianceIconBtn(icon, label, extraCls) {
+    var b = allianceEl('button', 'allianceIconBtn' + (extraCls ? ' ' + extraCls : ''));
+    b.type = 'button';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    var i = allianceEl('i', 'bi bi-' + icon);
+    i.setAttribute('aria-hidden', 'true');
+    b.appendChild(i);
+    return b;
+}
+
+// In-app confirmation (same look as the other kmPopup dialogs) for
+// deletes and other changes that can't be undone. Resolves true only
+// when the confirm button is pressed; Cancel, the close button and
+// Escape resolve false.
+function allianceConfirm(opts) {
+    return new Promise(function (resolve) {
+        var prevFocus = document.activeElement;
+        var pop = allianceEl('div', 'kmPopup allianceConfirmPopup');
+        pop.setAttribute('role', 'alertdialog');
+        pop.setAttribute('aria-modal', 'true');
+        pop.style.setProperty('--kmPopupAccent', opts.danger === false ? '#7cc4ff' : '#ff8a8a');
+        var header = allianceEl('div', 'kmPopupHeader');
+        var h = allianceEl('h2', '', opts.title || 'Are you sure?');
+        h.id = 'allianceConfirmTitle';
+        pop.setAttribute('aria-labelledby', h.id);
+        header.appendChild(h);
+        pop.appendChild(header);
+        if (opts.message) pop.appendChild(allianceEl('p', 'allianceConfirmMessage', opts.message));
+        var btns = allianceEl('div', 'allianceConfirmButtons');
+        var cancel = allianceEl('button', 'kmPopupButton kmPopupSecondary', opts.cancelLabel || 'Cancel');
+        cancel.type = 'button';
+        var ok = allianceEl('button', 'kmPopupButton' + (opts.danger === false ? '' : ' kmPopupWarn'), opts.confirmLabel || 'Delete');
+        ok.type = 'button';
+        btns.appendChild(cancel);
+        btns.appendChild(ok);
+        pop.appendChild(btns);
+        function close(result) {
+            document.removeEventListener('keydown', onKey, true);
+            pop.remove();
+            if (prevFocus && prevFocus.focus && document.contains(prevFocus)) prevFocus.focus();
+            resolve(result);
+        }
+        function onKey(e) {
+            if (e.key === 'Escape') { e.preventDefault(); close(false); }
+        }
+        cancel.addEventListener('click', function () { close(false); });
+        ok.addEventListener('click', function () { close(true); });
+        document.addEventListener('keydown', onKey, true);
+        document.body.appendChild(pop);
+        pop.style.display = 'block';
+        cancel.focus();
+    });
+}
+
 function allianceRelTime(iso) {
     if (!iso) return '';
     var t = Date.parse(iso);
@@ -1122,19 +1179,22 @@ function renderAllianceView(root, view) {
 }
 
 function renderAllianceMemberRow(root, view, m, myRole) {
-    var row = allianceEl('div', 'allianceMemberRow row g-0 align-items-center');
-    var nameCol = allianceEl('div', 'col', m.display_name + (m.is_self ? ' (You)' : ''));
-    var info = allianceEl('div', 'col-auto', m.role + (m.joined_at ? ' · joined ' + new Date(m.joined_at).toLocaleDateString() : ''));
-    info.style.fontSize = '13px';
-    row.appendChild(nameCol);
-    row.appendChild(info);
+    var row = allianceEl('div', 'allianceMemberRow');
+    var who = allianceEl('div', 'allianceMemberWho');
+    who.appendChild(allianceEl('div', 'allianceMemberName', m.display_name + (m.is_self ? ' (You)' : '')));
+    var meta = allianceEl('div', 'allianceMemberMeta');
+    meta.appendChild(allianceEl('span', 'allianceRoleChip allianceRole-' + (m.role || 'member'), m.role || 'member'));
+    if (m.joined_at) meta.appendChild(allianceEl('span', '', 'joined ' + new Date(m.joined_at).toLocaleDateString()));
+    who.appendChild(meta);
+    row.appendChild(who);
     var canManage = (myRole === 'leader' || myRole === 'manager') && !m.is_self && m.role !== 'leader' && m.member_handle;
     var leaderCan = myRole === 'leader' && !m.is_self && m.role !== 'leader' && m.member_handle;
     if (canManage || leaderCan) {
-        var actions = allianceEl('div', 'col-12 mt-1');
+        var actions = allianceEl('div', 'allianceMemberActions');
         if (leaderCan) {
             var roleSel = document.createElement('select');
-            roleSel.className = 'alliancePortalInput';
+            roleSel.className = 'alliancePortalInput allianceRoleSelect';
+            roleSel.setAttribute('aria-label', 'Role for ' + m.display_name);
             ['member', 'manager'].forEach(function (r) {
                 var o = document.createElement('option');
                 o.value = r; o.textContent = r;
@@ -1155,14 +1215,22 @@ function renderAllianceMemberRow(root, view, m, myRole) {
                 });
             };
             actions.appendChild(roleSel);
-            var transfer = allianceEl('button', 'ms-1', 'Transfer Leadership');
+            var transfer = allianceEl('button', 'allianceSmallBtn', 'Make leader');
             transfer.type = 'button';
+            transfer.title = 'Transfer leadership to ' + m.display_name;
             transfer.onclick = function () {
-                if (!confirm('Transfer leadership of ' + view.name + ' to ' + m.display_name + '?')) return;
-                allianceApi('allianceTransferLeadership', { method: 'POST', body: { alliance_id: view.alliance_id, member_handle: m.member_handle } }).then(function (res) {
-                    if (!res.ok) { allianceMsg(root, allianceErrorText(res, 'Could not transfer leadership.')); return; }
-                    AlliancePortalState.mine = null;
-                    ensureAllianceMine(true).then(function () { openAllianceView(view.alliance_id); });
+                allianceConfirm({
+                    title: 'Transfer leadership?',
+                    message: m.display_name + ' becomes the leader of ' + view.name + '.',
+                    confirmLabel: 'Transfer leadership',
+                    danger: false
+                }).then(function (yes) {
+                    if (!yes) return;
+                    allianceApi('allianceTransferLeadership', { method: 'POST', body: { alliance_id: view.alliance_id, member_handle: m.member_handle } }).then(function (res) {
+                        if (!res.ok) { allianceMsg(root, allianceErrorText(res, 'Could not transfer leadership.')); return; }
+                        AlliancePortalState.mine = null;
+                        ensureAllianceMine(true).then(function () { openAllianceView(view.alliance_id); });
+                    });
                 });
             };
             actions.appendChild(transfer);
@@ -1170,14 +1238,19 @@ function renderAllianceMemberRow(root, view, m, myRole) {
         // Removal per matrix: leader removes anyone but the leader; a
         // manager removes members only.
         if (myRole === 'leader' || m.role === 'member') {
-            var remove = allianceEl('button', 'deleteBtn ms-1', 'Remove');
-            remove.type = 'button';
+            var remove = allianceIconBtn('trash3', 'Remove ' + m.display_name, 'allianceIconBtnDanger');
             remove.onclick = function () {
-                if (!confirm('Remove ' + m.display_name + ' from ' + view.name + '?')) return;
-                allianceApi('allianceRemoveMember', { method: 'POST', body: { alliance_id: view.alliance_id, member_handle: m.member_handle } }).then(function (res) {
-                    if (!res.ok) { allianceMsg(root, allianceErrorText(res, 'Could not remove member.')); return; }
-                    delete AlliancePoolCache[view.alliance_id];
-                    openAllianceView(view.alliance_id);
+                allianceConfirm({
+                    title: 'Remove member?',
+                    message: 'Remove ' + m.display_name + ' from ' + view.name + '?',
+                    confirmLabel: 'Remove'
+                }).then(function (yes) {
+                    if (!yes) return;
+                    allianceApi('allianceRemoveMember', { method: 'POST', body: { alliance_id: view.alliance_id, member_handle: m.member_handle } }).then(function (res) {
+                        if (!res.ok) { allianceMsg(root, allianceErrorText(res, 'Could not remove member.')); return; }
+                        delete AlliancePoolCache[view.alliance_id];
+                        openAllianceView(view.alliance_id);
+                    });
                 });
             };
             actions.appendChild(remove);
