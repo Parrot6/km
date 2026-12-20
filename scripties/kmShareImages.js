@@ -404,11 +404,8 @@ function kmArtDrawArmy(ctx, imgs, m, ox, oy) {
 // ---------- commander equipment (tile below the noble card) ----------
 
 // The commander's equipment, read fresh from the noble at share
-// time: actually-equipped gear (noble.Equipped, read by Screen
-// Parrot) first; a slot with no Equipped read falls back to the
-// planned Gear pick for that slot, labelled "(planned)" — updating
-// equipment in the Gear tab writes Gear, and the share must not
-// silently show "not read" for a slot the player just set.
+// time: noble.Equipped, the noble's one gear set (screenshot /
+// Screen Parrot imports and Gear tab picks both write it).
 // Unidentified/raw slots show colour and level honestly; no
 // guessed item name.
 var KM_ART_EQUIP = { HEAD: 42, SLOT_H: 112, PAD: 12 };
@@ -419,14 +416,10 @@ var KM_ART_EQUIP_COLOUR = { grey: '#66707b', green: '#3f8a3a', blue: '#3364c2', 
 function kmArtEquippedModel(noble) {
     return KM_ART_EQUIP_SLOTS.map(function (s) {
         var e = noble && noble.Equipped ? noble.Equipped[s[0]] : null;
-        var planned = !e && noble && noble.Gear ? noble.Gear[s[0]] : null;
-        if (planned && planned.id) e = { id: planned.id, lv: planned.lv != null ? planned.lv : null, planned: true };
         var item = e && e.id && typeof nobleGearItem === 'function' ? nobleGearItem(e.id) : null;
         var icon = item && typeof nobleGearIconUrl === 'function' ? nobleGearIconUrl(item)
             : (e && e.icon ? 'assets/ItemIcons/' + e.icon + '.webp' : null);
-        var text = e && e.planned
-            ? ((item ? item.name : e.id) + (e.lv != null ? ' Lv ' + e.lv : '') + ' (planned)')
-            : (typeof nobleEquippedSlotText === 'function' ? nobleEquippedSlotText(noble, s[0]) : null);
+        var text = typeof nobleEquippedSlotText === 'function' ? nobleEquippedSlotText(noble, s[0]) : null;
         return {
             key: s[0], label: s[1], read: !!e, icon: icon,
             lv: e && e.lv != null ? e.lv : null,

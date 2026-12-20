@@ -2165,11 +2165,9 @@ class Noble {
     // talent in effect across all bands. Only the Reset buttons clear it
     // (they reset the whole plan). v1.213.
     TalentRanks = {};
-    // Planned noble gear (Level Up > Gear tab):
-    // { head: { id, lv }, hand: { id, lv }, body: { id, lv } }, ids from
-    // nobleGearData.js. Kept by the Reset buttons (they reset levels and
-    // talents only).
-    Gear = {};
+    // Gear lives in Equipped (set by screenshot imports and the Details >
+    // Gear tab, scripties/nobleGear.js); there is no separate planned
+    // Gear any more (2026-12-20). Reset buttons leave it alone.
     InheretedTraits = [];
     InnateTraits = [];
     NobleHTML = null;
@@ -2730,7 +2728,6 @@ class Noble {
         wholeTalentSection.appendChild(talentsTab);
         wholeTalentSection.appendChild(gearTab);
         wholeTalentSection.appendChild(rollsTab);
-        if (!this.Gear || typeof this.Gear !== 'object') this.Gear = {};
         let gearPanel = typeof buildNobleGearPanel === 'function'
             ? buildNobleGearPanel(this, () => { updateModal(); saveState(); })
             : document.createElement('div');
