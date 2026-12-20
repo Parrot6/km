@@ -190,6 +190,7 @@ function nurserySimEntryList(useRecorded) {
             for (var id in list) {
                 var t = list[id];
                 if (t.Catagory && t.Catagory.includes('Other')) continue;
+                if (traitIsNonInheritable(id, t)) continue; // Married (Special) never rolls
                 entries.push({ id: id, tier: t.Tier });
             }
         });
@@ -417,6 +418,7 @@ function makeBaby() {
             } else {
             for (key in SelectedXX.InheretedTraits) {
                 if (SelectedXX.InheretedTraits[key].Catagory.includes('Other')) continue; // Other is non-inheretable catagory
+                if (traitIsNonInheritable(key, SelectedXX.InheretedTraits[key])) continue; // Married (Special) never rolls
                 let x = Math.random() * 10000; //100.00%
                 if (x < (TraitInheretChance * 100)) {
                     babyInheretedTraits[key] = SelectedXX.InheretedTraits[key].copy();
@@ -426,6 +428,7 @@ function makeBaby() {
             }
             for (key in SelectedXX.InnateTraits) {
                 if (SelectedXX.InnateTraits[key].Catagory.includes('Other')) continue;
+                if (traitIsNonInheritable(key, SelectedXX.InnateTraits[key])) continue;
                 let x = Math.random() * 10000; //100.00%
                 if (x < (TraitInheretChance * 100)) {
                     babyInheretedTraits[key] = SelectedXX.InnateTraits[key].copy();
@@ -435,6 +438,7 @@ function makeBaby() {
             }
             for (key in SelectedXY.InheretedTraits) {
                 if (SelectedXY.InheretedTraits[key].Catagory.includes('Other')) continue;
+                if (traitIsNonInheritable(key, SelectedXY.InheretedTraits[key])) continue;
                 let x = Math.random() * 10000; //100.00%
                 if (x < (TraitInheretChance * 100)) {
                     babyInheretedTraits[key] = SelectedXY.InheretedTraits[key].copy();
@@ -444,6 +448,7 @@ function makeBaby() {
             }
             for (key in SelectedXY.InnateTraits) {
                 if (SelectedXY.InnateTraits[key].Catagory.includes('Other')) continue;
+                if (traitIsNonInheritable(key, SelectedXY.InnateTraits[key])) continue;
                 let x = Math.random() * 10000; //100.00%
                 if (x < (TraitInheretChance * 100)) {
                     babyInheretedTraits[key] = SelectedXY.InnateTraits[key].copy();
@@ -660,18 +665,20 @@ function summarizeBabies() {
     }
     
     var matching = 0;
-    var totalTraits = ((Object.keys(SelectedXX.InheretedTraits).length + Object.keys(SelectedXX.InnateTraits).length) + (Object.keys(SelectedXY.InheretedTraits).length + Object.keys(SelectedXY.InnateTraits).length));
+    // Inbred/Bastard/Married are not inheritance entries: excluded
+    // from Total/Matching/Unique, matching what the rolls can land.
+    var totalTraits = countableTraitTotal(SelectedXX) + countableTraitTotal(SelectedXY);
     for (var key in SelectedXX.InheretedTraits) {
-        if (SelectedXY.InheretedTraits[key] != undefined) matching++;
+        if (!traitIsNonInheritable(key, SelectedXX.InheretedTraits[key]) && SelectedXY.InheretedTraits[key] != undefined) matching++;
     }
     for (var key in SelectedXX.InheretedTraits) {
-        if (SelectedXY.InnateTraits[key] != undefined) matching++;
+        if (!traitIsNonInheritable(key, SelectedXX.InheretedTraits[key]) && SelectedXY.InnateTraits[key] != undefined) matching++;
     }
     for (var key in SelectedXX.InnateTraits) {
-        if (SelectedXY.InheretedTraits[key] != undefined) matching++;
+        if (!traitIsNonInheritable(key, SelectedXX.InnateTraits[key]) && SelectedXY.InheretedTraits[key] != undefined) matching++;
     }
     for (var key in SelectedXX.InnateTraits) {
-        if (SelectedXY.InnateTraits[key] != undefined) matching++;
+        if (!traitIsNonInheritable(key, SelectedXX.InnateTraits[key]) && SelectedXY.InnateTraits[key] != undefined) matching++;
     }
     // The listed-out stats text no longer renders above the chart (the
     // chart shows the same numbers); the composed text is kept only as

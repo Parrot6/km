@@ -1002,7 +1002,8 @@ function rankNobles() {
 
             if (SelectedSuitor == otherNoble) continue; //Skip himself
             var totalMatching = 0;
-            var totalTraits = ((Object.keys(SelectedSuitor.InheretedTraits).length + Object.keys(SelectedSuitor.InnateTraits).length) + (Object.keys(otherNoble.InheretedTraits).length + Object.keys(otherNoble.InnateTraits).length));
+            // Inbred/Bastard/Married excluded from Unique/Matching/Avg IT counts
+            var totalTraits = countableTraitTotal(SelectedSuitor) + countableTraitTotal(otherNoble);
             for (var key in otherNoble.InheretedTraits) {
                 var thisTrait = otherNoble.InheretedTraits[key];
                 var isMatching = false;
@@ -1013,7 +1014,7 @@ function rankNobles() {
                     isMatching = true;
                 }
 
-                if (isMatching) totalMatching++;
+                if (isMatching && !traitIsNonInheritable(key, thisTrait)) totalMatching++;
                 totalSoFar += getScoreFromTrait(thisTrait, isMatching);
             }
 
@@ -1027,7 +1028,7 @@ function rankNobles() {
                     isMatching = true;
                 }
 
-                if (isMatching) totalMatching++;
+                if (isMatching && !traitIsNonInheritable(key, thisTrait)) totalMatching++;
                 totalSoFar += getScoreFromTrait(thisTrait, isMatching);
             }
 
@@ -1129,7 +1130,8 @@ function rankNobles() {
                 var noble1ScoreUpgrades = {};
                 var otherNobleScore = 0;
                 var otherNobleUpgrades = {};
-                var totalTraits = ((Object.keys(noble1.InheretedTraits).length + Object.keys(noble1.InnateTraits).length) + (Object.keys(otherNoble.InheretedTraits).length + Object.keys(otherNoble.InnateTraits).length));
+                // Inbred/Bastard/Married excluded from Unique/Matching/Total/Avg IT counts
+                var totalTraits = countableTraitTotal(noble1) + countableTraitTotal(otherNoble);
                 var totalMythicTraits = 0;
                 var mythicTraitsCount = {};
                 //Right hand side noble
@@ -1145,7 +1147,7 @@ function rankNobles() {
                         isMatching = true;
                     }
 
-                    if (isMatching) {
+                    if (isMatching && !traitIsNonInheritable(key, thisTrait)) {
                         totalMatching++;
                     }
 
@@ -1174,7 +1176,7 @@ function rankNobles() {
                         isMatching = true;
                     }
 
-                    if (isMatching) totalMatching++;
+                    if (isMatching && !traitIsNonInheritable(key, thisTrait)) totalMatching++;
                     var sco = getScoreFromTrait(thisTrait, isMatching);
 
                     // check upgrades scores
@@ -1744,6 +1746,7 @@ function recordedPairExpectation(a, b, scoreOf) {
                 seen[id] = true;
                 var t = list[id];
                 if (!t || (t.Catagory && t.Catagory.includes && t.Catagory.includes('Other'))) continue;
+                if (traitIsNonInheritable(id, t)) continue; // Married (Special) never rolls
                 var p = multiSimRecordedChance(t.Tier);
                 if (!byId[id]) { byId[id] = { trait: t, p: 0 }; order.push(id); }
                 byId[id].p = 1 - (1 - byId[id].p) * (1 - p);
@@ -1797,7 +1800,7 @@ function pairTraitRolls(listA, listB) {
     [listA, listB].forEach(function (list) {
         var seen = {};
         list.forEach(function (t) {
-            if (!t || seen[t.ID] || traitIsOtherCategory(t)) return;
+            if (!t || seen[t.ID] || traitIsOtherCategory(t) || traitIsNonInheritable(t.ID, t)) return;
             seen[t.ID] = true;
             var p = recorded ? multiSimRecordedChance(t.Tier) : TraitInheretChance / 100;
             if (!byId[t.ID]) { byId[t.ID] = { trait: t, miss: 1 }; order.push(t.ID); }
@@ -1876,9 +1879,14 @@ function formatOneIn(n) {
 }
 
 // The Compare All pair stats, counted the way the ranking counts them:
-// every trait entry of both nobles; Matching = the second noble's
+// every countable trait entry of both nobles (Inbred/Bastard/Married
+// excluded); Matching = the second noble's
 // traits the first also holds; Unique = Total - Matching.
 function pairCountStats(listA, listB) {
+    // Inbred/Bastard/Married are not inheritance entries (shared
+    // exclusion): they count toward neither total nor matching.
+    listA = listA.filter(function (t) { return t && !traitIsNonInheritable(t.ID, t); });
+    listB = listB.filter(function (t) { return t && !traitIsNonInheritable(t.ID, t); });
     var idsA = {};
     listA.forEach(function (t) { idsA[t.ID] = true; });
     var matching = 0, mythic = 0;

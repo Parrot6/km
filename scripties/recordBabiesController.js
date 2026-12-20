@@ -2201,7 +2201,7 @@ function renderRecordBabyPairFilter() {
 // still carry them in XX/XY untouched — only the stats skip them.
 
 var RecordBabyTierNames = ['Exceptional', 'Impressive', 'Legendary', 'Mythical', 'Normal'];
-var RecordBabyNonInheritableTraits = { Inbred: true, Bastard: true, Married: true };
+var RecordBabyNonInheritableTraits = NonInheritableTraitNames; // shared exclusion (mainController.js)
 
 function recordBabyRarityOfTraitId(id) {
     // Trait ID = trait name + tier name; the rarity is read off the

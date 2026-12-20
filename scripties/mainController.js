@@ -62,6 +62,47 @@ function canonicalStatName(name) {
         .replace(/Tank \(L\)/g, 'Tank (Light)');
 }
 
+// Status traits a baby can never inherit: Inbred / Bastard / Married
+// describe the parent, so they are not inheritance entries anywhere —
+// not in Unique/Matching/Total pair counts, not in Classic Avg IT,
+// and never rolled by a simulation. One shared exclusion, by name
+// (Married is 'Special' category, so the sim engines' 'Other'
+// category skip alone let it leak in as inheritable; Inbred/Bastard
+// are 'Other'). Record Babies already excluded all three by name;
+// every counting/sim site now matches it. The traits themselves
+// stay on the noble and their stat effects still score — only
+// inheritance counting/rolling skips them.
+var NonInheritableTraitNames = { Inbred: true, Bastard: true, Married: true };
+var NonInheritableTierSuffixes = ['Exceptional', 'Impressive', 'Legendary', 'Mythical', 'Normal'];
+function traitBaseNameOfId(id) {
+    id = String(id || '');
+    for (var i = 0; i < NonInheritableTierSuffixes.length; i++) {
+        var tn = NonInheritableTierSuffixes[i];
+        if (id.length > tn.length && id.slice(-tn.length) === tn) return id.slice(0, id.length - tn.length);
+    }
+    return id;
+}
+// id and/or trait object, either may be missing: the stored entry's
+// Name wins, else the ID's base name (Trait ID = name + tier name).
+function traitIsNonInheritable(id, t) {
+    var name = (t && t.Name) || traitBaseNameOfId(id || (t && t.ID));
+    return !!NonInheritableTraitNames[name];
+}
+// Countable (inheritable) trait entries on a noble, both lists,
+// either stored shape (map keyed by trait ID, or array).
+function countableTraitTotal(noble) {
+    var total = 0;
+    [noble && noble.InheretedTraits, noble && noble.InnateTraits].forEach(function (list) {
+        if (!list) return;
+        if (Array.isArray(list)) {
+            list.forEach(function (t) { if (t && !traitIsNonInheritable(t.ID, t)) total++; });
+        } else {
+            for (var id in list) if (!traitIsNonInheritable(id, list[id])) total++;
+        }
+    });
+    return total;
+}
+
 function BaseUrl(path) {
     if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
         return '../' + path;
@@ -120,7 +161,7 @@ function mainControllerEngage() {
         // URL the host has never served and the worker always updates.
         // Bump v together with the cache name inside sw.js.
         const kmBuild = (window.kmUpdate && kmUpdate.runningBuild()) || 'dev';
-        const swUrl = new URL('sw.js?v=442&b=' + encodeURIComponent(kmBuild), window.location.href);
+        const swUrl = new URL('sw.js?v=443&b=' + encodeURIComponent(kmBuild), window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
             kmRefreshVersionLabel();

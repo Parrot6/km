@@ -36,6 +36,7 @@ function multiSimPairTraitData(a, b) {
             for (var id in list) {
                 var t = list[id];
                 if (t.Catagory && t.Catagory.includes('Other')) continue;
+                if (traitIsNonInheritable(id, t)) continue; // Married (Special) never rolls
                 rolls[id] = (rolls[id] || 0) + 1;
             }
         });
@@ -47,6 +48,7 @@ function multiSimPairTraitData(a, b) {
         for (var id in list) {
             var t = list[id];
             if (t.Catagory && t.Catagory.includes('Other')) continue;
+            if (traitIsNonInheritable(id, t)) continue; // Married (Special) never rolls
             idsA[id] = true;
         }
     });
@@ -955,7 +957,8 @@ function multiSimRecordedChance(tier) {
     return p === undefined ? TraitRecordedRates[0] : p;
 }
 
-// 'Other' category entries (Bastard, Inbred, Married ...) are status
+// 'Other' category entries (Bastard, Inbred ...) plus Married by name
+// (it is 'Special' category) are status
 // markers, not inheritable traits: Classic skips them and the Record
 // Babies counts skip them, so the Recorded model does too.
 function multiSimIsOtherCategory(cat) {
@@ -974,6 +977,7 @@ function multiSimRecordedParent(noble) {
         if (seen[e.id]) return;
         seen[e.id] = true;
         if (multiSimIsOtherCategory(e.catagory)) return;
+        if (traitIsNonInheritable(e.id, { Name: e.name })) return; // Married (Special) never rolls
         out.push({ id: e.id, name: e.name, tier: e.tier, p: multiSimRecordedChance(e.tier) });
     });
     return out;
