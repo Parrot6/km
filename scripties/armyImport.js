@@ -1317,8 +1317,16 @@ async function handleArmyImportFiles(fileList) {
         } else if (!multi && anyListReport && !detailOrder.length) {
             renderArmyImportReport();
         } else if (multi) {
-            renderArmyDetailReport(status.join('\n') + '\n\n' + reportBlocks.join('\n\n'), 'Army screenshot import');
+            var failedLines = status.filter(function (l) { return l.indexOf(' — FAILED') !== -1; });
+            renderArmyDetailReport((failedLines.length ? failedLines.join('\n') + '\n\n' : '')
+                + reportBlocks.join('\n\n'), 'Army screenshot import');
         }
+        // Queue done: per-file lines must not sit above the imported
+        // armies. Collapse to a one-line summary (failures kept).
+        var doneCount = status.filter(function (l) { return l.indexOf(' — done') !== -1; }).length;
+        var failed = status.filter(function (l) { return l.indexOf(' — FAILED') !== -1; });
+        armyImportQueueStatus(['Imported ' + doneCount + ' of ' + files.length + ' screenshot(s).']
+            .concat(failed));
     } finally {
         armyImportSpinner(false);
     }

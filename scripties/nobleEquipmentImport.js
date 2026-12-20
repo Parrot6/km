@@ -309,8 +309,13 @@ async function handleNobleEquipmentFiles(files) {
         }
         render();
     }
+    // Queue done: drop the per-file lines, keep failures + report.
+    var doneCount = status.filter(function (l) { return l.indexOf(' — done') !== -1; }).length;
+    var failedLines = status.filter(function (l) { return l.indexOf(' — FAILED') !== -1; });
+    statusEl.textContent = 'Equipment import: ' + doneCount + ' of ' + files.length + ' screenshot(s) applied.'
+        + (failedLines.length ? '\n' + failedLines.join('\n') : '')
+        + (report.length ? '\n\n' + report.join('\n') : '');
     if (typeof saveState === 'function') saveState();
     if (typeof refreshNobles === 'function') refreshNobles();
-    render();
     return { status: status, report: report };
 }

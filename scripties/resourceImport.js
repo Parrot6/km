@@ -812,7 +812,10 @@ function resourceImportFiles(files) {
             }
             if (typeof armyOcrTerminate === 'function') await armyOcrTerminate();
             _resourceReview = resourceMergeParses(parses);
-            status.textContent = fileStatus.join('\n') + '\nRead ' + _resourceReview.entries.length + ' resources' +
+            // Queue done: drop the per-file lines, keep failures + summary.
+            var failedLines = fileStatus.filter(function (l) { return l.indexOf(' — FAILED') !== -1; });
+            status.textContent = (failedLines.length ? failedLines.join('\n') + '\n' : '')
+                + 'Read ' + _resourceReview.entries.length + ' resources' +
                 (_resourceReview.unread.length ? ' · ' + _resourceReview.unread.length + ' tiles not read' : '') +
                 '. Check the values, then save.';
             status.style.whiteSpace = 'pre-wrap';
