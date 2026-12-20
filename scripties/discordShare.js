@@ -419,10 +419,6 @@ function renderAllianceWebhooksSection(root, view) {
     head.appendChild(dImg);
     head.appendChild(document.createTextNode(' Discord webhooks'));
     box.appendChild(head);
-    box.appendChild(kmShareEl('div', 'allianceWebhooksNote',
-        'Members can share Nobles, Armies and Bases to these channels from the Share to Discord pop-up. ' +
-        'Only leaders and managers see the webhook URLs here. A member\'s app still receives the URL when it shares, ' +
-        'so if someone you removed keeps posting, reset the webhook in Discord and paste the new URL with Edit.'));
     var list = kmShareEl('div', 'allianceWebhooksList', 'Loading…');
     box.appendChild(list);
     var formHolder = kmShareEl('div', 'allianceWebhooksFormHolder');
@@ -444,7 +440,11 @@ function renderAllianceWebhooksSection(root, view) {
             if (!entry.rows.length) list.appendChild(kmShareEl('div', 'allianceWebhooksEmpty', 'No webhooks yet.'));
             entry.rows.forEach(function (w) { list.appendChild(renderWebhookRow(w)); });
             if (entry.rows.length < 10) {
-                var add = kmShareEl('button', 'allianceWebhookAddBtn', '+ Add webhook');
+                var add = kmShareEl('button', 'allianceWebhookAddBtn');
+                var plus = kmShareEl('i', 'bi bi-plus-lg');
+                plus.setAttribute('aria-hidden', 'true');
+                add.appendChild(plus);
+                add.appendChild(document.createTextNode(' Add webhook'));
                 add.type = 'button';
                 add.onclick = function () { formHolder.innerHTML = ''; formHolder.appendChild(renderWebhookForm(null)); add.remove(); };
                 formHolder.appendChild(add);
@@ -471,70 +471,89 @@ function renderAllianceWebhooksSection(root, view) {
         if (w.discord_name) info.appendChild(kmShareEl('div', 'allianceWebhookDiscordName', 'Posts as ' + w.discord_name));
         info.appendChild(kindChips(w.kinds));
         top.appendChild(info);
-        row.appendChild(top);
 
-        // URL: plain text for leaders/managers, behind a Show toggle so it
-        // is not on screen by default (e.g. while streaming).
-        var urlRow = kmShareEl('div', 'allianceWebhookUrlRow');
-        var urlText = kmShareEl('code', 'allianceWebhookUrl', kmMaskWebhookUrl(w.url));
-        var shown = false;
-        var show = kmShareEl('button', '', 'Show');
-        show.type = 'button';
-        show.onclick = function () {
-            shown = !shown;
-            urlText.textContent = shown ? (w.url || '') : kmMaskWebhookUrl(w.url);
-            show.textContent = shown ? 'Hide' : 'Show';
-        };
-        var copy = kmShareEl('button', '', 'Copy');
-        copy.type = 'button';
-        copy.onclick = function () {
-            var done = function () { copy.textContent = 'Copied!'; setTimeout(function () { copy.textContent = 'Copy'; }, 1500); };
-            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(w.url || '').then(done, function () { allianceCopyTextFallback(w.url || '', done); });
-            else allianceCopyTextFallback(w.url || '', done);
-        };
-        urlRow.appendChild(urlText);
-        if (w.url) { urlRow.appendChild(show); urlRow.appendChild(copy); }
-        row.appendChild(urlRow);
-
+        // Icon buttons on the right of the card: test, edit, delete.
         var actions = kmShareEl('div', 'allianceWebhookActions');
-        var test = kmShareEl('button', '', 'Test');
-        test.type = 'button';
+        var test = allianceIconBtn('send', 'Send a test message to ' + w.label);
+        var testIcon = test.firstChild;
         test.onclick = function () {
             if (!w.url || test.disabled) return;
             test.disabled = true;
-            test.textContent = 'Sending…';
+            testIcon.className = 'bi bi-hourglass-split';
             test.classList.remove('allianceWebhookTestOk', 'allianceWebhookTestFail');
+            testStatus.className = 'allianceWebhookTestStatus';
+            testStatus.textContent = 'Sending a test message…';
             fetch(w.url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ content: 'Test from ' + (view.name || 'your alliance') + ' on Parrot6.com/km — Nobles, Armies and Bases shared to "' + w.label + '" will appear here.' })
             }).then(function (r) { return r.ok; }).catch(function () { return false; }).then(function (ok) {
-                test.textContent = ok ? 'Sent ✓' : 'Failed ✗';
+                testIcon.className = ok ? 'bi bi-check-lg' : 'bi bi-x-lg';
                 test.classList.add(ok ? 'allianceWebhookTestOk' : 'allianceWebhookTestFail');
                 testStatus.textContent = ok ? 'Test message sent to ' + w.label + '. Check the channel in Discord.' : 'Discord did not accept the test. Check the webhook still exists.';
                 testStatus.className = 'allianceWebhookTestStatus ' + (ok ? 'allianceWebhookTestOk' : 'allianceWebhookTestFail');
                 // Stays disabled a few seconds so it can't be fired repeatedly.
                 setTimeout(function () {
                     test.disabled = false;
-                    test.textContent = 'Test';
+                    testIcon.className = 'bi bi-send';
                     test.classList.remove('allianceWebhookTestOk', 'allianceWebhookTestFail');
                 }, 4000);
             });
         };
-        var edit = kmShareEl('button', '', 'Edit');
-        edit.type = 'button';
+        var edit = allianceIconBtn('pencil', 'Edit ' + w.label);
         edit.onclick = function () { row.replaceWith(renderWebhookForm(w)); };
-        var del = kmShareEl('button', 'deleteBtn', 'Delete');
-        del.type = 'button';
+        var del = allianceIconBtn('trash3', 'Delete ' + w.label, 'allianceIconBtnDanger');
         del.onclick = function () {
-            if (!confirm('Delete the webhook "' + w.label + '"? Members will no longer see it.')) return;
-            allianceApi('allianceWebhookDelete', { method: 'POST', body: { alliance_id: view.alliance_id, webhook_id: w.webhook_id } }).then(function (res) {
-                if (!res.ok) { allianceMsg(root, allianceErrorText(res, 'Could not delete the webhook.')); return; }
-                refresh(true);
+            allianceConfirm({
+                title: 'Delete webhook?',
+                message: '"' + w.label + '" will be removed and members can no longer share to it. The channel in Discord is not affected.',
+                confirmLabel: 'Delete'
+            }).then(function (yes) {
+                if (!yes) return;
+                del.disabled = true;
+                allianceApi('allianceWebhookDelete', { method: 'POST', body: { alliance_id: view.alliance_id, webhook_id: w.webhook_id } }).then(function (res) {
+                    del.disabled = false;
+                    if (!res.ok) { allianceMsg(root, allianceErrorText(res, 'Could not delete the webhook.')); return; }
+                    refresh(true);
+                });
             });
         };
-        [test, edit, del].forEach(function (b) { actions.appendChild(b); });
-        row.appendChild(actions);
+        if (w.url) actions.appendChild(test);
+        actions.appendChild(edit);
+        actions.appendChild(del);
+        top.appendChild(actions);
+        row.appendChild(top);
+
+        // URL: plain text for leaders/managers, masked until Show so it
+        // is not on screen by default (e.g. while streaming).
+        if (w.url) {
+            var urlRow = kmShareEl('div', 'allianceWebhookUrlRow');
+            var urlText = kmShareEl('code', 'allianceWebhookUrl', kmMaskWebhookUrl(w.url));
+            var shown = false;
+            var show = allianceIconBtn('eye', 'Show URL', 'allianceIconBtnSmall');
+            show.onclick = function () {
+                shown = !shown;
+                urlText.textContent = shown ? w.url : kmMaskWebhookUrl(w.url);
+                show.firstChild.className = 'bi bi-' + (shown ? 'eye-slash' : 'eye');
+                show.title = shown ? 'Hide URL' : 'Show URL';
+                show.setAttribute('aria-label', show.title);
+            };
+            var copy = allianceIconBtn('clipboard', 'Copy URL', 'allianceIconBtnSmall');
+            copy.onclick = function () {
+                var done = function () {
+                    copy.firstChild.className = 'bi bi-clipboard-check';
+                    copy.classList.add('allianceWebhookTestOk');
+                    setTimeout(function () { copy.firstChild.className = 'bi bi-clipboard'; copy.classList.remove('allianceWebhookTestOk'); }, 1500);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(w.url).then(done, function () { allianceCopyTextFallback(w.url, done); });
+                else allianceCopyTextFallback(w.url, done);
+            };
+            urlRow.appendChild(urlText);
+            urlRow.appendChild(show);
+            urlRow.appendChild(copy);
+            row.appendChild(urlRow);
+        }
+
         var testStatus = kmShareEl('div', 'allianceWebhookTestStatus');
         row.appendChild(testStatus);
         return row;
@@ -574,8 +593,8 @@ function renderAllianceWebhooksSection(root, view) {
         how.appendChild(kmShareEl('summary', '', 'How to get a webhook URL'));
         how.appendChild(kmShareEl('div', '', 'In Discord: Server Settings → Integrations → Webhooks → New Webhook. Pick the channel, then Copy Webhook URL and paste it above.'));
         form.appendChild(how);
-        var btns = kmShareEl('div', 'allianceWebhookActions');
-        var save = kmShareEl('button', '', w ? 'Save' : 'Add webhook');
+        var btns = kmShareEl('div', 'allianceWebhookFormButtons');
+        var save = kmShareEl('button', 'allianceSmallBtn allianceSmallBtnPrimary', w ? 'Save' : 'Add webhook');
         save.type = 'button';
         save.onclick = function () {
             var kinds = Object.keys(boxes).filter(function (k) { return boxes[k].checked; });
@@ -594,7 +613,7 @@ function renderAllianceWebhooksSection(root, view) {
                 refresh(true);
             });
         };
-        var cancel = kmShareEl('button', '', 'Cancel');
+        var cancel = kmShareEl('button', 'allianceSmallBtn', 'Cancel');
         cancel.type = 'button';
         cancel.onclick = function () { refresh(false); };
         btns.appendChild(save);
