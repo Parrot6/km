@@ -33,12 +33,14 @@ function initializeUploadScreenshot() {
         let imgElement = document.getElementById('imageSrc');
         let inputElement = document.getElementById('fileInput2');
         inputElement.addEventListener('change', (e) => {
-            // Several screenshots at once = noble equipment screenshots
-            // (one per noble); a single one keeps the trait flow below.
+            // Several screenshots at once = mixed batch: trait
+            // screenshots add nobles, equipment screenshots attach
+            // to them after the batch, any order. A single one keeps
+            // the trait flow below exactly.
             if (e.target.files && e.target.files.length > 1) {
                 var files = Array.prototype.slice.call(e.target.files);
                 e.target.value = null;
-                if (typeof handleNobleEquipmentFiles === 'function') handleNobleEquipmentFiles(files);
+                if (typeof handleNobleScreenshotFiles === 'function') handleNobleScreenshotFiles(files);
                 return;
             }
             // A real screenshot was picked: hide the empty-state placeholder
@@ -657,11 +659,16 @@ function parseImageSafely(imgElement, additional = false) {
     }
 }
 
-function parseImage(imgElement, additional = false) {
+function parseImage(imgElement, additional = false, opts = {}) {
+    // Batch callers await the returned promise for this screenshot's
+    // result; the single-image flow ignores it. opts.batch suppresses
+    // the fullscreen spinner (the import progress popup is up instead).
+    let resolveParse;
+    const parseDone = new Promise(res => { resolveParse = res; });
     const loadingSpinner = document.createElement('div');
     loadingSpinner.className = 'loading-spinner';
     loadingSpinner.innerHTML = '<div class="spinner"></div><div class="loading-spinner-label">Scanning screenshot&hellip;</div>';
-    document.body.appendChild(loadingSpinner);
+    if (!opts.batch) document.body.appendChild(loadingSpinner);
 
     let original = cv.imread(imgElement);
     var width = original.cols;
@@ -1130,8 +1137,16 @@ function parseImage(imgElement, additional = false) {
         } catch (ex) {
             console.log(ex);
         }
+        resolveParse({
+            name: (document.getElementById('nobleScreenshotName') || {}).value || '',
+            role: (document.getElementById('screenshotRoleTypeSelector') || {}).value || '',
+            tier: (document.getElementById('screenshotNobleTierSelector') || {}).value || '',
+            inhereted: Inhereted.slice(),
+            innate: Innate.slice()
+        });
     }
 });
+    return parseDone;
 }
 
 function clearView(removeImage = true) {

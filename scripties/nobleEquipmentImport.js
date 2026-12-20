@@ -257,14 +257,86 @@ function nobleEquipFindNoble(name) {
     return best && bestD <= 2 && ties === 1 ? [best] : [];
 }
 
-// Queue: several equipment screenshots, one per noble. Each attaches
-// to the existing noble of that name (never creates one); unknown or
-// ambiguous names are reported with nothing stored. One bad file
-// fails on its own line and never kills the queue.
-async function handleNobleEquipmentFiles(files) {
+// Which noble screen is this? The bottom tab row: the lit tab is
+// bright cyan (green channel ~150-160 on fixtures) against ~86-92
+// for the unlit tabs. Traits lit = trait screenshot; Details or
+// Talents lit = equipment screenshot (the strip shows on both,
+// Screen Parrot v1.14 routing). No tab clearly lit = unknown.
+function nobleScreenshotKind(img) {
+    var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+    if (!W || !H) return 'unknown';
+    var canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    var ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    var data;
+    try { data = ctx.getImageData(0, 0, W, H).data; } catch (ex) { return 'unknown'; }
+    function tabGreen(x0, x1) {
+        var sum = 0, n = 0;
+        for (var i = 0; i <= 20; i++) for (var j = 0; j <= 6; j++) {
+            var x = Math.min(W - 1, Math.floor(W * (x0 + (x1 - x0) * i / 20)));
+            var y = Math.min(H - 1, Math.floor(H * (0.905 + 0.025 * j / 6)));
+            sum += data[(y * W + x) * 4 + 1]; n++;
+        }
+        return sum / n;
+    }
+    var greens = [tabGreen(0.04, 0.32), tabGreen(0.37, 0.63), tabGreen(0.68, 0.96)];
+    var lit = -1;
+    greens.forEach(function (g, i) {
+        var others = greens.filter(function (_, k) { return k !== i; });
+        if (g - Math.max(others[0], others[1]) >= 25) lit = i;
+    });
+    if (lit === 2) return 'traits';
+    if (lit === 0 || lit === 1) return 'equipment';
+    return 'unknown';
+}
+
+// Add/update a noble from a batch trait parse, automatically — no
+// form, no confirm. Same-name noble updates in place, keeping its
+// Equipped and planned Gear (equipment from this batch attaches
+// after, on top). Returns 'added' or 'updated'.
+function nobleBatchAddNoble(result) {
+    var name = String(result.name || '').trim();
+    function copies(list) {
+        var out = {};
+        (list || []).forEach(function (traitName) {
+            if (!TraitList[traitName]) return;
+            var copy = TraitList[traitName].copy(function (x) { previewTraitBox(x); }, function (x) { hideNoblePreviewCard(x); });
+            out[copy.ID] = copy;
+        });
+        return out;
+    }
+    var existing = Nobles[name];
+    var gender = typeof screenshotGenderValue === 'function' ? screenshotGenderValue() : null;
+    if (gender == null && existing) gender = existing.Gender != null ? existing.Gender : null;
+    Nobles[name] = new Noble(name, result.tier || (existing && existing.Tier) || 'Normal',
+        copies(result.inhereted), copies(result.innate),
+        result.role || (existing && existing.Role) || 'Captain',
+        null, null, null, null, null, gender);
+    if (existing) {
+        if (existing.Equipped) Nobles[name].Equipped = existing.Equipped;
+        if (existing.Gear) Nobles[name].Gear = existing.Gear;
+    }
+    if (Nobles[name].OnlineTags && Nobles[name].OnlineTags.Online) delistNoble(Nobles[name], true);
+    return existing ? 'updated' : 'added';
+}
+
+// Mixed batch queue (Matthew, 2026-12-19): several screenshots in
+// any order. Each is classified by its lit tab — trait screenshots
+// parse and add their noble automatically; equipment screenshots
+// are read but only attached AFTER the whole batch, matched by
+// name against nobles added in this batch first, then the existing
+// roster (never create a noble from equipment alone; unknown or
+// ambiguous reported, nothing stored — v1.383 rules). So five
+// equipment shots followed by five trait shots still match up.
+// One bad file fails on its own line and never kills the queue.
+async function handleNobleScreenshotFiles(files) {
     var status = files.map(function (f, i) { return (i + 1) + '. ' + (f.name || 'screenshot') + ' — queued'; });
     var report = [];
-    kmImportProgressShow('Importing noble equipment…');
+    var equipmentReads = []; // {index, label, parsed}
+    var addedNames = [];
+    var noblesAdded = 0, noblesUpdated = 0, equipmentAttached = 0;
+    kmImportProgressShow('Importing noble screenshots…');
     function render() { kmImportProgressUpdate(status); }
     render();
     for (var i = 0; i < files.length; i++) {
@@ -276,24 +348,35 @@ async function handleNobleEquipmentFiles(files) {
             var img = new Image();
             await new Promise(function (resolve) { img.onload = resolve; img.onerror = resolve; img.src = url; });
             if (!img.naturalWidth) { URL.revokeObjectURL(url); throw new Error('that image could not be loaded'); }
-            var parsed = await parseNobleEquipmentImage(img);
-            URL.revokeObjectURL(url);
-            var found = nobleEquipFindNoble(parsed.name);
-            if (!parsed.name) {
-                status[i] = label + ' — FAILED: noble name not read';
-                report.push(label + ': name not read, nothing stored. Slots read: '
-                    + parsed.equipment.slots.map(function (s) { return s.slot + ' ' + s.colour + (s.level ? ' Lv ' + s.level : ''); }).join(', '));
-            } else if (!found.length) {
-                status[i] = label + ' — FAILED: no noble named "' + parsed.name + '"';
-                report.push(label + ': no noble of that name ("' + parsed.name + '"), nothing stored.');
-            } else if (found.length > 1) {
-                status[i] = label + ' — FAILED: ' + found.length + ' nobles share the name "' + parsed.name + '"';
-                report.push(label + ': ' + found.length + ' nobles share that name ("' + parsed.name + '"), nothing stored.');
+            var kind = nobleScreenshotKind(img);
+            if (kind === 'traits') {
+                status[i] = label + ' — traits, reading…';
+                render();
+                var result = await parseImage(img, false, { batch: true });
+                URL.revokeObjectURL(url);
+                var name = String(result.name || '').trim();
+                if (!name) throw new Error('noble name not read');
+                if (!result.inhereted.length && !result.innate.length) {
+                    throw new Error('no traits found for "' + name + '" — not added (upload it on its own to check)');
+                }
+                var how = nobleBatchAddNoble(result);
+                if (how === 'added') noblesAdded++; else noblesUpdated++;
+                if (addedNames.indexOf(name) < 0) addedNames.push(name);
+                status[i] = label + ' — done (' + name + ' ' + how + ', '
+                    + (result.inhereted.length + result.innate.length) + ' traits)';
+                report.push(name + ' ' + how + ': ' + result.inhereted.length + ' inherited, '
+                    + result.innate.length + ' innate traits.');
+            } else if (kind === 'equipment') {
+                status[i] = label + ' — equipment, reading…';
+                render();
+                var parsed = await parseNobleEquipmentImage(img);
+                URL.revokeObjectURL(url);
+                equipmentReads.push({ index: i, label: label, parsed: parsed });
+                status[i] = label + ' — equipment read' + (parsed.name ? ' (' + parsed.name + ')' : '')
+                    + ', matching after the batch…';
             } else {
-                var lines = screenParrotApplyEquipment(found[0], parsed, new Date().toISOString());
-                status[i] = label + ' — done (' + parsed.name + ' equipment)';
-                report.push(found[0].Name + ' equipment' + (found[0].Name !== parsed.name ? ' (name read as "' + parsed.name + '")' : '') + ':');
-                lines.forEach(function (l) { report.push('  ' + l); });
+                URL.revokeObjectURL(url);
+                throw new Error('could not tell a traits screen from an equipment screen (no lit tab found)');
             }
         } catch (ex) {
             console.log(ex);
@@ -301,14 +384,51 @@ async function handleNobleEquipmentFiles(files) {
         }
         render();
     }
-    // Queue done: summary + failures/report in the popup, nothing
-    // written on the page.
-    var doneCount = status.filter(function (l) { return l.indexOf(' — done') !== -1; }).length;
+    // Equipment attaches last, order-independent: batch nobles are
+    // in the roster by now, so name matching finds them first by
+    // construction; existing roster nobles match the same way.
+    for (var e = 0; e < equipmentReads.length; e++) {
+        var read = equipmentReads[e];
+        var parsedEq = read.parsed;
+        try {
+            var found = nobleEquipFindNoble(parsedEq.name);
+            if (!parsedEq.name) {
+                status[read.index] = read.label + ' — FAILED: noble name not read';
+                report.push(read.label + ': equipment name not read, nothing stored. Slots read: '
+                    + parsedEq.equipment.slots.map(function (s) { return s.slot + ' ' + s.colour + (s.level ? ' Lv ' + s.level : ''); }).join(', '));
+            } else if (!found.length) {
+                status[read.index] = read.label + ' — FAILED: no noble named "' + parsedEq.name + '"';
+                report.push(read.label + ': no noble of that name ("' + parsedEq.name + '"), equipment not stored.');
+            } else if (found.length > 1) {
+                status[read.index] = read.label + ' — FAILED: ' + found.length + ' nobles share the name "' + parsedEq.name + '"';
+                report.push(read.label + ': ' + found.length + ' nobles share that name ("' + parsedEq.name + '"), equipment not stored.');
+            } else {
+                var lines = screenParrotApplyEquipment(found[0], parsedEq, new Date().toISOString());
+                equipmentAttached++;
+                var fromBatch = addedNames.some(function (n) {
+                    return n.toLowerCase() === String(found[0].Name || '').toLowerCase();
+                });
+                status[read.index] = read.label + ' — done (' + found[0].Name + ' equipment attached'
+                    + (fromBatch ? ', noble from this batch' : '') + ')';
+                report.push(found[0].Name + ' equipment' + (found[0].Name !== parsedEq.name ? ' (name read as "' + parsedEq.name + '")' : '') + ':');
+                lines.forEach(function (l) { report.push('  ' + l); });
+            }
+        } catch (ex) {
+            console.log(ex);
+            status[read.index] = read.label + ' — FAILED: ' + (ex && ex.message ? ex.message : ex);
+        }
+        render();
+    }
     var failedLines = status.filter(function (l) { return l.indexOf(' — FAILED') !== -1; });
-    kmImportProgressFinish('Equipment import: ' + doneCount + ' of ' + files.length + ' screenshot(s) applied.',
+    kmImportProgressFinish('Noble screenshots: ' + noblesAdded + ' noble(s) added'
+        + (noblesUpdated ? ', ' + noblesUpdated + ' updated' : '')
+        + ', ' + equipmentAttached + ' equipment attached'
+        + (failedLines.length ? ', ' + failedLines.length + ' failed' : '') + '.',
         (failedLines.length ? failedLines.join('\n') + (report.length ? '\n\n' : '') : '')
         + report.join('\n'));
     if (typeof saveState === 'function') saveState();
     if (typeof refreshNobles === 'function') refreshNobles();
-    return { status: status, report: report };
+    return { status: status, report: report, noblesAdded: noblesAdded, noblesUpdated: noblesUpdated, equipmentAttached: equipmentAttached };
 }
+// Equipment-only batches go through the same mixed queue now.
+var handleNobleEquipmentFiles = handleNobleScreenshotFiles;
