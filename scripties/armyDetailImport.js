@@ -141,7 +141,49 @@ function adCorr(vec, refs, ri, n) {
 // drift a little across the grid), so anchoring can only save time, never
 // return less. Reset per parse (adParse).
 var _adOffsetHints = {};
+// Gear icons already identified in this batch (this parse, and
+// earlier screenshots of the same import queue when the caller
+// passes one set through parseArmyDetailImage). Battalions tend to
+// equip the same pieces, so a gear search tries the already-found
+// icons first and accepts one scoring >= AD_GEAR_FOUND_ACCEPT
+// without sweeping every candidate; otherwise the full sweep runs
+// exactly as before. Colour/tier identity is unchanged: the found
+// set only reorders candidates, the square's colour still picks
+// the item. (Screen Parrot's Kotlin twin needs the same port.)
+var _adFoundGear = [];
+var AD_GEAR_FOUND_ACCEPT = 0.90;
+function adFoundGearSet() { return []; }
+// Cut vectors for one picture, shared by the focused, found-first
+// and wide sweeps of a single adMatchArt call (same centre): the
+// same size+offset window is never cut twice.
+var _adVecCache = null;
 function adMatchArt(R, u, kind, cx, cy, only) {
+    _adVecCache = {};
+    try {
+        return adMatchArtTop(R, u, kind, cx, cy, only);
+    } finally {
+        _adVecCache = null;
+    }
+}
+function adMatchArtTop(R, u, kind, cx, cy, only) {
+    if (kind === 'gear' && only && _adFoundGear.length) {
+        var first = only.filter(function (id) { return _adFoundGear.indexOf(id) >= 0; });
+        if (first.length && first.length < only.length) {
+            var hint = _adOffsetHints[kind];
+            if (hint) {
+                var focused = adMatchArtSweep(R, u, kind, cx, cy, first, hint.dx, hint.dy, 2);
+                if (focused && focused.score >= 0.95) return focused;
+            }
+            var found = adMatchArtSweep(R, u, kind, cx, cy, first, 0, 0, AD_SEARCH[kind][0]);
+            if (found && found.score >= AD_GEAR_FOUND_ACCEPT) {
+                _adOffsetHints[kind] = { dx: found.dx, dy: found.dy };
+                return found;
+            }
+        }
+    }
+    return adMatchArtInner(R, u, kind, cx, cy, only);
+}
+function adMatchArtInner(R, u, kind, cx, cy, only) {
     var hint = _adOffsetHints[kind];
     if (hint) {
         var focused = adMatchArtSweep(R, u, kind, cx, cy, only, hint.dx, hint.dy, 2);
@@ -167,8 +209,13 @@ function adMatchArtSweep(R, u, kind, cx, cy, only, centreDx, centreDy, rad) {
         var aw = r0.w * s, ah = r0.h * s;
         for (var dy = centreDy - rad; dy <= centreDy + rad; dy += step) {
             for (var dx = centreDx - rad; dx <= centreDx + rad; dx += step) {
-                var ax = cx + dx * u - aw / 2, ay = cy + dy * u - ah / 2;
-                var vec = adBoxVec(R, ax + win[0] * aw, ay + win[1] * ah, (win[2] - win[0]) * aw, (win[3] - win[1]) * ah, n);
+                var cacheKey = kind + '|' + key + '|' + dx + '|' + dy;
+                var vec = _adVecCache ? _adVecCache[cacheKey] : null;
+                if (!vec) {
+                    var ax = cx + dx * u - aw / 2, ay = cy + dy * u - ah / 2;
+                    vec = adBoxVec(R, ax + win[0] * aw, ay + win[1] * ah, (win[2] - win[0]) * aw, (win[3] - win[1]) * ah, n);
+                    if (_adVecCache) _adVecCache[cacheKey] = vec;
+                }
                 bySize[key].forEach(function (ri) {
                     var sc = adCorr(vec, refs, ri, n), id = meta.refs[ri].id;
                     if (!best[id] || sc > best[id].score) best[id] = { score: sc, dx: dx, dy: dy, ri: ri };
@@ -479,6 +526,7 @@ async function adReadTroop(R, u, b, read, readInt) {
         });
         var gm = adMatchArt(R, u, 'gear', gx, gy, icons);
         if (!gm || gm.score < AD_MIN_SCORE.gear) continue;
+        if (_adFoundGear.indexOf(gm.id) < 0) _adFoundGear.push(gm.id);
         var colour = adSquareColour(R, gx + gm.dx * u, gy + gm.dy * u, 41 * u);
         var items = meta.gear[gm.id].filter(function (it) { return it.k === slot && it.u.indexOf(unitName) >= 0; });
         var byTier = items.filter(function (it) { return AD_COLOUR_TIER[colour] && it.t === AD_COLOUR_TIER[colour]; });
@@ -523,8 +571,11 @@ async function armyDetailLooksLike(canvas) {
     return /'\s*s\s*Army/i.test(t) && adFindBadges(R).length > 0;
 }
 
-// PWA entry point: image or canvas -> army record.
-async function parseArmyDetailImage(img) {
+// PWA entry point: image or canvas -> army record. `foundGear`
+// (optional, from adFoundGearSet) carries gear icons identified in
+// earlier screenshots of the same batch; it is updated in place.
+async function parseArmyDetailImage(img, foundGear) {
+    _adFoundGear = foundGear || [];
     await armyDetailLoadRefs();
     var canvas = img;
     if (!(img instanceof HTMLCanvasElement)) {

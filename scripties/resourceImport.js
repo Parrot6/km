@@ -520,8 +520,17 @@ function resourceMatchSection(text) {
 
 // Parse one screenshot (HTMLImageElement or canvas) into
 // { entries: [{key, section, qty, approx, how, thumb}],
-//   unread: [{section, reason, thumb, key?, guess?}], grid }.
-async function resourceParseScreenshot(img, refs, onProgress) {
+//   unread: [{section, reason, thumb, key?, guess?}], grid, skipped }.
+// `known` (optional) is the batch elimination map from
+// resourceBatchKnown: a resource already read with a count in an
+// earlier screenshot of the same batch is not re-read here — no
+// count OCR, no duplicate entry (the merge keeps the earlier read,
+// exactly as resourceMergeParses would). An art read blocks any
+// later read; a positional-only read blocks only a later positional
+// read, never a later art read (art beats positional at merge).
+// Tiles whose count was unread, or that were not identified, are
+// never in `known`, so they are always retried.
+async function resourceParseScreenshot(img, refs, onProgress, known) {
     resourceIndexCatalog();
     var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
     var source = resourceCanvas(W, H);
@@ -580,7 +589,7 @@ async function resourceParseScreenshot(img, refs, onProgress) {
         seg.name = name || 'Unknown';
     });
 
-    var entries = [], unread = [];
+    var entries = [], unread = [], skipped = 0;
     var done = 0;
     for (var si = 0; si < segments.length; si++) {
         var seg = segments[si];
@@ -604,6 +613,10 @@ async function resourceParseScreenshot(img, refs, onProgress) {
                 (posItem.colour === 'none' || posItem.colour === cell.colour)) {
                 key = posItem.key; how = 'position';
             }
+            if (key && known && known[key] && (known[key] === 'art' || how === 'position')) {
+                skipped++;
+                continue;
+            }
             var thumb = resourceThumb(source, cell);
             var count = await resourceReadCount(source, cell, grid);
             if (!key) {
@@ -624,9 +637,21 @@ async function resourceParseScreenshot(img, refs, onProgress) {
         }
     }
     return {
-        entries: entries, unread: unread,
+        entries: entries, unread: unread, skipped: skipped,
         grid: { rows: grid.rows.length, cells: nonEmpty.length, headers: headers.map(function (h) { return h.name || ('?' + h.text); }) }
     };
+}
+
+// Batch elimination map: key -> how it was read ('art' | 'position'),
+// for resources read WITH a count. Feed each screenshot's parse in
+// after it finishes; later screenshots skip those tiles (see
+// resourceParseScreenshot). Art outranks positional, as at merge.
+function resourceBatchKnown() { return {}; }
+function resourceBatchKnownAdd(known, parse) {
+    (parse.entries || []).forEach(function (e) {
+        if (!known[e.key] || e.how === 'art') known[e.key] = e.how;
+    });
+    return known;
 }
 
 // Where a segment's first cell sits in its section's catalog list, or
@@ -792,6 +817,7 @@ function resourceImportFiles(files) {
                 return (i + 1) + '. ' + (f.name || 'screenshot') + ' — queued';
             });
             kmImportProgressUpdate(fileStatus);
+            var known = resourceBatchKnown();
             for (var i = 0; i < files.length; i++) {
                 var label = (i + 1) + '. ' + (files[i].name || 'screenshot');
                 fileStatus[i] = label + ' — processing…';
@@ -803,9 +829,11 @@ function resourceImportFiles(files) {
                     var parse = await resourceParseScreenshot(img, refs, function (done, total) {
                         kmImportProgressUpdate(fileStatus.concat(['Reading screenshot ' + (i + 1) +
                             ' of ' + files.length + ' · ' + done + '/' + total + ' tiles…']));
-                    });
+                    }, known);
+                    resourceBatchKnownAdd(known, parse);
                     parses.push(parse);
                     fileStatus[i] = label + ' — done (' + parse.entries.length + ' resources read'
+                        + (parse.skipped ? ', ' + parse.skipped + ' already read' : '')
                         + (parse.unread.length ? ', ' + parse.unread.length + ' tiles not read' : '') + ')';
                 } catch (fileError) {
                     fileStatus[i] = label + ' — FAILED: ' + (fileError && fileError.message ? fileError.message : fileError);

@@ -1275,6 +1275,9 @@ async function handleArmyImportFiles(fileList) {
         return (i + 1) + '. ' + (f.name || 'screenshot') + ' — queued';
     });
     var detailGroups = {};   // normalised army name -> {parts:[], files:[]}
+    // Gear icons identified so far in this batch: battalions tend to
+    // equip the same pieces, so later searches try these first.
+    var foundGear = (typeof adFoundGearSet === 'function') ? adFoundGearSet() : null;
     var detailOrder = [];
     var reportBlocks = [];
     var anyListReport = false;
@@ -1307,7 +1310,7 @@ async function handleArmyImportFiles(fileList) {
                     probe.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0);
                     if (await armyDetailLooksLike(probe)) {
                         await new Promise(function (res) { armyGearData(function () { res(); }); });
-                        var detail = await parseArmyDetailImage(probe);
+                        var detail = await parseArmyDetailImage(probe, foundGear);
                         var key = String(detail.name || '').toLowerCase() || ('unnamed-' + i);
                         if (!detailGroups[key]) {
                             detailGroups[key] = { parts: [], files: [] };
