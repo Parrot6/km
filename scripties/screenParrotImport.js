@@ -34,6 +34,13 @@
 // Each record's data is the same shape the PWA's own reader returns for
 // that screenshot (the parrot's readers are ports of these, tested
 // against the same fixtures), so it goes through the same apply code.
+// A noble record (traits half, equipment half, or both merged) may
+// carry the noble's level read from the badge left of the rarity
+// banner as data.level (data.nobleLevel also accepted, either at the
+// top level or inside data.equipment): when it is a readable level
+// it is applied on noble add, overwrite and equipment attach; when
+// absent/null/unreadable the existing noble's Level is left
+// untouched — a failed read never overwrites a known level.
 //
 // Records newer than the last import (a persisted watermark) are listed
 // with a tick box each; Import applies the ticked ones and only then
@@ -208,6 +215,22 @@ function screenParrotFindNobleByName(name) {
         if (String(n.Name || k).trim().toLowerCase() === want && found.indexOf(n) < 0) found.push(n);
     });
     return found;
+}
+
+// The noble level a parrot record carries, or null when it carries
+// none / an unreadable one. Same 1-999 sanity range the PWA's own
+// badge reader (nobleLevelFromScreenshot) accepts.
+function screenParrotNobleLevel(data) {
+    if (!data || typeof data !== 'object') return null;
+    var candidates = [data.level, data.nobleLevel,
+        data.equipment && data.equipment.level,
+        data.equipment && data.equipment.nobleLevel];
+    for (var i = 0; i < candidates.length; i++) {
+        var v = candidates[i];
+        if (typeof v === 'string' && v.trim() !== '') v = Number(v);
+        if (typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= 1 && v <= 999) return v;
+    }
+    return null;
 }
 
 function screenParrotNewBabyCount(raw) {
@@ -385,11 +408,15 @@ function screenParrotApplyNoble(data, ctx) {
     var tier = data.tier || 'Normal';
     var role = data.role || 'Explorer';
     // An overwrite keeps the noble's identity and planner state
-    // (UUID, Level, talent plan, planned Gear, Equipped); a fresh
+    // (UUID, talent plan, planned Gear, Equipped); a fresh
     // UUID made sync install the old cloud copy back over this
     // one. The capture's equipment half then updates Equipped.
+    // Level: the parrot's badge read wins when it read one; a
+    // record without a readable level keeps the existing Level
+    // (and a brand-new noble stays at today's default).
+    var parrotLevel = screenParrotNobleLevel(data);
     Nobles[name] = new Noble(name, tier, inh.traits, inn.traits, role,
-        existing ? existing.Level : null, null,
+        parrotLevel != null ? parrotLevel : (existing ? existing.Level : null), null,
         existing ? existing.UUID : null,
         existing ? existing.OnlineTags : null, null,
         existing ? existing.Gender : null);
@@ -401,7 +428,8 @@ function screenParrotApplyNoble(data, ctx) {
     if (ctx) ctx.nobles = true;
     if (Nobles[name].OnlineTags && Nobles[name].OnlineTags.Online && typeof delistNoble === 'function') delistNoble(Nobles[name], true);
     var missing = inh.missing.concat(inn.missing);
-    var line = 'Noble ' + name + ' (' + tier + ' ' + role + ') added with '
+    var line = 'Noble ' + name + ' (' + tier + ' ' + role
+        + (parrotLevel != null ? ', level ' + parrotLevel : '') + ') added with '
         + Object.keys(inh.traits).length + ' inherited and ' + Object.keys(inn.traits).length + ' innate traits'
         + (missing.length ? '; unknown traits skipped: ' + missing.join(', ') : '') + '.';
     var equipmentLines = screenParrotApplyEquipment(Nobles[name], data, ctx && ctx.capturedAt);
@@ -425,6 +453,14 @@ function screenParrotApplyNobleEquipment(data, ctx) {
             + 'nothing stored rather than guess which one it belongs to.';
     }
     var lines = screenParrotApplyEquipment(found[0], data, ctx && ctx.capturedAt);
+    // The equipment screen shows the same level badge: apply the
+    // read when there is one, keep the stored Level when there
+    // isn't (absent/null/unreadable never overwrites).
+    var parrotLevel = screenParrotNobleLevel(data);
+    if (parrotLevel != null) {
+        found[0].Level = parrotLevel;
+        lines.push('level ' + parrotLevel);
+    }
     if (ctx) ctx.nobles = true;
     return 'Noble equipment for ' + found[0].Name + ' — Equipped updated:\n  ' + lines.join('\n  ');
 }

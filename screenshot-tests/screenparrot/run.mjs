@@ -218,6 +218,47 @@ console.log('UNTICK: an unticked screen is not applied');
     await ctx.close();
 }
 
+console.log('LEVEL: parrot noble level applies on add, overwrite and equipment attach; absent keeps existing');
+{
+    const nobleRec = (min, extra) => ({ id: 'lv' + min, kind: 'noble', capturedAt: at(min), bubble: 'Parrot Test',
+        data: Object.assign({ name: 'Parrot Test', role: 'Merchant', tier: 'Legendary',
+            inherited: ['StaunchLegendary'], innate: [] }, extra) });
+    const equipRec = (min, extra) => ({ id: 'eq' + min, kind: 'nobleEquipment', capturedAt: at(min), bubble: 'Parrot Test equipment',
+        data: Object.assign({ name: 'Parrot Test',
+            equipment: { read: 'strip', slots: [{ slot: 'hat', item: null, guess: null, score: 0.1, level: 16, colour: 'purple', colourMatch: false, rarity: null }], lines: [] } }, extra) });
+    parrot = { port: 8766, screens: [nobleRec(1, { level: 110 })], babies: [] };
+    const { ctx, page } = await newCasePage(seeds);
+    page.on('dialog', d => d.accept()); // overwrite confirmations
+    const importNow = async () => {
+        await page.evaluate(() => importFromScreenParrot());
+        await page.evaluate(() => screenParrotApplyReview());
+        return page.evaluate(() => Nobles['Parrot Test'] ? Nobles['Parrot Test'].Level : null);
+    };
+    check('LEVEL: add with level 110 -> Level 110', (await importNow()) === 110);
+    parrot.screens = [nobleRec(2, {})];
+    check('LEVEL: overwrite without level keeps 110', (await importNow()) === 110);
+    await page.evaluate(() => { Nobles['Parrot Test'].Level = 50; });
+    parrot.screens = [nobleRec(3, { level: 110 })];
+    check('LEVEL: overwrite with level 110 -> Level 110 (was 50)', (await importNow()) === 110);
+    parrot.screens = [equipRec(4, { level: 112 })];
+    check('LEVEL: equipment attach with level 112 -> Level 112', (await importNow()) === 112);
+    parrot.screens = [equipRec(5, {})];
+    check('LEVEL: equipment attach without level keeps 112', (await importNow()) === 112);
+    parrot.screens = [equipRec(6, { level: null })];
+    check('LEVEL: equipment attach with level null keeps 112', (await importNow()) === 112);
+    parrot.screens = [nobleRec(7, { level: 'unreadable' })];
+    check('LEVEL: overwrite with unreadable level keeps 112', (await importNow()) === 112);
+    parrot.screens = [equipRec(8, { nobleLevel: 113 })];
+    check('LEVEL: nobleLevel alias applies on equipment attach', (await importNow()) === 113);
+    parrot.screens = [{ id: 'lv9', kind: 'noble', capturedAt: at(9), bubble: 'Fresh One',
+        data: { name: 'Fresh One', role: 'Merchant', tier: 'Normal', inherited: [], innate: [] } }];
+    await page.evaluate(() => importFromScreenParrot());
+    await page.evaluate(() => screenParrotApplyReview());
+    const fresh = await page.evaluate(() => Nobles['Fresh One'] ? Nobles['Fresh One'].Level : null);
+    check('LEVEL: brand-new noble without level stays at default (0)', fresh === 0, String(fresh));
+    await ctx.close();
+}
+
 await browser.close();
 server.close();
 console.log('\nScreen Parrot import suite: ' + passes + ' passed, ' + failures + ' failed');
