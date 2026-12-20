@@ -113,6 +113,37 @@ async function newCasePage(seeds) {
     return { ctx, page };
 }
 
+// Since v1.436/v1.440/v1.441 messages and the import report go in the
+// shared kmImportProgress popup (no status text under the button), and
+// noble / noble-equipment records confirm on the noble card instead of
+// a tick box. These helpers drive that flow.
+async function popupText(page) {
+    return page.evaluate(() => {
+        const t = id => (document.getElementById(id) || {}).textContent || '';
+        return { open: !!document.getElementById('kmImportProgressOverlay'),
+            summary: t('kmImportProgressSummary'), detail: t('kmImportProgressDetail') };
+    });
+}
+async function popupOkay(page) {
+    await page.evaluate(() => { const b = document.getElementById('kmImportProgressOkay'); if (b) b.click(); });
+}
+// Lines offered for review: tick-box rows and the noble rows (no tick box).
+async function offeredRows(page) {
+    return page.evaluate(() => Array.from(document.querySelectorAll('#screenParrotImportReview .screenParrotReview > .d-block')).map(l => l.textContent.trim()));
+}
+// "Import ticked". When noble records are offered, the noble card opens
+// first: confirm (default) or cancel it. Once the import ran, reads the
+// result popup and presses its Okay (which chains the babies collect).
+async function applyReview(page, opts = {}) {
+    await page.evaluate(() => { window.__spApply = screenParrotApplyReview(); });
+    const card = await page.waitForSelector('#nobleScreenshotReviewOverlay', { timeout: 1500 }).then(() => true).catch(() => false);
+    if (card) await page.click(opts.cancelNobles ? '#nobleReviewCancelBtn' : '#nobleReviewConfirmBtn');
+    await page.evaluate(() => window.__spApply);
+    const popup = await popupText(page);
+    await popupOkay(page);
+    return { card, popup };
+}
+
 // Records exactly as Screen Parrot serves them (ScreenRecords.kt shapes);
 // the army detail is the PWA reader's own output for Lorie's screenshot.
 const ref = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'army-detail', 'pwa-reference.json'), 'utf8'));
@@ -153,8 +184,9 @@ console.log('ROWS: one import on Tools, none on Record Babies');
     check('ROWS: Record Babies no longer has its own collect row', !rows.babiesSheetCollect);
     check('ROWS: one port field in the page', rows.ids === 1, String(rows.ids));
     await page.evaluate(() => importFromScreenParrot());
-    const status = await page.textContent('#screenParrotImportStatus');
-    check('UNREACHABLE: a parrot that is not running says so', /not reachable on port 8766/.test(status), status);
+    const status = await popupText(page);
+    check('UNREACHABLE: a parrot that is not running says so in the popup', status.open && /not reachable on port 8766/.test(status.summary), JSON.stringify(status));
+    check('UNREACHABLE: no status line under the button', !(await page.evaluate(() => !!document.getElementById('screenParrotImportStatus'))));
     await ctx.close();
 }
 
@@ -164,13 +196,17 @@ console.log('IMPORT: every kind lands through the PWA\'s own paths');
     parrotLog.length = 0;
     const { ctx, page } = await newCasePage(seeds);
     await page.evaluate(() => importFromScreenParrot());
-    const offered = await page.evaluate(() => Array.from(document.querySelectorAll('#screenParrotImportReview label')).map(l => l.textContent.trim()));
+    const offered = await offeredRows(page);
     check('FETCH: both lists asked for on the remembered port', parrotLog.includes('8766/screens.json') && parrotLog.includes('8766/babies.json'), parrotLog.join(','));
     check('REVIEW: new babies offered first', /1 new baby/.test(offered[0] || ''), offered[0]);
     check('REVIEW: 4 new screens offered, the one before the watermark left out', offered.length === 5 && !offered.some(t => /Already imported/.test(t)), JSON.stringify(offered));
     check('REVIEW: oldest first', /Armies list/.test(offered[1]) && /Army detail/.test(offered[2]) && /Noble/.test(offered[3]) && /Resources/.test(offered[4]), JSON.stringify(offered));
-    await page.evaluate(() => screenParrotApplyReview());
-    // The baby collect fetches /babies.json again before its popup opens.
+    check('REVIEW: the noble has no tick box (it confirms on the noble card)', /confirmation card on Import/.test(offered[3] || '')
+        && (await page.evaluate(() => document.querySelectorAll('#screenParrotImportReview [data-sp-screen]').length)) === 3, offered[3]);
+    const { card, popup: report } = await applyReview(page);
+    check('NOBLE: the noble confirmation card opened on Import', card);
+    // The baby collect chains from the report popup's Okay, and fetches
+    // /babies.json again before its own popup opens.
     await page.waitForFunction(() => document.getElementById('recordBabyCollectPopup').style.display === 'flex', null, { timeout: 10000 }).catch(() => {});
     const out = await page.evaluate(() => {
         const t = ArmyTemplates[ActiveArmyTemplate];
@@ -182,7 +218,6 @@ console.log('IMPORT: every kind lands through the PWA\'s own paths');
             lorie: t && t.armies.find(a => /Lorie/.test(a.name || '')),
             noble: n ? { tier: n.Tier, role: n.Role, inh: Object.keys(n.InheretedTraits || {}).length, inn: Object.keys(n.InnateTraits || {}).length } : null,
             ruby: res['Common Ruby'], shards: res['Titan Champion Shards'],
-            report: (document.querySelector('.screenParrotReport') || {}).textContent || '',
             watermark: localStorage.ScreenParrotScreensWatermark,
             popup: document.getElementById('recordBabyCollectPopup').style.display,
             stored: JSON.parse(localStorage.ArmyTemplates || 'null')
@@ -197,24 +232,41 @@ console.log('IMPORT: every kind lands through the PWA\'s own paths');
     check('NOBLE: noble created with its tier, role and traits', out.noble && out.noble.tier === 'Legendary' && out.noble.role === 'Merchant'
         && out.noble.inh === 2 && out.noble.inn === 1, JSON.stringify(out.noble));
     check('RESOURCES: read quantities saved to My Resources', out.ruby && out.ruby.qty === 34300 && out.ruby.approx === true && out.shards && out.shards.qty === 0, JSON.stringify(out.ruby));
-    check('REPORT: one line per screen, unread resources mentioned', out.report.split('\n').length >= 4 && /1 not read/.test(out.report), out.report);
+    check('REPORT: shown in the popup, one line per screen, unread resources mentioned', report.open && /Imported \d+ screens/.test(report.summary)
+        && report.detail.split('\n').length >= 4 && /1 not read/.test(report.detail), JSON.stringify(report));
     check('WATERMARK: advanced to the newest imported screen', out.watermark === at(4), out.watermark);
     check('BABIES: the Record Babies popup opens for the new baby', out.popup === 'flex', out.popup);
     await page.evaluate(() => recordBabyCollectCancel());
     await page.evaluate(() => importFromScreenParrot());
-    const again = await page.evaluate(() => document.querySelectorAll('#screenParrotImportReview [data-sp-screen]').length);
-    check('AGAIN: a second import offers no screen twice', again === 0, String(again));
+    // The baby was cancelled in its popup above, so it is offered again;
+    // only screens must not come back.
+    const again = (await offeredRows(page)).filter(t => !/new bab/.test(t));
+    check('AGAIN: a second import offers no screen twice', again.length === 0, JSON.stringify(again));
     await ctx.close();
 }
 
-console.log('UNTICK: an unticked screen is not applied');
+console.log('UNTICK: an unticked screen is not applied; Cancel on the noble card imports nothing');
 {
-    parrot = { port: 8766, screens: [SCREENS[1]], babies: [] };
+    parrot = { port: 8766, screens: [SCREENS[3]], babies: [] };
     const { ctx, page } = await newCasePage(seeds);
     await page.evaluate(() => importFromScreenParrot());
-    await page.evaluate(() => { document.querySelector('[data-sp-screen="0"]').checked = false; screenParrotApplyReview(); });
-    const has = await page.evaluate(() => !!Nobles['Parrot Test']);
-    check('UNTICK: noble not created', !has);
+    await page.evaluate(() => { document.querySelector('[data-sp-screen="0"]').checked = false; });
+    await applyReview(page);
+    const alpha = await page.evaluate(() => { const t = ArmyTemplates[ActiveArmyTemplate]; return !!(t && t.armies.some(a => a.name === 'Alpha')); });
+    check('UNTICK: unticked armies list not added', !alpha);
+    await ctx.close();
+}
+{
+    parrot = { port: 8766, screens: [SCREENS[3], SCREENS[1]], babies: [] };
+    const { ctx, page } = await newCasePage(seeds);
+    await page.evaluate(() => importFromScreenParrot());
+    const { card, popup: msg } = await applyReview(page, { cancelNobles: true });
+    const out = await page.evaluate(() => { const t = ArmyTemplates[ActiveArmyTemplate];
+        return { noble: !!Nobles['Parrot Test'], alpha: !!(t && t.armies.some(a => a.name === 'Alpha')),
+            watermark: localStorage.ScreenParrotScreensWatermark, offered: document.querySelectorAll('#screenParrotImportReview .screenParrotReview').length }; });
+    check('CANCEL: the noble card opened', card);
+    check('CANCEL: noble not created and the ticked army not added either', !out.noble && !out.alpha, JSON.stringify(out));
+    check('CANCEL: popup says nothing imported, watermark unchanged', /nothing imported/.test(msg.summary) && out.watermark === at(0), JSON.stringify({ msg, out }));
     await ctx.close();
 }
 
@@ -231,7 +283,7 @@ console.log('LEVEL: parrot noble level applies on add, overwrite and equipment a
     page.on('dialog', d => d.accept()); // overwrite confirmations
     const importNow = async () => {
         await page.evaluate(() => importFromScreenParrot());
-        await page.evaluate(() => screenParrotApplyReview());
+        await applyReview(page);
         return page.evaluate(() => Nobles['Parrot Test'] ? Nobles['Parrot Test'].Level : null);
     };
     check('LEVEL: add with level 110 -> Level 110', (await importNow()) === 110);
@@ -253,9 +305,10 @@ console.log('LEVEL: parrot noble level applies on add, overwrite and equipment a
     parrot.screens = [{ id: 'lv9', kind: 'noble', capturedAt: at(9), bubble: 'Fresh One',
         data: { name: 'Fresh One', role: 'Merchant', tier: 'Normal', inherited: [], innate: [] } }];
     await page.evaluate(() => importFromScreenParrot());
-    await page.evaluate(() => screenParrotApplyReview());
+    await applyReview(page);
     const fresh = await page.evaluate(() => Nobles['Fresh One'] ? Nobles['Fresh One'].Level : null);
-    check('LEVEL: brand-new noble without level stays at default (0)', fresh === 0, String(fresh));
+    // v1.436: a brand-new noble with no level read starts at 1, never 0.
+    check('LEVEL: brand-new noble without level starts at 1', fresh === 1, String(fresh));
     await ctx.close();
 }
 
@@ -276,13 +329,13 @@ console.log('GEAR: one equipped gear set — imports fill it, Gear tab picks edi
     parrot.screens = [{ id: 'g1', kind: 'noble', capturedAt: at(1), bubble: 'Gear Test',
         data: { name: 'Gear Test', role: 'Merchant', tier: 'Legendary', inherited: [], innate: [] } }];
     await page.evaluate(() => importFromScreenParrot());
-    await page.evaluate(() => screenParrotApplyReview());
+    await applyReview(page);
     parrot.screens = [{ id: 'g2', kind: 'nobleEquipment', capturedAt: at(2), bubble: 'Gear Test equipment',
         data: { name: 'Gear Test', equipment: { read: 'strip', slots: [
             { slot: 'hat', item: pick.head.icon, score: 0.9, level: 2, colour: pick.head.colour, colourMatch: true },
             { slot: 'armor', item: null, score: 0.1, level: 7, colour: 'purple', colourMatch: false }], lines: [] } } }];
     await page.evaluate(() => importFromScreenParrot());
-    await page.evaluate(() => screenParrotApplyReview());
+    await applyReview(page);
     const imp = await page.evaluate(() => JSON.parse(JSON.stringify(Nobles['Gear Test'])));
     check('GEAR: screenshot import identifies the helmet into Equipped', imp.Equipped && imp.Equipped.head && imp.Equipped.head.id === pick.head.id && imp.Equipped.head.lv === 2, JSON.stringify(imp.Equipped));
     check('GEAR: unidentified armor stored raw in Equipped', imp.Equipped.body && !imp.Equipped.body.id && imp.Equipped.body.colour === 'purple');
@@ -314,7 +367,7 @@ console.log('GEAR: one equipped gear set — imports fill it, Gear tab picks edi
         data: { name: 'Gear Test', equipment: { read: 'strip', slots: [
             { slot: 'armor', item: pick.body.icon, score: 0.9, level: 3, colour: pick.body.colour, colourMatch: true }], lines: [] } } }];
     await page.evaluate(() => importFromScreenParrot());
-    await page.evaluate(() => screenParrotApplyReview());
+    await applyReview(page);
     const re = await page.evaluate(() => JSON.parse(JSON.stringify(Nobles['Gear Test'].Equipped)));
     check('GEAR: re-import after a pick updates the read slot, keeps the picked one', re.body.id === pick.body.id && re.body.lv === 3 && re.hand.id === pick.hand.id, JSON.stringify(re));
     // Old saves: planned Gear folds into empty Equipped slots on load.
