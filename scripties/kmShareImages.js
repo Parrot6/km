@@ -566,15 +566,140 @@ function kmArtDrawNoble(ctx, imgs, noble, ox, oy, W, radius) {
     return H;
 }
 
-function kmDrawNobleCanvas(noble) {
-    var W = 760;
-    var L = kmArtNobleLayout(noble, W);
-    var urls = L.inh.concat(L.inn).map(function (t) { return t.img; });
-    return kmArtImages(urls).then(function (imgs) {
-        var c = kmArtCanvas(W, L.H), ctx = c.ctx;
-        kmArtDrawNoble(ctx, imgs, noble, 0, 0, W, 0);
-        kmArtFooter(ctx, W, L.H);
-        return c.canvas;
+// ---------- noble stats panels (rendered into the share image) ----------
+
+// Stats drawn into the picture itself: ANSI colours don't render in
+// Discord's phone apps, pixels do. Same sources as the share text
+// (discordShare.js): combined Stats box, then Breakdown sections,
+// scored stats green from the Rank scoring weights. Section headers
+// get distinct colours and a drawn marker dot — no emoji-font
+// dependency, so it renders the same on every phone.
+var KM_ART_STAT_SECTIONS = [
+    { key: 'stats', title: 'Stats', color: '#f2c94c' },
+    { key: 'trait', title: 'Trait Stats', color: '#57f287' },
+    { key: 'talent', title: 'Talent Stats', color: '#5fc8ff' },
+    { key: 'level', title: 'Level Stats', color: '#ff7a7a' },
+    { key: 'gear', title: 'Gear Stats', color: '#eb459e' }
+];
+
+function kmArtStatSections(noble) {
+    var scored = typeof kmNobleScoredStats === 'function' ? kmNobleScoredStats(noble) : {};
+    var combined = typeof computeNobleCombinedStats === 'function'
+        ? computeNobleCombinedStats(noble).filter(function (l) { return l[1] !== 0; }) : [];
+    var nonStacking = (typeof nobleTraitStatLines === 'function' ? nobleTraitStatLines(noble) : [])
+        .filter(function (l) { return typeof l[1] === 'string'; });
+    var raw = {
+        stats: combined.concat(nonStacking),
+        trait: typeof nobleTraitStatLines === 'function' ? nobleTraitStatLines(noble) : [],
+        talent: typeof computeTalentStatTotals === 'function' ? computeTalentStatTotals(noble).lines : [],
+        level: typeof computeNobleLevelStats === 'function' ? computeNobleLevelStats(noble) : [],
+        gear: typeof computeNobleGearStats === 'function' ? computeNobleGearStats(noble) : []
+    };
+    return KM_ART_STAT_SECTIONS.map(function (s) {
+        var lines = (raw[s.key] || []).slice().sort(function (a, b) {
+            return (scored[b[0]] ? 1 : 0) - (scored[a[0]] ? 1 : 0);
+        }).map(function (l) {
+            return {
+                name: String(l[0]),
+                value: typeof l[1] === 'string' ? l[1]
+                    : (l[1] > 0 ? '+' : '') + l[1] + (l[2] ? '%' : ''),
+                scored: !!scored[l[0]]
+            };
+        });
+        return { title: s.title, color: s.color, lines: lines };
+    });
+}
+
+// Panel geometry: two stat columns, header bar per section.
+var KM_ART_STATS = { PAD: 16, HEAD: 40, ROW: 27, SECTION_GAP: 14 };
+function kmArtStatsHeight(sections) {
+    var S = KM_ART_STATS, h = 0;
+    sections.forEach(function (s) {
+        var rows = Math.max(1, Math.ceil(s.lines.length / 2));
+        h += S.HEAD + rows * S.ROW + 10 + S.SECTION_GAP;
+    });
+    return h - S.SECTION_GAP;
+}
+
+function kmArtDrawStats(ctx, sections, x, y, W) {
+    var S = KM_ART_STATS, cy = y;
+    sections.forEach(function (s) {
+        var rows = Math.max(1, Math.ceil(s.lines.length / 2));
+        var h = S.HEAD + rows * S.ROW + 10;
+        kmArtFillRound(ctx, x, cy, W, h, 12, kmArtVGrad(ctx, cy, h, ['#1c2f74', '#12225a']), 'rgba(120,160,255,0.25)', 1);
+        // Header: coloured marker dot + title + rule in section colour.
+        ctx.beginPath();
+        ctx.arc(x + S.PAD + 7, cy + 21, 7, 0, Math.PI * 2);
+        ctx.fillStyle = s.color;
+        ctx.fill();
+        kmArtText(ctx, s.title, x + S.PAD + 24, cy + 28, { size: 19, weight: 800, color: s.color });
+        ctx.fillStyle = s.color;
+        ctx.fillRect(x + S.PAD, cy + S.HEAD - 4, W - S.PAD * 2, 2);
+        if (!s.lines.length) {
+            kmArtText(ctx, 'None', x + S.PAD, cy + S.HEAD + 20, { size: 15, weight: 600, color: '#6f7cb0' });
+        }
+        var colW = (W - S.PAD * 2 - 20) / 2;
+        s.lines.forEach(function (l, i) {
+            var cx = x + S.PAD + (i % 2) * (colW + 20);
+            var ry = cy + S.HEAD + 20 + Math.floor(i / 2) * S.ROW;
+            if (l.scored) {
+                ctx.beginPath();
+                ctx.arc(cx + 5, ry - 5, 5, 0, Math.PI * 2);
+                ctx.fillStyle = '#57f287';
+                ctx.fill();
+            }
+            kmArtText(ctx, l.name, cx + 16, ry, {
+                size: 15, weight: l.scored ? 800 : 600,
+                color: l.scored ? '#57f287' : '#c8d6ff', maxW: colW - 86
+            });
+            kmArtText(ctx, l.value, cx + colW, ry, {
+                size: 15, weight: 800, align: 'right',
+                color: l.scored ? '#57f287' : '#ffffff', maxW: 76
+            });
+        });
+        cy += h + S.SECTION_GAP;
+    });
+    return cy - S.SECTION_GAP - y;
+}
+
+function kmDrawNobleCanvas(noble, full) {
+    if (!full) {
+        var W = 760;
+        var L = kmArtNobleLayout(noble, W);
+        var urls = L.inh.concat(L.inn).map(function (t) { return t.img; });
+        return kmArtImages(urls).then(function (imgs) {
+            var c = kmArtCanvas(W, L.H), ctx = c.ctx;
+            kmArtDrawNoble(ctx, imgs, noble, 0, 0, W, 0);
+            kmArtFooter(ctx, W, L.H);
+            return c.canvas;
+        });
+    }
+    // Noble/Equipment/Stats: noble card + equipment tile on the
+    // left, styled stats + breakdown panels on the right. The text
+    // version still posts alongside; this is the coloured copy
+    // every Discord client can see.
+    return kmArtArmyDataReady().then(function () {
+        var M = 16, G = 16, NOBLE_W = 560, STATS_W = 680;
+        var W = M * 2 + NOBLE_W + G + STATS_W;
+        var sections = kmArtStatSections(noble);
+        var equip = kmArtEquippedModel(noble);
+        var nobleH = kmArtNobleLayout(noble, NOBLE_W).H;
+        var leftH = nobleH + G + KM_ART_EQUIP.H;
+        var rightH = kmArtStatsHeight(sections);
+        var H = M + Math.max(leftH, rightH) + M + 16;
+        var L = kmArtNobleLayout(noble, NOBLE_W);
+        var urls = L.inh.concat(L.inn).map(function (t) { return t.img; })
+            .concat(equip.map(function (s) { return s.icon; }));
+        return kmArtImages(urls).then(function (imgs) {
+            var c = kmArtCanvas(W, H), ctx = c.ctx;
+            ctx.fillStyle = '#0a1238';
+            ctx.fillRect(0, 0, W, H);
+            kmArtDrawNoble(ctx, imgs, noble, M, M, NOBLE_W, 12);
+            kmArtDrawEquipped(ctx, imgs, equip, M, M + nobleH + G, NOBLE_W);
+            kmArtDrawStats(ctx, sections, M + NOBLE_W + G, M, STATS_W);
+            kmArtFooter(ctx, W, H);
+            return c.canvas;
+        });
     });
 }
 

@@ -4196,23 +4196,27 @@ function showShareNobleDiscord(targetNoble) {
             ],
             value: detail,
             onChange: function (value) {
+                detail = value;
                 try { localStorage.setItem('KmNobleShareDetail', value); } catch (e) { }
                 if (typeof nobleGearData === 'function') nobleGearData(null);
                 return Nobles[name] ? kmNobleShareText(Nobles[name], value === 'nobleEquipmentStats') : '';
             }
         },
         send: function (target, optionalMessage, optionalTitle) {
-            return printNobleToDiscord(name, target, optionalMessage, optionalTitle);
+            return printNobleToDiscord(name, target, optionalMessage, optionalTitle,
+                detail === 'nobleEquipmentStats');
         }
     });
 }
-function printNobleToDiscord(noble, targetWebhook, optionalMessage, optionalTitle) {
+function printNobleToDiscord(noble, targetWebhook, optionalMessage, optionalTitle, full) {
     // Drawn straight onto a canvas (kmShareImages.js) like the base
     // share, not photographed from the page: the same card on every
-    // phone, whatever the screen width.
+    // phone, whatever the screen width. Noble/Equipment/Stats adds
+    // the equipment tile and styled stats panels to the picture;
+    // the text version still posts alongside.
     var n = typeof Nobles !== 'undefined' ? Nobles[noble] : null;
     if (!n) return Promise.reject(new Error('Could not find ' + noble + '.'));
-    return kmDrawNobleCanvas(n).then(function (canvas) {
+    return kmDrawNobleCanvas(n, full).then(function (canvas) {
         return kmCanvasToDiscord(canvas, targetWebhook, optionalMessage, optionalTitle);
     });
 }
