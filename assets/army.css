@@ -1654,6 +1654,9 @@ button.armyTargetInput {
     cursor: pointer;
 }
 .nobleGearSq:hover { filter: brightness(1.2); }
+.nobleEquippedRow { margin-top: 6px; }
+.nobleEquippedSq { cursor: default; }
+.nobleEquippedSq:hover { filter: none; }
 .nobleGearSqArt { width: 88%; height: 88%; object-fit: contain; }
 .nobleGearSqLv {
     position: absolute;

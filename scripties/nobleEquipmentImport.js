@@ -56,6 +56,35 @@ function nobleNameVote(tally) {
     });
     return name;
 }
+// Noble level from the badge left of the rarity banner, same row
+// (Matthew, 2026-12-20): "110" under the shield on the Paz
+// fixture, x ~0.03-0.16, y ~0.155-0.21 of the screenshot. Digit
+// reads vote like the equipment slot levels; a failed read
+// returns null and callers leave the noble's level untouched.
+async function nobleLevelFromScreenshot(canvas) {
+    if (typeof armyOcr !== 'function' || typeof armyCropCanvas !== 'function') return null;
+    var W = canvas.width, H = canvas.height;
+    if (!W || !H) return null;
+    var tally = {};
+    // Tight on the badge digits (measured on Paz: wider crops
+    // catch the shield art above and read junk); unprepared reads
+    // are the ones that land.
+    var variants = [[2, 8, false], [3, 8, false], [2, 13, true], [3, 7, true]];
+    for (var vi = 0; vi < variants.length; vi++) {
+        var t = await armyOcr(armyCropCanvas(canvas, W * 0.045, H * 0.175, W * 0.10, H * 0.035, variants[vi][0]),
+            '0123456789', variants[vi][1], variants[vi][2]);
+        var digits = String(t || '').replace(/\D/g, '').slice(0, 3);
+        if (digits) {
+            tally[digits] = (tally[digits] || 0) + 1;
+            if (tally[digits] >= 2) break;
+        }
+    }
+    var level = null;
+    Object.keys(tally).forEach(function (d) {
+        if (level == null || tally[d] > tally[String(level)]) level = parseInt(d, 10);
+    });
+    return level != null && level >= 1 && level <= 999 ? level : null;
+}
 var NobleEquipmentSlots = ['hat', 'weapon', 'armor'];
 var NobleEquipmentSlotKeys = { hat: 'head', weapon: 'hand', armor: 'body' };
 var _nobleEquipTemplates = null; // {head:[{icon,vec,colour}], hand:[], body:[]}
@@ -269,7 +298,8 @@ async function parseNobleEquipmentImage(img) {
             colourMatch: match ? match.colourMatch : false
         });
     }
-    return { name: name, equipment: { read: 'strip', slots: slots } };
+    var level = await nobleLevelFromScreenshot(canvas);
+    return { name: name, level: level, equipment: { read: 'strip', slots: slots } };
 }
 
 // Attach by name: exact first; OCR is imperfect, so a unique close
@@ -359,13 +389,25 @@ function nobleBatchAddNoble(result) {
     var existing = Nobles[name];
     var gender = typeof screenshotGenderValue === 'function' ? screenshotGenderValue() : null;
     if (gender == null && existing) gender = existing.Gender != null ? existing.Gender : null;
+    // An update keeps the noble's identity and planner state: a
+    // fresh UUID made sync treat the cloud copy as a different
+    // noble and install it back over this one (without the
+    // equipment just attached), and Level/TalentRank reset to
+    // 0/1. Only traits/tier/role come from the screenshot.
     Nobles[name] = new Noble(name, result.tier || (existing && existing.Tier) || 'Normal',
         copies(result.inhereted), copies(result.innate),
         result.role || (existing && existing.Role) || 'Captain',
-        null, null, null, null, null, gender);
+        // Level from the screenshot badge when read; a failed
+        // read (null) keeps the existing level untouched.
+        result.level != null ? result.level : (existing ? existing.Level : null), null,
+        existing ? existing.UUID : null,
+        existing ? existing.OnlineTags : null, null, gender);
     if (existing) {
         if (existing.Equipped) Nobles[name].Equipped = existing.Equipped;
         if (existing.Gear) Nobles[name].Gear = existing.Gear;
+        if (existing.TalentRank != null) Nobles[name].TalentRank = existing.TalentRank;
+        if (existing.TalentRanks) Nobles[name].TalentRanks = existing.TalentRanks;
+        if (existing.TalentsUpraded) Nobles[name].TalentsUpraded = existing.TalentsUpraded;
     }
     if (Nobles[name].OnlineTags && Nobles[name].OnlineTags.Online) delistNoble(Nobles[name], true);
     return existing ? 'updated' : 'added';
@@ -415,7 +457,8 @@ async function handleNobleScreenshotFiles(files) {
                 status[i] = label + ' — done (' + name + ' ' + how + ', '
                     + (result.inhereted.length + result.innate.length) + ' traits)';
                 report.push(name + ' ' + how + ': ' + result.inhereted.length + ' inherited, '
-                    + result.innate.length + ' innate traits.');
+                    + result.innate.length + ' innate traits'
+                    + (result.level != null ? ', level ' + result.level : ', level not read (kept existing)') + '.');
             } else if (kind === 'equipment') {
                 status[i] = label + ' — equipment, reading…';
                 render();
@@ -454,6 +497,12 @@ async function handleNobleScreenshotFiles(files) {
                 report.push(read.label + ': ' + found.length + ' nobles share that name ("' + parsedEq.name + '"), equipment not stored.');
             } else {
                 var lines = screenParrotApplyEquipment(found[0], parsedEq, new Date().toISOString());
+                if (parsedEq.level != null) {
+                    found[0].Level = parsedEq.level;
+                    lines.push('level ' + parsedEq.level);
+                } else {
+                    lines.push('level not read (kept existing)');
+                }
                 equipmentAttached++;
                 var fromBatch = addedNames.some(function (n) {
                     return n.toLowerCase() === String(found[0].Name || '').toLowerCase();

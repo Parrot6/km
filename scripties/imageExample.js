@@ -27,7 +27,7 @@ var ImageExamples = {
     army: {
         title: 'Upload army screenshots',
         src: 'assets/Images/Examples/armyExample.jpg?v=2',
-        hint: "Open one army's own screen (\"<name>'s Army\") and screenshot it, then scroll down and screenshot the rest. Pick both at once — they are joined into one army. Pick more to import several armies, or an Armies list screenshot for every army card in view.",
+        hint: "Open one army's own screen (\"<name>'s Army\") and screenshot it, then scroll down and screenshot the rest. Pick both at once — they are joined into one army. Pick more screenshots to import several armies at once — parts join up by the army name at the top.",
         choose: function () {
             if (typeof showArmyImport === 'function') showArmyImport();
         }

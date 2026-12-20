@@ -723,7 +723,7 @@ function renderArmyTemplateCards() {
         var empty = document.createElement('div');
         empty.className = 'col-12 text-center my-2';
         empty.style.color = 'white';
-        empty.innerText = 'No armies template yet. Pick "+ New template…" in the template list, or Import a screenshot of the game\'s armies list.';
+        empty.innerText = 'No armies template yet. Pick "+ New template…" in the template list, or import screenshots of an army\'s own screen.';
         holder.appendChild(empty);
         return;
     }

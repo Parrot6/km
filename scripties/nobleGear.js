@@ -391,22 +391,47 @@ function buildNobleGearPanel(noble, onChange) {
     equippedBox.className = 'nobleEquippedBox';
     wrap.appendChild(equippedBox);
     function refreshEquipped() {
-        var parts = [];
-        NOBLE_GEAR_SLOTS.forEach(function (s) {
-            var t = nobleEquippedSlotText(noble, s.key);
-            if (t) parts.push(s.label + ': ' + t);
-        });
+        // Actual equipment as tiles, same squares as planned gear
+        // above — text lines under empty squares read as "no
+        // equipment" (Matthew, 2026-12-20). Identified items show
+        // their art; raw reads show the slot glyph on their rarity
+        // colour, honestly unidentified.
+        var any = NOBLE_GEAR_SLOTS.some(function (s) { return nobleEquippedSlotText(noble, s.key); });
         equippedBox.innerHTML = '';
         var head = document.createElement('div');
         head.className = 'nobleGearNote';
-        head.innerText = parts.length ? 'Equipped (read by Screen Parrot)' : 'Equipped: nothing read yet — capture the equipment strip with Screen Parrot and import it in Tools.';
+        head.innerText = any ? 'Equipped (actual gear, from screenshot import)' : 'Equipped: nothing read yet — import an equipment screenshot or capture the strip with Screen Parrot.';
         equippedBox.appendChild(head);
-        parts.forEach(function (p) {
-            var line = document.createElement('div');
-            line.className = 'nobleEquippedLine';
-            line.innerText = p;
-            equippedBox.appendChild(line);
+        if (!any) return;
+        var erow = document.createElement('div');
+        erow.className = 'nobleGearRow nobleEquippedRow';
+        var colourTier = { grey: 1, green: 2, blue: 3, purple: 4, orange: 5 };
+        NOBLE_GEAR_SLOTS.forEach(function (s) {
+            var e = noble.Equipped && noble.Equipped[s.key];
+            var it = e && e.id ? nobleGearItem(e.id) : null;
+            var col = document.createElement('div');
+            col.className = 'nobleGearSlot';
+            col.setAttribute('data-noble-equipped-slot', s.key);
+            var lbl = document.createElement('div');
+            lbl.className = 'nobleGearSlotLabel';
+            lbl.innerText = s.label;
+            col.appendChild(lbl);
+            var sq = document.createElement('div');
+            var tier = it ? Math.min(it.tier || 1, 6) : (e && colourTier[e.colour]) || 0;
+            sq.className = 'nobleGearSq nobleEquippedSq' + (tier ? ' armyGearT' + tier : ' nobleGearSqEmpty');
+            sq.innerHTML = e
+                ? nobleGearArt(it, s.key, 'nobleGearSqArt')
+                    + (e.lv != null ? '<span class="nobleGearSqLv">' + e.lv + '</span>' : '')
+                : '<span class="nobleGearGlyph nobleGearGlyphEmpty">' + s.glyph + '</span>';
+            sq.title = s.label + ': ' + (nobleEquippedSlotText(noble, s.key) || 'not read');
+            col.appendChild(sq);
+            var name = document.createElement('div');
+            name.className = 'nobleGearSlotName';
+            name.innerText = nobleEquippedSlotText(noble, s.key) || 'Not read';
+            col.appendChild(name);
+            erow.appendChild(col);
         });
+        equippedBox.appendChild(erow);
     }
     function refresh() {
         row.innerHTML = '';

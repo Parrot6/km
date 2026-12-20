@@ -240,7 +240,20 @@ function createScreenshotNoble() {
         var copy = TraitList[traitName].copy(x => { previewTraitBox(x); }, x => { hideNoblePreviewCard(x); });
         innateCopy[copy.ID] = copy;
     })
-    Nobles[name] = new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('screenshotRoleTypeSelector').value, null, null, null, null, null, screenshotGenderValue());
+    // Overwrite keeps identity/planner state (UUID, talent plan,
+    // Gear/Equipped); level comes from the screenshot badge when
+    // read, else the existing level stays.
+    var existingNoble = Nobles[name];
+    Nobles[name] = new Noble(document.getElementById('nobleScreenshotName').value, document.getElementById('screenshotNobleTierSelector').value, inheretedCopy, innateCopy, document.getElementById('screenshotRoleTypeSelector').value,
+        window._screenshotNobleLevel != null ? window._screenshotNobleLevel : (existingNoble ? existingNoble.Level : null), null,
+        existingNoble ? existingNoble.UUID : null, existingNoble ? existingNoble.OnlineTags : null, null, screenshotGenderValue());
+    if (existingNoble) {
+        if (existingNoble.Gear) Nobles[name].Gear = existingNoble.Gear;
+        if (existingNoble.Equipped) Nobles[name].Equipped = existingNoble.Equipped;
+        if (existingNoble.TalentRank != null) Nobles[name].TalentRank = existingNoble.TalentRank;
+        if (existingNoble.TalentRanks) Nobles[name].TalentRanks = existingNoble.TalentRanks;
+        if (existingNoble.TalentsUpraded) Nobles[name].TalentsUpraded = existingNoble.TalentsUpraded;
+    }
     if (Nobles[name].OnlineTags.Online) delistNoble(Nobles[name], true);
     // No automatic upload on creation: a screenshot-created noble is a
     // local noble; cloud sync shares it with alliance members as usual.
@@ -704,6 +717,18 @@ function parseImage(imgElement, additional = false, opts = {}) {
     if (!additional) {
         findTextPromise = findText(document.getElementById('canvasOutputMask'));
     }
+    // Noble level from the badge left of the rarity banner
+    // (nobleEquipmentImport.js), read alongside the trait parse.
+    let levelPromise = Promise.resolve(null);
+    if (!additional && typeof nobleLevelFromScreenshot === 'function') {
+        try {
+            let levelCanvas = document.createElement('canvas');
+            levelCanvas.width = imgElement.naturalWidth || imgElement.width;
+            levelCanvas.height = imgElement.naturalHeight || imgElement.height;
+            levelCanvas.getContext('2d', { willReadFrequently: true }).drawImage(imgElement, 0, 0);
+            levelPromise = nobleLevelFromScreenshot(levelCanvas).catch(() => null);
+        } catch (ex) { levelPromise = Promise.resolve(null); }
+    }
 
     let mythFrame = cv.imread("mythframe");
     let mythFrame2 = cv.imread("mythframe2");
@@ -1146,10 +1171,14 @@ function parseImage(imgElement, additional = false, opts = {}) {
          excFrame, impFrame, normalFrame, original].forEach(m => {
             try { if (m && !m.isDeleted()) m.delete(); } catch (ex) { /* already gone */ }
         });
+        let nobleLevel = null;
+        try { nobleLevel = await levelPromise; } catch (ex) { nobleLevel = null; }
+        window._screenshotNobleLevel = nobleLevel;
         resolveParse({
             name: (document.getElementById('nobleScreenshotName') || {}).value || '',
             role: (document.getElementById('screenshotRoleTypeSelector') || {}).value || '',
             tier: (document.getElementById('screenshotNobleTierSelector') || {}).value || '',
+            level: nobleLevel,
             inhereted: Inhereted.slice(),
             innate: Innate.slice()
         });

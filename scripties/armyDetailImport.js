@@ -44,7 +44,12 @@ var AD_GEOM = {
     bannerLv2: [454, 252, 55, 45],
     stars: [-80, -130], starPitch: 53, starBox: 36,
     // absolute boxes at 1080 wide
-    title: [25, 95, 640, 95],
+    // Wide enough for a long commander name: "Disappointment's
+    // Army" runs to ~780 at 1080 wide, and the old 640 box cut it
+    // to "Disappointment's A" — detail detection failed and the
+    // screenshot fell through to the armies-list reader, which
+    // made two unnamed armies from it (Matthew, 2026-12-20).
+    title: [25, 95, 800, 95],
     power: [85, 220, 160, 45],
     cmdLv: [398, 345, 82, 46]
 };
@@ -545,6 +550,10 @@ async function adReadTroop(R, u, b, read, readInt) {
 function armyDetailCleanName(text) {
     var t = String(text || '').replace(/\s+/g, ' ').replace(/[‘’`]/g, "'").trim();
     t = t.replace(/'\s*s\s*Army\b/i, "'s Army").replace(/\s*'s Army.*$/, "'s Army");
+    // A long name truncated by the title box ("Disappointment's A")
+    // is still that army: complete the suffix so both parts of the
+    // pair key on the same top name.
+    t = t.replace(/'\s*s\s*A(?:r|rm)?$/i, "'s Army");
     return t;
 }
 
@@ -568,7 +577,8 @@ function armyDetailLoadRefs(base) {
 async function armyDetailLooksLike(canvas) {
     var R = adRaster(canvas), u = R.w / 1080, b = AD_GEOM.title;
     var t = await armyOcr(armyCropCanvas(canvas, b[0] * u, b[1] * u, b[2] * u, b[3] * u, 1), '', 7, false);
-    return /'\s*s\s*Army/i.test(t) && adFindBadges(R).length > 0;
+    // "'s Army", or a long name truncated to "'s A…" by the box.
+    return /'\s*s\s*A(?:rmy|r|rm)?\b/i.test(t) && adFindBadges(R).length > 0;
 }
 
 // PWA entry point: image or canvas -> army record. `foundGear`

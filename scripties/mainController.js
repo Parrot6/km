@@ -120,7 +120,7 @@ function mainControllerEngage() {
         // URL the host has never served and the worker always updates.
         // Bump v together with the cache name inside sw.js.
         const kmBuild = (window.kmUpdate && kmUpdate.runningBuild()) || 'dev';
-        const swUrl = new URL('sw.js?v=429&b=' + encodeURIComponent(kmBuild), window.location.href);
+        const swUrl = new URL('sw.js?v=430&b=' + encodeURIComponent(kmBuild), window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
             kmRefreshVersionLabel();
@@ -803,7 +803,7 @@ Tutorials = {
         "hr1": "",
         "[ + Army ]": "Add another army to the selected template.",
         "hr2": "",
-        "[ Import ]": "Fill a template from a screenshot of the game's armies list.",
+        "[ Import ]": "Fill a template from screenshots of an army's own screen.",
         "hr3": "",
         "#2": "Tap a troop's picture to choose its unit type (one row per type, highest tier first), or use the dropdown under it. Tap a champion picture to pick a champion.",
         "hr4": "",

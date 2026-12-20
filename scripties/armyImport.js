@@ -1194,11 +1194,15 @@ function armyImportEnsureTemplate(suggested) {
 // ---------------------------------------------------------------------
 // Multi-screenshot queue: pick 2 screenshots of one detailed army
 // (top + scrolled) or many for several armies. Files process in
-// selection order; detailed-army parts with the same army name are
-// assembled into one army (slots merged, overlap counted once,
-// disagreements reported as conflicts and the first read kept —
-// never guessed). Armies-list screenshots import as before. One
-// bad file fails on its own line and never kills the queue.
+// selection order; parts assemble by the army name at the top of
+// the screenshot ("Paz's Army") — same top name, one army, however
+// interleaved with other armies (slots merged, overlap counted
+// once, disagreements reported as conflicts and the first read
+// kept — never guessed). The armies-list (multi-army view) upload
+// is removed (Matthew, 2026-12-20): a screenshot that is not an
+// army's own screen, or whose top name cannot be read, fails on
+// its own line and creates nothing. One bad file never kills the
+// queue.
 // ---------------------------------------------------------------------
 function armyDetailTroopRichness(t) {
     if (!t) return -1;
@@ -1280,7 +1284,6 @@ async function handleArmyImportFiles(fileList) {
     var foundGear = (typeof adFoundGearSet === 'function') ? adFoundGearSet() : null;
     var detailOrder = [];
     var reportBlocks = [];
-    var anyListReport = false;
     kmImportProgressShow('Importing armies…');
     kmImportProgressUpdate(status);
     try {
@@ -1303,56 +1306,37 @@ async function handleArmyImportFiles(fileList) {
                 }
                 // One army's own screen ("<name>'s Army": troops with
                 // gear, champions, banners) goes to the detail reader.
-                var handled = false;
-                if (typeof parseArmyDetailImage === 'function') {
-                    var probe = document.createElement('canvas');
-                    probe.width = img.naturalWidth; probe.height = img.naturalHeight;
-                    probe.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0);
-                    if (await armyDetailLooksLike(probe)) {
-                        await new Promise(function (res) { armyGearData(function () { res(); }); });
-                        var detail = await parseArmyDetailImage(probe, foundGear);
-                        var key = String(detail.name || '').toLowerCase() || ('unnamed-' + i);
-                        if (!detailGroups[key]) {
-                            detailGroups[key] = { parts: [], files: [] };
-                            detailOrder.push(key);
-                        }
-                        detailGroups[key].parts.push(detail);
-                        detailGroups[key].files.push(i);
-                        status[i] = label + ' — done (' + (detail.name || 'unnamed army') + ' detail'
-                            + (detailGroups[key].parts.length > 1 ? ', part ' + detailGroups[key].parts.length : '') + ')';
-                        handled = true;
-                    }
+                // Anything else fails here — the armies-list upload is
+                // removed, and a failed parse creates no army.
+                var probe = document.createElement('canvas');
+                probe.width = img.naturalWidth; probe.height = img.naturalHeight;
+                probe.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0);
+                if (typeof parseArmyDetailImage !== 'function' || !(await armyDetailLooksLike(probe))) {
+                    URL.revokeObjectURL(url);
+                    throw new Error('not an army detail screen — open the army\'s own screen ("<name>\'s Army") and screenshot that');
                 }
-                if (!handled) {
-                    var result = await parseArmyListImage(img);
-                    if (!result.panels.length) {
-                        throw new Error("couldn't find any complete armies — use an army's own screen or the armies list, scrolled so each army is fully visible");
-                    }
-                    var template = armyImportEnsureTemplate(result.suggestedName);
-                    if (!template) {
-                        throw new Error('you already have the maximum of ' + ARMY_TEMPLATE_MAX_TEMPLATES + ' templates — delete one before importing');
-                    }
-                    var room = ARMY_TEMPLATE_MAX_ARMIES - template.armies.length;
-                    var added = 0, duplicates = [], overflow = 0;
-                    result.panels.forEach(function (panel) {
-                        if (added >= room) { overflow++; return; }
-                        if (panel.name && template.armies.some(function (a) { return a.name && a.name.toLowerCase() === panel.name.toLowerCase(); })) {
-                            duplicates.push(panel.name);
-                        }
-                        template.armies.push(armyImportToTemplateArmy(panel));
-                        added++;
-                    });
-                    template.updatedAt = Date.now();
-                    saveArmyTemplates();
-                    renderArmyTemplateBar();
-                    renderArmyTemplateCards();
-                    ArmyImportReport = buildArmyImportReport(result, {
-                        templateName: template.name, added: added, duplicates: duplicates, overflow: overflow
-                    });
-                    anyListReport = true;
-                    reportBlocks.push(ArmyImportReport.text);
-                    status[i] = label + ' — done (' + added + (added === 1 ? ' army' : ' armies') + ' from list)';
+                await new Promise(function (res) { armyGearData(function () { res(); }); });
+                var detail = await parseArmyDetailImage(probe, foundGear);
+                var topName = String(detail.name || '').trim();
+                if (!topName) {
+                    URL.revokeObjectURL(url);
+                    throw new Error('army name at the top could not be read — nothing created');
                 }
+                if (!Object.keys(detail.troops || {}).length) {
+                    URL.revokeObjectURL(url);
+                    throw new Error('no troops read for "' + topName + '" — nothing created');
+                }
+                // Assembly keys on the top name, normalised so OCR
+                // spacing/case wobble between parts still matches.
+                var key = topName.toLowerCase().replace(/\s+/g, ' ');
+                if (!detailGroups[key]) {
+                    detailGroups[key] = { parts: [], files: [] };
+                    detailOrder.push(key);
+                }
+                detailGroups[key].parts.push(detail);
+                detailGroups[key].files.push(i);
+                status[i] = label + ' — done (' + topName + ' detail'
+                    + (detailGroups[key].parts.length > 1 ? ', part ' + detailGroups[key].parts.length : '') + ')';
                 URL.revokeObjectURL(url);
             } catch (ex) {
                 console.log(ex);

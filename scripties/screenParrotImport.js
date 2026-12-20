@@ -384,11 +384,20 @@ function screenParrotApplyNoble(data, ctx) {
     var inh = make(data.inherited), inn = make(data.innate);
     var tier = data.tier || 'Normal';
     var role = data.role || 'Explorer';
-    Nobles[name] = new Noble(name, tier, inh.traits, inn.traits, role, null, null, null, null, null, null);
-    // An overwrite keeps the replaced noble's planned Gear and
-    // Equipped; the capture's equipment half then updates Equipped.
+    // An overwrite keeps the noble's identity and planner state
+    // (UUID, Level, talent plan, planned Gear, Equipped); a fresh
+    // UUID made sync install the old cloud copy back over this
+    // one. The capture's equipment half then updates Equipped.
+    Nobles[name] = new Noble(name, tier, inh.traits, inn.traits, role,
+        existing ? existing.Level : null, null,
+        existing ? existing.UUID : null,
+        existing ? existing.OnlineTags : null, null,
+        existing ? existing.Gender : null);
     if (existing && existing.Gear) Nobles[name].Gear = existing.Gear;
     if (existing && existing.Equipped) Nobles[name].Equipped = existing.Equipped;
+    if (existing && existing.TalentRank != null) Nobles[name].TalentRank = existing.TalentRank;
+    if (existing && existing.TalentRanks) Nobles[name].TalentRanks = existing.TalentRanks;
+    if (existing && existing.TalentsUpraded) Nobles[name].TalentsUpraded = existing.TalentsUpraded;
     if (ctx) ctx.nobles = true;
     if (Nobles[name].OnlineTags && Nobles[name].OnlineTags.Online && typeof delistNoble === 'function') delistNoble(Nobles[name], true);
     var missing = inh.missing.concat(inn.missing);
