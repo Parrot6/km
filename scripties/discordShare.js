@@ -400,7 +400,7 @@ function kmNobleShareText(noble, full) {
         var combined = computeNobleCombinedStats(noble).filter(function (l) { return l[1] !== 0; });
         var nonStacking = (typeof nobleTraitStatLines === 'function' ? nobleTraitStatLines(noble) : [])
             .filter(function (l) { return typeof l[1] === 'string'; });
-        lines = [ESC + '[1;33mStats' + ESC + '[0m']
+        lines = [ESC + '[1;33m📊 Stats' + ESC + '[0m']
             .concat(kmNobleShareStatLines(combined.concat(nonStacking), scored));
     } else {
         // Stat totals from traits, same flattening as the stats panel.
@@ -448,22 +448,25 @@ function kmNobleShareText(noble, full) {
                 equipLines.push(ESC + '[37m' + s.label + ': ' + (s.read ? (s.text || 'unidentified') : 'not read') + ESC + '[0m');
             });
         }
-        blockLines.push('', ESC + '[1;33mEquipment' + ESC + '[0m');
+        blockLines.push('', ESC + '[1;36m🛡️ Equipment' + ESC + '[0m');
         blockLines = blockLines.concat(equipLines.length ? equipLines : [ESC + '[37mNone' + ESC + '[0m']);
         // Breakdown sections, same sources as the app's Breakdown
         // foldable. Gear/level lines need the gear data loaded;
-        // the share flow preloads it.
+        // the share flow preloads it. Each section header gets its
+        // own ANSI colour plus an emoji marker and a blank line
+        // before it: Discord's phone apps don't render ANSI at
+        // all, so sections must separate in plain text too.
         var sections = [
-            ['Trait Stats', typeof nobleTraitStatLines === 'function' ? nobleTraitStatLines(noble) : []],
-            ['Talent Stats', typeof computeTalentStatTotals === 'function' ? computeTalentStatTotals(noble).lines : []],
-            ['Level Stats', typeof computeNobleLevelStats === 'function' ? computeNobleLevelStats(noble) : []],
-            ['Gear Stats', typeof computeNobleGearStats === 'function' ? computeNobleGearStats(noble) : []]
+            ['🧬 Trait Stats', '1;32', typeof nobleTraitStatLines === 'function' ? nobleTraitStatLines(noble) : []],
+            ['🌟 Talent Stats', '1;34', typeof computeTalentStatTotals === 'function' ? computeTalentStatTotals(noble).lines : []],
+            ['📈 Level Stats', '1;31', typeof computeNobleLevelStats === 'function' ? computeNobleLevelStats(noble) : []],
+            ['⚙️ Gear Stats', '1;35', typeof computeNobleGearStats === 'function' ? computeNobleGearStats(noble) : []]
         ];
-        blockLines.push('', ESC + '[1;33mBreakdown' + ESC + '[0m');
+        blockLines.push('', ESC + '[1;33m📊 Breakdown' + ESC + '[0m');
         sections.forEach(function (section) {
-            blockLines.push(ESC + '[1;37m' + section[0] + ESC + '[0m');
-            if (section[1] && section[1].length) {
-                blockLines = blockLines.concat(kmNobleShareStatLines(section[1], scored));
+            blockLines.push('', ESC + '[' + section[1] + 'm' + section[0] + ESC + '[0m');
+            if (section[2] && section[2].length) {
+                blockLines = blockLines.concat(kmNobleShareStatLines(section[2], scored));
             } else {
                 blockLines.push(ESC + '[37mNone' + ESC + '[0m');
             }
