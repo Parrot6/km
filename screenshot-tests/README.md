@@ -196,5 +196,13 @@ Since v1.113 the display icon and the parser template are separate
 files: `assets/Icons/icon_lg_traits_formidable_mRes.png` is the
 original full-bleed display art again (the realigned version looked
 bad at display sizes), and the parser alone loads the realigned
-artwork from `assets/Templates/icon_lg_traits_formidable_template.png`
-via an override in `createAllIconPictures`.
+artwork from `assets/Templates/icon_lg_traits_formidable_template.png`.
+Since v1.439 the upload sheet's icon row shows the real display
+icon too: `createAllIconPictures` puts the display art in the row
+(`.TraitTemplateDisplay`, toggled with its class) and rides the
+realigned template along as an invisible, absolutely-positioned
+companion img (`#FormidableTemplateIcon`, `.TraitTemplate`) laid
+out at template size for `cv.imread`; `updateAllIconPictures`
+toggles the companion with the display icon so it joins the
+matching pool exactly when Formidable's class is searched. The
+hacky cutout is matching-only and never displayed.

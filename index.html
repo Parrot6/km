@@ -2159,6 +2159,22 @@
     <div id="helpWidget" onclick="helpWidgetClicked()" role="button" tabindex="0" title="Tour of this page" aria-label="Tour of this page">
         <img src="assets/Images/parrot6help2.png" />
     </div>
+    <script>
+        // Helper parrot is ON by default (Matthew, 2026-12-20):
+        // show it immediately unless the user explicitly turned it
+        // off (localStorage kmHelpParrot === 'off', set by the
+        // Tools switch / Hide help). loadState re-applies the same
+        // rule via setHelpWidgetShown; this inline pass just keeps
+        // the default from depending on loadState having run.
+        (function () {
+            var show = true;
+            try { show = localStorage['kmHelpParrot'] !== 'off'; } catch (e) { /* storage unavailable: default on */ }
+            var w = document.getElementById('helpWidget');
+            if (w) w.style.display = show ? 'block' : 'none';
+            var sw = document.getElementById('helpParrotSwitch');
+            if (sw) sw.checked = show;
+        })();
+    </script>
     <div id="helpPopup" class="text-center">
         <img class="helpPopupParrot" src="assets/Images/parrot6help2.png" />
         <button class="closehelpPopup" onclick="hideHelpPopup()">X</button>
@@ -2211,7 +2227,7 @@
 <script src="scripties/dungeonsController.js?v=4"></script>
 <script src="scripties/enemiesController.js?v=4"></script>
 <script src="scripties/kmUpdate.js?v=2"></script>
-<script src="scripties/mainController.js?v=373"></script>
+<script src="scripties/mainController.js?v=374"></script>
 <script src="scripties/whatsNew.js?v=16"></script>
 <script src="scripties/imageExample.js?v=7"></script>
 <script src="scripties/traitBuilderController.js?v=47"></script>
@@ -2250,7 +2266,7 @@
 <script src="scripties/noblesController.js?v=121"></script>
 <script src="scripties/multiSimController.js?v=28"></script>
 <script src="scripties/nobleEquipmentImport.js?v=12"></script>
-<script src="scripties/uploadScreenshot.js?v=121"></script>
+<script src="scripties/uploadScreenshot.js?v=122"></script>
 <script src="scripties/noblesOnlineController.js?v=7"></script>
 <script src="scripties/alliancePortalController.js?v=32"></script>
 <script src="scripties/kmShareImages.js?v=5"></script>

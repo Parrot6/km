@@ -65,12 +65,11 @@ await page.evaluate(() => {
     initializeUploadScreenshot();
 });
 await page.waitForTimeout(500);
-await page.evaluate(() => { document.getElementById('imageSrc').src = 'http://localhost:8942/fixture'; });
-let sawSpinner = false;
+// Current flow (v1.435): file input -> progress popup -> review overlay.
+await page.setInputFiles('#fileInput2', fixturePath);
 for (let i = 0; i < 900; i++) {
-    const present = await page.evaluate(() => !!document.querySelector('.loading-spinner'));
-    if (present) sawSpinner = true;
-    if (sawSpinner && !present) break;
+    const present = await page.evaluate(() => !!document.getElementById('nobleScreenshotReviewOverlay'));
+    if (present) break;
     await new Promise(r => setTimeout(r, 500));
 }
 const shot = await page.evaluate(() => {

@@ -136,27 +136,28 @@ for (const fixture of fixtures) {
         initializeUploadScreenshot();
     });
     await page.waitForTimeout(500);
-    await page.evaluate(() => { document.getElementById('imageSrc').src = 'http://localhost:8934/fixture'; });
-    let sawSpinner = false, parseFinished = false;
+    // Current flow (v1.435 redesign): picking the file parses behind
+    // the progress popup, then the review overlay opens. The review
+    // appearing is the parse-finished signal; traits land in the
+    // Inhereted/Innate globals and the tier in the review's rarity
+    // select. (The old imageSrc img + tier selector + manual form
+    // were removed in that redesign.)
+    await page.setInputFiles('#fileInput2', fixturePath);
+    let parseFinished = false;
     for (let i = 0; i < 900; i++) {
-        const present = await page.evaluate(() => !!document.querySelector('.loading-spinner'));
-        if (present) sawSpinner = true;
-        if (sawSpinner && !present) { parseFinished = true; break; }
+        const present = await page.evaluate(() => !!document.getElementById('nobleScreenshotReviewOverlay'));
+        if (present) { parseFinished = true; break; }
         await new Promise(r => setTimeout(r, 500));
     }
-    if (!sawSpinner) { record(fixture, 'NOT RUN', 'detection pipeline never started (spinner never appeared)'); continue; }
-    if (!parseFinished) { record(fixture, 'NOT RUN', 'parse did not complete (spinner never cleared)'); continue; }
+    if (!parseFinished) { record(fixture, 'NOT RUN', 'parse did not complete (review overlay never appeared)'); continue; }
     const got = await page.evaluate(() => ({
         inherited: window.Inhereted, innate: window.Innate,
-        tier: document.getElementById('screenshotNobleTierSelector').value,
-        // The Additional screenshot input stays hidden (2026-12-01) even
-        // after a primary parse completes.
-        addRowDisplay: window.getComputedStyle(document.getElementById('additionalImageInputRow')).display
+        tier: (document.querySelector('.nobleReviewTier') || {}).value || ''
     }));
 
     const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
     const tierOk = !exp.tier || got.tier === exp.tier;
-    const ok = tierOk && got.addRowDisplay === 'none' && sameSet(got.inherited, exp.inherited) && sameSet(got.innate, exp.innate);
+    const ok = tierOk && sameSet(got.inherited, exp.inherited) && sameSet(got.innate, exp.innate);
     if (ok) { record(fixture, 'PASS'); }
     else {
         record(fixture, 'FAIL');
@@ -169,7 +170,6 @@ for (const fixture of fixtures) {
         diff('inherited', got.inherited, exp.inherited);
         diff('innate', got.innate, exp.innate);
         if (!tierOk) console.log('  tier: got "' + got.tier + '", expected "' + exp.tier + '"');
-        if (got.addRowDisplay !== 'none') console.log('  additionalImageInputRow display: got "' + got.addRowDisplay + '", expected "none"');
     }
     } catch (e) {
         record(fixture, 'NOT RUN', envReason(e));
@@ -217,12 +217,13 @@ if (!only) {
             document.getElementById('uploadScreenshotSheet').style.display = 'block';
             initializeUploadScreenshot();
         });
+        // Parse-finished signal is the review overlay (v1.435 flow);
+        // Cancel it after reading so the next parse's overlay is a
+        // fresh appearance, not the previous noble's.
         const waitParseDone = async () => {
-            let saw = false;
             for (let i = 0; i < 900; i++) {
-                const present = await page.evaluate(() => !!document.querySelector('.loading-spinner'));
-                if (present) saw = true;
-                if (saw && !present) return true;
+                const present = await page.evaluate(() => !!document.getElementById('nobleScreenshotReviewOverlay'));
+                if (present) return true;
                 await new Promise(r => setTimeout(r, 400));
             }
             return false;
@@ -233,8 +234,12 @@ if (!only) {
             const okParse = await waitParseDone();
             const res = await page.evaluate(() => ({
                 inherited: window.Inhereted, innate: window.Innate,
-                tier: document.getElementById('screenshotNobleTierSelector').value
+                tier: (document.querySelector('.nobleReviewTier') || {}).value || ''
             }));
+            await page.evaluate(() => {
+                const cancel = document.getElementById('nobleReviewCancelBtn');
+                if (cancel) cancel.click();
+            });
             return { okParse, ...res };
         };
         const ra = await parseViaFileInput(fa);

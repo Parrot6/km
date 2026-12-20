@@ -71,6 +71,7 @@ function createAllIconPictures() {
     var iconWidth = TemplateIconWidth;
 
     $(".TraitTemplate").remove();
+    $(".TraitTemplateDisplay").remove();
 
     doList(Combat);
     doList(Interaction);
@@ -84,11 +85,7 @@ function createAllIconPictures() {
         rawTraitList.forEach(row => {
             var cols = row.split(',');
             var name = cols[0];
-            // Formidable's display icon is full-bleed art that matches poorly;
-            // the parser uses a realigned parser-only template instead.
-            let imageUrl = name === "Formidable"
-                ? BaseUrl("assets/Templates/icon_lg_traits_formidable_template.png") + "?v=1"
-                : BaseUrl("assets/Icons/icon_lg_traits_") + name.toLowerCase().replaceAll('-', '').replaceAll(' ', '').replaceAll('(', '_').replaceAll(')', '').replaceAll('.', '') + IconUrlSuffix;
+            let imageUrl = BaseUrl("assets/Icons/icon_lg_traits_") + name.toLowerCase().replaceAll('-', '').replaceAll(' ', '').replaceAll('(', '_').replaceAll(')', '').replaceAll('.', '') + IconUrlSuffix;
             var img = document.createElement('img');
             img.id = TrimNameIconPictures(cols[0]) + "HiddenIcon";
             img.setAttribute('data-name', name);
@@ -96,6 +93,29 @@ function createAllIconPictures() {
             img.style.width = iconWidth + "px";
             img.classList = "TraitTemplate";
             holder.appendChild(img);
+            if (name === "Formidable") {
+                // The row shows the real Formidable icon (above).
+                // Matching still needs the realigned parser-only
+                // template: the full-bleed display art sits too
+                // large/offset in its canvas and scores 0.82-0.84,
+                // under the 0.88 threshold (screenshot-tests
+                // README). So the template rides along as a
+                // companion img: laid out at template size for
+                // cv.imread, but invisible and out of the row's
+                // flow. updateAllIconPictures toggles it with
+                // the display icon so it joins the matching pool
+                // exactly when Formidable's class is searched.
+                img.classList = "TraitTemplateDisplay";
+                var tmpl = document.createElement('img');
+                tmpl.id = "FormidableTemplateIcon";
+                tmpl.setAttribute('data-name', name);
+                tmpl.src = BaseUrl("assets/Templates/icon_lg_traits_formidable_template.png") + "?v=1";
+                tmpl.style.width = iconWidth + "px";
+                tmpl.style.position = "absolute";
+                tmpl.style.visibility = "hidden";
+                tmpl.classList = "TraitTemplate";
+                holder.appendChild(tmpl);
+            }
         })
     }
 
@@ -106,6 +126,7 @@ function TrimNameIconPictures(name) {
 }
 function updateAllIconPictures() {
     $(".TraitTemplate").addClass("d-none")
+    $(".TraitTemplateDisplay").addClass("d-none")
     if (document.getElementById('combatCheckbox').checked) {
         doList(Combat);
         $("#BastardHiddenIcon").removeClass("d-none");
@@ -131,6 +152,9 @@ function updateAllIconPictures() {
             var name = TrimNameIconPictures(cols[0]);
             var id = name + "HiddenIcon";
             $("#" + id).removeClass("d-none");
+            // Parser-only template companion (Formidable): joins
+            // the matching pool with its display icon.
+            $("#" + name + "TemplateIcon").removeClass("d-none");
         })
     }
 }
