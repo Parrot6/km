@@ -497,6 +497,58 @@ function nobleReviewEsc(s) {
 function nobleReviewTraitLabel(traitName) {
     return String(traitName).replace(/(Mythical|Legendary|Exceptional|Impressive|Normal)$/, ' $1');
 }
+// Really small trait icons for the review card (Matthew,
+// 2026-12-20): same framed icon + rarity border as the noble
+// card elsewhere (img.traitIcon.TraitTierN, 30px in
+// .smallNobleCard), name+rarity on the tooltip. A trait id with
+// no TraitList entry shows as a text chip — never dropped.
+function nobleReviewTraitIconsHtml(traitIds) {
+    return (traitIds || []).map(function (id) {
+        var t = (typeof TraitList !== 'undefined') ? TraitList[id] : null;
+        if (!t) return '<span class="nobleReviewTraitChip" title="' + nobleReviewEsc(id) + '">'
+            + nobleReviewEsc(nobleReviewTraitLabel(id)) + '</span>';
+        return '<span class="traitIconHolder" title="' + nobleReviewEsc(nobleReviewTraitLabel(id)) + '">'
+            + '<img class="traitIcon TraitTier' + t.Tier + '" src="' + nobleReviewEsc(t.ImageUrl)
+            + '" alt="' + nobleReviewEsc(nobleReviewTraitLabel(id)) + '"></span>';
+    }).join('');
+}
+// One equipment read as slot tiles inside the noble's review
+// block: item art on its rarity-colour background, level badge,
+// slot + item name under it. Unidentified slots keep their
+// colour/level and say so — no guessed item.
+var NobleReviewEquipColours = {
+    purple: '#7d3c98', blue: '#2471a3', green: '#1e8449',
+    orange: '#b9770e', grey: '#5d6d7e'
+};
+function nobleReviewEquipItemName(icon) {
+    if (typeof NobleGearItems !== 'undefined' && icon) {
+        var it = NobleGearItems.filter(function (x) { return x.icon === icon; })[0];
+        if (it) return it.name;
+    }
+    return icon || '';
+}
+function nobleReviewEquipHtml(read) {
+    var slots = read.parsed.equipment.slots.map(function (s) {
+        var bg = NobleReviewEquipColours[s.colour] || NobleReviewEquipColours.grey;
+        var art = s.item
+            ? '<img class="nobleReviewEquipArt" src="assets/ItemIcons/' + nobleReviewEsc(s.item)
+                + '.webp" alt="" onerror="this.style.display=\'none\'">'
+            : '<span class="nobleReviewEquipUnknown">?</span>';
+        return '<div class="nobleReviewEquipSlot">'
+            + '<div class="nobleReviewEquipTile" style="background:' + bg + ';">' + art
+            + (s.level ? '<span class="nobleReviewEquipLv">' + s.level + '</span>' : '')
+            + '</div>'
+            + '<div class="nobleReviewEquipName">' + nobleReviewEsc(s.slot) + ' — '
+            + (s.item
+                ? '<span data-equip-icon="' + nobleReviewEsc(s.item) + '">'
+                    + nobleReviewEsc(nobleReviewEquipItemName(s.item)) + '</span>'
+                : 'unidentified ' + nobleReviewEsc(s.colour || ''))
+            + (s.level ? ' Lv ' + s.level : '') + '</div></div>';
+    }).join('');
+    return '<div class="nobleReviewEquip"><div class="nobleReviewEquipHead">Equipment to attach on Confirm'
+        + ' <span class="nobleReviewEquipFile">(' + nobleReviewEsc(read.label) + ')</span></div>'
+        + '<div class="nobleReviewEquipSlots">' + slots + '</div></div>';
+}
 
 // A screenshot badge level read must never LOWER a stored level:
 // the known OCR failure is truncation ("110" read as "10"), and
@@ -512,11 +564,14 @@ function screenshotLevelApplies(readLevel, existingLevel) {
 }
 
 // Review prompt (Matthew, 2026-12-20): after parsing, every parsed
-// noble is listed with editable name / gender / level / role /
-// rarity, traits as a read-only summary, equipment reads and
-// failures named below. Confirm at the bottom adds them all (then
-// equipment attaches); Cancel adds nothing. Resolves with the
-// apply summary, or {cancelled: true}.
+// noble is listed as a noble card with the really small trait
+// icons (not traits written out in text) and its equipment to
+// attach inside the same block, with editable name / gender /
+// level / role / rarity under it; equipment that matches no
+// parsed noble and failures are named below with the reason.
+// Confirm at the bottom adds them all (then equipment attaches);
+// Cancel adds nothing. Resolves with the apply summary, or
+// {cancelled: true}.
 // Critical overlay styles are injected here, not left to
 // imageDetection.css: on Matthew's phone the review never showed
 // as a popup (only the progress OK popup did) — with a stale or
@@ -534,7 +589,40 @@ function nobleReviewEnsureStyles() {
         + 'flex-direction:column;gap:10px;box-shadow:0 8px 32px rgba(0,0,0,0.6);}'
         + '#nobleScreenshotReviewTitle{font-size:19px;font-weight:bold;text-align:center;}'
         + '#nobleScreenshotReviewBody{overflow-y:auto;}'
-        + '#nobleScreenshotReviewButtons{display:flex;gap:10px;justify-content:center;}';
+        + '#nobleScreenshotReviewButtons{display:flex;gap:10px;justify-content:center;}'
+        // Noble card preview + equipment tiles (Matthew,
+        // 2026-12-20): injected here like the overlay itself, so
+        // a stale stylesheet cannot leave the card unstyled.
+        // Trait icons are the really small 30px ones with the
+        // rarity border (frame colour = rarity).
+        + '.nobleReviewPreview{border:1px solid #3498db;border-radius:8px;padding:6px 8px;margin:4px 0;background:rgba(255,255,255,0.04);}'
+        + '.nobleReviewPreviewTitle{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;}'
+        + '.nobleReviewPreviewName{font-weight:bold;font-size:16px;}'
+        + '.nobleReviewPreviewDesc{opacity:0.85;font-size:13px;}'
+        + '.nobleReviewPreviewTier{margin-left:auto;font-weight:bold;}'
+        + '.nobleReviewPreviewCats{display:flex;font-size:12px;opacity:0.85;margin-top:2px;}'
+        + '.nobleReviewPreviewCats>div{width:50%;box-sizing:border-box;}'
+        + '.nobleReviewPreviewTraits{display:flex;}'
+        + '.nobleReviewPreviewTraits>div{width:50%;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:2px;align-content:flex-start;}'
+        + '.nobleReviewPreviewTraits>div+div{border-left:1px dashed rgba(255,255,255,0.25);padding-left:6px;}'
+        + '#nobleScreenshotReviewOverlay .traitIcon{width:30px;height:30px;border-radius:15px;border:2px solid #888;}'
+        + '#nobleScreenshotReviewOverlay .traitIcon.TraitTier0{border-color:#9e9e9e;}'
+        + '#nobleScreenshotReviewOverlay .traitIcon.TraitTier1{border-color:#2ecc71;}'
+        + '#nobleScreenshotReviewOverlay .traitIcon.TraitTier2{border-color:#1abc9c;}'
+        + '#nobleScreenshotReviewOverlay .traitIcon.TraitTier3{border-color:#9b59b6;}'
+        + '#nobleScreenshotReviewOverlay .traitIcon.TraitTier4{border-color:#f1c40f;}'
+        + '#nobleScreenshotReviewOverlay .traitIconHolder{border:none;display:inline-block;line-height:0;}'
+        + '.nobleReviewTraitChip{font-size:11px;border:1px solid #888;border-radius:8px;padding:2px 6px;line-height:1.4;}'
+        + '.nobleReviewEquip{margin-top:6px;border-top:1px dashed rgba(255,255,255,0.35);padding-top:6px;}'
+        + '.nobleReviewEquipHead{font-weight:bold;font-size:13px;}'
+        + '.nobleReviewEquipFile{font-weight:normal;opacity:0.75;}'
+        + '.nobleReviewEquipSlots{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;}'
+        + '.nobleReviewEquipSlot{text-align:center;max-width:110px;}'
+        + '.nobleReviewEquipTile{position:relative;width:52px;height:52px;border-radius:8px;margin:0 auto;display:flex;align-items:center;justify-content:center;overflow:hidden;}'
+        + '.nobleReviewEquipArt{width:100%;height:100%;object-fit:contain;}'
+        + '.nobleReviewEquipUnknown{font-size:26px;font-weight:bold;color:#fff;}'
+        + '.nobleReviewEquipLv{position:absolute;right:0;bottom:0;background:rgba(0,0,0,0.65);color:#fff;font-size:11px;font-weight:bold;padding:0 4px;border-top-left-radius:6px;}'
+        + '.nobleReviewEquipName{font-size:11px;margin-top:2px;line-height:1.25;}';
     document.head.appendChild(style);
 }
 function showNobleScreenshotReview(review) {
@@ -554,16 +642,50 @@ function showNobleScreenshotReview(review) {
                     + (v === selected ? ' selected' : '') + '>' + nobleReviewEsc(v) + '</option>';
             }).join('');
         }
+        // Equipment belongs in the same block as the noble it
+        // will attach to (Matthew, 2026-12-20): a read whose name
+        // matches exactly one parsed noble's read name goes in
+        // that noble's card (apply attaches it under the edited
+        // name). Anything else — attaches to a roster noble, or
+        // unmatched — stays in its own section below with the
+        // reason, mirroring applyNobleScreenshotReview.
+        var equipByNoble = review.nobles.map(function () { return []; });
+        var looseEquip = [];
+        review.equipment.forEach(function (read) {
+            var name = String(read.parsed.name || '').trim().toLowerCase();
+            var matches = [];
+            if (name) review.nobles.forEach(function (entry, i) {
+                if (String(entry.result.name || '').trim().toLowerCase() === name) matches.push(i);
+            });
+            if (matches.length === 1) equipByNoble[matches[0]].push(read);
+            else looseEquip.push({ read: read, batchMatches: matches.length });
+        });
         var cards = review.nobles.map(function (entry, i) {
             var r = entry.result;
             var existing = Nobles[String(r.name || '').trim()];
             var gender = existing && existing.Gender ? existing.Gender : 'Unknown';
             var role = r.role || (existing && existing.Role) || 'Captain';
             var tier = r.tier || (existing && existing.Tier) || 'Normal';
-            var traits = (r.inhereted || []).map(nobleReviewTraitLabel)
-                .concat((r.innate || []).map(nobleReviewTraitLabel));
+            // The noble card: title row, ♕Inherited / Innate
+            // columns of really small trait icons — no traits
+            // written out in text.
+            var preview = '<div class="nobleReviewPreview smallNobleCard">'
+                + '<div class="nobleReviewPreviewTitle">'
+                + '<span class="nobleReviewPreviewName">' + nobleReviewEsc(r.name) + '</span>'
+                + '<span class="nobleReviewPreviewDesc">'
+                + (r.level != null ? 'Level ' + r.level + ' - ' : '') + nobleReviewEsc(role) + '</span>'
+                + '<span class="nobleReviewPreviewTier">' + nobleReviewEsc(tier) + '</span></div>'
+                + '<div class="nobleReviewPreviewCats"><div>♕Inherited ('
+                + (r.inhereted || []).length + ')</div><div>Innate ('
+                + (r.innate || []).length + ')</div></div>'
+                + '<div class="nobleReviewPreviewTraits"><div>'
+                + nobleReviewTraitIconsHtml(r.inhereted) + '</div><div>'
+                + nobleReviewTraitIconsHtml(r.innate) + '</div></div>'
+                + equipByNoble[i].map(nobleReviewEquipHtml).join('')
+                + '</div>';
             return '<div class="nobleReviewCard" data-review-index="' + i + '">'
                 + '<div class="nobleReviewFile">' + nobleReviewEsc(entry.label) + '</div>'
+                + preview
                 + '<label class="nobleReviewField nobleReviewNameField">Name'
                 + '<input type="text" class="nobleReviewName" value="' + nobleReviewEsc(r.name) + '"></label>'
                 + '<div class="nobleReviewRow">'
@@ -577,24 +699,36 @@ function showNobleScreenshotReview(review) {
                 + '<label class="nobleReviewField">Rarity<select class="nobleReviewTier">'
                 + options(tiers, tier) + '</select></label>'
                 + '</div>'
-                + '<div class="nobleReviewTraits">' + (r.inhereted || []).length + ' inherited, '
-                + (r.innate || []).length + ' innate traits'
-                + (traits.length ? ': ' + nobleReviewEsc(traits.join(', ')) : '') + '</div>'
                 + '<div class="nobleReviewExisting">' + (existing
                     ? 'Will update the existing noble of this name.'
                     : 'New noble.') + '</div>'
                 + '</div>';
         }).join('');
-        var equipHtml = review.equipment.length
+        var equipHtml = looseEquip.length
             ? '<div class="nobleReviewSection"><h4>Equipment to attach on Confirm</h4>'
-            + review.equipment.map(function (read) {
+            + looseEquip.map(function (item) {
+                var read = item.read;
                 var slots = read.parsed.equipment.slots.map(function (s) {
-                    return s.slot + ' ' + s.colour + (s.level ? ' Lv ' + s.level : '')
-                        + (s.item ? ' (' + s.item + ')' : ' (unidentified)');
+                    return nobleReviewEsc(s.slot + ' ' + s.colour + (s.level ? ' Lv ' + s.level : ''))
+                        + (s.item ? ' (<span data-equip-icon="' + nobleReviewEsc(s.item) + '">'
+                            + nobleReviewEsc(nobleReviewEquipItemName(s.item)) + '</span>)'
+                            : ' (unidentified)');
                 }).join(', ');
+                var where;
+                if (!read.parsed.name) where = 'equipment name not read — will not be stored';
+                else if (item.batchMatches > 1) where = item.batchMatches
+                    + ' parsed nobles share that name — attaches only if exactly one keeps it';
+                else {
+                    var found = (typeof nobleEquipFindNoble === 'function')
+                        ? nobleEquipFindNoble(read.parsed.name) : [];
+                    if (found.length === 1) where = 'attaches to existing noble "' + found[0].Name + '"';
+                    else if (found.length > 1) where = found.length
+                        + ' nobles share that name — will not be stored';
+                    else where = 'no noble of that name — will not be stored';
+                }
                 return '<div class="nobleReviewLine">' + nobleReviewEsc(read.label)
                     + ' — equipment for "' + nobleReviewEsc(read.parsed.name || '(name not read)')
-                    + '": ' + nobleReviewEsc(slots) + '</div>';
+                    + '": ' + slots + ' (' + nobleReviewEsc(where) + ')</div>';
             }).join('') + '</div>'
             : '';
         var failHtml = review.failures.length
@@ -618,13 +752,25 @@ function showNobleScreenshotReview(review) {
             + '</div></div>';
         document.body.appendChild(overlay);
 
-        // The update/new note follows the edited name.
+        // The update/new note and the card title follow the
+        // edited name.
         overlay.querySelectorAll('.nobleReviewCard').forEach(function (card) {
             var nameInput = card.querySelector('.nobleReviewName');
             var note = card.querySelector('.nobleReviewExisting');
+            var title = card.querySelector('.nobleReviewPreviewName');
             nameInput.addEventListener('input', function () {
                 note.textContent = Nobles[nameInput.value.trim()]
                     ? 'Will update the existing noble of this name.' : 'New noble.';
+                if (title) title.textContent = nameInput.value.trim();
+            });
+        });
+        // Item names in the equipment tiles: gear data may not
+        // be loaded yet at review time (tiles start with the
+        // icon name) — fill in real names when it arrives.
+        if (typeof nobleGearData === 'function') nobleGearData(function (ok) {
+            if (!ok || !overlay.isConnected) return;
+            overlay.querySelectorAll('[data-equip-icon]').forEach(function (el) {
+                el.textContent = nobleReviewEquipItemName(el.getAttribute('data-equip-icon'));
             });
         });
 
