@@ -389,34 +389,29 @@ function kmNobleShareStatLines(lines, scored) {
 // stat rows (scored stats green) and rarity-coloured trait rows,
 // small footer. Posted as message content (ANSI does not render in
 // embeds); stripped of escapes it still reads as plain text.
-// Full details: the full combined Stats box (trait + talent + level
-// + gear summed, as the app's Stats expander shows) plus the
-// Breakdown sections (Trait / Talent / Level / Gear Stats).
+// Full details (Noble/Equipment/Stats): the stats are rendered into
+// the share image (kmShareImages.js), so the written-out stats text
+// would just duplicate the picture — header line only.
 function kmNobleShareText(noble, full) {
+    var head = '## 🦜 ' + noble.Name + (noble.Role ? ' — ' + noble.Role : '')
+        + (noble.Level ? ' · Lv ' + noble.Level : '') + (noble.Tier ? ' · ' + noble.Tier : '');
+    if (full) return head;
     var ESC = '\u001b';
     var scored = kmNobleScoredStats(noble);
     var lines;
-    if (full && typeof computeNobleCombinedStats === 'function') {
-        var combined = computeNobleCombinedStats(noble).filter(function (l) { return l[1] !== 0; });
-        var nonStacking = (typeof nobleTraitStatLines === 'function' ? nobleTraitStatLines(noble) : [])
-            .filter(function (l) { return typeof l[1] === 'string'; });
-        lines = [ESC + '[1;33m📊 Stats' + ESC + '[0m']
-            .concat(kmNobleShareStatLines(combined.concat(nonStacking), scored));
-    } else {
-        // Stat totals from traits, same flattening as the stats panel.
-        var totals = {}, order = [];
-        [noble.InheretedTraits, noble.InnateTraits].forEach(function (traits) {
-            for (var key in traits || {}) {
-                (traits[key].TraitAbilityList || []).forEach(function (ability) {
-                    if (!(ability.EffectType in totals)) { totals[ability.EffectType] = 0; order.push(ability.EffectType); }
-                    totals[ability.EffectType] += parseInt(ability.EffectMultiplier);
-                });
-            }
-        });
-        lines = kmNobleShareStatLines(order.map(function (stat) {
-            return [stat, isNaN(totals[stat]) ? '(Non Stacking)' : totals[stat], true];
-        }), scored);
-    }
+    // Stat totals from traits, same flattening as the stats panel.
+    var totals = {}, order = [];
+    [noble.InheretedTraits, noble.InnateTraits].forEach(function (traits) {
+        for (var key in traits || {}) {
+            (traits[key].TraitAbilityList || []).forEach(function (ability) {
+                if (!(ability.EffectType in totals)) { totals[ability.EffectType] = 0; order.push(ability.EffectType); }
+                totals[ability.EffectType] += parseInt(ability.EffectMultiplier);
+            });
+        }
+    });
+    lines = kmNobleShareStatLines(order.map(function (stat) {
+        return [stat, isNaN(totals[stat]) ? '(Non Stacking)' : totals[stat], true];
+    }), scored);
     // Trait rows by rarity, inherited marked with a crown.
     var rarities = [['Mythical', 33, '🟡'], ['Legendary', 35, '🟣'], ['Exceptional', 36, '🔵'], ['Impressive', 32, '🟢'], ['Normal', 37, '⚪']];
     var byRarity = {};
@@ -436,42 +431,7 @@ function kmNobleShareText(noble, full) {
         traitLines.push(ESC + '[' + r[1] + 'm' + label + ' '.repeat(Math.max(1, 14 - label.length)) + ESC + '[0m'
             + ESC + '[37m' + byRarity[r[0]].join(', ') + ESC + '[0m');
     });
-    var head = '## 🦜 ' + noble.Name + (noble.Role ? ' — ' + noble.Role : '')
-        + (noble.Level ? ' · Lv ' + noble.Level : '') + (noble.Tier ? ' · ' + noble.Tier : '');
     var blockLines = lines.concat(traitLines.length ? [''].concat(traitLines) : []);
-    if (full) {
-        // Equipment section: actually-equipped slots (planned Gear
-        // fallback labelled), same model as the army share tile.
-        var equipLines = [];
-        if (typeof kmArtEquippedModel === 'function') {
-            kmArtEquippedModel(noble).forEach(function (s) {
-                equipLines.push(ESC + '[37m' + s.label + ': ' + (s.read ? (s.text || 'unidentified') : 'not read') + ESC + '[0m');
-            });
-        }
-        blockLines.push('', ESC + '[1;36m🛡️ Equipment' + ESC + '[0m');
-        blockLines = blockLines.concat(equipLines.length ? equipLines : [ESC + '[37mNone' + ESC + '[0m']);
-        // Breakdown sections, same sources as the app's Breakdown
-        // foldable. Gear/level lines need the gear data loaded;
-        // the share flow preloads it. Each section header gets its
-        // own ANSI colour plus an emoji marker and a blank line
-        // before it: Discord's phone apps don't render ANSI at
-        // all, so sections must separate in plain text too.
-        var sections = [
-            ['🧬 Trait Stats', '1;32', typeof nobleTraitStatLines === 'function' ? nobleTraitStatLines(noble) : []],
-            ['🌟 Talent Stats', '1;34', typeof computeTalentStatTotals === 'function' ? computeTalentStatTotals(noble).lines : []],
-            ['📈 Level Stats', '1;31', typeof computeNobleLevelStats === 'function' ? computeNobleLevelStats(noble) : []],
-            ['⚙️ Gear Stats', '1;35', typeof computeNobleGearStats === 'function' ? computeNobleGearStats(noble) : []]
-        ];
-        blockLines.push('', ESC + '[1;33m📊 Breakdown' + ESC + '[0m');
-        sections.forEach(function (section) {
-            blockLines.push('', ESC + '[' + section[1] + 'm' + section[0] + ESC + '[0m');
-            if (section[2] && section[2].length) {
-                blockLines = blockLines.concat(kmNobleShareStatLines(section[2], scored));
-            } else {
-                blockLines.push(ESC + '[37mNone' + ESC + '[0m');
-            }
-        });
-    }
     return head + '\n```ansi\n' + blockLines.join('\n') + '\n```\n-# Shared from KM Companion';
 }
 

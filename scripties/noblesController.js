@@ -4212,8 +4212,8 @@ function printNobleToDiscord(noble, targetWebhook, optionalMessage, optionalTitl
     // Drawn straight onto a canvas (kmShareImages.js) like the base
     // share, not photographed from the page: the same card on every
     // phone, whatever the screen width. Noble/Equipment/Stats adds
-    // the equipment tile and styled stats panels to the picture;
-    // the text version still posts alongside.
+    // the equipment tile and styled stats panels to the picture, so
+    // its message is just the header line (no written-out stats).
     var n = typeof Nobles !== 'undefined' ? Nobles[noble] : null;
     if (!n) return Promise.reject(new Error('Could not find ' + noble + '.'));
     return kmDrawNobleCanvas(n, full).then(function (canvas) {
