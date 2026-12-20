@@ -569,7 +569,7 @@ async function findText(image) {
     var text = ret.data.text;
     console.log(text)
     var lines = text.split("\n");
-    var name = lines[0].split(" ").filter(a => a.length >= 4);
+    var name = nobleNameFromOcrLine(lines[0]).split(" ").filter(a => a);
     var className = lines[1].split(",")[0].split(" ");
     className = className[className.length - 1]
     document.getElementById('nobleScreenshotName').value = name.join(" ");
@@ -1137,6 +1137,15 @@ function parseImage(imgElement, additional = false, opts = {}) {
         } catch (ex) {
             console.log(ex);
         }
+        // Free this parse's OpenCV Mats. The full-screenshot Mat
+        // alone is ~7.7MB of WASM heap; never deleting it meant
+        // a batch of screenshots grew the heap by that much per
+        // file until later parses failed on the phone (desktop
+        // heap hid it). ROI views first, parent last.
+        [sourceImage, sourceImageTop, img, mythFrame, mythFrame2, legFrame,
+         excFrame, impFrame, normalFrame, original].forEach(m => {
+            try { if (m && !m.isDeleted()) m.delete(); } catch (ex) { /* already gone */ }
+        });
         resolveParse({
             name: (document.getElementById('nobleScreenshotName') || {}).value || '',
             role: (document.getElementById('screenshotRoleTypeSelector') || {}).value || '',

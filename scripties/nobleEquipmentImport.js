@@ -10,6 +10,21 @@
 // the guess/score kept for the report, never a guessed item.
 // Applying goes through screenParrotApplyEquipment (attach by
 // noble name, never create, ambiguous/unknown reported).
+// Noble name from an OCR name line ("Paz Parrot6 7" -> "Paz
+// Parrot6"). Keep words of 3+ letters: short first names are
+// real (Paz), and the old 4+ filter dropped them, leaving the
+// surname alone — every such noble collapsed onto one
+// same-name record in a batch. The junk after the surname
+// (pencil icon reads as "7", "Vd", "4") is 1-2 chars or
+// digit-only, so it still falls away. Shared by the trait
+// screenshot name read (uploadScreenshot.js findText) and the
+// equipment strip name vote below — both must agree or the
+// equipment cannot match the noble the batch just added.
+function nobleNameFromOcrLine(line) {
+    return String(line || '').split(/\s+/)
+        .filter(function (tok) { return tok.length >= 3 && /[A-Za-z]/.test(tok); })
+        .join(' ');
+}
 var NobleEquipmentSlots = ['hat', 'weapon', 'armor'];
 var NobleEquipmentSlotKeys = { hat: 'head', weapon: 'hand', armor: 'body' };
 var _nobleEquipTemplates = null; // {head:[{icon,vec,colour}], hand:[], body:[]}
@@ -173,8 +188,7 @@ async function parseNobleEquipmentImage(img) {
         for (var vi = 0; vi < variants.length; vi++) {
             var t = await armyOcr(armyCropCanvas(canvas, W * 0.18, H * 0.09, W * 0.6, H * 0.045, variants[vi][0]),
                 '', variants[vi][1], variants[vi][2]);
-            var cand = String(t || '').split('\n')[0].split(',')[0].split(/\s+/)
-                .filter(function (tok) { return tok.length >= 4; }).join(' ');
+            var cand = nobleNameFromOcrLine(String(t || '').split('\n')[0].split(',')[0]);
             if (cand) tally[cand] = (tally[cand] || 0) + 1;
         }
         Object.keys(tally).forEach(function (cand) { if (!name || tally[cand] > tally[name]) name = cand; });

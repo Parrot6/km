@@ -305,5 +305,30 @@
     "notes": "JPEG screenshot, same noble as etta-justicar.jpg but with the trait detail panel open at the bottom (the game shifts the trait columns up; the same 17 icons are visible). Matthew's phone report: the panel-open import mislabelled the Legendary Formidable as Mythical and skipped the real one. Expected output is identical to etta-justicar.jpg.",
     "ocr": "Etta Parrot6\nMythical Justicar\n",
     "tier": "Mythical"
+  },
+  "paz-justicar.jpg": {
+    "inherited": [
+      "InspiringLegendary",
+      "FanaticalMythical",
+      "WiseLegendary",
+      "ToughLegendary",
+      "ToughExceptional",
+      "InspiringImpressive",
+      "StaunchImpressive",
+      "WiseExceptional",
+      "CunningExceptional"
+    ],
+    "innate": [
+      "InspiringExceptional",
+      "StaunchLegendary",
+      "CunningLegendary",
+      "StaunchExceptional",
+      "MartialImpressive",
+      "MartialExceptional",
+      "InbredImpressive"
+    ],
+    "notes": "Matthew 2026-12-19: name read dropped short first name Paz (4+ letter filter), leaving surname Parrot6 alone and collapsing batch nobles onto one same-name record. Name must read Paz Parrot6.",
+    "ocr": "Paz Parrot6 7\nJusticar, 89, Single\nMythical K 112m\n",
+    "tier": "Mythical"
   }
 }
