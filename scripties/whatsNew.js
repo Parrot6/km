@@ -12,7 +12,8 @@
 //
 // A line may also be an object { menu, icon, text }: it then shows the
 // menu item's icon (a blank slot if it has none), the menu item's name
-// in bold, and the text after it.
+// in bold, and the text after it. Use { menu, emoji, text } when the
+// menu item's icon is an emoji (e.g. Site Tour's compass).
 //
 // An entry may also carry an optional "icon" (image path): the popup then
 // shows that icon on both sides of the entry title, inline on its row.
@@ -33,9 +34,9 @@ var WhatsNewNotes = {
         title: "New Menu, Bulk Uploads & Discord Shares",
         lines: [
             { menu: "New Menu", icon: "parrot.ico", text: "A fresh new look, with every page grouped by section with its icon and a short description" },
-            { menu: "Site Tour", icon: "assets/Images/km_parrot.png?v=2", text: "Take the guided tour, with the upgraded helper parrot showing you around" },
+            { menu: "Site Tour", emoji: "🧭", text: "Take the guided tour, with the upgraded helper parrot showing you around" },
             { menu: "Alliance Discord", icon: "assets/Icons/alliancePortal.png?v=4", text: "Leaders and managers can set up shared Discord channels, so members can share straight to the right place" },
-            { menu: "Bulk Screenshot Uploads", icon: "assets/Icons/uploadScreenshot.svg", text: "Select lots of screenshots at once — nobles, armies and resources are read in a queue, noble equipment is matched to each noble, then you confirm them together" },
+            { menu: "Bulk Screenshot Uploads", icon: "assets/Icons/uploadScreenshot.svg", text: "Upload multiple nobles at once, or multiple resource screenshots at once, or multiple armies at once — each kind in its own upload. Noble equipment is matched to each noble, then you confirm them together" },
             { menu: "Discord Shares", icon: "assets/Icons/discord.png", text: "Share full army templates with their commander noble and equipment, or share a noble with their equipment and full stats" }
         ]
     },
@@ -280,11 +281,15 @@ function showWhatsNewPopup(version, entry, unseen) {
             const isObj = line && typeof line === 'object';
             if (isObj) {
                 // Icon slot (blank when the menu item has no icon) keeps
-                // every line's text aligned.
+                // every line's text aligned. A line may carry an "emoji"
+                // instead of an icon image — the menu's own icon for some
+                // items (Site Tour's compass) is an emoji.
                 const img = document.createElement(line.icon ? 'img' : 'span');
                 img.className = 'whatsNewLineIcon';
                 if (line.icon) { img.src = line.icon; img.alt = ''; }
-                img.style.cssText = 'flex: none; width: 28px; height: 28px; object-fit: contain; margin: 0 8px 0 0;';
+                if (line.emoji) img.textContent = line.emoji;
+                img.style.cssText = 'flex: none; width: 28px; height: 28px; object-fit: contain; margin: 0 8px 0 0;'
+                    + (line.emoji ? ' font-size: 22px; line-height: 28px; text-align: center;' : '');
                 li.appendChild(img);
                 li.appendChild(whatsNewLineText(line));
                 list.appendChild(li);
