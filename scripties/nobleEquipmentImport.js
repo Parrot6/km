@@ -21,9 +21,40 @@
 // equipment strip name vote below — both must agree or the
 // equipment cannot match the noble the batch just added.
 function nobleNameFromOcrLine(line) {
-    return String(line || '').split(/\s+/)
-        .filter(function (tok) { return tok.length >= 3 && /[A-Za-z]/.test(tok); })
-        .join(' ');
+    var toks = String(line || '').split(/\s+/).filter(function (tok) { return tok; });
+    return toks.filter(function (tok, i) {
+        if (!/[A-Za-z]/.test(tok)) return false;
+        if (tok.length >= 3) return true;
+        // A 2-letter FIRST word followed by a longer word is a real
+        // short first name (Jo, Al, Ed); pencil junk is trailing,
+        // never leading, so position keeps it out.
+        return i === 0 && tok.length === 2 && toks.length > 1 && toks[1].length >= 3;
+    }).join(' ');
+}
+// Pick the winning name from OCR vote candidates. A surname-only
+// candidate ("Parrot6") is the same read with the first name
+// dropped, not a rival name: its votes merge into the fuller
+// candidate it is a suffix of, and ties prefer more words. Without
+// this, one variant dropping "Paz" could outvote or tie-break
+// ahead of the full "Paz Parrot6" and the equipment would attach
+// to nobody (or the wrong same-surname noble).
+function nobleNameVote(tally) {
+    var cands = Object.keys(tally || {});
+    var merged = {};
+    cands.forEach(function (cand) {
+        var fuller = cands.filter(function (other) {
+            return other !== cand && other.length > cand.length &&
+                other.slice(other.length - cand.length - 1) === ' ' + cand;
+        }).sort(function (a, b) { return tally[b] - tally[a]; })[0];
+        var key = fuller || cand;
+        merged[key] = (merged[key] || 0) + tally[cand];
+    });
+    var name = '';
+    Object.keys(merged).forEach(function (cand) {
+        if (!name || merged[cand] > merged[name] ||
+            (merged[cand] === merged[name] && cand.split(' ').length > name.split(' ').length)) name = cand;
+    });
+    return name;
 }
 var NobleEquipmentSlots = ['hat', 'weapon', 'armor'];
 var NobleEquipmentSlotKeys = { hat: 'head', weapon: 'hand', armor: 'body' };
@@ -191,7 +222,7 @@ async function parseNobleEquipmentImage(img) {
             var cand = nobleNameFromOcrLine(String(t || '').split('\n')[0].split(',')[0]);
             if (cand) tally[cand] = (tally[cand] || 0) + 1;
         }
-        Object.keys(tally).forEach(function (cand) { if (!name || tally[cand] > tally[name]) name = cand; });
+        name = nobleNameVote(tally);
     }
     var templates = await nobleEquipLoadTemplates();
     var slots = [];
