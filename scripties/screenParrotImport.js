@@ -42,9 +42,16 @@
 // absent/null/unreadable the existing noble's Level is left
 // untouched — a failed read never overwrites a known level.
 //
-// Records newer than the last import (a persisted watermark) are listed
-// with a tick box each; Import applies the ticked ones and only then
-// advances the watermark. Babies keep their own watermark and popup.
+// Records newer than the last import (a persisted watermark) are
+// listed; babies/armies/resources keep a tick box each, while noble
+// and noble-equipment records go through the same confirmation card
+// as screenshot upload (Matthew, 2026-12-20): noble card with the
+// small trait icons, equipment tiles inside the noble's block,
+// editable name/gender/level/role/rarity, Confirm adds them all,
+// Cancel adds nothing (and nothing else imports either, so the
+// watermark stays put and the offer can be retried). Import applies
+// the ticked ones and only then advances the watermark. Babies keep
+// their own watermark and popup.
 
 var ScreenParrotScreensWatermarkKey = 'ScreenParrotScreensWatermark';
 var ScreenParrotKindLabels = {
@@ -307,6 +314,17 @@ function renderScreenParrotReview() {
     offer.screens.forEach(function (s, i) {
         var when = new Date(s.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
         var note = screenParrotStateNote(s);
+        if (s.kind === 'noble' || s.kind === 'nobleEquipment') {
+            // No tick box: nobles confirm on the card prompt (name/
+            // gender/level editable there), equipment rides in the
+            // noble's block. Cancel on that prompt imports nothing.
+            html += '<div class="d-block text-start">'
+                + '<b>' + ScreenParrotKindLabels[s.kind] + '</b> · ' + screenParrotEscape(s.bubble || '')
+                + (note ? ' · <b>' + screenParrotEscape(note) + '</b>' : '')
+                + ' · confirmation card on Import'
+                + ' <span style="opacity:.7">' + when + '</span></div>';
+            return;
+        }
         html += '<label class="d-block text-start"><input type="checkbox" data-sp-screen="' + i + '"'
             + (screenParrotDefaultTick(s) ? ' checked' : '') + '> '
             + '<b>' + ScreenParrotKindLabels[s.kind] + '</b> · ' + screenParrotEscape(s.bubble || '')
@@ -389,85 +407,55 @@ function screenParrotApplyArmyDetail(data, ctx) {
     return lines.join('\n');
 }
 
-function screenParrotApplyNoble(data, ctx) {
-    var name = String(data.name || '').trim();
-    if (!name) return 'Noble: no name read — import that one from a screenshot instead.';
-    var existing = Nobles[name];
-    if (existing !== undefined && !confirm('Do you want to overwrite ' + name + '?')) return 'Noble ' + name + ': kept the existing one.';
-    var make = function (list) {
-        var out = {}, missing = [];
-        (Array.isArray(list) ? list : []).forEach(function (traitName) {
-            var base = TraitList[traitName];
-            if (!base) { missing.push(traitName); return; }
-            var copy = base.copy(function (x) { previewTraitBox(x); }, function (x) { hideNoblePreviewCard(x); });
-            out[copy.ID] = copy;
-        });
-        return { traits: out, missing: missing };
-    };
-    var inh = make(data.inherited), inn = make(data.innate);
-    var tier = data.tier || 'Normal';
-    var role = data.role || 'Explorer';
-    // An overwrite keeps the noble's identity and planner state
-    // (UUID, talent plan, planned Gear, Equipped); a fresh
-    // UUID made sync install the old cloud copy back over this
-    // one. The capture's equipment half then updates Equipped.
-    // Level: the parrot's badge read wins when it read one; a
-    // record without a readable level keeps the existing Level
-    // (and a brand-new noble stays at today's default).
-    var parrotLevel = screenParrotNobleLevel(data);
-    // A badge read never lowers a stored level (truncated OCR:
-    // "110" as "10" clobbered trait levels via equipment reads).
-    if (parrotLevel != null && existing && existing.Level > 1 && parrotLevel < existing.Level) parrotLevel = null;
-    Nobles[name] = new Noble(name, tier, inh.traits, inn.traits, role,
-        parrotLevel != null ? parrotLevel : (existing ? existing.Level : null), null,
-        existing ? existing.UUID : null,
-        existing ? existing.OnlineTags : null, null,
-        existing ? existing.Gender : null);
-    if (existing && existing.Gear) Nobles[name].Gear = existing.Gear;
-    if (existing && existing.Equipped) Nobles[name].Equipped = existing.Equipped;
-    if (existing && existing.TalentRank != null) Nobles[name].TalentRank = existing.TalentRank;
-    if (existing && existing.TalentRanks) Nobles[name].TalentRanks = existing.TalentRanks;
-    if (existing && existing.TalentsUpraded) Nobles[name].TalentsUpraded = existing.TalentsUpraded;
-    if (ctx) ctx.nobles = true;
-    if (Nobles[name].OnlineTags && Nobles[name].OnlineTags.Online && typeof delistNoble === 'function') delistNoble(Nobles[name], true);
-    var missing = inh.missing.concat(inn.missing);
-    var line = 'Noble ' + name + ' (' + tier + ' ' + role
-        + (parrotLevel != null ? ', level ' + parrotLevel : '') + ') added with '
-        + Object.keys(inh.traits).length + ' inherited and ' + Object.keys(inn.traits).length + ' innate traits'
-        + (missing.length ? '; unknown traits skipped: ' + missing.join(', ') : '') + '.';
-    var equipmentLines = screenParrotApplyEquipment(Nobles[name], data, ctx && ctx.capturedAt);
-    if (equipmentLines.length) line += '\nEquipped updated:\n  ' + equipmentLines.join('\n  ');
-    else if (screenParrotAssemblyState(data) === 'partial') {
-        line += '\nTraits only — capture the Equipment/Details tab to read the gear half.';
-    }
-    return line;
-}
-
-function screenParrotApplyNobleEquipment(data, ctx) {
-    var name = String(data.name || '').trim();
-    if (!name) return 'Noble equipment: no name read — nothing stored.';
-    var found = screenParrotFindNobleByName(name);
-    if (!found.length) {
-        return 'Noble equipment for ' + name + ': no noble of that name in KM — nothing stored, '
-            + 'and no noble is created from equipment alone. Import the noble first, then re-capture.';
-    }
-    if (found.length > 1) {
-        return 'Noble equipment for ' + name + ': ' + found.length + ' nobles share that name — '
-            + 'nothing stored rather than guess which one it belongs to.';
-    }
-    var lines = screenParrotApplyEquipment(found[0], data, ctx && ctx.capturedAt);
-    // The equipment screen shows the same level badge: apply the
-    // read when there is one, keep the stored Level when there
-    // isn't (absent/null/unreadable never overwrites).
-    var parrotLevel = screenParrotNobleLevel(data);
-    if (parrotLevel != null && !(found[0].Level > 1 && parrotLevel < found[0].Level)) {
-        found[0].Level = parrotLevel;
-        lines.push('level ' + parrotLevel);
-    } else if (parrotLevel != null) {
-        lines.push('level read ' + parrotLevel + ' below stored ' + found[0].Level + ' (kept existing)');
-    }
-    if (ctx) ctx.nobles = true;
-    return 'Noble equipment for ' + found[0].Name + ' — Equipped updated:\n  ' + lines.join('\n  ');
+// Noble / noble-equipment records -> the screenshot-upload review
+// shape ({nobles, equipment, failures}), so they confirm on the
+// same card: small trait icons, equipment tiles in the noble's
+// block, editable name/gender/level. A noble record's equipment
+// half becomes an equipment entry under the same name, so it
+// renders in-block and attaches on Confirm. Level prefills from
+// the parrot's badge read, except a read below the stored level
+// (truncated OCR) prefills the stored level instead — the badge
+// never lowers a level; only the user's own edit can.
+function screenParrotBuildNobleReview(screens) {
+    var review = { nobles: [], equipment: [], failures: [], suppressProgressFinish: true };
+    screens.forEach(function (s) {
+        var data = s.data || {};
+        var name = String(data.name || '').trim();
+        var label = ScreenParrotKindLabels[s.kind] + (s.bubble ? ' · ' + s.bubble : '');
+        var level = screenParrotNobleLevel(data);
+        if (s.kind === 'noble') {
+            if (!name) {
+                review.failures.push({ label: label, reason: 'noble name not read — import that one from a screenshot instead' });
+                return;
+            }
+            var existing = Nobles[name];
+            review.nobles.push({
+                label: label,
+                result: {
+                    name: name,
+                    tier: data.tier || 'Normal',
+                    role: data.role || 'Explorer',
+                    level: (level != null && existing && existing.Level > 1 && level < existing.Level)
+                        ? existing.Level : level,
+                    inhereted: Array.isArray(data.inherited) ? data.inherited : [],
+                    innate: Array.isArray(data.innate) ? data.innate : []
+                }
+            });
+        }
+        var slots = data.equipment && Array.isArray(data.equipment.slots) ? data.equipment.slots : [];
+        if (slots.length) {
+            review.equipment.push({
+                label: label,
+                parsed: { name: name, level: level, equipment: data.equipment }
+            });
+        } else if (s.kind === 'nobleEquipment') {
+            review.failures.push({ label: label, reason: 'no equipment slots read — nothing stored' });
+        }
+    });
+    review.title = review.nobles.length
+        ? review.nobles.length + (review.nobles.length === 1 ? ' noble' : ' nobles') + ' from Screen Parrot'
+        : 'Equipment from Screen Parrot';
+    return review;
 }
 
 function screenParrotApplyResources(data, ctx) {
@@ -496,18 +484,51 @@ function screenParrotApplyResources(data, ctx) {
 var ScreenParrotAppliers = {
     armyList: screenParrotApplyArmyList,
     armyDetail: screenParrotApplyArmyDetail,
-    noble: screenParrotApplyNoble,
-    nobleEquipment: screenParrotApplyNobleEquipment,
     resources: screenParrotApplyResources
 };
 
-function screenParrotApplyReview() {
+async function screenParrotApplyReview() {
     var offer = screenParrotOffer;
     if (!offer) return;
     var lines = [];
     var ctx = {};
-    var nobles = false;
+    // Noble records confirm on the card prompt FIRST: Cancel there
+    // adds nothing at all (ticked kinds included) and leaves the
+    // offer and watermark untouched, so the import can be retried.
+    var nobleScreens = offer.screens.filter(function (s) {
+        return s.kind === 'noble' || s.kind === 'nobleEquipment';
+    });
+    var liveNobleScreens = nobleScreens.filter(function (s) {
+        var state = screenParrotAssemblyState(s.data);
+        if (state === 'superseded' || state === 'expired') {
+            lines.push(ScreenParrotKindLabels[s.kind] + ': not imported — replaced by a newer capture.');
+            return false;
+        }
+        return true;
+    });
+    if (liveNobleScreens.length) {
+        if (typeof showNobleScreenshotReview !== 'function') {
+            screenParrotSetStatus('Noble confirmation card unavailable — nothing imported.');
+            return;
+        }
+        var reviewResult;
+        try {
+            reviewResult = await showNobleScreenshotReview(screenParrotBuildNobleReview(liveNobleScreens));
+        } catch (ex) {
+            screenParrotSetStatus('Noble confirmation failed to open (' + (ex && ex.message ? ex.message : ex)
+                + ') — nothing imported.');
+            return;
+        }
+        if (!reviewResult || reviewResult.cancelled) {
+            screenParrotSetStatus('Import cancelled — nothing imported.');
+            return;
+        }
+        (reviewResult.failures || []).forEach(function (f) { lines.push(f); });
+        (reviewResult.report || []).forEach(function (l) { lines.push(l); });
+        ctx.nobles = true;
+    }
     offer.screens.forEach(function (s, i) {
+        if (s.kind === 'noble' || s.kind === 'nobleEquipment') return;
         var tick = document.querySelector('[data-sp-screen="' + i + '"]');
         if (tick && !tick.checked) return;
         try {
@@ -518,7 +539,6 @@ function screenParrotApplyReview() {
             }
             ctx.capturedAt = new Date(s.at).toISOString();
             lines.push(ScreenParrotAppliers[s.kind](s.data, ctx));
-            if (s.kind === 'noble') nobles = true;
         } catch (ex) {
             lines.push(ScreenParrotKindLabels[s.kind] + ': failed (' + (ex && ex.message ? ex.message : ex) + ').');
         }
@@ -528,7 +548,7 @@ function screenParrotApplyReview() {
         if (typeof renderArmyTemplateBar === 'function') renderArmyTemplateBar();
         if (typeof renderArmyTemplateCards === 'function') renderArmyTemplateCards();
     }
-    if ((nobles || ctx.nobles) && typeof saveState === 'function') saveState();
+    if (ctx.nobles && typeof saveState === 'function') saveState();
     if (ctx.resources && typeof resourceRenderStock === 'function') resourceRenderStock();
     if (offer.newest) localStorage.setItem(ScreenParrotScreensWatermarkKey, new Date(offer.newest).toISOString());
     var babiesTick = document.getElementById('screenParrotBabiesTick');

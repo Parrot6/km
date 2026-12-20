@@ -740,7 +740,8 @@ function showNobleScreenshotReview(review) {
             : '';
         overlay.innerHTML = '<div id="nobleScreenshotReviewPanel" role="dialog" aria-label="Review parsed nobles">'
             + '<div id="nobleScreenshotReviewTitle">'
-            + review.nobles.length + (review.nobles.length === 1 ? ' noble' : ' nobles') + ' parsed</div>'
+            + nobleReviewEsc(review.title || (review.nobles.length
+                + (review.nobles.length === 1 ? ' noble' : ' nobles') + ' parsed')) + '</div>'
             + '<div class="nobleReviewHint">Check each noble — gender, level, anything the screenshot '
             + 'read wrong — then Confirm to add them all. Cancel adds nothing.</div>'
             + '<div id="nobleScreenshotReviewBody">' + cards + equipHtml + failHtml + '</div>'
@@ -896,7 +897,8 @@ function applyNobleScreenshotReview(review, edited) {
     if (typeof refreshNobles === 'function') refreshNobles();
     var failedLines = review.failures.map(function (f) { return f.label + ' — FAILED: ' + f.reason; })
         .concat(attachFailures);
-    kmImportProgressFinish('Noble screenshots: ' + noblesAdded + ' noble(s) added'
+    // Screen Parrot import reports in its own review box instead.
+    if (!review.suppressProgressFinish) kmImportProgressFinish('Noble screenshots: ' + noblesAdded + ' noble(s) added'
         + (noblesUpdated ? ', ' + noblesUpdated + ' updated' : '')
         + ', ' + equipmentAttached + ' equipment attached'
         + (failedLines.length ? ', ' + failedLines.length + ' failed' : '') + '.',
