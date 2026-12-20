@@ -442,6 +442,38 @@ input {
     text-align: center;
     font-size: 1.25em;
 }
+/* Rank popup sections (Parrot6, 2026-12-20): "Nobles" (who is ranked
+   and by what) and "Breeding" (pair ranking) each sit in their own
+   tinted, bordered card with a tab-style header, so the two read as
+   separate groups. */
+.rankPopSection {
+    position: relative;
+    border-radius: 12px;
+    padding: 18px 10px 10px;
+    margin: 18px 0 6px;
+}
+.rankPopSection > :nth-child(2) { margin-top: 0; }
+.rankPopSectionNobles {
+    border: 2px solid rgba(135, 206, 250, .75);
+    background: rgba(135, 206, 250, .08);
+}
+.rankPopSectionBreeding {
+    border: 2px solid rgba(255, 105, 180, .75);
+    background: rgba(255, 105, 180, .08);
+}
+.rankPopSectionHeader {
+    position: absolute;
+    top: -13px;
+    left: 12px;
+    padding: 1px 12px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 1.05em;
+    line-height: 1.4;
+    color: black;
+}
+.rankPopSectionNobles > .rankPopSectionHeader { background: lightskyblue; }
+.rankPopSectionBreeding > .rankPopSectionHeader { background: hotpink; }
 #nobleCompareBlock {
     border-radius: 10px;
     padding: 2px 4px;

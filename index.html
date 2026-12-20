@@ -34,7 +34,7 @@
     <link rel="manifest" href="manifest.json?v=4">
     <meta name="theme-color" content="#0a1a34">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=3">
-    <link rel="stylesheet" href="assets/app.css?v=96">
+    <link rel="stylesheet" href="assets/app.css?v=97">
     <link rel="stylesheet" href="assets/tools.css?v=26">
     <link rel="stylesheet" href="assets/nursery.css?v=24">
     <link rel="stylesheet" href="assets/multiSim.css?v=13">
@@ -713,6 +713,8 @@
         <div id="nobleRankPop" class="nobleViewPop">
             <div class="nobleViewPopClose" onclick="toggleNobleRankPop()">X</div>
             <h3 class="mb-2 hrBelow">Rank Nobles</h3>
+            <section class="rankPopSection rankPopSectionNobles" id="nobleRankNoblesSection">
+            <div class="rankPopSectionHeader">Nobles</div>
             <div id="nobleRankPoolBlock" style="display:none">
                 <div class="nobleSwitchRow">
                     <label class="nobleSwitchText" for="nobleRankPoolSwitch">Include alliance nobles</label>
@@ -741,8 +743,10 @@
                     <select id="nobleRankSubSelect" onchange="setRankSub(this.value)"></select>
                 </div>
             </div>
+            </section>
+            <section class="rankPopSection rankPopSectionBreeding" id="nobleRankBreedingSection">
+            <div class="rankPopSectionHeader">Breeding</div>
             <div id="nobleCompareBlock">
-                <div class="noblePopLabel noblePopSectionHeader hrBelow">Breeding</div>
                 <div class="nobleSwitchRow">
                     <label class="nobleSwitchText" for="nobleCompareSwitch">All Breeding Combinations</label>
                     <label class="kmSwitch" title="Rank all breeding combinations">
@@ -766,6 +770,7 @@
                 </div>
                 <p class="builderSettingsHint" id="nobleModelNote" style="display:none">Each trait's score is weighed by its chance to inherit: Normal 9%, Impressive 9%, Exceptional 8%, Legendary 7%, Mythical 7% per parent, so a trait both parents have is about twice as likely. Breeding Score, Top IT Score and the Classic Score's average roll all use these chances.</p>
             </div>
+            </section>
             <div class="noblePopFooter">
                 <button type="button" style="margin-right:auto" onclick="openMultiSimFromRank()"><img src="assets/Icons/multiSim.png?v=1" width="18" height="18" style="vertical-align:-3px"> Multi-Simulator</button>
                 <button type="button" id="nobleRankResetBtn" class="deleteBtn resetIconBtn" title="Reset rank to defaults" onclick="resetNobleRank()"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg></button>
