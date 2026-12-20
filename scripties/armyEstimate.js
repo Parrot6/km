@@ -204,7 +204,23 @@ var ARMY_EST_NAME_ALIASES = {
 };
 function armyEstNameKey(name) {
     var D = ArmyCombatData;
-    return ARMY_EST_NAME_KEYS[name] || D.names[name] || D.names[ARMY_EST_NAME_ALIASES[name]] || null;
+    if (ARMY_EST_NAME_KEYS[name] || D.names[name]) return ARMY_EST_NAME_KEYS[name] || D.names[name];
+    if (D.names[ARMY_EST_NAME_ALIASES[name]]) return D.names[ARMY_EST_NAME_ALIASES[name]];
+    // Stat lines now carry canonical long names (DPS (Arrow),
+    // Tank (Medium), Bonus Damage to Structures); the game data keys
+    // the short forms, some with a double space ("Tank (L)  Health").
+    var short = String(name || '')
+        .replace(/\(Arrow\)/g, '(Arr)')
+        .replace(/\(Bolt\)/g, '(Blt)')
+        .replace(/\(Boulder\)/g, '(Bldr)')
+        .replace(/Tank \(Medium\)/g, 'Tank (M)')
+        .replace(/Tank \(Heavy\)/g, 'Tank (H)')
+        .replace(/Tank \(Light\)/g, 'Tank (L)');
+    if (D.names[short]) return D.names[short];
+    var dbl = short.replace(/^Tank \(L\) /, 'Tank (L)  ');
+    if (D.names[dbl]) return D.names[dbl];
+    if (name === 'Bonus Damage to Structures') return D.names['Offense vs. Structures'] || null;
+    return null;
 }
 // A stat key's definition: the game data's, else read from the key for
 // the gear / banner boosts the combat data doesn't list

@@ -576,9 +576,8 @@ NobleFilterEfficiencies = {
             "Subjugator": {
                 "Infantry Unit Damage": .5,
                 "Machine Unit Damage": .5,
-                "DPS (Bldr) Damage": .5,
                 "DPS (Boulder) Damage": .5,
-                "DPS (Bldr) Health": .5,
+                "DPS (Boulder) Health": .5,
                 "Tank (Light) Health": .5,
                 "Tank (Light) Damage": .5
             }
@@ -818,6 +817,21 @@ function loadEfficiencySettings() {
         if (savedSettings.Trading && savedSettings.Trading['Trading Costs'] !== undefined
             && savedSettings.Trading['Trade Cost Efficiency'] === undefined) {
             savedSettings.Trading['Trade Cost Efficiency'] = savedSettings.Trading['Trading Costs'];
+        }
+        // "DPS (Bldr) Damage/Health" were the same stats as the
+        // "DPS (Boulder)" weights (one deduped, one renamed); carry a
+        // saved weight across when the Boulder key wasn't saved.
+        var savedSub = savedSettings.Combat && savedSettings.Combat.Specialty
+            && savedSettings.Combat.Specialty.Subjugator;
+        if (savedSub) {
+            if (savedSub['DPS (Bldr) Damage'] !== undefined
+                && savedSub['DPS (Boulder) Damage'] === undefined) {
+                savedSub['DPS (Boulder) Damage'] = savedSub['DPS (Bldr) Damage'];
+            }
+            if (savedSub['DPS (Bldr) Health'] !== undefined
+                && savedSub['DPS (Boulder) Health'] === undefined) {
+                savedSub['DPS (Boulder) Health'] = savedSub['DPS (Bldr) Health'];
+            }
         }
         // Only copy over values that exist in both structures
         for (const [category, settings] of Object.entries(defaultSettings)) {
@@ -3583,8 +3597,9 @@ function computeTalentStatTotals(noble) {
                 const stats = getTalentRankStats(bandKey, talentName, Math.min(rank, 4));
                 if (!stats) continue;
                 for (const stat of stats) {
-                    const key = stat[0] + '|' + stat[2];
-                    if (!totals.has(key)) totals.set(key, [stat[0], 0, stat[2]]);
+                    const name = canonicalStatName(stat[0]);
+                    const key = name + '|' + stat[2];
+                    if (!totals.has(key)) totals.set(key, [name, 0, stat[2]]);
                     totals.get(key)[1] += stat[1];
                 }
             }

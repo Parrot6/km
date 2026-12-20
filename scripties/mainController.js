@@ -33,14 +33,33 @@ var IconUrlSuffix = "_mRes.png?v=6";
 // "Trade Cost Efficiency" / "Trade Payout" (mod.*.trade.cost /
 // .payout). Canonicalise so they stack as ONE stat everywhere stats
 // are summed, scored or displayed (Parrot6, 2026-12-19).
+// Same split, audited 2026-12-19: traits say "Army Deploy Cost Eff."
+// and "Jailbreak" where talents say "Army Deploy Cost Efficiency" /
+// "Jailbreak Success"; traits use the long DPS (Arrow/Bolt/Boulder)
+// and Tank (Medium/Heavy/Light) forms where talents and gear use
+// DPS (Arr/Blt/Bldr) and Tank (M/H/L) — gear even spells some
+// "Tank (L)  Health" with a double space. Canonical form is the long
+// one (it matches the Rank scoring weights). Gear's "Offense vs.
+// Structures" is the trait/Rank name "Bonus Damage to Structures"
+// (armyEstimate already aliased that pair).
 var StatNameAliases = {
     "Trading Costs": "Trade Cost Efficiency",
     "Trading Payout": "Trade Payout",
-    "Trading speed": "Trading Speed"
+    "Trading speed": "Trading Speed",
+    "Army Deploy Cost Eff.": "Army Deploy Cost Efficiency",
+    "Jailbreak": "Jailbreak Success",
+    "Offense vs. Structures": "Bonus Damage to Structures"
 };
 function canonicalStatName(name) {
-    var n = String(name || '').trim();
-    return StatNameAliases[n] || n;
+    var n = String(name || '').trim().replace(/\s+/g, ' ');
+    if (StatNameAliases[n]) return StatNameAliases[n];
+    return n
+        .replace(/\(Arr\)/g, '(Arrow)')
+        .replace(/\(Blt\)/g, '(Bolt)')
+        .replace(/\(Bldr\)/g, '(Boulder)')
+        .replace(/Tank \(M\)/g, 'Tank (Medium)')
+        .replace(/Tank \(H\)/g, 'Tank (Heavy)')
+        .replace(/Tank \(L\)/g, 'Tank (Light)');
 }
 
 function BaseUrl(path) {
@@ -101,7 +120,7 @@ function mainControllerEngage() {
         // URL the host has never served and the worker always updates.
         // Bump v together with the cache name inside sw.js.
         const kmBuild = (window.kmUpdate && kmUpdate.runningBuild()) || 'dev';
-        const swUrl = new URL('sw.js?v=424&b=' + encodeURIComponent(kmBuild), window.location.href);
+        const swUrl = new URL('sw.js?v=425&b=' + encodeURIComponent(kmBuild), window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
             kmRefreshVersionLabel();

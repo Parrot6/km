@@ -125,7 +125,14 @@ function computeNobleGearStats(noble) {
             totals.set(k, (totals.get(k) || 0) + rec.m[k]);
         });
     });
-    return Array.from(totals.entries()).map(function (e) { return nobleGearStatLine(e[0], e[1]); });
+    var byName = new Map();
+    totals.forEach(function (v, k) {
+        var l = nobleGearStatLine(k, v);
+        var key = l[0] + '|' + (l[2] ? 1 : 0);
+        if (!byName.has(key)) byName.set(key, [l[0], 0, !!l[2]]);
+        byName.get(key)[1] = Math.round((byName.get(key)[1] + l[1]) * 100) / 100;
+    });
+    return Array.from(byName.values());
 }
 
 // The noble's per-level stats for its current class, level and quality.
@@ -324,8 +331,9 @@ function buildNobleCombinedStatsExpander(noble, extraClass) {
         var nonStacking = traitLines.filter(function (l) { return typeof l[1] === 'string'; });
         [traitLines.filter(function (l) { return typeof l[1] !== 'string'; }), computeTalentStatTotals(noble).lines, computeNobleLevelStats(noble), computeNobleGearStats(noble)].forEach(function (lines) {
             (lines || []).forEach(function (l) {
-                var k = l[0] + '|' + (l[2] ? 1 : 0);
-                if (!totals.has(k)) totals.set(k, [l[0], 0, !!l[2]]);
+                var name = canonicalStatName(l[0]);
+                var k = name + '|' + (l[2] ? 1 : 0);
+                if (!totals.has(k)) totals.set(k, [name, 0, !!l[2]]);
                 totals.get(k)[1] += l[1];
             });
         });
