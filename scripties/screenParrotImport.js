@@ -69,9 +69,17 @@ function screenParrotImportInit() {
     if (portField && typeof recordBabyCollectPort === 'function') portField.value = recordBabyCollectPort();
 }
 
-function screenParrotSetStatus(text) {
-    var el = document.getElementById('screenParrotImportStatus');
-    if (el) el.textContent = text;
+// Status/result messages go in a little popup (the shared import
+// progress popup), never as text below the button (Matthew,
+// 2026-12-20). onOkay runs after the popup is dismissed (the
+// babies collect popup chains from the import report this way).
+function screenParrotPopup(message, detail, onOkay) {
+    kmImportProgressShow('Screen Parrot');
+    kmImportProgressFinish(message, detail || '');
+    if (onOkay) {
+        var okay = document.getElementById('kmImportProgressOkay');
+        if (okay) okay.onclick = function () { kmImportProgressClose(); onOkay(); };
+    }
 }
 
 function screenParrotScreensWatermark() {
@@ -254,21 +262,21 @@ async function importFromScreenParrot() {
     screenParrotImportBusy = true;
     if (typeof recordBabyCollectPortChanged === 'function') recordBabyCollectPortChanged();
     var port = typeof recordBabyCollectPort === 'function' ? recordBabyCollectPort() : 8765;
-    screenParrotSetStatus('Asking Screen Parrot what it has read…');
+    kmImportProgressShow('Asking Screen Parrot what it has read…');
     document.getElementById('screenParrotImportReview').innerHTML = '';
     try {
         var screensRaw = null, babiesRaw = null, reached = false;
         try { screensRaw = await screenParrotFetchJson(port, '/screens.json'); reached = true; } catch (e) { screensRaw = null; }
         try { babiesRaw = await screenParrotFetchJson(port, '/babies.json'); reached = true; } catch (e) { babiesRaw = null; }
         if (!reached) {
-            screenParrotSetStatus('Screen Parrot not reachable on port ' + port
+            screenParrotPopup('Screen Parrot not reachable on port ' + port
                 + ' — check the app is running and the port matches, then try again.');
             return;
         }
         var screens = screenParrotNewScreens(screensRaw, screenParrotScreensWatermark());
         var newBabies = babiesRaw ? screenParrotNewBabyCount(babiesRaw) : 0;
         if (!screens.length && !newBabies) {
-            screenParrotSetStatus('Nothing new — everything Screen Parrot has read was already imported.');
+            screenParrotPopup('Nothing new — everything Screen Parrot has read was already imported.');
             return;
         }
         // Equipment mapping needs the gear item data; load it before
@@ -288,7 +296,7 @@ async function importFromScreenParrot() {
             newBabies: newBabies,
             newest: screens.length ? screens[screens.length - 1].at : 0
         };
-        screenParrotSetStatus('');
+        kmImportProgressClose();
         renderScreenParrotReview();
     } finally {
         screenParrotImportBusy = false;
@@ -339,7 +347,7 @@ function renderScreenParrotReview() {
 function screenParrotCancelReview() {
     screenParrotOffer = null;
     document.getElementById('screenParrotImportReview').innerHTML = '';
-    screenParrotSetStatus('Import cancelled — nothing imported.');
+    screenParrotPopup('Import cancelled — nothing imported.');
 }
 
 // ---- applying one record of each kind ---------------------------------
@@ -508,19 +516,19 @@ async function screenParrotApplyReview() {
     });
     if (liveNobleScreens.length) {
         if (typeof showNobleScreenshotReview !== 'function') {
-            screenParrotSetStatus('Noble confirmation card unavailable — nothing imported.');
+            screenParrotPopup('Noble confirmation card unavailable — nothing imported.');
             return;
         }
         var reviewResult;
         try {
             reviewResult = await showNobleScreenshotReview(screenParrotBuildNobleReview(liveNobleScreens));
         } catch (ex) {
-            screenParrotSetStatus('Noble confirmation failed to open (' + (ex && ex.message ? ex.message : ex)
+            screenParrotPopup('Noble confirmation failed to open (' + (ex && ex.message ? ex.message : ex)
                 + ') — nothing imported.');
             return;
         }
         if (!reviewResult || reviewResult.cancelled) {
-            screenParrotSetStatus('Import cancelled — nothing imported.');
+            screenParrotPopup('Import cancelled — nothing imported.');
             return;
         }
         (reviewResult.failures || []).forEach(function (f) { lines.push(f); });
@@ -554,22 +562,20 @@ async function screenParrotApplyReview() {
     var babiesTick = document.getElementById('screenParrotBabiesTick');
     var wantBabies = offer.newBabies && (!babiesTick || babiesTick.checked);
     screenParrotOffer = null;
-    var box = document.getElementById('screenParrotImportReview');
-    box.innerHTML = '';
-    if (lines.length) {
-        var pre = document.createElement('pre');
-        pre.className = 'screenParrotReport';
-        pre.style.whiteSpace = 'pre-wrap';
-        pre.style.textAlign = 'left';
-        pre.textContent = lines.join('\n');
-        box.appendChild(pre);
-    }
-    screenParrotSetStatus(lines.length ? 'Imported ' + lines.length + (lines.length === 1 ? ' screen.' : ' screens.') : '');
-    if (wantBabies && typeof collectBabiesFromParrot === 'function') {
+    document.getElementById('screenParrotImportReview').innerHTML = '';
+    var collectBabies = (wantBabies && typeof collectBabiesFromParrot === 'function') ? function () {
         if (typeof restoreRecordBabyPair === 'function' && !RecordBabyPairState.XX && !RecordBabyPairState.XY) {
             try { restoreRecordBabyPair(); } catch (e) { /* the popup lets you pick */ }
         }
         collectBabiesFromParrot();
+    } : null;
+    if (lines.length) {
+        // Import report in the popup, not under the button; the
+        // babies collect popup chains from its Okay.
+        screenParrotPopup('Imported ' + lines.length + (lines.length === 1 ? ' screen.' : ' screens.'),
+            lines.join('\n'), collectBabies);
+    } else if (collectBabies) {
+        collectBabies();
     }
 }
 
