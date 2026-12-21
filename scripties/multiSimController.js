@@ -27,8 +27,8 @@ function multiSimGenderBlocked(a, b) {
 
 // Per-trait inheritance chances for a pair, following makeBaby() exactly:
 // every trait entry in either parent's Inherited/Innate lists (skipping
-// the 'Other' category) rolls at TraitInheretChance; a trait carried by
-// both parents (or twice by one) gets one roll per entry.
+// the 'Other' category) contributes TraitInheretChance; a trait carried
+// by both parents rolls ONCE at doubled % (Parrot6, 2026-12-21).
 function multiSimPairTraitData(a, b) {
     var rolls = {};
     [a, b].forEach(function (n) {
@@ -58,7 +58,7 @@ function multiSimPairTraitData(a, b) {
             // present in a; matching only if also in b
             inB = !!((b.InheretedTraits && b.InheretedTraits[id]) || (b.InnateTraits && b.InnateTraits[id]));
         }
-        var p = 1 - Math.pow(1 - TraitInheretChance / 100, rolls[id]);
+        var p = Math.min(1, rolls[id] * TraitInheretChance / 100);
         probs.push(p);
         if (rolls[id] > 1 && inB) matching++; else unique++;
     }
@@ -924,12 +924,12 @@ function multiSimPoolBuildParent(noble) {
 }
 
 // ---------------------------------------------------------------------------
-// Recorded model. Same per-parent independent-roll structure since
-// v1.197: each parent is processed SEPARATELY, every trait entry that
-// parent carries gets ONE independent roll, a trait both parents carry
-// gets two rolls (one per side) and the baby inherits it if either
-// succeeds: p = 1 - (1-pA)(1-pB). There is no fixed roll count, no
-// pick competition and no removal. Classic is untouched.
+// Recorded model: each unique trait gets ONE roll at the summed
+// per-entry chances of the carrying parents — a trait both parents
+// carry rolls once at doubled % (Parrot6, 2026-12-21, from recorded
+// data; supersedes the two-independent-rolls structure from v1.197):
+// p = min(1, pA + pB). There is no fixed roll count, no pick
+// competition and no removal. Classic follows the same rule.
 //
 // Rates (v1.373): a STATIC baseline from Parrot6's own Record Babies
 // data, refit 2026-12-14 on the much larger collected set — measured
@@ -939,8 +939,8 @@ function multiSimPoolBuildParent(noble) {
 // same baseline; it is not recomputed from anyone's live records.
 // Each rate is the per-parent-entry rate for that rarity (inherited /
 // parent entries, a shared trait counting as two entries), so sharing
-// is handled by the two rolls, not baked into the rarity rates: a
-// Mythical trait both parents carry lands at 1 - 0.93^2 = 13.5%.
+// doubles the roll's %, not baked into the rarity rates: a Mythical
+// trait both parents carry lands at 2 x 7% = 14%.
 // Rates by app trait Tier (TierQualityNumerical: Normal 0, Impressive
 // 1, Exceptional 2, Legendary 3, Mythical 4):
 var TraitRecordedRates = {
@@ -998,7 +998,7 @@ function multiSimRecordedPairData(a, b) {
                 order.push(e.id);
             }
             var cur = byId[e.id];
-            cur.p = 1 - (1 - cur.p) * (1 - e.p);
+            cur.p = Math.min(1, cur.p + e.p);
         });
     });
     var traits = order.map(function (id) { return byId[id]; });

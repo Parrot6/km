@@ -1042,7 +1042,7 @@ function rankNobles() {
                 ratio: null
             }
             scoreCatagories["Avg IT Baby"] = {
-                score: (((2 * totalMatching * TraitInheretChance) + (uniq * TraitInheretChance)) / 100),
+                score: ((((uniq - totalMatching) + (2 * totalMatching)) * TraitInheretChance) / 100), // matching: one roll at doubled % (Parrot6, 2026-12-21)
                 ratio: null
             }
             if (breedingModelIsRecorded()) {
@@ -1266,7 +1266,7 @@ function rankNobles() {
                     score: totalTraits,
                     ratio: null
                 }
-                var avgIt = ((totalMatching * (Math.pow(1 + (TraitInheretChance / 100), 2) - 1)) + ((totalTraits - (2 * totalMatching)) * (TraitInheretChance / 100))).toFixed(3);
+                var avgIt = (((totalTraits - (2 * totalMatching)) + (2 * totalMatching)) * (TraitInheretChance / 100)).toFixed(3); // matching: one roll at doubled %
                 scoreCatagories["Avg IT Baby"] = {
                     score: avgIt,
                     ratio: null
@@ -1349,7 +1349,7 @@ function rankNobles() {
                 //   Recorded average roll: sum(trait score x its own
                 //     inherit chance) — the same quantity, but each trait
                 //     weighed by its rarity's recorded rate (shared
-                //     traits rolled once per parent).
+                //     traits roll once at doubled %).
                 var avgRoll;
                 if (breedingModelIsRecorded()) {
                     var rec = recordedPairExpectation(noble1, otherNoble, function (t) { return getScoreFromTrait(t, false); });
@@ -1734,6 +1734,8 @@ function rankNobles() {
 // saved as kmBreedingModel — see setBreedingModelPref there).
 //   Classic:  every trait entry at the flat TraitInheretChance (7.5%);
 //             Breeding Score = avg of the max roll and the average roll.
+//             A trait both parents carry rolls ONCE at doubled %
+//             (Parrot6, 2026-12-21), in both models.
 //   Recorded: every trait entry at its rarity's recorded rate
 //             (TraitRecordedRates); same Breeding Score formula, with
 //             the average roll = sum(trait score x inherit chance).
@@ -1747,8 +1749,11 @@ function setBreedingModel(value) {
 }
 
 // Recorded expectation for a couple: each unique trait (by ID, 'Other'
-// category skipped) inherits with p = 1 - (1-pA)(1-pB), where pA/pB are
-// the carrying parents' per-entry rarity rates (0 if not carried).
+// category skipped) inherits on ONE roll at the summed chance
+// p = min(1, pA + pB) — a trait both parents carry rolls once at
+// doubled % (Parrot6, 2026-12-21, from recorded data), not two
+// independent rolls. pA/pB are the carrying parents' per-entry rarity
+// rates (0 if not carried).
 // scoreOf(trait) gives the trait's full score in the current ranking.
 // Returns { score: sum(score x p), count: sum(p), mythic: sum(p) over
 // Mythical traits }.
@@ -1766,7 +1771,7 @@ function recordedPairExpectation(a, b, scoreOf) {
                 if (traitIsNonInheritable(id, t)) continue; // Married (Special) never rolls
                 var p = multiSimRecordedChance(t.Tier);
                 if (!byId[id]) { byId[id] = { trait: t, p: 0 }; order.push(id); }
-                byId[id].p = 1 - (1 - byId[id].p) * (1 - p);
+                byId[id].p = Math.min(1, byId[id].p + p);
             }
         });
     });
@@ -1808,8 +1813,9 @@ function traitIsOtherCategory(t) {
     return !!(t && t.Catagory && t.Catagory.includes && t.Catagory.includes('Other'));
 }
 
-// Per unique trait ID: { trait, p }, p its chance to land on the baby,
-// one roll per parent entry at the active model's rate.
+// Per unique trait ID: { trait, p }, p its chance to land on the baby:
+// ONE roll, at the summed per-entry chances of the carrying parents
+// (matching trait = doubled %, capped at 100%).
 function pairTraitRolls(listA, listB) {
     var recorded = breedingModelIsRecorded() && typeof multiSimRecordedChance === 'function';
     var byId = {};
@@ -1820,11 +1826,11 @@ function pairTraitRolls(listA, listB) {
             if (!t || seen[t.ID] || traitIsOtherCategory(t) || traitIsNonInheritable(t.ID, t)) return;
             seen[t.ID] = true;
             var p = recorded ? multiSimRecordedChance(t.Tier) : TraitInheretChance / 100;
-            if (!byId[t.ID]) { byId[t.ID] = { trait: t, miss: 1 }; order.push(t.ID); }
-            byId[t.ID].miss *= (1 - p);
+            if (!byId[t.ID]) { byId[t.ID] = { trait: t, p: 0 }; order.push(t.ID); }
+            byId[t.ID].p = Math.min(1, byId[t.ID].p + p);
         });
     });
-    return order.map(function (id) { return { trait: byId[id].trait, p: 1 - byId[id].miss }; });
+    return order.map(function (id) { return { trait: byId[id].trait, p: byId[id].p }; });
 }
 
 // With valueOf given, only traits worth points in the ranked category
