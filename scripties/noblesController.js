@@ -1273,7 +1273,7 @@ function rankNobles() {
                 }
                 // Experimental: IT-weighted score of the whole inherited
                 // count distribution (see topItScore).
-                var pairTop = topItScore(nobleTraitList(noble1), nobleTraitList(otherNoble));
+                var pairTop = topItScore(nobleTraitList(noble1), nobleTraitList(otherNoble), function (t) { return getScoreFromTrait(t, false); });
                 scoreCatagories["Top IT Score"] = {
                     score: pairTop.score.toFixed(3),
                     ratio: null
@@ -1323,7 +1323,7 @@ function rankNobles() {
                 // consumables; see swapsThatHelp). Only listed when at
                 // least one swap actually helps.
                 var noble1Swaps = swapsThatHelp(noble1, otherNoble);
-                noble1Swaps.forEach(function (h) { h.effect = pairChangeEffect(noble1, otherNoble, h.sacrifice, TraitList[h.swap.appTraitId]); });
+                noble1Swaps.forEach(function (h) { h.effect = pairChangeEffect(noble1, otherNoble, h.sacrifice, TraitList[h.swap.appTraitId], function (t) { return getScoreFromTrait(t, false); }); });
                 if (noble1Swaps.length) {
                     scoreCatagories[noble1.Name + " Swaps"] = {
                         html: createSwapSkillHtml(noble1Swaps),
@@ -1332,7 +1332,7 @@ function rankNobles() {
                     }
                 }
                 var otherSwaps = swapsThatHelp(otherNoble, noble1);
-                otherSwaps.forEach(function (h) { h.effect = pairChangeEffect(otherNoble, noble1, h.sacrifice, TraitList[h.swap.appTraitId]); });
+                otherSwaps.forEach(function (h) { h.effect = pairChangeEffect(otherNoble, noble1, h.sacrifice, TraitList[h.swap.appTraitId], function (t) { return getScoreFromTrait(t, false); }); });
                 if (otherSwaps.length) {
                     scoreCatagories[otherNoble.Name + " Swaps"] = {
                         html: createSwapSkillHtml(otherSwaps),
@@ -1428,7 +1428,7 @@ function rankNobles() {
                 for (var uk in marked) {
                     var u = marked[uk];
                     if (TraitList[u.from] && TraitList[u.to]) {
-                        u.effect = pairChangeEffect(owner, other, TraitList[u.from], TraitList[u.to]);
+                        u.effect = pairChangeEffect(owner, other, TraitList[u.from], TraitList[u.to], function (t) { return getScoreFromTrait(t, false); });
                     }
                 }
             }
@@ -1827,8 +1827,14 @@ function pairTraitRolls(listA, listB) {
     return order.map(function (id) { return { trait: byId[id].trait, p: 1 - byId[id].miss }; });
 }
 
-function pairItProbs(listA, listB) {
-    return pairTraitRolls(listA, listB).map(function (r) { return r.p; });
+// With valueOf given, only traits worth points in the ranked category
+// count (Parrot6, 2026-12-21: Top IT Score/Odds follow Breeding Score's
+// category-only rule from v1.446, so the card composes again:
+// Breeding Score = Top IT Score + log10(Top IT Value)).
+function pairItProbs(listA, listB, valueOf) {
+    var rolls = pairTraitRolls(listA, listB);
+    if (valueOf) rolls = rolls.filter(function (r) { return valueOf(r.trait) > 0; });
+    return rolls.map(function (r) { return r.p; });
 }
 
 // Breeding Score (Parrot6, 2026-12-15: "value-weighted Top IT"):
@@ -1875,8 +1881,8 @@ function itCountDistribution(probs) {
     return dist;
 }
 
-function topItScore(listA, listB) {
-    var dist = itCountDistribution(pairItProbs(listA, listB));
+function topItScore(listA, listB, valueOf) {
+    var dist = itCountDistribution(pairItProbs(listA, listB, valueOf));
     var sum = 0;
     for (var k = 0; k < dist.length; k++) sum += dist[k] * Math.pow(TopItBase, k);
     return { score: sum > 0 ? Math.log(sum) / Math.log(TopItBase) : 0, dist: dist };
@@ -1955,15 +1961,15 @@ function itOddsChangeText(before, after) {
 // at least that many IT, for the pair's top three IT counts (the ones
 // its Top IT Odds line shows). worse = the change costs uniques or
 // lowers the chance of the pair's best IT count.
-function pairChangeEffect(owner, other, removeTrait, addTrait) {
+function pairChangeEffect(owner, other, removeTrait, addTrait, valueOf) {
     var before = nobleTraitList(owner);
     var otherList = nobleTraitList(other);
     var after = before.filter(function (t) { return t.ID !== removeTrait.ID; });
     if (!after.some(function (t) { return t.ID === addTrait.ID; })) after.push(addTrait);
     var s0 = pairCountStats(before, otherList);
     var s1 = pairCountStats(after, otherList);
-    var d0 = topItScore(before, otherList).dist;
-    var d1 = topItScore(after, otherList).dist;
+    var d0 = topItScore(before, otherList, valueOf).dist;
+    var d1 = topItScore(after, otherList, valueOf).dist;
     var t0 = itTailChances(d0), t1 = itTailChances(d1);
     var parts = [];
     function d(label, v) { if (v) parts.push(label + " " + (v > 0 ? "+" : "") + v); }
@@ -1998,7 +2004,7 @@ function rankMetricUsesTopTenth() {
 function nobleRankSummaryText() {
         var how;
     if (nobleView.compareAll && nobleView.rankMetric == "Breeding Score") how = " [value-weighted Top IT: each extra category IT counts 10x, times the traits' value]";
-    else if (nobleView.rankMetric == ResultsFilterOptions.TopIT) how = " ranked - experimental, weights the highest-IT rolls (every scored pair considered)";
+    else if (nobleView.rankMetric == ResultsFilterOptions.TopIT) how = " ranked - experimental, weights the highest category-IT rolls (every scored pair considered)";
     else if (nobleView.rankMetric == ResultsFilterOptions.ClassicScore && breedingModelIsRecorded()) how = " [avg of max roll and avg roll, Recorded chances by rarity]";
     else if (nobleView.rankMetric == ResultsFilterOptions.ClassicScore) how = " [avg of max roll and avg min roll]";
     else if (nobleView.rankMetric != "Breeding Score") how = " ranked - (Only top 10% of scored pairs considered)";
