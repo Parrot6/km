@@ -487,14 +487,17 @@ function renderNobleRankPop() {
         cmpSwitch.checked = !!nobleView.compareAll;
         cmpSwitch.disabled = !!SelectedSuitor;
     }
-    // Pair metric select: only while Compare All is on
+    // Pair metric select: pair rankings (Compare All or a suitor);
+    // both rank by pair Breeding Score by default.
     var metricBlock = document.getElementById('nobleRankMetricBlock');
-    if (nobleView.compareAll) {
+    if (nobleView.compareAll || SelectedSuitor) {
         metricBlock.style.display = '';
         var metricValues = [];
         for (var mkey in ResultsFilterOptions) metricValues.push({ value: ResultsFilterOptions[mkey], label: ResultsFilterOptions[mkey] });
         fillRankSelect(document.getElementById('nobleRankMetricSelect'), metricValues, nobleView.rankMetric);
-        document.getElementById('nobleMetricNote').style.display = rankMetricUsesTopTenth() ? '' : 'none';
+        // The top-10% restriction is Compare All pair rows only;
+        // suitor candidates all rank on the chosen metric.
+        document.getElementById('nobleMetricNote').style.display = (nobleView.compareAll && rankMetricUsesTopTenth()) ? '' : 'none';
         var topItNote = document.getElementById('nobleTopItNote');
         if (topItNote) topItNote.style.display = nobleView.rankMetric == ResultsFilterOptions.TopIT ? '' : 'none';
     } else {
@@ -1004,35 +1007,34 @@ function rankNobles() {
             var totalMatching = 0;
             // Inbred/Bastard/Married excluded from Unique/Matching/Avg IT counts
             var totalTraits = countableTraitTotal(SelectedSuitor) + countableTraitTotal(otherNoble);
-            for (var key in otherNoble.InheretedTraits) {
-                var thisTrait = otherNoble.InheretedTraits[key];
-                var isMatching = false;
-                if (SelectedSuitor.InheretedTraits[key]) {
-                    isMatching = true;
-                }
-                if (SelectedSuitor.InnateTraits[key]) {
-                    isMatching = true;
-                }
-
-                if (isMatching && !traitIsNonInheritable(key, thisTrait)) totalMatching++;
-                totalSoFar += getScoreFromTrait(thisTrait, isMatching);
-            }
-
-            for (var key in otherNoble.InnateTraits) {
-                var thisTrait = otherNoble.InnateTraits[key];
-                var isMatching = false;
-                if (SelectedSuitor.InheretedTraits[key]) {
-                    isMatching = true;
-                }
-                if (SelectedSuitor.InnateTraits[key]) {
-                    isMatching = true;
-                }
-
-                if (isMatching && !traitIsNonInheritable(key, thisTrait)) totalMatching++;
-                totalSoFar += getScoreFromTrait(thisTrait, isMatching);
-            }
+            // Pair Score Total, counted exactly as Compare All counts
+            // it: both parents summed, a matching trait halved on each
+            // side (0.5 + 0.5 = full). The halving lives only here;
+            // the ranking itself is the pair Breeding Score below
+            // (Parrot6, 2026-12-21), which values a unique trait over
+            // a matching one through the high-IT tail instead of a
+            // flat half on the candidate alone.
+            var pairScoreTotal = 0;
+            [otherNoble, SelectedSuitor].forEach(function (noble, side) {
+                var partner = side == 0 ? SelectedSuitor : otherNoble;
+                [noble.InheretedTraits, noble.InnateTraits].forEach(function (list) {
+                    for (var key in list) {
+                        var thisTrait = list[key];
+                        var isMatching = !!(partner.InheretedTraits[key] || partner.InnateTraits[key]);
+                        if (side == 0 && isMatching && !traitIsNonInheritable(key, thisTrait)) totalMatching++;
+                        pairScoreTotal += getScoreFromTrait(thisTrait, isMatching);
+                    }
+                });
+            });
 
             var uniq = totalTraits - totalMatching;
+            // Breakdown order matches the Compare All card
+            // (Parrot6, 2026-12-20): Score Total, Unique, Matching,
+            // Total, Avg IT, Top IT Score, Top IT Value, Top IT Odds.
+            scoreCatagories["Score Total"] = {
+                score: pairScoreTotal.toFixed(3),
+                ratio: null
+            }
             scoreCatagories["Unique Traits"] = {
                 score: uniq,
                 ratio: null
@@ -1041,17 +1043,34 @@ function rankNobles() {
                 score: totalMatching,
                 ratio: null
             }
-            scoreCatagories["Avg IT Baby"] = {
-                score: ((((uniq - totalMatching) + (2 * totalMatching)) * TraitInheretChance) / 100), // matching: one roll at doubled % (Parrot6, 2026-12-21)
+            scoreCatagories["Total Traits"] = {
+                score: totalTraits,
                 ratio: null
             }
-            if (breedingModelIsRecorded()) {
-                // Recorded: Avg IT Baby uses the rarity chances. The
-                // suitor score itself has no chance term (it is the
-                // candidate's trait score total), so it is the same in
-                // both models.
-                var rec = recordedPairExpectation(SelectedSuitor, otherNoble, function (t) { return getScoreFromTrait(t, false); });
-                scoreCatagories["Avg IT Baby"].score = rec.count.toFixed(3);
+            var avgIt = ((((uniq - totalMatching) + (2 * totalMatching)) * TraitInheretChance) / 100).toFixed(3); // matching: one roll at doubled % (Parrot6, 2026-12-21)
+            scoreCatagories["Avg IT Baby"] = {
+                score: avgIt,
+                ratio: null
+            }
+            // Same pair numbers Compare All shows, from the same
+            // functions, so the same pair scores identically on both
+            // screens: category-only Top IT, matching trait one roll
+            // at doubled %, Breeding Score = Top IT Score +
+            // log10(Top IT Value). 0/negative-value traits earn no
+            // Breeding credit, consistent with Compare All.
+            var pairTop = topItScore(nobleTraitList(SelectedSuitor), nobleTraitList(otherNoble), function (t) { return getScoreFromTrait(t, false); });
+            scoreCatagories["Top IT Score"] = {
+                score: pairTop.score.toFixed(3),
+                ratio: null
+            }
+            var vw = valueWeightedTopIt(nobleTraitList(SelectedSuitor), nobleTraitList(otherNoble), function (t) { return getScoreFromTrait(t, false); });
+            scoreCatagories["Top IT Value"] = {
+                score: vw.value.toFixed(1),
+                ratio: null
+            }
+            scoreCatagories["Top IT Odds"] = {
+                score: topItOddsText(pairTop.dist),
+                ratio: null
             }
             if (unsureGender) {
                 scoreCatagories["Gender"] = {
@@ -1059,23 +1078,53 @@ function rankNobles() {
                     ratio: null
                 }
             }
+            // Classic Score, hidden like Compare All: kept in the
+            // breakdown for rank-metric sorting, not displayed.
+            var avgRoll;
+            if (breedingModelIsRecorded()) {
+                var rec = recordedPairExpectation(SelectedSuitor, otherNoble, function (t) { return getScoreFromTrait(t, false); });
+                scoreCatagories["Avg IT Baby"].score = rec.count.toFixed(3);
+                avgRoll = rec.score;
+            } else {
+                avgRoll = uniq ? (pairScoreTotal / uniq) * avgIt : 0;
+            }
+            scoreCatagories["Classic Score"] = {
+                score: ((pairScoreTotal + avgRoll) / 2).toFixed(3),
+                ratio: null,
+                hidden: true
+            }
             var thisGuy = {
                 name: index,
-                score: totalSoFar,
+                score: vw.score.toFixed(3),
+                scoreLabel: "Breeding Score",
                 breakdown: scoreCatagories
             }
             if (otherNoble.AllianceOwner) thisGuy.src = otherNoble;
             NoblesByRank.push(thisGuy);
         }
+        // #rank is the Breeding Score rank (as in Compare All), even
+        // when another metric orders the list; the suitor row itself
+        // stays pinned first and unranked.
+        var candidatesByBreeding = NoblesByRank.filter(function (e) { return !e.message; })
+            .sort(function (a, b) { return b.score - a.score; });
+        candidatesByBreeding.forEach(function (e, i) { e.rank = i + 1; });
         NoblesByRank.sort(compareNobles)
 
         function getScoreFromTrait(thisTrait, isMatching) {
             // Breeding score only: status traits a baby can never
             // inherit earn no breeding credit. Regular (non-breeding)
             // ranking scores via GetStatTotal and still counts them.
+            // Identical to the Compare All copy, MythicTier max-tier
+            // handling included, so a pair scores the same here.
             if (traitIsNonInheritable(thisTrait && thisTrait.ID, thisTrait)) return 0;
-            var thisTotalSoFar = 0;
             var thisTraitAbilityList = thisTrait.TraitAbilityList;
+            if (thisTrait.MythicTier) {
+                var maxTierIndex = Math.max(0, ultraTierCount(thisTrait.Name) - 1);
+                if (MythicalTiers[maxTierIndex] !== thisTrait.MythicTier) {
+                    thisTraitAbilityList = getUltraTraitAbilityList(thisTrait.Name, thisTrait.Catagory, maxTierIndex) ?? thisTraitAbilityList;
+                }
+            }
+            var thisTotalSoFar = 0;
             thisTraitAbilityList.forEach(ability => {
                 var thisAbilityEFfectType = ability.EffectType;
                 if (source[thisAbilityEFfectType]) {
@@ -2009,10 +2058,11 @@ function rankMetricUsesTopTenth() {
 // The ranked-mode summary line (also shown atop the Multi-Simulator).
 function nobleRankSummaryText() {
         var how;
-    if (nobleView.compareAll && nobleView.rankMetric == "Breeding Score") how = " [value-weighted Top IT: each extra category IT counts 10x, times the traits' value]";
+    if ((nobleView.compareAll || SelectedSuitor) && nobleView.rankMetric == "Breeding Score") how = " [value-weighted Top IT: each extra category IT counts 10x, times the traits' value]";
     else if (nobleView.rankMetric == ResultsFilterOptions.TopIT) how = " ranked - experimental, weights the highest category-IT rolls (every scored pair considered)";
     else if (nobleView.rankMetric == ResultsFilterOptions.ClassicScore && breedingModelIsRecorded()) how = " [avg of max roll and avg roll, Recorded chances by rarity]";
     else if (nobleView.rankMetric == ResultsFilterOptions.ClassicScore) how = " [avg of max roll and avg min roll]";
+    else if (SelectedSuitor && !nobleView.compareAll) how = " ranked";
     else if (nobleView.rankMetric != "Breeding Score") how = " ranked - (Only top 10% of scored pairs considered)";
     else how = " [avg of max roll and avg min roll]";
     return 'Showing (best "' + nobleView.rankCategory + '" partner) ' + nobleView.rankMetric + how
@@ -2020,11 +2070,15 @@ function nobleRankSummaryText() {
 }
 
 function compareNobles(a, b) {
+    // The suitor row itself stays pinned first, whatever the metric.
+    if (a.message && !b.message) return -1;
+    if (b.message && !a.message) return 1;
     switch (nobleView.rankMetric) {
         case "Breeding Score":
             return b.score - a.score;
         default:
-            if (!b.breakdown[nobleView.rankMetric]) return b.score - a.score;
+            if (!a.breakdown || !a.breakdown[nobleView.rankMetric]
+                || !b.breakdown || !b.breakdown[nobleView.rankMetric]) return b.score - a.score;
             return b.breakdown[nobleView.rankMetric].score - a.breakdown[nobleView.rankMetric].score;
     }
 }
@@ -2553,7 +2607,8 @@ class Noble {
             if (rankedNoble.message) {
                 stringSofar = rankedNoble.message + "<br>";
             } else {
-                stringSofar = "Score: " + rankedNoble.score + "<br>";
+                stringSofar = (rankedNoble.rank ? "#" + rankedNoble.rank + "<br>" : "")
+                    + (rankedNoble.scoreLabel || "Score") + ": " + rankedNoble.score + "<br>";
                 for (var item in rankedNoble.breakdown) {
                     if (rankedNoble.breakdown[item].hidden) continue;
                     if (rankedNoble.breakdown[item].ratio != null) {
