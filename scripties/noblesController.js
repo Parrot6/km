@@ -39,7 +39,7 @@ var SelectedBreedingScore = false;
 // Elite trait swap dataset (scripties/swapData.js, generated from the
 // game's con.elite.trait.swap.* consumables by
 // screenshot-tests/gen-rank-swaps.mjs). Loaded lazily the first time a
-// Compare All ranking is drawn; until it arrives, pair results simply
+// Compare All / Rank mates ranking is drawn; until it arrives, results simply
 // have no "Swaps" sections. A splashed or failed load leaves the flag
 // cleared so the next draw retries (same pattern as the wiki datasets).
 var SwapDataLoading = false;
@@ -53,7 +53,7 @@ function ensureSwapData() {
         SwapDataLoading = false;
         if (typeof SwapData !== 'undefined' && SwapData && SwapData.length) {
             // Re-draw so the pair results gain their Swaps sections.
-            if (nobleView.rankCategory != null && nobleView.compareAll) drawNobles();
+            if (nobleView.rankCategory != null && (nobleView.compareAll || SelectedSuitor)) drawNobles();
         }
     };
     s.onerror = function () { SwapDataLoading = false; };
@@ -1015,6 +1015,13 @@ function rankNobles() {
             // a matching one through the high-IT tail instead of a
             // flat half on the candidate alone.
             var pairScoreTotal = 0;
+            // Upgrade suggestions per side, collected in the same pass;
+            // only the candidate's are shown on the card (the suitor's
+            // would repeat on every card), but the suitor's are still
+            // computed so duplicate marking matches Compare All for
+            // the same pair.
+            var candidateUpgrades = {};
+            var suitorUpgrades = {};
             [otherNoble, SelectedSuitor].forEach(function (noble, side) {
                 var partner = side == 0 ? SelectedSuitor : otherNoble;
                 [noble.InheretedTraits, noble.InnateTraits].forEach(function (list) {
@@ -1022,7 +1029,11 @@ function rankNobles() {
                         var thisTrait = list[key];
                         var isMatching = !!(partner.InheretedTraits[key] || partner.InnateTraits[key]);
                         if (side == 0 && isMatching && !traitIsNonInheritable(key, thisTrait)) totalMatching++;
-                        pairScoreTotal += getScoreFromTrait(thisTrait, isMatching);
+                        var sco = getScoreFromTrait(thisTrait, isMatching);
+                        pairScoreTotal += sco;
+                        var potentialUpgrades = compareTraitToUpgradedVersions(thisTrait, sco, isMatching, noble, partner, getScoreFromTrait);
+                        if (side == 0) candidateUpgrades = { ...candidateUpgrades, ...potentialUpgrades };
+                        else suitorUpgrades = { ...suitorUpgrades, ...potentialUpgrades };
                     }
                 });
             });
@@ -1075,6 +1086,29 @@ function rankNobles() {
             if (unsureGender) {
                 scoreCatagories["Gender"] = {
                     score: "???",
+                    ratio: null
+                }
+            }
+            // Candidate Upgrades/Swaps expanders, same as the
+            // Compare All pair card for this pair (Parrot6,
+            // 2026-12-21): collapsed, and only listed when at least
+            // one actually helps. The candidate is the noble being
+            // upgraded/swapped, named as Compare All names it.
+            var candidateUpgradesMarked = markDuplicateValues(candidateUpgrades, suitorUpgrades);
+            annotateUpgradeEffects(candidateUpgradesMarked, otherNoble, SelectedSuitor, getScoreFromTrait);
+            if (Object.keys(candidateUpgradesMarked).length) {
+                scoreCatagories[otherNoble.Name + " Upgrades"] = {
+                    html: createUpgradeSkillHtml(candidateUpgradesMarked),
+                    score: Object.values(candidateUpgradesMarked).join(' & '),
+                    ratio: null
+                }
+            }
+            var candidateSwaps = swapsThatHelp(otherNoble, SelectedSuitor, getScoreFromTrait);
+            candidateSwaps.forEach(function (h) { h.effect = pairChangeEffect(otherNoble, SelectedSuitor, h.sacrifice, TraitList[h.swap.appTraitId], function (t) { return getScoreFromTrait(t, false); }); });
+            if (candidateSwaps.length) {
+                scoreCatagories[otherNoble.Name + " Swaps"] = {
+                    html: createSwapSkillHtml(candidateSwaps),
+                    score: candidateSwaps.map(function (h) { return h.swap.appTraitId; }).join(' & '),
                     ratio: null
                 }
             }
@@ -1206,7 +1240,7 @@ function rankNobles() {
 
                     var sco = getScoreFromTrait(thisTrait, isMatching);
                     // check upgrades scores
-                    var potentialUpgrades = compareTraitToUpgradedVersions(thisTrait, sco, isMatching, otherNoble, noble1);
+                    var potentialUpgrades = compareTraitToUpgradedVersions(thisTrait, sco, isMatching, otherNoble, noble1, getScoreFromTrait);
                     otherNobleUpgrades = { ...otherNobleUpgrades, ...potentialUpgrades };
 
 
@@ -1233,7 +1267,7 @@ function rankNobles() {
                     var sco = getScoreFromTrait(thisTrait, isMatching);
 
                     // check upgrades scores
-                    var potentialUpgrades = compareTraitToUpgradedVersions(thisTrait, sco, isMatching, otherNoble, noble1);
+                    var potentialUpgrades = compareTraitToUpgradedVersions(thisTrait, sco, isMatching, otherNoble, noble1, getScoreFromTrait);
                     otherNobleUpgrades = { ...otherNobleUpgrades, ...potentialUpgrades };
 
                     otherNobleScore += sco;
@@ -1262,7 +1296,7 @@ function rankNobles() {
                     var sco = getScoreFromTrait(thisTrait, isMatching);
 
                     // check upgrades scores
-                    var potentialUpgrades = compareTraitToUpgradedVersions(thisTrait, sco, isMatching, noble1, otherNoble);
+                    var potentialUpgrades = compareTraitToUpgradedVersions(thisTrait, sco, isMatching, noble1, otherNoble, getScoreFromTrait);
                     noble1ScoreUpgrades = { ...noble1ScoreUpgrades, ...potentialUpgrades };
                     noble1Score += sco;
                     totalSoFar += sco;
@@ -1286,7 +1320,7 @@ function rankNobles() {
                     var sco = getScoreFromTrait(thisTrait, isMatching);
 
                     // check upgrades scores
-                    var potentialUpgrades = compareTraitToUpgradedVersions(thisTrait, sco, isMatching, noble1, otherNoble);
+                    var potentialUpgrades = compareTraitToUpgradedVersions(thisTrait, sco, isMatching, noble1, otherNoble, getScoreFromTrait);
                     noble1ScoreUpgrades = { ...noble1ScoreUpgrades, ...potentialUpgrades };
                     noble1Score += sco;
                     totalSoFar += sco;
@@ -1350,7 +1384,7 @@ function rankNobles() {
                 // an all-Mythical noble has nothing to upgrade to, and an
                 // empty "X Upgrades" line just looks broken.
                 var noble1UpgradesMarked = markDuplicateValues(noble1ScoreUpgrades, otherNobleUpgrades);
-                annotateUpgradeEffects(noble1UpgradesMarked, noble1, otherNoble);
+                annotateUpgradeEffects(noble1UpgradesMarked, noble1, otherNoble, getScoreFromTrait);
                 if (Object.keys(noble1UpgradesMarked).length) {
                     scoreCatagories[noble1.Name + " Upgrades"] = {
                         html: createUpgradeSkillHtml(noble1UpgradesMarked),
@@ -1359,7 +1393,7 @@ function rankNobles() {
                     }
                 }
                 var otherUpgradesMarked = markDuplicateValues(otherNobleUpgrades, noble1ScoreUpgrades);
-                annotateUpgradeEffects(otherUpgradesMarked, otherNoble, noble1);
+                annotateUpgradeEffects(otherUpgradesMarked, otherNoble, noble1, getScoreFromTrait);
                 if (Object.keys(otherUpgradesMarked).length) {
                     scoreCatagories[otherNoble.Name + " Upgrades"] = {
                         html: createUpgradeSkillHtml(otherUpgradesMarked),
@@ -1371,7 +1405,7 @@ function rankNobles() {
                 // against the other noble of the pair (role-restricted
                 // consumables; see swapsThatHelp). Only listed when at
                 // least one swap actually helps.
-                var noble1Swaps = swapsThatHelp(noble1, otherNoble);
+                var noble1Swaps = swapsThatHelp(noble1, otherNoble, getScoreFromTrait);
                 noble1Swaps.forEach(function (h) { h.effect = pairChangeEffect(noble1, otherNoble, h.sacrifice, TraitList[h.swap.appTraitId], function (t) { return getScoreFromTrait(t, false); }); });
                 if (noble1Swaps.length) {
                     scoreCatagories[noble1.Name + " Swaps"] = {
@@ -1380,7 +1414,7 @@ function rankNobles() {
                         ratio: null
                     }
                 }
-                var otherSwaps = swapsThatHelp(otherNoble, noble1);
+                var otherSwaps = swapsThatHelp(otherNoble, noble1, getScoreFromTrait);
                 otherSwaps.forEach(function (h) { h.effect = pairChangeEffect(otherNoble, noble1, h.sacrifice, TraitList[h.swap.appTraitId], function (t) { return getScoreFromTrait(t, false); }); });
                 if (otherSwaps.length) {
                     scoreCatagories[otherNoble.Name + " Swaps"] = {
@@ -1469,305 +1503,6 @@ function rankNobles() {
                 return thisTotalSoFar;
             }
 
-            // Each upgrade row gains the pair-stat changes it causes
-            // (Unique Traits / Matching and the per-IT odds
-            // changes), computed after duplicate marking so the marking
-            // still compares the bare upgrade.
-            function annotateUpgradeEffects(marked, owner, other) {
-                for (var uk in marked) {
-                    var u = marked[uk];
-                    if (TraitList[u.from] && TraitList[u.to]) {
-                        u.effect = pairChangeEffect(owner, other, TraitList[u.from], TraitList[u.to], function (t) { return getScoreFromTrait(t, false); });
-                    }
-                }
-            }
-
-            function markDuplicateValues(obj1, obj2) {
-                const result = structuredClone(obj1);
-
-                for (const [key, value1] of Object.entries(obj1)) {
-                    if (key in obj2) {
-                        const value2 = obj2[key];
-
-                        // Deep equality check for everything
-                        if (JSON.stringify(value1) === JSON.stringify(value2)) {
-                            // You can choose how to mark it
-                            result[key] = { ...value1, duplicate: true };
-                        }
-                    }
-                }
-
-                return result;
-            }
-
-            function compareTraitToUpgradedVersions(thisTrait, score, matching, thisNoble, theOtherNoble) {
-                var upgrades = {};
-                //console.log(thisTrait.Name, thisTrait.Tier < 4, thisTrait.Tier >= 2, thisTrait.copy().ID.replaceAll("Exceptional", "Legendary").replaceAll("Legendary", "Mythical"));
-
-                // Check if ultra exists and this trait is < tier 4 >= tier 2
-                if (thisTrait.Tier < 4 && thisTrait.Tier >= 2 && TraitList[thisTrait.copy().ID.replaceAll("Exceptional", "Legendary").replaceAll("Legendary", "Mythical")]) {
-                    var upgradedTrait = thisTrait.copy();
-                    var upgradedTrait = TraitList[upgradedTrait.ID.replaceAll("Legendary", "Mythical").replaceAll("Exceptional", "Legendary")];
-                    if (!(thisNoble.InheretedTraits[upgradedTrait.ID] || thisNoble.InnateTraits[upgradedTrait.ID])) {
-                        var isMatchingUpgraded = false;
-                        if (theOtherNoble.InheretedTraits[upgradedTrait.ID]) {
-                            isMatchingUpgraded = true;
-                        }
-                        if (theOtherNoble.InnateTraits[upgradedTrait.ID]) {
-                            isMatchingUpgraded = true;
-                        }
-                        var scoUpgraded = getScoreFromTrait(upgradedTrait, isMatchingUpgraded);
-                        if (scoUpgraded > score) {
-                            upgrades[upgradedTrait.ID] = {
-                                description: thisTrait.ID + " to " + upgradedTrait.ID + " (+" + (scoUpgraded - score) + "pts) " + (!isMatchingUpgraded && matching ? " (Uniques +1)" : ""),
-                                from: thisTrait.ID,
-                                to: upgradedTrait.ID,
-                                score: (scoUpgraded - score),
-                                addUniques: !isMatchingUpgraded && matching,
-                                removeUniques: !matching && isMatchingUpgraded
-                            };
-                        }
-
-                        if (upgradedTrait.Tier < 4) {
-                            var upgradedTrait2 = upgradedTrait.copy();
-                            var upgradedTrait2 = TraitList[upgradedTrait2.ID.replaceAll("Legendary", "Mythical").replaceAll("Exceptional", "Legendary")];
-                            if (!(thisNoble.InheretedTraits[upgradedTrait2.ID] || thisNoble.InnateTraits[upgradedTrait2.ID])) {
-                                var isMatchingUpgraded2 = false;
-                                if (theOtherNoble.InheretedTraits[upgradedTrait2.ID]) {
-                                    isMatchingUpgraded2 = true;
-                                }
-                                if (theOtherNoble.InnateTraits[upgradedTrait2.ID]) {
-                                    isMatchingUpgraded2 = true;
-                                }
-                                var scoUpgraded2 = getScoreFromTrait(upgradedTrait2, isMatchingUpgraded2);
-                                if (scoUpgraded2 > score) {
-                                    upgrades[upgradedTrait2.ID] = {
-                                        description: thisTrait.ID + " to " + upgradedTrait2.ID + " (+" + (scoUpgraded2 - score) + "pts) " + (!isMatchingUpgraded2 && matching ? " (Uniques +1)" : ""),
-                                        from: thisTrait.ID,
-                                        to: upgradedTrait2.ID,
-                                        score: (scoUpgraded2 - score),
-                                        addUniques: !isMatchingUpgraded2 && matching,
-                                        removeUniques: !matching && isMatchingUpgraded2
-                                    };
-                                }
-                            }
-                        }
-                    }
-                }
-                return upgrades;
-            }
-
-            function createUpgradeSkillHtml(json) {
-                var ul = document.createElement('div');
-                ul.style.display = 'flex';
-                ul.style.flexWrap = 'wrap';
-                ul.style.gap = '2px';
-                ul.style.alignItems = 'center';
-                ul.style.padding = '0px';
-
-                for (const [key, value] of Object.entries(json)) {
-                    var holder = document.createElement('div');
-                    holder.style.display = 'flex';
-                    holder.style.alignItems = 'center';
-                    holder.style.gap = '4px';
-                    holder.style.padding = '0px 4px';
-                    holder.style.borderRadius = '8px';
-                    holder.style.backgroundColor = '#1e1e1e';
-                    holder.style.border = '1px solid #444';
-
-                    if (value.duplicate === true) {
-                        var duplicate = document.createElement('div');
-                        duplicate.innerText = "[Duplicate]";
-                        duplicate.style.color = '#ff5555';
-                        duplicate.style.fontWeight = 'bold';
-                        duplicate.style.marginRight = '0px';
-                        holder.appendChild(duplicate);
-                    }
-
-                    // From trait
-                    var fromTrait = TraitList[value.from].copy();
-                    var fromHtml = fromTrait.TraitCardHTML;
-
-                    // Force image size + border thickness only
-                    var fromImages = fromHtml.querySelectorAll('img');
-                    fromImages.forEach(img => {
-                        img.style.width = '30px';
-                        img.style.height = '30px';
-                        img.style.borderWidth = '2px';
-                    });
-
-                    holder.appendChild(fromHtml);
-
-                    // "to" arrow
-                    var to = document.createElement('div');
-                    to.innerHTML = "&rarr;";
-                    to.style.color = '#77ffaa';
-                    to.style.fontSize = '2em';
-                    to.style.margin = '-4px -4px 0px -4px';
-                    holder.appendChild(to);
-
-                    // To trait
-                    var toTrait = TraitList[value.to].copy();
-                    var toHtml = toTrait.TraitCardHTML;
-
-                    // Force image size + border thickness only
-                    var toImages = toHtml.querySelectorAll('img');
-                    toImages.forEach(img => {
-                        img.style.width = '30px';
-                        img.style.height = '30px';
-                        img.style.borderWidth = '2px';
-                    });
-                    var toSpans = toHtml.querySelectorAll('span');
-                    toSpans.forEach(span => {
-                        span.style.display = 'none';
-                    });
-                    holder.appendChild(toHtml);
-
-                    // Score text
-                    var text = document.createElement('div');
-                    var scoreText = "+" + (Math.round(value.score * 1000) / 1000) + " score";
-                    if (value.effect) {
-                        text.innerText = " (" + scoreText + " · " + value.effect.text + ")";
-                        text.style.color = value.effect.worse ? '#ffb055' : '#77ffaa';
-                    } else if (value.addUniques) {
-                        text.innerText = " (" + scoreText + " & +1 uniques)";
-                        text.style.color = '#77ffaa';
-                    } else if (value.removeUniques) {
-                        text.innerText = " (" + scoreText + " & -1 uniques)";
-                        text.style.color = '#ff5555';
-                    } else {
-                        text.innerText = " (" + scoreText + ")";
-                        text.style.color = '#77ffaa';
-                    }
-
-                    text.style.marginLeft = '2px';
-                    text.style.fontWeight = '500';
-                    holder.appendChild(text);
-
-                    ul.appendChild(holder);
-                }
-
-                return ul;
-            }
-
-            // Elite trait swaps judged by NET score. A swap never
-            // adds a trait: it replaces one of thisNoble's INNATE
-            // traits. A swap is only worth suggesting when thisNoble's
-            // actual pair score — the same getScoreFromTrait sum the
-            // ranking itself totals for the noble — goes UP after the
-            // exchange: score after (innates minus the sacrificed one,
-            // plus the granted trait) minus score before. Matching the
-            // other noble's trait is not a criterion on its own; it
-            // only matters through the matching flag inside
-            // getScoreFromTrait. The sacrifice is the best case: the
-            // innate whose removal costs the least score, and the
-            // reason names it. A noble with no innate traits has
-            // nothing to swap out, so it gets no suggestions. The swap
-            // must also be usable on thisNoble's role.
-            function swapsThatHelp(thisNoble, theOtherNoble) {
-                var helps = [];
-                if (typeof SwapData === 'undefined' || !SwapData) return helps;
-                var innates = [];
-                for (var ik in thisNoble.InnateTraits) innates.push(thisNoble.InnateTraits[ik]);
-                if (!innates.length) return helps;
-                // Each trait's contribution to thisNoble's pair score,
-                // computed once per trait id with the pair's own
-                // scoring function (matching judged against the other
-                // noble, exactly as the ranking loops above judge it).
-                // Contributions are independent — a trait's matching
-                // flag depends only on the other noble's fixed set —
-                // so before/after sums built from them are the real
-                // before/after scores.
-                var contribCache = {};
-                function contribution(trait) {
-                    if (!(trait.ID in contribCache)) {
-                        var matching = !!(theOtherNoble.InheretedTraits[trait.ID] || theOtherNoble.InnateTraits[trait.ID]);
-                        contribCache[trait.ID] = getScoreFromTrait(trait, matching);
-                    }
-                    return contribCache[trait.ID];
-                }
-                var sacrifice = null;
-                var sacrificeLoss = null;
-                innates.forEach(function (t) {
-                    var c = contribution(t);
-                    if (sacrificeLoss === null || c < sacrificeLoss) {
-                        sacrifice = t;
-                        sacrificeLoss = c;
-                    }
-                });
-                SwapData.forEach(function (sw) {
-                    if (sw.roles && sw.roles.indexOf(thisNoble.Role) < 0) return;
-                    var granted = TraitList[sw.appTraitId];
-                    if (!granted) return;
-                    // Already holding this trait line at the same or a
-                    // higher tier (in either list) — the swap would
-                    // grant nothing new.
-                    var heldSameOrBetter = false;
-                    [thisNoble.InheretedTraits, thisNoble.InnateTraits].forEach(function (map) {
-                        for (var k in map) {
-                            var t = map[k];
-                            if (t.Name === granted.Name && t.Tier >= granted.Tier) heldSameOrBetter = true;
-                        }
-                    });
-                    if (heldSameOrBetter) return;
-                    var net = contribution(granted) - sacrificeLoss;
-                    if (net > 0) {
-                        helps.push({
-                            swap: sw,
-                            delta: net,
-                            sacrifice: sacrifice,
-                            reason: "Gain " + granted.Name + " " + NumericalTierQuality[granted.Tier] + ", replace " + sacrifice.Name + " " + NumericalTierQuality[sacrifice.Tier]
-                        });
-                    }
-                });
-                helps.sort(function (a, b) { return b.delta - a.delta; });
-                return helps;
-            }
-
-            function createSwapSkillHtml(helps) {
-                var ul = document.createElement('div');
-                ul.style.display = 'flex';
-                ul.style.flexWrap = 'wrap';
-                ul.style.gap = '2px';
-                ul.style.alignItems = 'center';
-                ul.style.padding = '0px';
-
-                helps.forEach(function (h) {
-                    var holder = document.createElement('div');
-                    holder.style.display = 'flex';
-                    holder.style.alignItems = 'center';
-                    holder.style.gap = '4px';
-                    holder.style.padding = '0px 4px';
-                    holder.style.borderRadius = '8px';
-                    holder.style.backgroundColor = '#1e1e1e';
-                    holder.style.border = '1px solid #444';
-                    holder.setAttribute('data-swap-id', h.swap.id);
-
-                    var trait = TraitList[h.swap.appTraitId].copy();
-                    var traitHtml = trait.TraitCardHTML;
-                    traitHtml.querySelectorAll('img').forEach(img => {
-                        img.style.width = '30px';
-                        img.style.height = '30px';
-                        img.style.borderWidth = '2px';
-                    });
-                    traitHtml.querySelectorAll('span').forEach(span => {
-                        span.style.display = 'none';
-                    });
-                    holder.appendChild(traitHtml);
-
-                    var text = document.createElement('div');
-                    text.innerText = h.reason + " — net +" + (Math.round(h.delta * 1000) / 1000) + " score"
-                        + (h.effect ? " · " + h.effect.text : "");
-                    text.style.color = h.effect && h.effect.worse ? '#ffb055' : '#77ffaa';
-                    text.style.marginLeft = '2px';
-                    text.style.fontWeight = '500';
-                    holder.appendChild(text);
-
-                    ul.appendChild(holder);
-                });
-
-                return ul;
-            }
         }
         NoblesByRank.sort((a, b) => { return b.score - a.score; });
         NoblesByRank.forEach((item, index) => {
@@ -2016,6 +1751,312 @@ function itOddsChangeText(before, after) {
 // at least that many IT, for the pair's top three IT counts (the ones
 // its Top IT Odds line shows). worse = the change costs uniques or
 // lowers the chance of the pair's best IT count.
+// ---------------------------------------------------------------------------
+// Pair upgrade/swap suggestions, shared by Compare All pair cards and
+// Rank mates (suitor) candidate cards (Parrot6, 2026-12-21). The pair's
+// own getScoreFromTrait is passed in, since it closes over the ranked
+// category's weights; effects are judged against the pair exactly as
+// Compare All judges them.
+// Each upgrade row gains the pair-stat changes it causes
+// (Unique Traits / Matching and the per-IT odds
+// changes), computed after duplicate marking so the marking
+// still compares the bare upgrade.
+function annotateUpgradeEffects(marked, owner, other, getScoreFromTrait) {
+    for (var uk in marked) {
+        var u = marked[uk];
+        if (TraitList[u.from] && TraitList[u.to]) {
+            u.effect = pairChangeEffect(owner, other, TraitList[u.from], TraitList[u.to], function (t) { return getScoreFromTrait(t, false); });
+        }
+    }
+}
+
+function markDuplicateValues(obj1, obj2) {
+    const result = structuredClone(obj1);
+
+    for (const [key, value1] of Object.entries(obj1)) {
+        if (key in obj2) {
+            const value2 = obj2[key];
+
+            // Deep equality check for everything
+            if (JSON.stringify(value1) === JSON.stringify(value2)) {
+                // You can choose how to mark it
+                result[key] = { ...value1, duplicate: true };
+            }
+        }
+    }
+
+    return result;
+}
+
+function compareTraitToUpgradedVersions(thisTrait, score, matching, thisNoble, theOtherNoble, getScoreFromTrait) {
+    var upgrades = {};
+    //console.log(thisTrait.Name, thisTrait.Tier < 4, thisTrait.Tier >= 2, thisTrait.copy().ID.replaceAll("Exceptional", "Legendary").replaceAll("Legendary", "Mythical"));
+
+    // Check if ultra exists and this trait is < tier 4 >= tier 2
+    if (thisTrait.Tier < 4 && thisTrait.Tier >= 2 && TraitList[thisTrait.copy().ID.replaceAll("Exceptional", "Legendary").replaceAll("Legendary", "Mythical")]) {
+        var upgradedTrait = thisTrait.copy();
+        var upgradedTrait = TraitList[upgradedTrait.ID.replaceAll("Legendary", "Mythical").replaceAll("Exceptional", "Legendary")];
+        if (!(thisNoble.InheretedTraits[upgradedTrait.ID] || thisNoble.InnateTraits[upgradedTrait.ID])) {
+            var isMatchingUpgraded = false;
+            if (theOtherNoble.InheretedTraits[upgradedTrait.ID]) {
+                isMatchingUpgraded = true;
+            }
+            if (theOtherNoble.InnateTraits[upgradedTrait.ID]) {
+                isMatchingUpgraded = true;
+            }
+            var scoUpgraded = getScoreFromTrait(upgradedTrait, isMatchingUpgraded);
+            if (scoUpgraded > score) {
+                upgrades[upgradedTrait.ID] = {
+                    description: thisTrait.ID + " to " + upgradedTrait.ID + " (+" + (scoUpgraded - score) + "pts) " + (!isMatchingUpgraded && matching ? " (Uniques +1)" : ""),
+                    from: thisTrait.ID,
+                    to: upgradedTrait.ID,
+                    score: (scoUpgraded - score),
+                    addUniques: !isMatchingUpgraded && matching,
+                    removeUniques: !matching && isMatchingUpgraded
+                };
+            }
+
+            if (upgradedTrait.Tier < 4) {
+                var upgradedTrait2 = upgradedTrait.copy();
+                var upgradedTrait2 = TraitList[upgradedTrait2.ID.replaceAll("Legendary", "Mythical").replaceAll("Exceptional", "Legendary")];
+                if (!(thisNoble.InheretedTraits[upgradedTrait2.ID] || thisNoble.InnateTraits[upgradedTrait2.ID])) {
+                    var isMatchingUpgraded2 = false;
+                    if (theOtherNoble.InheretedTraits[upgradedTrait2.ID]) {
+                        isMatchingUpgraded2 = true;
+                    }
+                    if (theOtherNoble.InnateTraits[upgradedTrait2.ID]) {
+                        isMatchingUpgraded2 = true;
+                    }
+                    var scoUpgraded2 = getScoreFromTrait(upgradedTrait2, isMatchingUpgraded2);
+                    if (scoUpgraded2 > score) {
+                        upgrades[upgradedTrait2.ID] = {
+                            description: thisTrait.ID + " to " + upgradedTrait2.ID + " (+" + (scoUpgraded2 - score) + "pts) " + (!isMatchingUpgraded2 && matching ? " (Uniques +1)" : ""),
+                            from: thisTrait.ID,
+                            to: upgradedTrait2.ID,
+                            score: (scoUpgraded2 - score),
+                            addUniques: !isMatchingUpgraded2 && matching,
+                            removeUniques: !matching && isMatchingUpgraded2
+                        };
+                    }
+                }
+            }
+        }
+    }
+    return upgrades;
+}
+
+function createUpgradeSkillHtml(json) {
+    var ul = document.createElement('div');
+    ul.style.display = 'flex';
+    ul.style.flexWrap = 'wrap';
+    ul.style.gap = '2px';
+    ul.style.alignItems = 'center';
+    ul.style.padding = '0px';
+
+    for (const [key, value] of Object.entries(json)) {
+        var holder = document.createElement('div');
+        holder.style.display = 'flex';
+        holder.style.alignItems = 'center';
+        holder.style.gap = '4px';
+        holder.style.padding = '0px 4px';
+        holder.style.borderRadius = '8px';
+        holder.style.backgroundColor = '#1e1e1e';
+        holder.style.border = '1px solid #444';
+
+        if (value.duplicate === true) {
+            var duplicate = document.createElement('div');
+            duplicate.innerText = "[Duplicate]";
+            duplicate.style.color = '#ff5555';
+            duplicate.style.fontWeight = 'bold';
+            duplicate.style.marginRight = '0px';
+            holder.appendChild(duplicate);
+        }
+
+        // From trait
+        var fromTrait = TraitList[value.from].copy();
+        var fromHtml = fromTrait.TraitCardHTML;
+
+        // Force image size + border thickness only
+        var fromImages = fromHtml.querySelectorAll('img');
+        fromImages.forEach(img => {
+            img.style.width = '30px';
+            img.style.height = '30px';
+            img.style.borderWidth = '2px';
+        });
+
+        holder.appendChild(fromHtml);
+
+        // "to" arrow
+        var to = document.createElement('div');
+        to.innerHTML = "&rarr;";
+        to.style.color = '#77ffaa';
+        to.style.fontSize = '2em';
+        to.style.margin = '-4px -4px 0px -4px';
+        holder.appendChild(to);
+
+        // To trait
+        var toTrait = TraitList[value.to].copy();
+        var toHtml = toTrait.TraitCardHTML;
+
+        // Force image size + border thickness only
+        var toImages = toHtml.querySelectorAll('img');
+        toImages.forEach(img => {
+            img.style.width = '30px';
+            img.style.height = '30px';
+            img.style.borderWidth = '2px';
+        });
+        var toSpans = toHtml.querySelectorAll('span');
+        toSpans.forEach(span => {
+            span.style.display = 'none';
+        });
+        holder.appendChild(toHtml);
+
+        // Score text
+        var text = document.createElement('div');
+        var scoreText = "+" + (Math.round(value.score * 1000) / 1000) + " score";
+        if (value.effect) {
+            text.innerText = " (" + scoreText + " · " + value.effect.text + ")";
+            text.style.color = value.effect.worse ? '#ffb055' : '#77ffaa';
+        } else if (value.addUniques) {
+            text.innerText = " (" + scoreText + " & +1 uniques)";
+            text.style.color = '#77ffaa';
+        } else if (value.removeUniques) {
+            text.innerText = " (" + scoreText + " & -1 uniques)";
+            text.style.color = '#ff5555';
+        } else {
+            text.innerText = " (" + scoreText + ")";
+            text.style.color = '#77ffaa';
+        }
+
+        text.style.marginLeft = '2px';
+        text.style.fontWeight = '500';
+        holder.appendChild(text);
+
+        ul.appendChild(holder);
+    }
+
+    return ul;
+}
+
+// Elite trait swaps judged by NET score. A swap never
+// adds a trait: it replaces one of thisNoble's INNATE
+// traits. A swap is only worth suggesting when thisNoble's
+// actual pair score — the same getScoreFromTrait sum the
+// ranking itself totals for the noble — goes UP after the
+// exchange: score after (innates minus the sacrificed one,
+// plus the granted trait) minus score before. Matching the
+// other noble's trait is not a criterion on its own; it
+// only matters through the matching flag inside
+// getScoreFromTrait. The sacrifice is the best case: the
+// innate whose removal costs the least score, and the
+// reason names it. A noble with no innate traits has
+// nothing to swap out, so it gets no suggestions. The swap
+// must also be usable on thisNoble's role.
+function swapsThatHelp(thisNoble, theOtherNoble, getScoreFromTrait) {
+    var helps = [];
+    if (typeof SwapData === 'undefined' || !SwapData) return helps;
+    var innates = [];
+    for (var ik in thisNoble.InnateTraits) innates.push(thisNoble.InnateTraits[ik]);
+    if (!innates.length) return helps;
+    // Each trait's contribution to thisNoble's pair score,
+    // computed once per trait id with the pair's own
+    // scoring function (matching judged against the other
+    // noble, exactly as the ranking loops above judge it).
+    // Contributions are independent — a trait's matching
+    // flag depends only on the other noble's fixed set —
+    // so before/after sums built from them are the real
+    // before/after scores.
+    var contribCache = {};
+    function contribution(trait) {
+        if (!(trait.ID in contribCache)) {
+            var matching = !!(theOtherNoble.InheretedTraits[trait.ID] || theOtherNoble.InnateTraits[trait.ID]);
+            contribCache[trait.ID] = getScoreFromTrait(trait, matching);
+        }
+        return contribCache[trait.ID];
+    }
+    var sacrifice = null;
+    var sacrificeLoss = null;
+    innates.forEach(function (t) {
+        var c = contribution(t);
+        if (sacrificeLoss === null || c < sacrificeLoss) {
+            sacrifice = t;
+            sacrificeLoss = c;
+        }
+    });
+    SwapData.forEach(function (sw) {
+        if (sw.roles && sw.roles.indexOf(thisNoble.Role) < 0) return;
+        var granted = TraitList[sw.appTraitId];
+        if (!granted) return;
+        // Already holding this trait line at the same or a
+        // higher tier (in either list) — the swap would
+        // grant nothing new.
+        var heldSameOrBetter = false;
+        [thisNoble.InheretedTraits, thisNoble.InnateTraits].forEach(function (map) {
+            for (var k in map) {
+                var t = map[k];
+                if (t.Name === granted.Name && t.Tier >= granted.Tier) heldSameOrBetter = true;
+            }
+        });
+        if (heldSameOrBetter) return;
+        var net = contribution(granted) - sacrificeLoss;
+        if (net > 0) {
+            helps.push({
+                swap: sw,
+                delta: net,
+                sacrifice: sacrifice,
+                reason: "Gain " + granted.Name + " " + NumericalTierQuality[granted.Tier] + ", replace " + sacrifice.Name + " " + NumericalTierQuality[sacrifice.Tier]
+            });
+        }
+    });
+    helps.sort(function (a, b) { return b.delta - a.delta; });
+    return helps;
+}
+
+function createSwapSkillHtml(helps) {
+    var ul = document.createElement('div');
+    ul.style.display = 'flex';
+    ul.style.flexWrap = 'wrap';
+    ul.style.gap = '2px';
+    ul.style.alignItems = 'center';
+    ul.style.padding = '0px';
+
+    helps.forEach(function (h) {
+        var holder = document.createElement('div');
+        holder.style.display = 'flex';
+        holder.style.alignItems = 'center';
+        holder.style.gap = '4px';
+        holder.style.padding = '0px 4px';
+        holder.style.borderRadius = '8px';
+        holder.style.backgroundColor = '#1e1e1e';
+        holder.style.border = '1px solid #444';
+        holder.setAttribute('data-swap-id', h.swap.id);
+
+        var trait = TraitList[h.swap.appTraitId].copy();
+        var traitHtml = trait.TraitCardHTML;
+        traitHtml.querySelectorAll('img').forEach(img => {
+            img.style.width = '30px';
+            img.style.height = '30px';
+            img.style.borderWidth = '2px';
+        });
+        traitHtml.querySelectorAll('span').forEach(span => {
+            span.style.display = 'none';
+        });
+        holder.appendChild(traitHtml);
+
+        var text = document.createElement('div');
+        text.innerText = h.reason + " — net +" + (Math.round(h.delta * 1000) / 1000) + " score"
+            + (h.effect ? " · " + h.effect.text : "");
+        text.style.color = h.effect && h.effect.worse ? '#ffb055' : '#77ffaa';
+        text.style.marginLeft = '2px';
+        text.style.fontWeight = '500';
+        holder.appendChild(text);
+
+        ul.appendChild(holder);
+    });
+
+    return ul;
+}
+
 function pairChangeEffect(owner, other, removeTrait, addTrait, valueOf) {
     var before = nobleTraitList(owner);
     var otherList = nobleTraitList(other);
@@ -2116,13 +2157,45 @@ function drawAlliancePoolIntoList(nobleHolder) {
     return shown;
 }
 
+// "<Name> Upgrades" / "<Name> Swaps" breakdown rows start COLLAPSED
+// behind a tappable header (alliance tile pattern); the rows only show
+// once expanded. Shared by Compare All pair cards and Rank mates
+// candidate cards.
+function breakdownExpanderLi(key, thisBreakdown) {
+    var li = document.createElement('li');
+    const upgradeHeader = document.createElement('div');
+    upgradeHeader.classList = "upgradeExpanderHeader";
+    const upgradeTitle = document.createElement('span');
+    upgradeTitle.innerText = key;
+    const upgradeChevron = document.createElement('span');
+    upgradeChevron.classList = "upgradeExpanderChevron";
+    upgradeChevron.innerText = "▸";
+    upgradeHeader.appendChild(upgradeTitle);
+    upgradeHeader.appendChild(upgradeChevron);
+    const upgradeBody = document.createElement('div');
+    upgradeBody.classList = "upgradeExpanderBody";
+    upgradeBody.style.display = 'none';
+    upgradeBody.appendChild(thisBreakdown.html);
+    upgradeHeader.onclick = () => {
+        var collapsed = upgradeBody.style.display === 'none';
+        upgradeBody.style.display = collapsed ? '' : 'none';
+        upgradeChevron.innerText = collapsed ? '▾' : '▸';
+    };
+    li.appendChild(upgradeHeader);
+    li.appendChild(upgradeBody);
+    return li;
+}
+function isBreakdownExpander(key, thisBreakdown) {
+    return !!(thisBreakdown.html && (key.endsWith(" Upgrades") || key.endsWith(" Swaps")));
+}
+
 function drawNobles() {
     rankNobles();
     syncSuitorBanner();
     updateNobleBarStates();
     syncNobleSearchChrome();
     var ranked = nobleView.rankCategory != null;
-    if (ranked && nobleView.compareAll) ensureSwapData();
+    if (ranked && (nobleView.compareAll || SelectedSuitor)) ensureSwapData();
     var nobleHolder = document.getElementById('NobleHolder');
     nobleHolder.innerHTML = '';
     if (ranked) {
@@ -2166,31 +2239,8 @@ function drawNobles() {
                     var thisBreakdown = NoblesByRank[i].breakdown[key];
                     if (thisBreakdown.hidden) continue;
                     var li = document.createElement('li');
-                    if (thisBreakdown.html && (key.endsWith(" Upgrades") || key.endsWith(" Swaps"))) {
-                        // "<Name> Upgrades" / "<Name> Swaps" start COLLAPSED
-                        // behind a tappable header (alliance tile pattern);
-                        // the rows only show once it is expanded.
-                        const upgradeHeader = document.createElement('div');
-                        upgradeHeader.classList = "upgradeExpanderHeader";
-                        const upgradeTitle = document.createElement('span');
-                        upgradeTitle.innerText = key;
-                        const upgradeChevron = document.createElement('span');
-                        upgradeChevron.classList = "upgradeExpanderChevron";
-                        upgradeChevron.innerText = "▸";
-                        upgradeHeader.appendChild(upgradeTitle);
-                        upgradeHeader.appendChild(upgradeChevron);
-                        const upgradeBody = document.createElement('div');
-                        upgradeBody.classList = "upgradeExpanderBody";
-                        upgradeBody.style.display = 'none';
-                        upgradeBody.appendChild(thisBreakdown.html);
-                        upgradeHeader.onclick = () => {
-                            var collapsed = upgradeBody.style.display === 'none';
-                            upgradeBody.style.display = collapsed ? '' : 'none';
-                            upgradeChevron.innerText = collapsed ? '▾' : '▸';
-                        };
-                        li.appendChild(upgradeHeader);
-                        li.appendChild(upgradeBody);
-                        ul.appendChild(li);
+                    if (isBreakdownExpander(key, thisBreakdown)) {
+                        ul.appendChild(breakdownExpanderLi(key, thisBreakdown));
                     } else if (thisBreakdown.html) {
                         li.innerHTML = "<span style='font-size:10'>" + key + "</span>";
                         li.appendChild(thisBreakdown.html);
@@ -2611,10 +2661,16 @@ class Noble {
                     + (rankedNoble.scoreLabel || "Score") + ": " + rankedNoble.score + "<br>";
                 for (var item in rankedNoble.breakdown) {
                     if (rankedNoble.breakdown[item].hidden) continue;
-                    if (rankedNoble.breakdown[item].ratio != null) {
-                        ul.innerHTML += "<li>" + item + ": " + rankedNoble.breakdown[item].score + "<b class='ratio'>(" + rankedNoble.breakdown[item].ratio + ":1)</b>" + "</li>";
+                    if (isBreakdownExpander(item, rankedNoble.breakdown[item])) {
+                        ul.appendChild(breakdownExpanderLi(item, rankedNoble.breakdown[item]));
                     } else {
-                        ul.innerHTML += "<li>" + item + ": " + rankedNoble.breakdown[item].score + "</li>";
+                        // DOM li, not ul.innerHTML += : re-parsing the
+                        // ul would destroy an expander's click handler.
+                        var breakdownLi = document.createElement('li');
+                        breakdownLi.innerHTML = item + ": " + rankedNoble.breakdown[item].score
+                            + (rankedNoble.breakdown[item].ratio != null
+                                ? "<b class='ratio'>(" + rankedNoble.breakdown[item].ratio + ":1)</b>" : "");
+                        ul.appendChild(breakdownLi);
                     }
                 }
             }
