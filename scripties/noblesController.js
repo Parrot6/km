@@ -36,6 +36,29 @@ var nobleView = {
 };
 var SelectedBreedingScore = false;
 
+// Rank sub-filter "None" means ALL specialties (labelled as such in the
+// Rank popup): every specialty stat counts at its full specialty
+// weight, max per stat across specialties so a stat listed under two
+// specialties (e.g. Ranged Unit Damage, Mining Rate (Gem)) is never
+// double-counted. An explicitly chosen specialty counts only itself.
+// The stored value stays "None", so existing state needs no migration.
+function rankSpecialtyWeights(source) {
+    var weights = {};
+    if (!source || !source.Specialty) return weights;
+    if (nobleView.rankSub && nobleView.rankSub != "None") {
+        var chosen = source.Specialty[nobleView.rankSub] || {};
+        for (var item in chosen) weights[item] = chosen[item];
+        return weights;
+    }
+    for (var sub in source.Specialty) {
+        for (var stat in source.Specialty[sub]) {
+            var w = source.Specialty[sub][stat];
+            if (!(stat in weights) || w > weights[stat]) weights[stat] = w;
+        }
+    }
+    return weights;
+}
+
 // Elite trait swap dataset (scripties/swapData.js, generated from the
 // game's con.elite.trait.swap.* consumables by
 // screenshot-tests/gen-rank-swaps.mjs). Loaded lazily the first time a
@@ -475,7 +498,7 @@ function renderNobleRankPop() {
     var source = nobleView.rankCategory ? NobleFilterEfficiencies[nobleView.rankCategory]?.Specialty : null;
     if (source) {
         subBlock.style.display = '';
-        var subValues = [{ value: 'None', label: 'None' }];
+        var subValues = [{ value: 'None', label: 'All specialties' }];
         for (var sub in source) subValues.push({ value: sub, label: sub });
         fillRankSelect(document.getElementById('nobleRankSubSelect'), subValues, nobleView.rankSub);
     } else {
@@ -935,6 +958,7 @@ function rankNobles() {
             return getSuitorScoreAndSort(source);
         }
         // Just plain ranking
+        var specialtyWeights = rankSpecialtyWeights(source);
         var candidates = rankCandidateMap(false);
         for (var index in candidates) {
             if (!nobleListVisible(index)) continue;
@@ -943,9 +967,9 @@ function rankNobles() {
             var scoreCatagories = {};
             for (key in source) {
                 if (key == "Specialty") {
-                    if (nobleView.rankSub == "None") continue;
-                    //apply current sub filter 
-                    var thisSpecialty = source.Specialty[nobleView.rankSub];
+                    // "None" = All specialties (max weight per stat);
+                    // an explicit sub-filter counts only itself.
+                    var thisSpecialty = specialtyWeights;
                     for (var item in thisSpecialty) {
                         var score = thisNoble.GetStatTotal(item) * thisSpecialty[item];
                         if (score > 0) {
@@ -978,6 +1002,7 @@ function rankNobles() {
         NoblesByRank.sort(compareNobles)
     }
     function getSuitorScoreAndSort(source) {
+        var specialtyWeights = rankSpecialtyWeights(source);
         //The Suitor
         var thisGuy = {
             name: SelectedSuitor.Name,
@@ -1165,8 +1190,8 @@ function rankNobles() {
                     var efficiency = source[thisAbilityEFfectType] * (isMatching ? .5 : 1);
                     var thisScore = parseInt(ability.EffectMultiplier) * efficiency;
                     thisTotalSoFar += thisScore;
-                } else if (nobleView.rankSub != "None" && source["Specialty"][nobleView.rankSub][thisAbilityEFfectType]) {
-                    var efficiency = source["Specialty"][nobleView.rankSub][thisAbilityEFfectType] * (isMatching ? .5 : 1);
+                } else if (specialtyWeights[thisAbilityEFfectType]) {
+                    var efficiency = specialtyWeights[thisAbilityEFfectType] * (isMatching ? .5 : 1);
                     var thisScore = parseInt(ability.EffectMultiplier) * efficiency;
                     thisTotalSoFar += thisScore;
                 }
@@ -1176,6 +1201,7 @@ function rankNobles() {
     }
 
     function compareAllRankedMates(source) {
+        var specialtyWeights = rankSpecialtyWeights(source);
         var candidates = rankCandidateMap(true);
         for (var index1 in candidates) {
             var noble1 = candidates[index1];
@@ -1494,8 +1520,8 @@ function rankNobles() {
                         var efficiency = source[thisAbilityEFfectType] * (isMatching ? .5 : 1);
                         var thisScore = parseInt(ability.EffectMultiplier) * efficiency;
                         thisTotalSoFar += thisScore;
-                    } else if (nobleView.rankSub != "None" && source["Specialty"][nobleView.rankSub][thisAbilityEFfectType]) {
-                        var efficiency = source["Specialty"][nobleView.rankSub][thisAbilityEFfectType] * (isMatching ? .5 : 1);
+                    } else if (specialtyWeights[thisAbilityEFfectType]) {
+                        var efficiency = specialtyWeights[thisAbilityEFfectType] * (isMatching ? .5 : 1);
                         var thisScore = parseInt(ability.EffectMultiplier) * efficiency;
                         thisTotalSoFar += thisScore;
                     }
@@ -2106,7 +2132,14 @@ function nobleRankSummaryText() {
     else if (SelectedSuitor && !nobleView.compareAll) how = " ranked";
     else if (nobleView.rankMetric != "Breeding Score") how = " ranked - (Only top 10% of scored pairs considered)";
     else how = " [avg of max roll and avg min roll]";
-    return 'Showing (best "' + nobleView.rankCategory + '" partner) ' + nobleView.rankMetric + how
+    var catLabel = nobleView.rankCategory;
+    var catSource = NobleFilterEfficiencies[nobleView.rankCategory];
+    if (catSource && catSource.Specialty) {
+        catLabel += (nobleView.rankSub && nobleView.rankSub != "None")
+            ? " \u2013 " + nobleView.rankSub
+            : " \u2013 All specialties";
+    }
+    return 'Showing (best "' + catLabel + '" partner) ' + nobleView.rankMetric + how
         + (NoblesByRank.length > 49 ? " - showing 50 results of" : "") + " " + NoblesByRank.length + " matches";
 }
 
