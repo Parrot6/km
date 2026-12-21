@@ -437,7 +437,11 @@ function makeBaby() {
                 NurserySimStats.babies++;
                 NurserySimStats.totalInherited += Object.keys(babyInheretedTraits).length;
                 entryRollHits.forEach(function (hit, ei) {
-                    if (hit) NurserySimStats.hits[ei]++;
+                    // Add the fractional credit itself — a shared
+                    // trait's hit is half per carrying entry, and
+                    // rounding it up to a whole hit per entry reads
+                    // the doubled chance instead of the model rate.
+                    NurserySimStats.hits[ei] += hit;
                 });
             }
 
