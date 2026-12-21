@@ -62,18 +62,29 @@ function canonicalStatName(name) {
         .replace(/Tank \(L\)/g, 'Tank (Light)');
 }
 
-// Status traits a baby can never inherit: Inbred / Bastard / Married
-// describe the parent, so they are not inheritance entries anywhere —
-// not in Unique/Matching/Total pair counts, not in Classic Avg IT,
-// and never rolled by a simulation. One shared exclusion, by name
-// (Married is 'Special' category, so the sim engines' 'Other'
-// category skip alone let it leak in as inheritable; Inbred/Bastard
-// are 'Other'). Record Babies already excluded all three by name;
-// every counting/sim site now matches it. The traits themselves
-// stay on the noble; breeding scores (Rank suitor, Compare All
-// Classic) give them no credit, while regular non-breeding
-// rankings and the noble's own stats still count them fully.
-var NonInheritableTraitNames = { Inbred: true, Bastard: true, Married: true };
+// Status traits a baby can never inherit: Inbred / Bastard and the
+// whole 'Special' category (Married, Heartbreak, Frail, Prisoner,
+// Ransomed, Condemned, dungeon cooldowns, potions) describe the
+// parent, so they are not inheritance entries anywhere — not in
+// Unique/Matching/Total pair counts, not in Classic Avg IT, and
+// never rolled by a simulation. One shared exclusion, by name
+// (the sim engines' 'Other' category skip alone let 'Special'
+// leak in as inheritable; Inbred/Bastard are 'Other'). Record
+// Babies excluded Inbred/Bastard/Married by name; every
+// counting/sim site now matches, Special included (Matthew,
+// 2026-12-20). The traits themselves stay on the noble; breeding
+// scores (Rank suitor, Compare All Classic) give them no credit,
+// while regular non-breeding rankings and the noble's own stats
+// still count them fully. 'Other' negatives are unchanged: sims
+// skip the category, counts still include them.
+var NonInheritableTraitNames = {
+    Inbred: true, Bastard: true,
+    'Small Dungeon Cooldown': true, 'Med. Dungeon Cooldown': true,
+    'Large Dungeon Cooldown': true, Married: true, Heartbreak: true,
+    Frail: true, Prisoner: true, Ransomed: true, Condemned: true,
+    'Drink Me Drink': true, 'Eat Me Cookie': true,
+    'Head Shrinking Powder': true
+};
 var NonInheritableTierSuffixes = ['Exceptional', 'Impressive', 'Legendary', 'Mythical', 'Normal'];
 function traitBaseNameOfId(id) {
     id = String(id || '');
@@ -87,7 +98,10 @@ function traitBaseNameOfId(id) {
 // Name wins, else the ID's base name (Trait ID = name + tier name).
 function traitIsNonInheritable(id, t) {
     var name = (t && t.Name) || traitBaseNameOfId(id || (t && t.ID));
-    return !!NonInheritableTraitNames[name];
+    if (NonInheritableTraitNames[name]) return true;
+    // Whole 'Special' category, in case a stored entry's name
+    // spelling drifts from the list above.
+    return !!(t && t.Catagory && t.Catagory.includes && t.Catagory.includes('Special'));
 }
 // Countable (inheritable) trait entries on a noble, both lists,
 // either stored shape (map keyed by trait ID, or array).
@@ -162,7 +176,7 @@ function mainControllerEngage() {
         // URL the host has never served and the worker always updates.
         // Bump v together with the cache name inside sw.js.
         const kmBuild = (window.kmUpdate && kmUpdate.runningBuild()) || 'dev';
-        const swUrl = new URL('sw.js?v=446&b=' + encodeURIComponent(kmBuild), window.location.href);
+        const swUrl = new URL('sw.js?v=447&b=' + encodeURIComponent(kmBuild), window.location.href);
         const swScope = new URL('./', window.location.href).href;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
             kmRefreshVersionLabel();

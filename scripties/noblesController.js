@@ -4335,6 +4335,7 @@ function calculateBestMate(targetNoble) {
         case "MaxCount":
             for (var index in unusedTraitsArray) {
                 if (AllTraitList[Object.keys(unusedTraitsArray[index])[0]].Catagory.includes('Other')) continue;
+                if (traitIsNonInheritable(Object.keys(unusedTraitsArray[index])[0], AllTraitList[Object.keys(unusedTraitsArray[index])[0]])) continue; // Special never a mate trait
                 count++;
                 maxInheretedChance.push(unusedTraitsArray[index]);
                 maxInheretedChanceScore += unusedTraitsArray[index][Object.keys(unusedTraitsArray[index])[0]];
@@ -4348,6 +4349,7 @@ function calculateBestMate(targetNoble) {
             var usedTraitsIndex = 0;
             for (var index in unusedTraitsArray) {
                 if (AllTraitList[Object.keys(unusedTraitsArray[index])[0]].Catagory.includes('Other')) continue;
+                if (traitIsNonInheritable(Object.keys(unusedTraitsArray[index])[0], AllTraitList[Object.keys(unusedTraitsArray[index])[0]])) continue; // Special never a mate trait
                 count++;
                 if (unusedTraitsArray[index][Object.keys(unusedTraitsArray[index])[0]] < (usedTraitsScoresArray[usedTraitsIndex][Object.keys(usedTraitsScoresArray[usedTraitsIndex])[0]] / 2)) {
                     maxInheretedChance.push(usedTraitsScoresArray[usedTraitsIndex]);
