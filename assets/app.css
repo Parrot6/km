@@ -349,16 +349,26 @@ input {
     margin-top: 10px;
 }
 #suitorBanner {
+    /* Positioned so the close X can sit inside the banner's right
+       edge. It used to float right: with a long suitor name the float
+       dropped below the banner text and hung past the banner's bottom
+       edge, and the card row below (a flex container, so a block
+       formatting context) narrowed itself to avoid the float — the
+       weird empty strip down the right side of the rank mates cards. */
+    position: relative;
     text-align: center;
     color: white;
     border: 3px solid yellowgreen;
     border-radius: 12px;
-    padding: 4px 10px;
+    padding: 4px 34px 4px 10px;
     margin-bottom: 6px;
     background-color: rgba(0, 0, 0, 0.35);
 }
 #suitorBannerClose {
-    float: right;
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
     cursor: pointer;
     font-weight: 700;
     padding: 0 6px;
