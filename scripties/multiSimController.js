@@ -230,7 +230,7 @@ function renderMultiSimPairList() {
     multiSimPairs.forEach(function (p, idx) {
         var row = document.createElement('div');
         row.className = 'multiSimPairRow';
-        var meta = 'Average IT ' + p.expected.toFixed(2) + ' · Matching ' + p.matching + ' · Unique ' + p.unique;
+        var meta = 'Average IT ' + p.expected.toFixed(2) + ' · Matching ' + p.matching + ' · Unique ' + multiSimPairTraitTotals(p).unique;
         if (p.score != null && !isNaN(p.score)) meta = 'Score ' + p.score.toFixed(1) + ' · ' + meta;
         row.innerHTML = '<input type="checkbox" class="multiSimPairCheck" data-idx="' + idx + '"' + (p.selected ? ' checked' : '') + '>'
             + '<span class="multiSimPairNames">' + p.a + ' × ' + p.b + '</span>'
@@ -378,7 +378,7 @@ function multiSimApplyBulkFilters() {
     var maxM = parseInt(document.getElementById('multiSimMaxMatching').value);
     multiSimPairs.forEach(function (p) {
         var ok = true;
-        if (!isNaN(minU) && p.unique < minU) ok = false;
+        if (!isNaN(minU) && multiSimPairTraitTotals(p).unique < minU) ok = false;
         if (!isNaN(maxM) && p.matching > maxM) ok = false;
         p.selected = ok;
     });
