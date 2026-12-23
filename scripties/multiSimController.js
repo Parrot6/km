@@ -1035,14 +1035,41 @@ function multiSimEnsureRecorded() {
 }
 
 function multiSimSetModel(model) {
-    // A switch made here keeps the built pairs (and their selections):
-    // if the sheet was current, re-stamp its signature under the new
-    // model so coming back from the Nursery restores it as left.
+    // A switch made here rebuilds the pairs under the new model — Score,
+    // pair order and the eye-preview breakdown are all model-dependent
+    // (Breeding Score uses the model's rarity rates) — while selections
+    // (and finished Monte Carlo / Recorded distributions, which do not
+    // depend on which model is showing) carry over by pair. If the sheet
+    // was current, re-stamp its signature under the new model so coming
+    // back from the Nursery restores it as left.
     var wasCurrent = multiSimPairs.length && multiSimBuiltSignature !== null && multiSimBuiltSignature === multiSimContextSignature();
+    var carry = {};
+    multiSimPairs.forEach(function (p) {
+        carry[p.a + '\u0000' + p.b] = p;
+    });
     setBreedingModelPref(model);
-    if (wasCurrent) multiSimBuiltSignature = multiSimContextSignature();
+    if (wasCurrent) {
+        multiSimPairs = multiSimBuildPairs();
+        multiSimPairs.forEach(function (p) {
+            var old = carry[p.a + '\u0000' + p.b];
+            if (!old) return;
+            p.selected = old.selected;
+            p.mcDist = old.mcDist;
+            p.rMcDist = old.rMcDist;
+            p.rProbs = old.rProbs;
+            p.rDist = old.rDist;
+            p.rTraits = old.rTraits;
+        });
+        multiSimSortPairs();
+        multiSimBuiltSignature = multiSimContextSignature();
+        multiSimBuiltSummary = multiSimSummaryText();
+        var src = document.getElementById('multiSimSource');
+        if (src) src.innerText = multiSimBuiltSummary;
+    }
     multiSimMcRunId++;
     if (multiSimModel == 'recorded') multiSimEnsureRecorded();
     renderMultiSimResults();
-    if (multiSimModel == 'recorded' && multiSimEngine == 'montecarlo') multiSimRunMonteCarlo();
+    if (multiSimEngine == 'montecarlo' && multiSimPairs.some(function (p) { return p.selected && !p[multiSimMcDistField()]; })) {
+        multiSimRunMonteCarlo();
+    }
 }
