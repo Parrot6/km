@@ -222,6 +222,17 @@ function initializeMultiSimScreen() {
     renderMultiSimPairList();
 }
 
+// Pair-row Average IT follows the saved Classic/Recorded model, like
+// the results screen and Compare All's Avg IT Baby: Recorded uses the
+// per-rarity recorded distribution, Classic the flat-rate one.
+function multiSimPairAverageIT(p) {
+    if (multiSimModel == 'recorded') {
+        if (!p.rDist) multiSimRecordedCompute(p);
+        if (p.rDist) return multiSimExpected(p.rDist);
+    }
+    return p.expected;
+}
+
 function renderMultiSimPairList() {
     var sortSel = document.getElementById('multiSimPairSortSelect');
     if (sortSel) sortSel.value = multiSimPairSort;
@@ -230,7 +241,7 @@ function renderMultiSimPairList() {
     multiSimPairs.forEach(function (p, idx) {
         var row = document.createElement('div');
         row.className = 'multiSimPairRow';
-        var meta = 'Average IT ' + p.expected.toFixed(2) + ' · Matching ' + p.matching + ' · Unique ' + multiSimPairTraitTotals(p).unique;
+        var meta = 'Average IT ' + multiSimPairAverageIT(p).toFixed(2) + ' · Matching ' + p.matching + ' · Unique ' + multiSimPairTraitTotals(p).unique;
         if (p.score != null && !isNaN(p.score)) meta = 'Score ' + p.score.toFixed(1) + ' · ' + meta;
         row.innerHTML = '<input type="checkbox" class="multiSimPairCheck" data-idx="' + idx + '"' + (p.selected ? ' checked' : '') + '>'
             + '<span class="multiSimPairNames">' + p.a + ' × ' + p.b + '</span>'
@@ -425,6 +436,7 @@ function multiSimBackToPairs() {
     multiSimMcRunId++;
     document.getElementById('multiSimResults').style.display = 'none';
     document.getElementById('multiSimMain').style.display = 'block';
+    renderMultiSimPairList(); // model may have switched on the results screen
 }
 
 function multiSimSetEngine(engine) {
