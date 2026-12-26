@@ -3069,6 +3069,14 @@
         maybeFetchDeletedNobles();
         var email = window.kmAuth ? window.kmAuth.getEmail() : null;
         var signedIn = !!authToken();
+        if (!signedIn) {
+            try {
+                if (sessionStorage.getItem('parrot6.signinFailed') === '1') {
+                    sessionStorage.removeItem('parrot6.signinFailed');
+                    statusText = 'Sign-in did not complete. Please try again.';
+                }
+            } catch (e) { /* private mode */ }
+        }
         var html = '';
         if (!signedIn) {
             // Signed out: the sign-in box sits in the always-visible area
@@ -3136,7 +3144,9 @@
         loadProgress();
         if (window.kmAuth) {
             window.kmAuth.onChange(onAuthChanged);
-            if (authToken()) window.kmAuth.refreshProfile();
+            // Always: with no local token this picks up a cookie-only
+            // session (redirect sign-in return, sibling-app sign-in).
+            window.kmAuth.refreshProfile();
         }
         document.addEventListener('visibilitychange', function () {
             if (document.visibilityState === 'hidden' && localChanged()) flush();

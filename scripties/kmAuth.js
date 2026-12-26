@@ -8,6 +8,44 @@
     var GOOGLE_CLIENT_ID = '762291863187-eh963rkpa1h7k12nmj3treua8q8u9sb0.apps.googleusercontent.com';
     var AUTH_BASE = 'https://parrot6.com/RecipeHero';
 
+    // Redirect-mode Google sign-in on iPhone/iPad (every iOS browser is
+    // Safari underneath), where popup mode's window.opener handoff can
+    // strand after Google login and hang sign-in. Redirect mode posts the
+    // credential to googleRedirect, which returns to this app
+    // (?signin=ok) with the shared session cookie set; the button state
+    // names the app (km vs kmtest by path) for that return.
+    // localStorage parrot6.gsiRedirect = '1'/'0' forces either mode.
+    function gsiUseRedirect() {
+        try {
+            var force = localStorage.getItem('parrot6.gsiRedirect');
+            if (force === '1') return true;
+            if (force === '0') return false;
+        } catch (e) { /* private mode */ }
+        return /iPad|iPhone|iPod/.test(navigator.userAgent)
+            || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    function gsiButtonState() {
+        return window.location.pathname.indexOf('/kmtest') === 0 ? 'app:kmtest' : 'app:km';
+    }
+
+    // Consume a redirect sign-in return (?signin=ok|failed) once. Failure
+    // is stashed so the account panel can say so instead of hanging.
+    var SIGN_IN_FAILED_KEY = 'parrot6.signinFailed';
+    function consumeSignInReturn() {
+        try {
+            var url = new URL(window.location.href);
+            var flag = url.searchParams.get('signin');
+            if (flag !== 'ok' && flag !== 'failed') return null;
+            url.searchParams.delete('signin');
+            window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+            if (flag === 'failed') sessionStorage.setItem(SIGN_IN_FAILED_KEY, '1');
+            return flag;
+        } catch (e) {
+            return null;
+        }
+    }
+
     var listeners = [];
     var gsiLoadPromise = null;
     var profile = null;
@@ -95,6 +133,12 @@
                     try { data = JSON.parse(trimmed); } catch (e) { data = null; }
                 }
                 if (data && data.valid === true && data.email) {
+                    // Redirect sign-in arrives cookie-only; verifySession
+                    // hands the token back so it can be stored exactly as
+                    // the popup flow's createSession response lets us.
+                    if (data.session_token) {
+                        try { localStorage.setItem(SESSION_KEY, data.session_token); } catch (e) { /* ignore */ }
+                    }
                     return { outcome: 'valid', profile: { email: data.email, name: data.name || data.email } };
                 }
                 if (data && data.valid === false) {
@@ -137,10 +181,23 @@
     // token and the cached profile untouched, and schedules one delayed
     // re-check so the profile still refreshes once the network behaves.
     function refreshProfile() {
+        consumeSignInReturn();
         var token = getToken();
         if (!token) {
-            storeProfile(null);
-            return Promise.resolve(null);
+            // No local token: the shared session cookie may hold one
+            // (redirect sign-in, or signed in from a sibling app).
+            // verifySession('') falls back to the cookie server-side; a
+            // definitive 'invalid' (no cookie session) just stays signed
+            // out, and 'unknown' must not clear anything either.
+            return verifySession('').then(function (result) {
+                if (result.outcome === 'valid') {
+                    storeProfile(result.profile);
+                    fireChange();
+                    return result.profile;
+                }
+                storeProfile(null);
+                return null;
+            });
         }
         return verifySession(token).then(function (result) {
             if (result.outcome === 'valid') {
@@ -205,8 +262,9 @@
             pendingCallbacks = { onSignedIn: onSignedIn, onError: onError };
             if (!gsiInitialized) {
                 gsiInitialized = true;
-                window.google.accounts.id.initialize({
+                var init = {
                     client_id: GOOGLE_CLIENT_ID,
+                    itp_support: true,
                     callback: function (response) {
                         var cb = pendingCallbacks || {};
                         exchangeIdToken(response.credential).then(function (session) {
@@ -230,9 +288,16 @@
                             if (cb.onError) cb.onError('Sign-in failed');
                         });
                     }
-                });
+                };
+                if (gsiUseRedirect()) {
+                    init.ux_mode = 'redirect';
+                    init.login_uri = AUTH_BASE + '/googleRedirect';
+                } else {
+                    init.ux_mode = 'popup';
+                }
+                window.google.accounts.id.initialize(init);
             }
-            window.google.accounts.id.renderButton(host, { theme: 'outline', size: 'large', width: BUTTON_WIDTH });
+            window.google.accounts.id.renderButton(host, { theme: 'outline', size: 'large', width: BUTTON_WIDTH, state: gsiButtonState() });
         }).catch(function () {
             onError('Google Sign-In unavailable');
         });
